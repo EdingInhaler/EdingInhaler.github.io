@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Besucher-Log · terfens.me</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+  <style>
+    .admin-box {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1.75rem;
+      box-shadow: var(--shadow-card);
+    }
+    .admin-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      margin-top: 1rem;
+    }
+    .admin-input {
+      padding: 0.6rem 0.9rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-secondary);
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      min-width: 230px;
+    }
+    .admin-btn {
+      padding: 0.6rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--accent);
+      background-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .admin-btn.secondary {
+      background-color: var(--bg-elevated);
+      border-color: var(--border-color);
+      color: var(--text-primary);
+    }
+    .admin-btn.danger {
+      background-color: #991b1b;
+      border-color: #991b1b;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      text-align: left;
+    }
+    th, td {
+      padding: 0.8rem 1rem;
+      border-bottom: 1px solid var(--border-color);
+      white-space: nowrap;
+    }
+    th {
+      background-color: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    td.msg-cell {
+      white-space: normal;
+      min-width: 220px;
+      color: var(--text-secondary);
+    }
+    .status-msg {
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+      color: var(--accent-hover);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="logo">
+        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+        </svg>
+        terfens<span>.me</span>
+      </a>
+      <div class="nav-actions">
+        <nav>
+          <ul>
+            <li><a href="index.html">&larr; Zur Website</a></li>
+          </ul>
+        </nav>
+        <button type="button" id="theme-toggle" class="theme-toggle"></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <span class="badge">Privater Bereich</span>
+      <h1>Besucher-Übersicht</h1>
+      <p class="section-subtitle">Nur mit deinem Supabase-Passwort abrufbar.</p>
+
+      <div class="admin-box">
+        <label for="admin-pw"><strong>Admin-Passwort eingeben:</strong></label>
+        <div class="admin-controls">
+          <input type="password" id="admin-pw" class="admin-input" placeholder="Passwort aus SQL-Setup">
+          <button type="button" id="load-btn" class="admin-btn">Besucher laden</button>
+          <button type="button" id="ignore-self-btn" class="admin-btn secondary"></button>
+          <button type="button" id="clear-all-btn" class="admin-btn danger" style="display:none;">Alle löschen</button>
+        </div>
+        <p id="status-msg" class="status-msg"></p>
+      </div>
+
+      <div id="table-container" class="table-wrap" style="display:none;">
+        <table>
+          <thead>
+            <tr>
+              <th>Zeitpunkt</th>
+              <th>IP-Adresse</th>
+              <th>Standort</th>
+              <th>Seite</th>
+              <th>Gerät</th>
+              <th>Angezeigte Nachricht</th>
+              <th>Aktion</th>
+            </tr>
+          </thead>
+          <tbody id="visitors-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const pwInput = document.getElementById("admin-pw");
+      const loadBtn = document.getElementById("load-btn");
+      const clearAllBtn = document.getElementById("clear-all-btn");
+      const ignoreSelfBtn = document.getElementById("ignore-self-btn");
+      const statusMsg = document.getElementById("status-msg");
+      const tableContainer = document.getElementById("table-container");
+      const tbody = document.getElementById("visitors-body");
+
+      function updateIgnoreBtn() {
+        const ignored = localStorage.getItem("terfens-ignore-tracking") === "true";
+        ignoreSelfBtn.textContent = ignored
+          ? "Eigenes Gerät: Ignoriert (Aktivieren)"
+          : "Eigenes Gerät: Wird gezählt (Ignorieren)";
+      }
+      updateIgnoreBtn();
+
+      ignoreSelfBtn.addEventListener("click", () => {
+        const next = localStorage.getItem("terfens-ignore-tracking") !== "true";
+        localStorage.setItem("terfens-ignore-tracking", String(next));
+        updateIgnoreBtn();
+      });
+
+      async function loadVisitors() {
+        const pw = pwInput.value.trim();
+        if (!pw) {
+          statusMsg.textContent = "Bitte gib dein Admin-Passwort ein.";
+          return;
+        }
+        statusMsg.textContent = "Lade Besucherdaten …";
+
+        try {
+          const res = await fetch(`${TRACKER_CONFIG.SUPABASE_URL}/rest/v1/rpc/get_visitors`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "apikey": TRACKER_CONFIG.SUPABASE_ANON_KEY,
+              "Authorization": `Bearer ${TRACKER_CONFIG.SUPABASE_ANON_KEY}`
+            },
+            body: JSON.stringify({ admin_pw: pw })
+          });
+
+          const data = await res.json();
+          if (!res.ok) {
+            statusMsg.textContent = data.message || "Zugriff verweigert.";
+            tableContainer.style.display = "none";
+            clearAllBtn.style.display = "none";
+            return;
+          }
+
+          renderRows(data, pw);
+          statusMsg.textContent = `${data.length} Einträge geladen.`;
+          tableContainer.style.display = "block";
+          clearAllBtn.style.display = data.length ? "inline-block" : "none";
+        } catch (err) {
+          statusMsg.textContent = "Verbindungsfehler zu Supabase.";
+        }
+      }
+
+      function renderRows(rows, pw) {
+        tbody.innerHTML = "";
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="7">Noch keine Besucher aufgezeichnet.</td></tr>`;
+          return;
+        }
+
+        rows.forEach((row) => {
+          const date = new Date(row.created_at).toLocaleString("de-AT");
+          const loc = [row.city, row.region, row.country].filter(Boolean).join(", ") || "Unbekannt";
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${escapeHtml(date)}</td>
+            <td><strong>${escapeHtml(row.ip_address || "-")}</strong></td>
+            <td>${escapeHtml(loc)}</td>
+            <td>${escapeHtml(row.page || "/")}</td>
+            <td>${escapeHtml(row.device || "-")}</td>
+            <td class="msg-cell">${escapeHtml(row.greeting_shown || "-")}</td>
+            <td><button type="button" class="admin-btn secondary" data-id="${row.id}">Löschen</button></td>
+          `;
+          tr.querySelector("button").addEventListener("click", () => deleteEntry(pw, row.id));
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function deleteEntry(pw, targetId) {
+        await fetch(`${TRACKER_CONFIG.SUPABASE_URL}/rest/v1/rpc/delete_visitors`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": TRACKER_CONFIG.SUPABASE_ANON_KEY,
+            "Authorization": `Bearer ${TRACKER_CONFIG.SUPABASE_ANON_KEY}`
+          },
+          body: JSON.stringify({ admin_pw: pw, target_id: targetId })
+        });
+        loadVisitors();
+      }
+
+      clearAllBtn.addEventListener("click", () => {
+        if (confirm("Wirklich alle Einträge löschen?")) {
+          deleteEntry(pwInput.value.trim(), null);
+        }
+      });
+
+      loadBtn.addEventListener("click", loadVisitors);
+      pwInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") loadVisitors();
+      });
+    });
+  </script>
+
+</body>
+</html>
