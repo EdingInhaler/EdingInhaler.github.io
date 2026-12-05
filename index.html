@@ -1,30 +1,49 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Terfens in Tirol – terfens.me</title>
-  <meta name="description" content="Informationen, Eindrücke und Geschichte rund um die Gemeinde Terfens im Tiroler Inntal.">
+  <title>Terfens in Tirol – Gemeinde, Natur &amp; Ausflugsziele | terfens.me</title>
+  <meta name="description" content="Informationen, Eckdaten, Ausflugsziele und Impressionen rund um die Gemeinde Terfens im Tiroler Inntal (Bezirk Schwaz).">
+  <meta name="keywords" content="Terfens, Tirol, Inntal, Bezirk Schwaz, Maria Larch, Weißlahn, Vomperbach, Vomper Loch">
+  <link rel="canonical" href="https://terfens.me/">
+  <!-- OpenGraph Meta-Tags -->
+  <meta property="og:title" content="Terfens in Tirol – terfens.me">
+  <meta property="og:description" content="Entdecke Terfens auf der Sonnenterrasse des Tiroler Inntals: Geschichte, Maria Larch, Weißlahn und das Karwendel.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://terfens.me/">
+  <meta property="og:locale" content="de_AT">
+  <!-- Inline SVG Favicon (Bergsilhouette & Lärche) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
-<body>
+<body id="top">
 
   <header>
     <div class="nav-container">
-      <a href="index.html" class="logo">terfens<span>.me</span></a>
-      <nav>
-        <ul>
-          <li><a href="index.html" class="active">Startseite</a></li>
-          <li><a href="geschichte.html">Geschichte</a></li>
-          <li><a href="galerie.html">Galerie &amp; Orte</a></li>
-        </ul>
-      </nav>
+      <a href="index.html" class="logo">
+        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+        </svg>
+        terfens<span>.me</span>
+      </a>
+      <div class="nav-actions">
+        <nav aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="index.html" class="active" aria-current="page">Startseite</a></li>
+            <li><a href="geschichte.html">Geschichte</a></li>
+            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
+          </ul>
+        </nav>
+        <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
+      </div>
     </div>
   </header>
 
   <main>
     <!-- Hero Bereich -->
-    <section class="hero">
+    <section class="hero reveal">
       <div class="hero-text">
         <span class="badge">Tirol · Bezirk Schwaz · Österreich</span>
         <h1>Willkommen in Terfens</h1>
@@ -35,114 +54,148 @@
         </p>
       </div>
 
-      <div class="img-frame panorama" style="border-style: solid;">
-        <img data-wiki-query="Terfens Tirol" data-wiki-index="0" alt="Panoramablick auf Terfens in Tirol">
-        <div class="img-placeholder-hint">
-          <strong>Lade Aufnahme aus Terfens ...</strong>
+      <!-- Kompakte Kennzahlen-Leiste -->
+      <div class="stats-bar" aria-label="Gemeinde-Eckdaten">
+        <div class="stat-item">
+          <span class="stat-label">Seehöhe</span>
+          <span class="stat-value">591 m ü. A.</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Postleitzahl</span>
+          <span class="stat-value">6123</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Bezirk</span>
+          <span class="stat-value">Schwaz (Tirol)</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Gemeindefläche</span>
+          <span class="stat-value">15,22 km²</span>
+        </div>
+      </div>
+
+      <div class="media-block">
+        <div class="img-frame panorama">
+          <img data-wiki-query="Terfens Tirol" data-wiki-fallback="Terfens" data-wiki-index="0" alt="Panoramablick auf Terfens im Tiroler Inntal">
+          <div class="img-placeholder-hint">
+            <strong>Lade Panorama-Aufnahme aus Terfens …</strong>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Eckdaten & Infokarten -->
-    <section>
-      <h2>Auf einen Blick</h2>
-      <p class="section-subtitle">Die wichtigsten geografischen und kulturellen Eckdaten der Gemeinde.</p>
+    <!-- Eckdaten & Ortsteile -->
+    <section class="reveal">
+      <h2>Die Gemeinde auf einen Blick</h2>
+      <p class="section-subtitle">Geografische Lage, gewachsene Ortsteile und kulturelle Prägung im Unterinntal.</p>
       
       <div class="grid-4">
         <div class="info-card">
           <div class="label">Lage &amp; Region</div>
-          <h3>Tiroler Inntal</h3>
-          <p>Gelegen auf ca. 591 m Seehöhe im Bezirk Schwaz, rund 20 km östlich der Landeshauptstadt Innsbruck.</p>
+          <h3>Sonnenterrasse im Inntal</h3>
+          <p>Rund 20 km östlich von Innsbruck gelegen, mit freiem Blick auf die Tuxer Alpen und das Karwendelgebirge.</p>
         </div>
 
         <div class="info-card">
           <div class="label">Ortsteile</div>
           <h3>Dorf, Vomperbach &amp; Umlberg</h3>
-          <p>Neben dem Hauptort prägen die Fraktionen Vomperbach, Umlberg, Eggen und Schlögelsbach das Gemeindegebiet.</p>
+          <p>Neben dem Hauptort prägen Vomperbach, Umlberg, Eggen, Neu-Terfens und Schlögelsbach das Gemeindegebiet.</p>
         </div>
 
         <div class="info-card">
-          <div class="label">Wahrzeichen</div>
-          <h3>Maria Larch</h3>
-          <p>Die barocke Wallfahrtskirche am Waldrand mit ihrer bekannten Heilquelle zählt zu den bedeutendsten Pilgerorten der Region.</p>
+          <div class="label">Kultur &amp; Glaube</div>
+          <h3>Wallfahrtsort Maria Larch</h3>
+          <p>Die barocke Wallfahrtskirche am Waldrand mit ihrer bekannten Heilquelle zählt zu den beliebtesten Pilgerzielen Tirols.</p>
         </div>
 
         <div class="info-card">
-          <div class="label">Natur &amp; Freizeit</div>
-          <h3>Weißlahn &amp; Karwendel</h3>
-          <p>Der Badesee Weißlahn im Talboden sowie direkte Wanderwege Richtung Karwendelgebirge bieten Erholung zu jeder Jahreszeit.</p>
+          <div class="label">Mobilität &amp; Anbindung</div>
+          <h3>Zwischen Innsbruck &amp; Schwaz</h3>
+          <p>Über die Inntalautobahn (A12), den Bahnhof Terfens-Weer und das Radwegenetz am Inn optimal erreichbar.</p>
         </div>
       </div>
     </section>
 
-    <!-- Bild-Karten Vorschau -->
-    <section>
-      <h2>Eindrücke aus der Gemeinde</h2>
-      <p class="section-subtitle">Ausgewählte Plätze und Ansichten rund um Terfens.</p>
+    <!-- Sehenswürdigkeiten & Ausflugsziele -->
+    <section class="reveal">
+      <h2>Ausflugsziele &amp; Highlights</h2>
+      <p class="section-subtitle">Bekannte Plätze, Naturjuwele und Sehenswürdigkeiten in und rund um Terfens. Klicke auf ein Bild für die Vollansicht.</p>
 
       <div class="grid-gallery">
         <article class="photo-card">
           <div class="img-frame card-img">
-            <img data-wiki-query="Maria Larch Terfens" data-wiki-index="0" alt="Wallfahrtskirche Maria Larch">
-            <div class="img-placeholder-hint"><strong>Lade Bild ...</strong></div>
+            <img data-wiki-query="Maria Larch Terfens" data-wiki-fallback="Maria Larch" data-wiki-index="0" alt="Wallfahrtskirche Maria Larch">
+            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
           </div>
           <div class="photo-caption">
             <h3>Wallfahrtskirche Maria Larch</h3>
-            <p>Idyllisch am Waldrand gelegen – seit dem 17. Jahrhundert ein Ort der Ruhe und Einkehr.</p>
+            <p>Idyllisch im Lärchenwald gelegen – seit dem 17. Jahrhundert ein Ort der Ruhe mit historischem Gnadenbrunnen.</p>
           </div>
         </article>
 
         <article class="photo-card">
           <div class="img-frame card-img">
-            <img data-wiki-query="Pfarrkirche Terfens" data-wiki-index="0" alt="Pfarrkirche St. Juliana in Terfens">
-            <div class="img-placeholder-hint"><strong>Lade Bild ...</strong></div>
+            <img data-wiki-query="Vomper Loch" data-wiki-fallback="Karwendel Vomperbach" data-wiki-index="0" alt="Das Vomper Loch im Karwendel">
+            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
           </div>
           <div class="photo-caption">
-            <h3>Pfarrkirche St. Juliana</h3>
-            <p>Das architektonische Zentrum des Dorfes mit seinem markanten Kirchturm.</p>
+            <h3>Vomper Loch</h3>
+            <p>Das beeindruckende, wildromantische Kerbtal im Naturpark Karwendel beginnt direkt oberhalb von Vomperbach.</p>
           </div>
         </article>
 
         <article class="photo-card">
           <div class="img-frame card-img">
-            <img data-wiki-query="Schloss Mitterhart" data-wiki-index="0" alt="Schloss Mitterhart in Vomperbach">
-            <div class="img-placeholder-hint"><strong>Lade Bild ...</strong></div>
+            <img data-wiki-query="Terfens Weißlahn" data-wiki-fallback="Inntal Terfens" data-wiki-index="0" alt="Freizeitanlage Weißlahn und Inntal">
+            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
           </div>
           <div class="photo-caption">
-            <h3>Schloss Mitterhart</h3>
-            <p>Historischer Edelsitz im Ortsteil Vomperbach am Eingang zum Vomper Loch.</p>
+            <h3>Freizeitanlage Weißlahn</h3>
+            <p>Beliebter Naturbadesee im Talboden mit Liegewiesen, Spielplätzen und Spazierwegen entlang des Inns.</p>
           </div>
         </article>
+
+        <article class="photo-card">
+          <div class="img-frame card-img">
+            <img data-wiki-query="Haus steht Kopf Terfens" data-wiki-fallback="Vomperbach" data-wiki-index="0" alt="Ausflugsziel in Terfens-Vomperbach">
+            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          </div>
+          <div class="photo-caption">
+            <h3>Haus steht Kopf &amp; Vomperbach</h3>
+            <p>Im Ortsteil Vomperbach lädt das komplett auf dem Dach stehende Wohnhaus Besucher zu ungewöhnlichen Perspektiven ein.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Lagekarte (OpenStreetMap) -->
+    <section class="reveal">
+      <h2>Lage im Tiroler Inntal</h2>
+      <p class="section-subtitle">Interaktive Übersichtskarte von Terfens, Vomperbach und Umgebung.</p>
+
+      <div class="map-wrapper">
+        <iframe
+          title="OpenStreetMap Karte von Terfens in Tirol"
+          loading="lazy"
+          src="https://www.openstreetmap.org/export/embed.html?bbox=11.6150%2C47.3100%2C11.6780%2C47.3420&amp;layer=mapnik&amp;marker=47.3258%2C11.6465">
+        </iframe>
+        <div class="map-footer">
+          <span>Koordinaten: 47° 19′ N, 11° 39′ O · Kartendaten &copy; OpenStreetMap-Mitwirkende</span>
+          <a href="https://www.openstreetmap.org/?mlat=47.3258&amp;mlon=11.6465#map=14/47.3258/11.6465" target="_blank" rel="noopener noreferrer">Größere Karte öffnen &rarr;</a>
+        </div>
       </div>
     </section>
   </main>
 
   <footer>
-    <p>&copy; 2026 terfens.me · Unabhängige Informationsseite über Terfens in Tirol · Fotos: Wikimedia Commons</p>
+    <div class="footer-container">
+      <div>
+        <p>&copy; 2026 terfens.me · Unabhängige Informationsseite über Terfens in Tirol</p>
+        <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen unter den Bildern vermerkt)</p>
+      </div>
+      <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
+    </div>
   </footer>
-
-  <script>
-    document.querySelectorAll('img[data-wiki-query]').forEach(async (img) => {
-      const frame = img.parentElement;
-      frame.classList.add('missing');
-      const query = encodeURIComponent('filetype:bitmap ' + img.dataset.wikiQuery);
-      const idx = parseInt(img.dataset.wikiIndex || '0', 10);
-      const api = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${query}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=1200&format=json&origin=*`;
-      try {
-        const res = await fetch(api);
-        const data = await res.json();
-        const pages = Object.values(data?.query?.pages || {});
-        const valid = pages.filter(p => p.imageinfo && p.imageinfo[0]?.thumburl);
-        const chosen = valid[idx] || valid[0];
-        if (chosen) {
-          img.onload = () => frame.classList.remove('missing');
-          img.src = chosen.imageinfo[0].thumburl;
-        }
-      } catch (e) {
-        console.warn('Bild konnte nicht geladen werden:', e);
-      }
-    });
-  </script>
 
 </body>
 </html>
