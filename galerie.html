@@ -1,76 +1,148 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Galerie &amp; Orte in Terfens – terfens.me</title>
+  <title>Galerie &amp; Orte in Terfens – Fotos &amp; Impressionen | terfens.me</title>
+  <meta name="description" content="Fotogalerie der Gemeinde Terfens in Tirol: Entdecke Ortsteile, Kirchen, das Vomper Loch und die Natur rund um Terfens.">
+  <link rel="canonical" href="https://terfens.me/galerie.html">
+  <!-- OpenGraph Meta-Tags -->
+  <meta property="og:title" content="Galerie & Orte in Terfens – terfens.me">
+  <meta property="og:description" content="Impressionen aus Terfens Dorf, Maria Larch, Vomperbach, Vomper Loch und dem Tiroler Inntal.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://terfens.me/galerie.html">
+  <meta property="og:locale" content="de_AT">
+  <!-- Inline SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
-<body>
+<body id="top">
 
   <header>
     <div class="nav-container">
-      <a href="index.html" class="logo">terfens<span>.me</span></a>
-      <nav>
-        <ul>
-          <li><a href="index.html">Startseite</a></li>
-          <li><a href="geschichte.html">Geschichte</a></li>
-          <li><a href="galerie.html" class="active">Galerie &amp; Orte</a></li>
-        </ul>
-      </nav>
+      <a href="index.html" class="logo">
+        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+        </svg>
+        terfens<span>.me</span>
+      </a>
+      <div class="nav-actions">
+        <nav aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="index.html">Startseite</a></li>
+            <li><a href="geschichte.html">Geschichte</a></li>
+            <li><a href="galerie.html" class="active" aria-current="page">Galerie &amp; Orte</a></li>
+          </ul>
+        </nav>
+        <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
+      </div>
     </div>
   </header>
 
   <main>
-    <section>
+    <section class="reveal">
       <span class="badge">Fotogalerie</span>
       <h1>Orte &amp; Ansichten</h1>
       <p class="section-subtitle">
-        Ein visueller Streifzug durch die Ortsteile, historischen Bauten und Naturplätze von Terfens.
+        Ein visueller Streifzug durch die Ortsteile, historischen Bauten und Naturplätze von Terfens. 
+        Filtere nach Kategorie oder klicke auf ein Bild für die Lightbox-Vollansicht.
       </p>
 
+      <!-- Kategorie-Filter -->
+      <div class="filter-bar" role="group" aria-label="Galerie nach Kategorie filtern">
+        <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">Alle</button>
+        <button type="button" class="filter-btn" data-filter="kultur" aria-pressed="false">Kultur &amp; Kirchen</button>
+        <button type="button" class="filter-btn" data-filter="natur" aria-pressed="false">Natur &amp; Berge</button>
+        <button type="button" class="filter-btn" data-filter="ortsteile" aria-pressed="false">Ortsteile</button>
+      </div>
+
       <div class="grid-gallery">
-        <article class="photo-card">
+        <article class="photo-card" data-category="ortsteile">
           <div class="img-frame card-img">
-            <img data-wiki-query="Terfens Tirol" data-wiki-index="1" alt="Ortsansicht Terfens">
-            <div class="img-placeholder-hint"><strong>Lade Bild ...</strong></div>
+            <img data-wiki-query="Terfens Tirol" data-wiki-fallback="Terfens" data-wiki-index="0" alt="Ortsansicht Terfens Dorf">
+            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
           </div>
           <div class="photo-caption">
             <h3>Terfens Dorf</h3>
-            <p>Blick über die Terfner Mittelgebirgsterrasse mit den umliegenden Alpen.</p>
+            <p>Blick über die Terfner Mittelgebirgsterrasse mit den umliegenden Tiroler Alpen.</p>
           </div>
         </article>
 
-        <article class="photo-card">
+        <article class="photo-card" data-category="kultur">
           <div class="img-frame card-img">
-            <img data-wiki-query="Maria Larch Terfens" data-wiki-index="1" alt="Wallfahrtskirche Maria Larch">
-            <div class="img-placeholder-hint"><strong>Lade Bild ...</strong></div>
+            <img data-wiki-query="Maria Larch Terfens" data-wiki-fallback="Maria Larch" data-wiki-index="0" alt="Wallfahrtskirche Maria Larch">
+            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
           </div>
           <div class="photo-caption">
             <h3>Wallfahrtskirche Maria Larch</h3>
-            <p>Barocke Architektur und der historische Gnadenbrunnen am Waldrand.</p>
+            <p>Barocke Architektur und der historische Gnadenbrunnen am Waldrand oberhalb des Dorfes.</p>
           </div>
         </article>
 
-        <article class="photo-card">
+        <article class="photo-card" data-category="kultur">
           <div class="img-frame card-img">
-            <img data-wiki-query="Vomperbach" data-wiki-index="0" alt="Ortsteil Vomperbach">
-            <div class="img-placeholder-hint"><strong>Lade Bild ...</strong></div>
+            <img data-wiki-query="Pfarrkirche Terfens" data-wiki-fallback="Terfens Kirche" data-wiki-index="0" alt="Pfarrkirche St. Juliana">
+            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          </div>
+          <div class="photo-caption">
+            <h3>Pfarrkirche St. Juliana</h3>
+            <p>Das historische Gotteshaus im Ortszentrum von Terfens.</p>
+          </div>
+        </article>
+
+        <article class="photo-card" data-category="ortsteile">
+          <div class="img-frame card-img">
+            <img data-wiki-query="Vomperbach" data-wiki-fallback="Terfens Vomperbach" data-wiki-index="0" alt="Ortsteil Vomperbach">
+            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
           </div>
           <div class="photo-caption">
             <h3>Vomperbach &amp; Umlberg</h3>
-            <p>Der westliche Gemeindeteil am Eingang zum beeindruckenden Vomper Loch.</p>
+            <p>Der westliche Gemeindeteil am Ausgang des Vomper Bachs Richtung Inntal.</p>
           </div>
         </article>
 
-        <article class="photo-card">
+        <article class="photo-card" data-category="natur">
           <div class="img-frame card-img">
-            <img data-wiki-query="Vomper Loch" data-wiki-index="0" alt="Vomper Loch im Karwendel">
-            <div class="img-placeholder-hint"><strong>Lade Bild ...</strong></div>
+            <img data-wiki-query="Vomper Loch" data-wiki-fallback="Karwendel Vomperbach" data-wiki-index="0" alt="Vomper Loch im Karwendel">
+            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
           </div>
           <div class="photo-caption">
             <h3>Karwendel &amp; Vomper Loch</h3>
-            <p>Schroffe Felswände und alpine Natur direkt oberhalb des Gemeindegebiets.</p>
+            <p>Schroffe Felswände und unberührte alpine Natur direkt oberhalb des Gemeindegebiets.</p>
+          </div>
+        </article>
+
+        <article class="photo-card" data-category="kultur">
+          <div class="img-frame card-img">
+            <img data-wiki-query="Schloss Mitterhart" data-wiki-fallback="Vomperbach" data-wiki-index="0" alt="Schloss Mitterhart in Vomperbach">
+            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          </div>
+          <div class="photo-caption">
+            <h3>Schloss Mitterhart</h3>
+            <p>Traditionsreicher Ansitz im Ortsteil Vomperbach mit Wurzeln bis ins Spätmittelalter.</p>
+          </div>
+        </article>
+
+        <article class="photo-card" data-category="natur">
+          <div class="img-frame card-img">
+            <img data-wiki-query="Terfens Weißlahn" data-wiki-fallback="Inntal Terfens" data-wiki-index="1" alt="Erholungsgebiet Weißlahn und Inntal">
+            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          </div>
+          <div class="photo-caption">
+            <h3>Erholungsgebiet Weißlahn</h3>
+            <p>Naturbadesee, Auwald und Spazierwege entlang des Inns.</p>
+          </div>
+        </article>
+
+        <article class="photo-card" data-category="kultur">
+          <div class="img-frame card-img">
+            <img data-wiki-query="Haus steht Kopf Terfens" data-wiki-fallback="Terfens Tirol" data-wiki-index="2" alt="Haus steht Kopf in Terfens">
+            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          </div>
+          <div class="photo-caption">
+            <h3>Haus steht Kopf</h3>
+            <p>Moderne Attraktion in Vomperbach – ein komplett kopfüber eingerichtetes Wohnhaus.</p>
           </div>
         </article>
       </div>
@@ -78,31 +150,15 @@
   </main>
 
   <footer>
-    <p>&copy; 2026 terfens.me · Unabhängige Informationsseite über Terfens in Tirol · Fotos: Wikimedia Commons</p>
+    <div class="footer-container">
+      <div>
+        <p>&copy; 2026 terfens.me · Unabhängige Informationsseite über Terfens in Tirol</p>
+        <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen unter den Bildern vermerkt)</p>
+      </div>
+      <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
+    </div>
   </footer>
-
-  <script>
-    document.querySelectorAll('img[data-wiki-query]').forEach(async (img) => {
-      const frame = img.parentElement;
-      frame.classList.add('missing');
-      const query = encodeURIComponent('filetype:bitmap ' + img.dataset.wikiQuery);
-      const idx = parseInt(img.dataset.wikiIndex || '0', 10);
-      const api = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${query}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=1200&format=json&origin=*`;
-      try {
-        const res = await fetch(api);
-        const data = await res.json();
-        const pages = Object.values(data?.query?.pages || {});
-        const valid = pages.filter(p => p.imageinfo && p.imageinfo[0]?.thumburl);
-        const chosen = valid[idx] || valid[0];
-        if (chosen) {
-          img.onload = () => frame.classList.remove('missing');
-          img.src = chosen.imageinfo[0].thumburl;
-        }
-      } catch (e) {
-        console.warn('Bild konnte nicht geladen werden:', e);
-      }
-    });
-  </script>
 
 </body>
 </html>
+
