@@ -1,28 +1,25 @@
 document.addEventListener("DOMContentLoaded", () => {
   initTheme();
   initScrollReveal();
+  initLocalImages();
   initWikimediaImages();
   initGalleryFilter();
   initLightbox();
   initBackToTop();
 });
 
-/* ---------------------------------------------------------
-   1. Dark- / Light-Mode Umschalter (mit localStorage)
---------------------------------------------------------- */
+/* 1. Dark- / Light-Mode Umschalter */
 function initTheme() {
   const root = document.documentElement;
   const toggleBtn = document.getElementById("theme-toggle");
   const savedTheme = localStorage.getItem("terfens-theme");
   const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
 
-  const initialTheme = savedTheme || (prefersLight ? "light" : "dark");
-  applyTheme(initialTheme);
+  applyTheme(savedTheme || (prefersLight ? "light" : "dark"));
 
   if (toggleBtn) {
     toggleBtn.addEventListener("click", () => {
-      const current = root.getAttribute("data-theme") === "light" ? "light" : "dark";
-      const next = current === "light" ? "dark" : "light";
+      const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
       applyTheme(next);
       localStorage.setItem("terfens-theme", next);
     });
@@ -39,9 +36,7 @@ function initTheme() {
   }
 }
 
-/* ---------------------------------------------------------
-   2. Sanfte Scroll-Animationen (IntersectionObserver)
---------------------------------------------------------- */
+/* 2. Sanfte Scroll-Animationen */
 function initScrollReveal() {
   const elements = document.querySelectorAll(".reveal");
   if (!("IntersectionObserver" in window)) {
@@ -64,9 +59,25 @@ function initScrollReveal() {
   elements.forEach((el) => observer.observe(el));
 }
 
-/* ---------------------------------------------------------
-   3. Wikimedia Commons API (Hochauflösende Fotos + Lizenz)
---------------------------------------------------------- */
+/* 3. Eigene lokale Bilder (mit src="...") für Lightbox aktivieren */
+function initLocalImages() {
+  document.querySelectorAll(".img-frame img[src]").forEach((img) => {
+    const frame = img.closest(".img-frame");
+    if (!frame || !img.getAttribute("src")) return;
+    if (img.complete && img.naturalWidth > 0) {
+      frame.classList.remove("missing");
+      frame.classList.add("is-loaded");
+    } else {
+      img.addEventListener("load", () => {
+        frame.classList.remove("missing");
+        frame.classList.add("is-loaded");
+      });
+      img.addEventListener("error", () => frame.classList.add("missing"));
+    }
+  });
+}
+
+/* 4. Wikimedia Commons API (nur echte Orts-/Landschaftsfotos) */
 function stripHtml(html) {
   if (!html) return "";
   const doc = new DOMParser().parseFromString(html, "text/html");
@@ -74,7 +85,7 @@ function stripHtml(html) {
 }
 
 async function fetchWikimediaPhoto(query, preferredIndex, usedUrls) {
-  const excludeRegex = /wappen|coat[_\s-]?of[_\s-]?arms|map|karte|locator|flag|logo|diagram|plan|grundriss|stadtplan|gemeindewappen|bezirk|seal|emblem/i;
+  const excludeRegex = /wappen|coat[_\s-]?of[_\s-]?arms|map|karte|locator|flag|logo|diagram|plan|grundriss|stadtplan|gemeindewappen|bezirk|seal|emblem|kriegerdenkmal|denkmal|gedenktafel|friedhof|grabstein|plaque|memorial|inschrift/i;
   const encodedQuery = encodeURIComponent(`filetype:bitmap ${query}`);
   const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodedQuery}&gsrnamespace=6&gsrlimit=15&prop=imageinfo&iiprop=url|extmetadata|size|mime&iiurlwidth=1400&format=json&origin=*`;
 
@@ -94,7 +105,6 @@ async function fetchWikimediaPhoto(query, preferredIndex, usedUrls) {
 
   if (validPhotos.length === 0) return null;
 
-  // Bevorzuge unbenutzte Bilder auf derselben Seite
   const unused = validPhotos.filter((p) => !usedUrls.has(p.imageinfo[0].thumburl));
   const pool = unused.length > 0 ? unused : validPhotos;
   const chosen = pool[preferredIndex % pool.length] || pool[0];
@@ -117,7 +127,7 @@ async function fetchWikimediaPhoto(query, preferredIndex, usedUrls) {
 }
 
 async function initWikimediaImages() {
-  const images = document.querySelectorAll("img[data-wiki-query]");
+  const images = document.querySelectorAll("img[data-wiki-query]:not([src])");
   const usedUrls = new Set();
 
   for (const img of images) {
@@ -147,7 +157,6 @@ async function initWikimediaImages() {
         };
         img.src = photo.thumbUrl;
 
-        // Lizenz- und Fotografenhinweis unter dem Bild einfügen
         const container = frame.parentElement;
         let creditEl = container.querySelector(".photo-credit");
         if (!creditEl) {
@@ -171,9 +180,7 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-/* ---------------------------------------------------------
-   4. Kategorie-Filter in galerie.html
---------------------------------------------------------- */
+/* 5. Kategorie-Filter in galerie.html */
 function initGalleryFilter() {
   const filterButtons = document.querySelectorAll(".filter-btn");
   const cards = document.querySelectorAll(".photo-card[data-category]");
@@ -182,7 +189,6 @@ function initGalleryFilter() {
   filterButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
       const selected = btn.dataset.filter;
-
       filterButtons.forEach((b) => {
         b.classList.remove("active");
         b.setAttribute("aria-pressed", "false");
@@ -198,14 +204,11 @@ function initGalleryFilter() {
   });
 }
 
-/* ---------------------------------------------------------
-   5. Tastaturbedienbare Lightbox
---------------------------------------------------------- */
+/* 6. Tastaturbedienbare Lightbox */
 function initLightbox() {
   const frames = document.querySelectorAll(".img-frame");
   if (!frames.length) return;
 
-  // Lightbox-Overlay im DOM erstellen
   const lightbox = document.createElement("div");
   lightbox.className = "lightbox";
   lightbox.setAttribute("role", "dialog");
@@ -238,7 +241,6 @@ function initLightbox() {
   let currentIndex = 0;
   let lastFocusedEl = null;
 
-  // Zoom-Hinweis an jedes Bild-Frame anhängen
   frames.forEach((frame) => {
     const badge = document.createElement("span");
     badge.className = "zoom-badge";
@@ -316,13 +318,11 @@ function initLightbox() {
   });
 }
 
-/* ---------------------------------------------------------
-   6. „Nach oben“-Button im Footer
---------------------------------------------------------- */
+/* 7. „Nach oben“-Button */
 function initBackToTop() {
   const btn = document.getElementById("back-to-top");
   if (!btn) return;
   btn.addEventListener("click", () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
-        }
+}
