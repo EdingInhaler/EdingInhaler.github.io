@@ -1,28 +1,47 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Geschichte von Terfens – terfens.me</title>
+  <title>Geschichte von Terfens – Chronik &amp; Entwicklung | terfens.me</title>
+  <meta name="description" content="Historische Chronik der Gemeinde Terfens in Tirol: Von der ersten Erwähnung im 11. Jahrhundert über Maria Larch bis zur Gegenwart.">
+  <link rel="canonical" href="https://terfens.me/geschichte.html">
+  <!-- OpenGraph Meta-Tags -->
+  <meta property="og:title" content="Geschichte von Terfens – terfens.me">
+  <meta property="og:description" content="Chronologische Zeitreise durch die Geschichte von Terfens, Schloss Mitterhart und der Wallfahrtskirche Maria Larch.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://terfens.me/geschichte.html">
+  <meta property="og:locale" content="de_AT">
+  <!-- Inline SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
-<body>
+<body id="top">
 
   <header>
     <div class="nav-container">
-      <a href="index.html" class="logo">terfens<span>.me</span></a>
-      <nav>
-        <ul>
-          <li><a href="index.html">Startseite</a></li>
-          <li><a href="geschichte.html" class="active">Geschichte</a></li>
-          <li><a href="galerie.html">Galerie &amp; Orte</a></li>
-        </ul>
-      </nav>
+      <a href="index.html" class="logo">
+        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+        </svg>
+        terfens<span>.me</span>
+      </a>
+      <div class="nav-actions">
+        <nav aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="index.html">Startseite</a></li>
+            <li><a href="geschichte.html" class="active" aria-current="page">Geschichte</a></li>
+            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
+          </ul>
+        </nav>
+        <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
+      </div>
     </div>
   </header>
 
   <main>
-    <section>
+    <section class="reveal">
       <span class="badge">Historischer Überblick</span>
       <h1>Geschichte von Terfens</h1>
       <p class="section-subtitle">
@@ -30,62 +49,101 @@
         bis zur modernen Wohngemeinde im Unterinntal.
       </p>
 
+      <!-- Schnellnavigation zu den Epochen -->
+      <nav class="epoch-nav" aria-label="Epochen-Schnellnavigation">
+        <a href="#epoche-1050">Um 1050 · Ursprünge</a>
+        <a href="#epoche-1337">14.–15. Jh. · Kirche &amp; Ansitze</a>
+        <a href="#epoche-1665">Ab 1665 · Maria Larch</a>
+        <a href="#epoche-1858">19. Jh. · Pfarre &amp; Bahn</a>
+        <a href="#epoche-heute">20. Jh. bis heute</a>
+      </nav>
+
       <div class="timeline">
-        <div class="timeline-item">
+        <article id="epoche-1050" class="timeline-item reveal">
           <span class="timeline-year">Um 1050 – 1070</span>
           <h3>Erste urkundliche Erwähnung</h3>
           <p>
-            Terfens wird erstmals in Traditionsbüchern des Hochstifts Brixen unter dem Namen 
-            „Teruines“ bzw. „Terfnes“ erwähnt. Die sonnige Terrasse oberhalb des Inns bot schon 
-            früh günstige Bedingungen für Landwirtschaft und Besiedlung.
+            Terfens wird erstmals in den Traditionsbüchern des Hochstifts Brixen unter dem Namen 
+            „Teruines“ bzw. „Terfnes“ erwähnt. Die sonnige, hochwassersichere Terrasse oberhalb des Inns 
+            bot schon früh ideale Bedingungen für Landwirtschaft und dauerhafte Besiedlung.
           </p>
-        </div>
+          <div class="media-block">
+            <div class="img-frame timeline-img">
+              <img data-wiki-query="Terfens Ansicht" data-wiki-fallback="Terfens Tirol" data-wiki-index="1" alt="Historische Ortslage von Terfens">
+              <div class="img-placeholder-hint"><strong>Lade Aufnahme …</strong></div>
+            </div>
+          </div>
+        </article>
 
-        <div class="timeline-item">
+        <article id="epoche-1337" class="timeline-item reveal">
           <span class="timeline-year">14. &amp; 15. Jahrhundert</span>
           <h3>Kirche St. Juliana und Schloss Mitterhart</h3>
           <p>
-            Bereits 1337 ist eine Kirche in Terfens belegt. Im Ortsteil Vomperbach entwickelte sich 
-            mit dem Ansitz Mitterhart (später Schloss Mitterhart) ein bedeutender Edelsitz an der 
-            wichtigen Verkehrsroute entlang des Vomper Bachs.
+            Bereits 1337 ist eine Kirche in Terfens urkundlich belegt. Im Ortsteil Vomperbach entwickelte 
+            sich mit dem Ansitz Mitterhart (später Schloss Mitterhart) ein bedeutender Edelsitz an der 
+            wichtigen Verkehrs- und Handelsroute entlang des Vomper Bachs.
           </p>
-        </div>
+          <div class="media-block">
+            <div class="img-frame timeline-img">
+              <img data-wiki-query="Schloss Mitterhart" data-wiki-fallback="Pfarrkirche Terfens" data-wiki-index="0" alt="Schloss Mitterhart und Pfarrkirche St. Juliana">
+              <div class="img-placeholder-hint"><strong>Lade Aufnahme …</strong></div>
+            </div>
+          </div>
+        </article>
 
-        <div class="timeline-item">
+        <article id="epoche-1665" class="timeline-item reveal">
           <span class="timeline-year">Ab 1665</span>
           <h3>Entstehung der Wallfahrt Maria Larch</h3>
           <p>
             Nach Berichten über Gebetserhörungen bei einer Marienstatue an einer Lärche entwickelte 
-            sich eine rege Wallfahrt. 1678 wurde eine erste Kapelle errichtet, die 1720 durch die 
-            heutige barocke Wallfahrtskirche Maria Larch ersetzt wurde.
+            sich eine rege Wallfahrt. 1678 wurde eine erste Holzkapelle errichtet, die 1720 durch die 
+            heutige barocke Wallfahrtskirche Maria Larch mit ihrem Gnadenbrunnen ersetzt wurde.
           </p>
-        </div>
+          <div class="media-block">
+            <div class="img-frame timeline-img">
+              <img data-wiki-query="Maria Larch Terfens" data-wiki-fallback="Maria Larch" data-wiki-index="1" alt="Wallfahrtskirche Maria Larch in Terfens">
+              <div class="img-placeholder-hint"><strong>Lade Aufnahme …</strong></div>
+            </div>
+          </div>
+        </article>
 
-        <div class="timeline-item">
+        <article id="epoche-1858" class="timeline-item reveal">
           <span class="timeline-year">19. Jahrhundert</span>
-          <h3>Eigenständige Pfarre und Inntalbahn</h3>
+          <h3>Eigenständige Pfarre und Unterinntalbahn</h3>
           <p>
-            1891 wurde Terfens zur eigenständigen Pfarre erhoben. Durch den Bau der Unterinntalbahn 
-            (1858) entlang des Inns erhielt die Region Anschluss an das überregionale Verkehrsnetz, 
-            was Handwerk und Handel im Tal belebte.
+            Durch den Bau der Unterinntalbahn (1858) entlang des Inns erhielt die Region Anschluss an das 
+            überregionale Eisenbahnnetz, was Handwerk und Handel im Tal nachhaltig belebte. 1891 wurde 
+            Terfens schließlich zur eigenständigen Pfarre erhoben.
           </p>
-        </div>
+          <div class="media-block">
+            <div class="img-frame timeline-img">
+              <img data-wiki-query="Pfarrkirche Terfens" data-wiki-fallback="Inntal Schwaz" data-wiki-index="0" alt="Pfarrkirche St. Juliana in Terfens">
+              <div class="img-placeholder-hint"><strong>Lade Aufnahme …</strong></div>
+            </div>
+          </div>
+        </article>
 
-        <div class="timeline-item">
+        <article id="epoche-heute" class="timeline-item reveal">
           <span class="timeline-year">20. Jahrhundert bis heute</span>
           <h3>Wandel zur modernen Wohngemeinde</h3>
           <p>
-            Während der Ort seinen ländlichen Charakter auf der Terrasse bewahrte, wuchs besonders 
-            der Ortsteil Vomperbach durch Gewerbe- und Wohngebiete. Heute verbindet Terfens 
-            traditionelles Vereinsleben mit hoher Lebensqualität zwischen Innsbruck und Schwaz.
+            Während das Dorf auf der Terrasse seinen ländlichen Charakter bewahrte, wuchs besonders 
+            der Ortsteil Vomperbach durch Wohn- und Betriebsgebiete. Heute verbindet Terfens 
+            aktives Vereinsleben mit hoher Lebensqualität zwischen Innsbruck und Schwaz.
           </p>
-        </div>
+        </article>
       </div>
     </section>
   </main>
 
   <footer>
-    <p>&copy; 2026 terfens.me · Unabhängige Informationsseite über Terfens in Tirol</p>
+    <div class="footer-container">
+      <div>
+        <p>&copy; 2026 terfens.me · Unabhängige Informationsseite über Terfens in Tirol</p>
+        <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen unter den Bildern vermerkt)</p>
+      </div>
+      <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
+    </div>
   </footer>
 
 </body>
