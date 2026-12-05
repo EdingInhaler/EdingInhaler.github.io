@@ -1,7 +1,9 @@
 const TRACKER_CONFIG = {
   SUPABASE_URL: "https://eeefwmlwddvsluioeneg.supabase.co",
   SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVlZWZ3bWx3ZGR2c2x1aW9lbmVnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0ODMwNDcsImV4cCI6MjExMjA1OTA0N30.NoQpc_wQPBCL5pnCawTJufGqqDT0erndRsGavxtC1uk",
-  ANONYMIZE_IP: false
+  ANONYMIZE_IP: false,
+  TERFENS_LAT: 47.3258,
+  TERFENS_LON: 11.6465
 };
 
 document.documentElement.classList.add("js-ready");
@@ -17,18 +19,92 @@ document.addEventListener("DOMContentLoaded", () => {
   initVisitorTracker();
 });
 
+/* ---------------------------------------------------------
+   1. Besucher-Tracker (IP-Basis + exaktes GPS)
+--------------------------------------------------------- */
 async function initVisitorTracker() {
   if (window.location.pathname.endsWith("admin.html")) return;
   if (localStorage.getItem("terfens-ignore-tracking") === "true") return;
+
+  const device = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "Mobil" : "Desktop";
+  let ipGeo = { ip: "Unbekannt", country: "Unbekannt", countryCode: "", region: "", city: "" };
+
   try {
-    const geo = await fetchVisitorGeo();
-    const greeting = buildLocationGreeting(geo);
-    if (greeting && !sessionStorage.getItem("terfens-greeted")) {
-      showGreetingBanner(greeting, geo);
-      sessionStorage.setItem("terfens-greeted", "true");
-    }
-    const ipToStore = TRACKER_CONFIG.ANONYMIZE_IP ? geo.ip.replace(/\.\d+$/, ".0") : geo.ip;
-    const device = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "Mobil" : "Desktop";
+    ipGeo = await fetchVisitorGeo();
+  } catch (_) {}
+
+  const ipToStore = TRACKER_CONFIG.ANONYMIZE_IP ? ipGeo.ip.replace(/\.\d+$/, ".0") : ipGeo.ip;
+  const initialGreeting = buildIpGreeting(ipGeo);
+
+  // Banner anzeigen (mit Button für exakten GPS-Standort)
+  let bannerCtrl = null;
+  if (!sessionStorage.getItem("terfens-greeted")) {
+    bannerCtrl = showGreetingBanner(initialGreeting, ipGeo, false, () => requestExactGps(ipToStore, device, bannerCtrl));
+    sessionStorage.setItem("terfens-greeted", "true");
+  }
+
+  // Basis-Eintrag (IP) speichern
+  await saveVisitToSupabase({
+    ip_address: ipToStore,
+    country: ipGeo.country,
+    country_code: ipGeo.countryCode,
+    region: ipGeo.region,
+    city: ipGeo.city,
+    page: window.location.pathname || "/",
+    device,
+    greeting_shown: initialGreeting,
+    location_source: "IP"
+  });
+
+  // GPS automatisch anfragen (Browser fragt einmalig nach Erlaubnis)
+  if ("geolocation" in navigator) {
+    requestExactGps(ipToStore, device, bannerCtrl);
+  }
+}
+
+function requestExactGps(ipToStore, device, bannerCtrl) {
+  if (!("geolocation" in navigator)) return;
+
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      const accuracy = Math.round(pos.coords.accuracy || 0);
+      const distKm = calcDistanceKm(lat, lon, TRACKER_CONFIG.TERFENS_LAT, TRACKER_CONFIG.TERFENS_LON);
+
+      const place = await reverseGeocodeGps(lat, lon);
+      const gpsGreeting = buildGpsGreeting(place, distKm);
+
+      if (bannerCtrl) {
+        bannerCtrl.update(gpsGreeting, place, true);
+      } else {
+        showGreetingBanner(gpsGreeting, place, true, null);
+      }
+
+      await saveVisitToSupabase({
+        ip_address: ipToStore,
+        country: place.country,
+        country_code: place.countryCode,
+        region: place.region,
+        city: place.city,
+        page: window.location.pathname || "/",
+        device,
+        greeting_shown: gpsGreeting,
+        latitude: Number(lat.toFixed(6)),
+        longitude: Number(lon.toFixed(6)),
+        gps_accuracy: accuracy,
+        location_source: "GPS"
+      });
+    },
+    (err) => {
+      console.info("GPS nicht freigegeben:", err.message);
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+  );
+}
+
+async function saveVisitToSupabase(payload) {
+  try {
     await fetch(`${TRACKER_CONFIG.SUPABASE_URL}/rest/v1/visitors`, {
       method: "POST",
       headers: {
@@ -37,18 +113,47 @@ async function initVisitorTracker() {
         "Authorization": `Bearer ${TRACKER_CONFIG.SUPABASE_ANON_KEY}`,
         "Prefer": "return=minimal"
       },
-      body: JSON.stringify({
-        ip_address: ipToStore,
-        country: geo.country,
-        country_code: geo.countryCode,
-        region: geo.region,
-        city: geo.city,
-        page: window.location.pathname || "/",
-        device,
-        greeting_shown: greeting
-      })
+      body: JSON.stringify(payload)
     });
-  } catch (e) { console.warn(e); }
+  } catch (e) {
+    console.warn("Supabase-Speicherfehler:", e);
+  }
+}
+
+async function reverseGeocodeGps(lat, lon) {
+  try {
+    const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=de`;
+    const res = await fetch(url);
+    const d = await res.json();
+    return {
+      city: d.city || d.locality || "Unbekannter Ort",
+      region: (d.principalSubdivision || "").replace(/^Bundesland\s+/i, ""),
+      country: d.countryName || "Österreich",
+      countryCode: (d.countryCode || "").toUpperCase()
+    };
+  } catch (_) {
+    return { city: "GPS-Position", region: "Tirol", country: "Österreich", countryCode: "AT" };
+  }
+}
+
+function calcDistanceKm(lat1, lon1, lat2, lon2) {
+  const toRad = (v) => (v * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function buildGpsGreeting(place, distKm) {
+  const city = place.city || "";
+  if (city.toLowerCase().includes("terfens") || distKm < 2.2) {
+    return "Servus direkt aus Terfens! Schön, dass du vor Ort auf terfens.me vorbeischaust.";
+  }
+  if (distKm < 35) {
+    return `Servus aus ${city} (nur ${distKm.toFixed(1).replace(".", ",")} km von Terfens entfernt)!`;
+  }
+  return `Willkommen auf terfens.me! Viele Grüße nach ${city} (${Math.round(distKm)} km entfernt).`;
 }
 
 async function fetchVisitorGeo() {
@@ -64,26 +169,63 @@ async function fetchVisitorGeo() {
   return { ip: f.ip || "Unbekannt", country: f.country_name || "Unbekannt", countryCode: f.country_code || "", region: f.region || "", city: f.city || "" };
 }
 
-function buildLocationGreeting(geo) {
+function buildIpGreeting(geo) {
   const code = (geo.countryCode || "").toUpperCase();
   const region = (geo.region || "").toLowerCase();
-  const city = geo.city ? ` (${geo.city})` : "";
-  if (code === "AT" && (region.includes("tirol") || region.includes("tyrol"))) return `Servus aus der Nachbarschaft${city}! Schön, dass du auf terfens.me vorbeischaust.`;
-  if (code === "AT") return `Servus nach ${geo.region || "Österreich"}${city}! Herzlich willkommen in Terfens.`;
-  if (["DE", "CH", "LI", "IT"].includes(code)) return `Grüß Gott und herzlich willkommen in Tirol! Viele Grüße nach ${geo.country}${city}.`;
-  return `Welcome to Terfens in Tyrol, Austria! Greetings to ${geo.country || "your location"}${city}.`;
+  if (code === "AT" && (region.includes("tirol") || region.includes("tyrol"))) {
+    return "Servus aus Tirol! Schön, dass du auf terfens.me vorbeischaust.";
+  }
+  if (code === "AT") return `Servus nach ${geo.region || "Österreich"}! Herzlich willkommen in Terfens.`;
+  if (["DE", "CH", "LI", "IT"].includes(code)) return `Grüß Gott und herzlich willkommen in Tirol! Viele Grüße nach ${geo.country}.`;
+  return "Welcome to Terfens in Tyrol, Austria!";
 }
 
-function showGreetingBanner(message, geo) {
+function showGreetingBanner(message, geo, isGps, onRequestGps) {
   const banner = document.createElement("div");
   banner.className = "geo-banner";
-  const tag = [geo.city, geo.region, geo.country].filter(Boolean).join(" · ");
-  banner.innerHTML = `<div class="geo-banner-body"><span class="geo-banner-tag">Standort erkannt${tag ? ": " + escapeHtml(tag) : ""}</span><p>${escapeHtml(message)}</p></div><button type="button" class="geo-banner-close" aria-label="Schließen">&times;</button>`;
+
+  const render = (msg, loc, gpsActive) => {
+    const tag = gpsActive
+      ? `GPS-Standort: ${[loc.city, loc.region].filter(Boolean).join(" · ")}`
+      : `Region erkannt: ${[loc.region, loc.country].filter(Boolean).join(" · ") || "Tirol"}`;
+
+    const gpsBtnHtml = !gpsActive && "geolocation" in navigator
+      ? `<button type="button" class="geo-gps-btn">Genauen Ort (GPS) bestimmen</button>`
+      : "";
+
+    banner.innerHTML = `
+      <div class="geo-banner-body">
+        <span class="geo-banner-tag">${escapeHtml(tag)}</span>
+        <p>${escapeHtml(msg)}</p>
+        ${gpsBtnHtml}
+      </div>
+      <button type="button" class="geo-banner-close" aria-label="Schließen">&times;</button>
+    `;
+
+    banner.querySelector(".geo-banner-close").addEventListener("click", () => {
+      banner.classList.remove("is-visible");
+      setTimeout(() => banner.remove(), 250);
+    });
+
+    const gpsBtn = banner.querySelector(".geo-gps-btn");
+    if (gpsBtn && onRequestGps) {
+      gpsBtn.addEventListener("click", () => {
+        gpsBtn.textContent = "Ermittle GPS …";
+        onRequestGps();
+      });
+    }
+  };
+
+  render(message, geo, isGps);
   document.body.appendChild(banner);
   requestAnimationFrame(() => banner.classList.add("is-visible"));
-  banner.querySelector(".geo-banner-close").addEventListener("click", () => { banner.classList.remove("is-visible"); setTimeout(() => banner.remove(), 250); });
+
+  return { update: render };
 }
 
+/* ---------------------------------------------------------
+   2. Dark- / Light-Mode, Scroll-Reveal, Galerie & Lightbox
+--------------------------------------------------------- */
 function initTheme() {
   const root = document.documentElement;
   const btn = document.getElementById("theme-toggle");
@@ -248,3 +390,4 @@ function initBackToTop() {
 function escapeHtml(str) {
   return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
+
