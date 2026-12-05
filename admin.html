@@ -9,101 +9,30 @@
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
   <style>
-    .admin-box {
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius);
-      padding: 1.5rem;
-      margin-bottom: 1.75rem;
-      box-shadow: var(--shadow-card);
-    }
-    .admin-controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      align-items: center;
-      margin-top: 1rem;
-    }
-    .admin-input {
-      padding: 0.6rem 0.9rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-color);
-      background-color: var(--bg-secondary);
-      color: var(--text-primary);
-      font-size: 0.95rem;
-      min-width: 230px;
-    }
-    .admin-btn {
-      padding: 0.6rem 1rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--accent);
-      background-color: var(--accent);
-      color: #fff;
-      font-weight: 600;
-      font-size: 0.9rem;
-      cursor: pointer;
-    }
-    .admin-btn.secondary {
-      background-color: var(--bg-elevated);
-      border-color: var(--border-color);
-      color: var(--text-primary);
-    }
-    .admin-btn.danger {
-      background-color: #991b1b;
-      border-color: #991b1b;
-    }
-    .table-wrap {
-      overflow-x: auto;
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius);
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.88rem;
-      text-align: left;
-    }
-    th, td {
-      padding: 0.8rem 1rem;
-      border-bottom: 1px solid var(--border-color);
-      white-space: nowrap;
-    }
-    th {
-      background-color: var(--bg-secondary);
-      color: var(--text-secondary);
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    td.msg-cell {
-      white-space: normal;
-      min-width: 220px;
-      color: var(--text-secondary);
-    }
-    .status-msg {
-      margin-top: 0.75rem;
-      font-size: 0.9rem;
-      color: var(--accent-hover);
-    }
+    .admin-box{background-color:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.75rem;box-shadow:var(--shadow-card)}
+    .admin-controls{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-top:1rem}
+    .admin-input{padding:.6rem .9rem;border-radius:var(--radius-sm);border:1px solid var(--border-color);background-color:var(--bg-secondary);color:var(--text-primary);font-size:.95rem;min-width:230px}
+    .admin-btn{padding:.6rem 1rem;border-radius:var(--radius-sm);border:1px solid var(--accent);background-color:var(--accent);color:#fff;font-weight:600;font-size:.9rem;cursor:pointer}
+    .admin-btn.secondary{background-color:var(--bg-elevated);border-color:var(--border-color);color:var(--text-primary)}
+    .admin-btn.danger{background-color:#991b1b;border-color:#991b1b}
+    .table-wrap{overflow-x:auto;background-color:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius)}
+    table{width:100%;border-collapse:collapse;font-size:.88rem;text-align:left}
+    th,td{padding:.8rem 1rem;border-bottom:1px solid var(--border-color);white-space:nowrap}
+    th{background-color:var(--bg-secondary);color:var(--text-secondary);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
+    td.msg-cell{white-space:normal;min-width:220px;color:var(--text-secondary)}
+    .src-badge{display:inline-block;padding:.18rem .55rem;border-radius:999px;font-size:.75rem;font-weight:700}
+    .src-gps{background:var(--accent-soft);color:var(--accent-hover);border:1px solid var(--accent)}
+    .src-ip{background:var(--bg-elevated);color:var(--text-secondary)}
+    .map-link{color:var(--accent-hover);text-decoration:underline;margin-left:.4rem;font-weight:600}
+    .status-msg{margin-top:.75rem;font-size:.9rem;color:var(--accent-hover)}
   </style>
 </head>
 <body>
-
   <header>
     <div class="nav-container">
-      <a href="index.html" class="logo">
-        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-          <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
-        </svg>
-        terfens<span>.me</span>
-      </a>
+      <a href="index.html" class="logo">terfens<span>.me</span></a>
       <div class="nav-actions">
-        <nav>
-          <ul>
-            <li><a href="index.html">&larr; Zur Website</a></li>
-          </ul>
-        </nav>
+        <nav><ul><li><a href="index.html">&larr; Zur Website</a></li></ul></nav>
         <button type="button" id="theme-toggle" class="theme-toggle"></button>
       </div>
     </div>
@@ -112,7 +41,7 @@
   <main>
     <section>
       <span class="badge">Privater Bereich</span>
-      <h1>Besucher-Übersicht</h1>
+      <h1>Besucher-Übersicht (IP &amp; GPS)</h1>
       <p class="section-subtitle">Nur mit deinem Supabase-Passwort abrufbar.</p>
 
       <div class="admin-box">
@@ -131,11 +60,12 @@
           <thead>
             <tr>
               <th>Zeitpunkt</th>
+              <th>Quelle</th>
+              <th>Standort &amp; Koordinaten</th>
               <th>IP-Adresse</th>
-              <th>Standort</th>
               <th>Seite</th>
               <th>Gerät</th>
-              <th>Angezeigte Nachricht</th>
+              <th>Nachricht</th>
               <th>Aktion</th>
             </tr>
           </thead>
@@ -157,9 +87,7 @@
 
       function updateIgnoreBtn() {
         const ignored = localStorage.getItem("terfens-ignore-tracking") === "true";
-        ignoreSelfBtn.textContent = ignored
-          ? "Eigenes Gerät: Ignoriert (Aktivieren)"
-          : "Eigenes Gerät: Wird gezählt (Ignorieren)";
+        ignoreSelfBtn.textContent = ignored ? "Eigenes Gerät: Ignoriert (Aktivieren)" : "Eigenes Gerät: Wird gezählt (Ignorieren)";
       }
       updateIgnoreBtn();
 
@@ -171,10 +99,7 @@
 
       async function loadVisitors() {
         const pw = pwInput.value.trim();
-        if (!pw) {
-          statusMsg.textContent = "Bitte gib dein Admin-Passwort ein.";
-          return;
-        }
+        if (!pw) { statusMsg.textContent = "Bitte gib dein Admin-Passwort ein."; return; }
         statusMsg.textContent = "Lade Besucherdaten …";
 
         try {
@@ -208,18 +133,27 @@
       function renderRows(rows, pw) {
         tbody.innerHTML = "";
         if (!rows.length) {
-          tbody.innerHTML = `<tr><td colspan="7">Noch keine Besucher aufgezeichnet.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="8">Noch keine Besucher aufgezeichnet.</td></tr>`;
           return;
         }
 
         rows.forEach((row) => {
           const date = new Date(row.created_at).toLocaleString("de-AT");
           const loc = [row.city, row.region, row.country].filter(Boolean).join(", ") || "Unbekannt";
+          const isGps = row.location_source === "GPS" && row.latitude && row.longitude;
+          const badge = isGps
+            ? `<span class="src-badge src-gps">GPS (±${row.gps_accuracy || "?"} m)</span>`
+            : `<span class="src-badge src-ip">IP</span>`;
+          const mapLink = isGps
+            ? `<a class="map-link" href="https://www.openstreetmap.org/?mlat=${row.latitude}&mlon=${row.longitude}#map=16/${row.latitude}/${row.longitude}" target="_blank" rel="noopener noreferrer">Karte &nearr;</a>`
+            : "";
+
           const tr = document.createElement("tr");
           tr.innerHTML = `
             <td>${escapeHtml(date)}</td>
+            <td>${badge}</td>
+            <td>${escapeHtml(loc)}${mapLink}</td>
             <td><strong>${escapeHtml(row.ip_address || "-")}</strong></td>
-            <td>${escapeHtml(loc)}</td>
             <td>${escapeHtml(row.page || "/")}</td>
             <td>${escapeHtml(row.device || "-")}</td>
             <td class="msg-cell">${escapeHtml(row.greeting_shown || "-")}</td>
@@ -244,17 +178,12 @@
       }
 
       clearAllBtn.addEventListener("click", () => {
-        if (confirm("Wirklich alle Einträge löschen?")) {
-          deleteEntry(pwInput.value.trim(), null);
-        }
+        if (confirm("Wirklich alle Einträge löschen?")) deleteEntry(pwInput.value.trim(), null);
       });
 
       loadBtn.addEventListener("click", loadVisitors);
-      pwInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") loadVisitors();
-      });
+      pwInput.addEventListener("keydown", (e) => { if (e.key === "Enter") loadVisitors(); });
     });
   </script>
-
 </body>
 </html>
