@@ -118,3 +118,5 @@ footer{border-top:1px solid var(--border-color);background-color:var(--bg-second
 
 @media(max-width:680px){.nav-container{flex-direction:column;align-items:flex-start}.lightbox-prev{left:.5rem}.lightbox-next{right:.5rem}}
 @media(max-width:520px){.geo-banner{left:1rem;right:1rem;bottom:1rem;max-width:none}}
+.geo-gps-btn{margin-top:.55rem;padding:.38rem .75rem;border-radius:7px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-hover);font-size:.8rem;font-weight:600;cursor:pointer}
+.geo-gps-btn:hover{background:var(--accent);color:#fff}
