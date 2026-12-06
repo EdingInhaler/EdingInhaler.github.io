@@ -3,9 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0e1116">
   <title>Galerie &amp; Orte in Terfens – Fotos &amp; Impressionen | terfens.me</title>
   <meta name="description" content="Fotogalerie der Gemeinde Terfens in Tirol: Entdecke Ortsteile, Kirchen, das Vomper Loch und die Natur rund um Terfens.">
   <link rel="canonical" href="https://terfens.me/galerie.html">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <!-- OpenGraph & Twitter Meta-Tags -->
   <meta property="og:title" content="Galerie & Orte in Terfens – terfens.me">
   <meta property="og:description" content="Impressionen aus Terfens Dorf, Maria Larch, Vomperbach, Vomper Loch und dem Tiroler Inntal.">
@@ -24,7 +27,10 @@
       try {
         var saved = localStorage.getItem("terfens-theme");
         var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-        document.documentElement.setAttribute("data-theme", saved || (prefersLight ? "light" : "dark"));
+        var theme = saved || (prefersLight ? "light" : "dark");
+        document.documentElement.setAttribute("data-theme", theme);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "light" ? "#f6f8fa" : "#0e1116");
       } catch (_) {}
     })();
   </script>
@@ -46,6 +52,7 @@
         <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
           <ul>
             <li><a href="index.html">Startseite</a></li>
+            <li><a href="ausfluege.html">Ausflüge</a></li>
             <li><a href="geschichte.html">Geschichte</a></li>
             <li><a href="galerie.html" class="active" aria-current="page">Galerie &amp; Orte</a></li>
           </ul>
@@ -82,10 +89,10 @@
           <button type="button" class="filter-btn" data-filter="natur" aria-pressed="false">Natur &amp; Berge</button>
           <button type="button" class="filter-btn" data-filter="ortsteile" aria-pressed="false">Ortsteile</button>
         </div>
-        <p class="gallery-status" aria-live="polite">Alle 8 Ansichten</p>
+        <p class="gallery-status" data-filter-status aria-live="polite">Alle 8 Ansichten</p>
       </div>
 
-      <div class="grid-gallery" data-filter="all" data-cols="3" style="--gallery-cols: 3;">
+      <div class="grid-gallery" data-filter-grid data-filter-noun="Ansichten" data-filter="all" data-cols="3" style="--gallery-cols: 3;">
         <article class="photo-card photo-card--featured" data-category="ortsteile">
           <div class="photo-media">
             <div class="img-frame card-img">

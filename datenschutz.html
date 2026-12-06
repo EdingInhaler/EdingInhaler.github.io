@@ -3,9 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0e1116">
   <title>Datenschutzerklärung – DSGVO &amp; TKG 2021 | terfens.me</title>
-  <meta name="description" content="Datenschutzerklärung nach DSGVO und TKG 2021 für terfens.me: Informationen zu Hosting, Zwei-Klick-Karte, Bildquellen, IP-Anonymisierung, Opt-out und freiwilliger GPS-Funktion.">
+  <meta name="description" content="Datenschutzerklärung nach DSGVO und TKG 2021 für terfens.me: Informationen zu Hosting, Zwei-Klick-Karte, Zwei-Klick-Wetter, Bildquellen, IP-Anonymisierung, Opt-out und freiwilliger GPS-Funktion.">
   <link rel="canonical" href="https://terfens.me/datenschutz.html">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <!-- OpenGraph & Twitter Meta-Tags -->
   <meta property="og:title" content="Datenschutzerklärung – terfens.me">
   <meta property="og:description" content="Informationen zur Datenverarbeitung nach DSGVO und österreichischem TKG 2021 auf terfens.me.">
@@ -24,7 +27,10 @@
       try {
         var saved = localStorage.getItem("terfens-theme");
         var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-        document.documentElement.setAttribute("data-theme", saved || (prefersLight ? "light" : "dark"));
+        var theme = saved || (prefersLight ? "light" : "dark");
+        document.documentElement.setAttribute("data-theme", theme);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "light" ? "#f6f8fa" : "#0e1116");
       } catch (_) {}
     })();
   </script>
@@ -46,6 +52,7 @@
         <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
           <ul>
             <li><a href="index.html">Startseite</a></li>
+            <li><a href="ausfluege.html">Ausflüge</a></li>
             <li><a href="geschichte.html">Geschichte</a></li>
             <li><a href="galerie.html">Galerie &amp; Orte</a></li>
           </ul>
@@ -82,9 +89,10 @@
         <a href="#hosting">2. Hosting</a>
         <a href="#speicherung">3. Lokale Speicherung</a>
         <a href="#karte">4. Zwei-Klick-Karte</a>
-        <a href="#bilder">5. Bildquellen</a>
-        <a href="#standort">6. Standort &amp; Opt-out</a>
-        <a href="#rechte">7. Betroffenenrechte</a>
+        <a href="#wetter">5. Wetter-Modul</a>
+        <a href="#bilder">6. Bildquellen</a>
+        <a href="#standort">7. Standort &amp; Opt-out</a>
+        <a href="#rechte">8. Betroffenenrechte</a>
       </nav>
 
       <article id="verantwortlicher" class="legal-card reveal">
@@ -122,17 +130,18 @@
       </article>
 
       <article id="speicherung" class="legal-section reveal">
-        <h2>3. Lokale Speicherung im Browser (&sect; 165 Abs. 3 TKG 2021)</h2>
+        <h2>3. Lokale Speicherung &amp; Offline-Cache (&sect; 165 Abs. 3 TKG 2021)</h2>
         <p>
           Diese Website setzt keine Werbe-, Tracking- oder Analyse-Cookies von Drittanbietern ein.
-          Für rein funktionale Einstellungen verwendet dein Browser den lokalen Speicher (<code>localStorage</code> und
-          <code>sessionStorage</code>):
+          Für rein funktionale Einstellungen und schnelles Laden verwendet dein Browser den lokalen Speicher
+          (<code>localStorage</code>, <code>sessionStorage</code> sowie den Cache-Speicher über den Service Worker <code>sw.js</code>):
         </p>
         <ul>
           <li><code>terfens-theme</code> (<code>localStorage</code>): Speichert deine gewählte Darstellung (Dunkel- oder Hellmodus).</li>
           <li><code>terfens-ignore-tracking</code> (<code>localStorage</code>): Speichert deinen Widerspruch (Opt-out), wenn du die anonymisierte Besucherstatistik und den Begrüßungshinweis auf diesem Gerät deaktivierst.</li>
           <li><code>terfens-banner-dismissed</code> (<code>sessionStorage</code>): Merkt sich für die Dauer der aktuellen Browser-Sitzung, dass du den Begrüßungshinweis geschlossen hast.</li>
           <li><code>terfens-geo-cache</code> (<code>sessionStorage</code>): Zwischenspeicherung der erkannten Region innerhalb der Sitzung, um unnötige Mehrfachabfragen beim Seitenwechsel zu vermeiden.</li>
+          <li><code>terfens-static-v1</code> (Browser-Cache via <code>sw.js</code>): Zwischenspeicherung statischer HTML-Seiten, Stylesheets, Skripte und lokaler Bilder für schnelle Ladezeiten und Offline-Nutzung unterwegs. Externe Dienste sowie <code>admin.html</code> werden nicht zwischengespeichert.</li>
         </ul>
         <p>
           <strong>Rechtsgrundlage:</strong> Unbedingt erforderliche Speicherung für den ausdrücklich gewünschten Funktionsumfang
@@ -160,10 +169,30 @@
         </p>
       </article>
 
-      <article id="bilder" class="legal-section reveal">
-        <h2>5. Bildquellen (Wikimedia Commons – lokal ausgeliefert)</h2>
+      <article id="wetter" class="legal-section reveal">
+        <h2>5. Optionales Wetter-Modul – Open-Meteo (Zwei-Klick-Schutz)</h2>
         <p>
-          Die Fotografien auf Startseite, Chronik und Galerie stammen aus freien Beständen von
+          Auf der Startseite und unter <a href="ausfluege.html#wetter">Ausflüge &amp; Wandern</a> steht ein optionales
+          Wetter-Modul für die Region Terfens (Koordinaten 47,33&deg;&nbsp;N, 11,65&deg;&nbsp;O) zur Verfügung.
+        </p>
+        <p>
+          Auch hier gilt der <strong>Zwei-Klick-Schutz</strong>: Beim Seitenaufruf findet keinerlei Verbindung zu einem
+          Wetterdienst statt. Erst wenn du ausdrücklich auf <strong>„Aktuelles Wetter laden“</strong> (oder anschließend
+          auf „Aktualisieren“) klickst, ruft dein Browser die aktuellen Messwerte und eine 3-Tage-Vorschau bei
+          <strong>Open-Meteo</strong> (<code>api.open-meteo.com</code>) ab. Dabei werden aus technischen Gründen deine
+          IP-Adresse und übliche HTTP-Header an den Server von Open-Meteo übertragen.
+        </p>
+        <p>
+          <strong>Rechtsgrundlage:</strong> Deine ausdrückliche Einwilligung durch den aktiven Abruf
+          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG 2021). Weitere
+          Informationen findest du unter <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">open-meteo.com/en/terms</a>.
+        </p>
+      </article>
+
+      <article id="bilder" class="legal-section reveal">
+        <h2>6. Bildquellen (Wikimedia Commons – lokal ausgeliefert)</h2>
+        <p>
+          Die Fotografien auf Startseite, Ausflugsseite, Chronik und Galerie stammen aus freien Beständen von
           <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>
           (unter Creative-Commons-Lizenzen bzw. gemeinfrei). Sie werden optimiert und <strong>lokal direkt über den Webserver
           dieser Website (GitHub Pages)</strong> ausgeliefert.
@@ -176,7 +205,7 @@
       </article>
 
       <article id="standort" class="legal-section reveal">
-        <h2>6. Standortfunktionen &amp; anonymisierte Besucherstatistik</h2>
+        <h2>7. Standortfunktionen &amp; anonymisierte Besucherstatistik</h2>
 
         <h3>a) IP-basierte Regionserkennung</h3>
         <p>
@@ -235,7 +264,7 @@
       </article>
 
       <article id="rechte" class="legal-section reveal">
-        <h2>7. Deine Rechte nach der DSGVO &amp; Beschwerdestelle</h2>
+        <h2>8. Deine Rechte nach der DSGVO &amp; Beschwerdestelle</h2>
         <p>
           Dir stehen bezüglich der verarbeiteten personenbezogenen Daten grundsätzlich die Rechte auf
           <strong>Auskunft</strong> (Art.&nbsp;15 DSGVO), <strong>Berichtigung</strong> (Art.&nbsp;16 DSGVO),

@@ -465,7 +465,8 @@ h2 {
   html.js-ready .reveal.is-visible .grid-4 > :nth-child(4),
   html.js-ready .reveal.is-visible .grid-highlights > :nth-child(4) { animation-delay: 230ms; }
 
-  .photo-card.is-entering {
+  .photo-card.is-entering,
+  .tour-card.is-entering {
     animation: cardReveal 0.38s var(--ease-out) backwards;
     animation-delay: var(--enter-delay, 0ms);
   }
@@ -752,7 +753,8 @@ h2 {
   gap: 0.35rem;
 }
 
-.photo-card .photo-credit {
+.photo-card .photo-credit,
+.tour-card .photo-credit {
   padding: 0.55rem 1.25rem 0;
 }
 
@@ -760,6 +762,13 @@ h2 {
   color: var(--accent-hover);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.section-actions {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
 /* Info Cards & Tip Cards Grids */
@@ -924,14 +933,16 @@ h2 {
   color: var(--text-muted);
 }
 
-.grid-gallery {
+.grid-gallery,
+.grid-tours {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 
 @media (min-width: 641px) and (max-width: 899px) {
-  .grid-gallery {
+  .grid-gallery,
+  .grid-tours {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.35rem;
   }
@@ -940,6 +951,11 @@ h2 {
 @media (min-width: 900px) {
   .grid-gallery {
     grid-template-columns: repeat(var(--gallery-cols, 3), minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+
+  .grid-tours {
+    grid-template-columns: repeat(var(--grid-cols, var(--gallery-cols, 3)), minmax(0, 1fr));
     gap: 1.5rem;
   }
 
@@ -978,7 +994,8 @@ h2 {
   }
 }
 
-.photo-card {
+.photo-card,
+.tour-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius);
@@ -990,12 +1007,14 @@ h2 {
   transition: transform 0.22s var(--ease-out), border-color 0.22s ease, var(--transition-theme);
 }
 
-.photo-card:hover {
+.photo-card:hover,
+.tour-card:hover {
   transform: translateY(-3px);
   border-color: var(--accent);
 }
 
-.photo-card.is-hidden {
+.photo-card.is-hidden,
+.tour-card.is-hidden {
   display: none;
 }
 
@@ -1014,14 +1033,296 @@ h2 {
 }
 
 .photo-caption h2,
-.photo-caption h3 {
+.photo-caption h3,
+.tour-body h2,
+.tour-body h3 {
   font-size: 1.08rem;
   font-weight: 700;
   margin-bottom: 0.35rem;
 }
 
-.photo-caption p {
+.photo-caption p,
+.tour-desc {
   font-size: 0.91rem;
+  color: var(--text-secondary);
+}
+
+.tour-desc {
+  margin-bottom: 1rem;
+}
+
+.tour-body {
+  padding: 0.95rem 1.25rem 1.3rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
+.tour-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.55rem;
+}
+
+.tour-pill {
+  display: inline-block;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  background-color: var(--accent-soft);
+  color: var(--accent-hover);
+  border: 1px solid rgba(46, 139, 87, 0.26);
+}
+
+.tour-pill--neutral {
+  background-color: var(--bg-elevated);
+  color: var(--text-secondary);
+  border-color: var(--border-color);
+}
+
+.tour-specs {
+  margin-top: auto;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-color);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem 0.9rem;
+}
+
+.tour-spec {
+  min-width: 0;
+}
+
+.tour-spec dt {
+  font-size: 0.71rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  font-weight: 650;
+}
+
+.tour-spec dd {
+  font-size: 0.84rem;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Two-Click Weather Widget */
+.weather-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  transition: var(--transition-theme);
+}
+
+.weather-card--compact {
+  margin-top: 1.5rem;
+}
+
+.weather-consent {
+  padding: 1.5rem 1.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  background:
+    radial-gradient(circle at top right, var(--accent-soft), transparent 55%),
+    linear-gradient(135deg, var(--bg-secondary), var(--bg-card));
+}
+
+.weather-consent-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.weather-icon-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background-color: var(--accent-soft);
+  color: var(--accent-hover);
+  border: 1px solid rgba(46, 139, 87, 0.3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.weather-icon-badge svg {
+  width: 22px;
+  height: 22px;
+}
+
+.weather-consent-copy h3 {
+  font-size: 1.08rem;
+  margin-bottom: 0.25rem;
+}
+
+.weather-consent-copy p {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.weather-consent-copy a {
+  color: var(--accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.weather-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.weather-live {
+  padding: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.weather-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.weather-current-main {
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+  min-width: 0;
+}
+
+.weather-temp {
+  font-size: clamp(1.8rem, 3.5vw, 2.35rem);
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-summary {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.weather-details {
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+.weather-current-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.weather-refresh-btn {
+  padding: 0.42rem 0.85rem;
+  font-size: 0.83rem;
+}
+
+.weather-forecast {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.weather-day {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.weather-day-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.weather-day-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.weather-day-icon {
+  color: var(--accent-hover);
+  display: inline-flex;
+}
+
+.weather-day-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.weather-day-desc {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.weather-day-temps {
+  margin-top: 0.2rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-day-temps span {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.weather-day-rain {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.weather-source {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.weather-source a {
+  color: var(--accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.weather-error {
+  padding: 1.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.weather-error p {
+  font-size: 0.92rem;
   color: var(--text-secondary);
 }
 
@@ -1693,6 +1994,22 @@ footer {
   }
 }
 
+@media (min-width: 721px) and (max-width: 880px) {
+  .nav-container {
+    padding: 0.85rem 1rem;
+    gap: 0.75rem;
+  }
+
+  .primary-nav ul {
+    gap: 0.2rem;
+  }
+
+  .primary-nav a {
+    padding: 0.42rem 0.65rem;
+    font-size: 0.88rem;
+  }
+}
+
 @media (max-width: 720px) {
   .nav-container {
     flex-direction: row;
@@ -1784,6 +2101,16 @@ footer {
 
   .img-frame.panorama {
     aspect-ratio: 16 / 10;
+  }
+
+  .weather-consent,
+  .weather-live,
+  .weather-error {
+    padding: 1.15rem 1rem;
+  }
+
+  .weather-forecast {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .map-consent {

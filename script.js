@@ -16,12 +16,13 @@ document.addEventListener("DOMContentLoaded", () => {
   initStatCounters();
   initEpochScrollSpy();
   initLocalImages();
-  initWikimediaImages();
-  initGalleryFilter();
+  initCategoryFilters();
   initLightbox();
   initMapConsent();
+  initWeatherWidgets();
   initPrivacyOptOut();
   initBackToTop();
+  initServiceWorker();
   initVisitorTracker();
 });
 
@@ -622,6 +623,10 @@ function initTheme() {
 
   const apply = (t) => {
     root.setAttribute("data-theme", t);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute("content", t === "light" ? "#f6f8fa" : "#0e1116");
+    }
     if (!btn) return;
     btn.setAttribute("aria-label", t === "light" ? "Zum Dunkelmodus wechseln" : "Zum Hellmodus wechseln");
     btn.innerHTML = t === "light"
@@ -918,255 +923,92 @@ function initLocalImages() {
   });
 }
 
-function stripHtml(html) {
-  if (!html) return "";
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
-}
-
-function formatPhotoMeta(page) {
-  const info = page?.imageinfo?.[0];
-  if (!info || !info.thumburl) return null;
-  const meta = info.extmetadata || {};
-  const artistRaw = stripHtml(meta.Artist?.value || "");
-  const licenseRaw = stripHtml(meta.LicenseShortName?.value || "CC-Lizenz");
-  const license = /^public domain$/i.test(licenseRaw) ? "Gemeinfrei (Public Domain)" : licenseRaw;
-  return {
-    thumbUrl: info.thumburl,
-    fullUrl: info.url || info.thumburl,
-    sourceUrl: info.descriptionurl || "https://commons.wikimedia.org",
-    artist: artistRaw.length > 64 ? `${artistRaw.slice(0, 61)}…` : artistRaw || "Wikimedia Commons",
-    license
-  };
-}
-
-async function fetchWikimediaByTitles(fileTitles) {
-  const result = new Map();
-  if (!fileTitles.length) return result;
-
-  const url = `https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent(fileTitles.join("|"))}&prop=imageinfo&iiprop=url|extmetadata|size|mime&iiurlwidth=1200&redirects=1&format=json&origin=*`;
-  const res = await fetch(url);
-  if (!res.ok) return result;
-
-  const data = await res.json();
-  const query = data?.query || {};
-  const pages = Object.values(query.pages || {});
-
-  const normalizedMap = new Map();
-  (query.normalized || []).forEach((item) => normalizedMap.set(item.from, item.to));
-  const redirectMap = new Map();
-  (query.redirects || []).forEach((item) => redirectMap.set(item.from, item.to));
-
-  const pagesByTitle = new Map();
-  pages.forEach((p) => {
-    if (p.title) pagesByTitle.set(p.title, p);
-  });
-
-  fileTitles.forEach((original) => {
-    let resolved = original;
-    if (normalizedMap.has(resolved)) resolved = normalizedMap.get(resolved);
-    if (redirectMap.has(resolved)) resolved = redirectMap.get(resolved);
-    const page = pagesByTitle.get(resolved) || pagesByTitle.get(original);
-    const photo = formatPhotoMeta(page);
-    if (photo) result.set(original, photo);
-  });
-
-  return result;
-}
-
-async function queryWikimediaPool(query) {
-  const exclude = /wappen|coat[_\s-]?of[_\s-]?arms|map|karte|locator|flag|logo|diagram|plan|grundriss|stadtplan|gemeindewappen|bezirk|seal|emblem|kriegerdenkmal|denkmal|gedenktafel|friedhof|grabstein|plaque|memorial|inschrift/i;
-  const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent("filetype:bitmap " + query)}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url|extmetadata|size|mime&iiurlwidth=1200&format=json&origin=*`;
-  const res = await fetch(url);
-  if (!res.ok) return [];
-  const data = await res.json();
-  return Object.values(data?.query?.pages || {})
-    .filter((p) => {
-      const info = p.imageinfo?.[0];
-      return info && info.thumburl && !exclude.test(p.title || "") && ["image/jpeg", "image/png", "image/webp"].includes(info.mime) && (info.width || 0) >= 500 && (info.height || 0) >= 300;
-    })
-    .map(formatPhotoMeta)
-    .filter(Boolean);
-}
-
-function applyWikimediaPhoto(img, frame, photo) {
-  img.dataset.fullUrl = photo.fullUrl;
-  img.dataset.artist = photo.artist;
-  img.dataset.license = photo.license;
-  img.dataset.sourceUrl = photo.sourceUrl;
-
-  img.addEventListener("load", () => {
-    frame.classList.remove("is-loading");
-    frame.classList.add("is-loaded");
-  }, { once: true });
-  img.addEventListener("error", () => {
-    frame.classList.remove("is-loading");
-    const hint = frame.querySelector(".img-placeholder-hint");
-    if (hint) hint.innerHTML = `<strong>${escapeHtml(img.alt || "Terfens in Tirol")}</strong>`;
-  }, { once: true });
-
-  img.src = photo.thumbUrl;
-  if (img.complete && img.naturalWidth > 0) {
-    frame.classList.remove("is-loading");
-    frame.classList.add("is-loaded");
-  }
-
-  let credit = frame.parentElement?.querySelector(".photo-credit");
-  if (!credit) {
-    credit = document.createElement("div");
-    credit.className = "photo-credit";
-    frame.insertAdjacentElement("afterend", credit);
-  }
-  credit.innerHTML = `Foto: ${escapeHtml(photo.artist)} · <a href="${escapeHtml(photo.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(photo.license)} (Wikimedia)</a>`;
-}
-
-async function initWikimediaImages() {
-  const images = Array.from(document.querySelectorAll("img[data-wiki-file]:not([src]), img[data-wiki-query]:not([src])"));
-  if (!images.length) return;
-
-  const requestedFiles = Array.from(
-    new Set(images.map((img) => img.dataset.wikiFile).filter(Boolean))
-  );
-
-  let titleResults = new Map();
-  if (requestedFiles.length) {
-    try {
-      titleResults = await fetchWikimediaByTitles(requestedFiles);
-    } catch (_) {}
-  }
-
-  const missingForFallback = [];
-  images.forEach((img) => {
-    const frame = img.closest(".img-frame");
-    if (!frame) return;
-    const photo = img.dataset.wikiFile ? titleResults.get(img.dataset.wikiFile) : null;
-    if (photo) {
-      applyWikimediaPhoto(img, frame, photo);
-    } else {
-      missingForFallback.push(img);
-    }
-  });
-
-  if (!missingForFallback.length) return;
-
-  const queries = new Set();
-  missingForFallback.forEach((img) => {
-    if (img.dataset.wikiQuery) queries.add(img.dataset.wikiQuery);
-    if (img.dataset.wikiFallback) queries.add(img.dataset.wikiFallback);
-  });
-
-  const poolCache = new Map();
-  await Promise.all(
-    Array.from(queries).map(async (q) => {
-      try {
-        poolCache.set(q, await queryWikimediaPool(q));
-      } catch (_) {
-        poolCache.set(q, []);
-      }
-    })
-  );
-
-  const used = new Set();
-  missingForFallback.forEach((img) => {
-    const frame = img.closest(".img-frame");
-    if (!frame) return;
-    const p1 = poolCache.get(img.dataset.wikiQuery) || [];
-    const p2 = poolCache.get(img.dataset.wikiFallback) || [];
-    const pool = p1.length ? p1 : p2;
-    const idx = parseInt(img.dataset.wikiIndex || "0", 10);
-
-    if (!pool.length) {
-      const hint = frame.querySelector(".img-placeholder-hint");
-      if (hint) hint.innerHTML = `<strong>${escapeHtml(img.alt || "Terfens in Tirol")}</strong>`;
-      return;
-    }
-
-    const unused = pool.filter((x) => !used.has(x.thumbUrl));
-    const list = unused.length ? unused : pool;
-    const photo = list[idx % list.length] || list[0];
-    used.add(photo.thumbUrl);
-    applyWikimediaPhoto(img, frame, photo);
-  });
-}
-
 /* ---------------------------------------------------------
-   5. Galerie-Filter (dynamische Spalten, Animation & URL-Hash)
+   5. Kategorie-Filter (Galerie & Ausflüge mit URL-Hash)
 --------------------------------------------------------- */
-function initGalleryFilter() {
-  const grid = document.querySelector(".grid-gallery");
-  const btns = Array.from(document.querySelectorAll(".filter-btn"));
-  const cards = Array.from(document.querySelectorAll(".photo-card[data-category]"));
-  const statusEl = document.querySelector(".gallery-status");
-  if (!grid || !btns.length || !cards.length) return;
+function initCategoryFilters() {
+  const grids = Array.from(document.querySelectorAll("[data-filter-grid], .grid-gallery"));
+  const uniqueGrids = Array.from(new Set(grids));
+  if (!uniqueGrids.length) return;
 
-  const validFilters = new Set(btns.map((b) => b.dataset.filter));
+  uniqueGrids.forEach((grid) => {
+    const scope = grid.closest("section") || document;
+    const btns = Array.from(scope.querySelectorAll(".filter-btn"));
+    const cards = Array.from(grid.querySelectorAll(".photo-card[data-category], .tour-card[data-category]"));
+    const statusEl = scope.querySelector("[data-filter-status], .gallery-status");
+    if (!btns.length || !cards.length) return;
 
-  const applyFilter = (f, { animate = false, updateHash = false } = {}) => {
-    const filter = validFilters.has(f) ? f : "all";
+    const validFilters = new Set(btns.map((b) => b.dataset.filter));
+    const noun = grid.dataset.filterNoun || "Ansichten";
 
-    btns.forEach((b) => {
-      const active = b.dataset.filter === filter;
-      b.classList.toggle("active", active);
-      b.setAttribute("aria-pressed", String(active));
-    });
+    const applyFilter = (f, { animate = false, updateHash = false } = {}) => {
+      const filter = validFilters.has(f) ? f : "all";
 
-    let visibleCount = 0;
-    cards.forEach((card) => {
-      const hidden = filter !== "all" && card.dataset.category !== filter;
-      card.classList.toggle("is-hidden", hidden);
-      card.classList.remove("is-entering");
+      btns.forEach((b) => {
+        const active = b.dataset.filter === filter;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
 
-      if (!hidden) {
-        if (animate && !prefersReducedMotion()) {
-          const delayMs = Math.min(180, visibleCount * 35);
-          card.style.setProperty("--enter-delay", `${delayMs}ms`);
-          void card.offsetWidth;
-          card.classList.add("is-entering");
-          card.addEventListener("animationend", () => card.classList.remove("is-entering"), { once: true });
+      let visibleCount = 0;
+      cards.forEach((card) => {
+        const hidden = filter !== "all" && card.dataset.category !== filter;
+        card.classList.toggle("is-hidden", hidden);
+        card.classList.remove("is-entering");
+
+        if (!hidden) {
+          if (animate && !prefersReducedMotion()) {
+            const delayMs = Math.min(180, visibleCount * 35);
+            card.style.setProperty("--enter-delay", `${delayMs}ms`);
+            void card.offsetWidth;
+            card.classList.add("is-entering");
+            card.addEventListener("animationend", () => card.classList.remove("is-entering"), { once: true });
+          }
+          visibleCount += 1;
         }
-        visibleCount += 1;
+      });
+
+      const cols = filter === "all"
+        ? 3
+        : visibleCount === 1
+          ? 1
+          : (visibleCount === 2 || visibleCount === 4)
+            ? 2
+            : 3;
+
+      grid.dataset.filter = filter;
+      grid.dataset.cols = String(cols);
+      grid.style.setProperty("--gallery-cols", String(cols));
+      grid.style.setProperty("--grid-cols", String(cols));
+
+      if (statusEl) {
+        statusEl.textContent = filter === "all"
+          ? `Alle ${visibleCount} ${noun}`
+          : `${visibleCount} ${noun} in dieser Kategorie`;
       }
+
+      if (updateHash && window.history?.replaceState) {
+        const targetUrl = filter === "all"
+          ? `${window.location.pathname}${window.location.search}`
+          : `#${filter}`;
+        window.history.replaceState(null, "", targetUrl);
+      }
+    };
+
+    btns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyFilter(btn.dataset.filter, { animate: true, updateHash: true });
+      });
     });
 
-    const cols = filter === "all"
-      ? 3
-      : visibleCount === 1
-        ? 1
-        : (visibleCount === 2 || visibleCount === 4)
-          ? 2
-          : 3;
-
-    grid.dataset.filter = filter;
-    grid.dataset.cols = String(cols);
-    grid.style.setProperty("--gallery-cols", String(cols));
-
-    if (statusEl) {
-      statusEl.textContent = filter === "all"
-        ? `Alle ${visibleCount} Ansichten`
-        : `${visibleCount} Ansichten in dieser Kategorie`;
-    }
-
-    if (updateHash && window.history?.replaceState) {
-      const targetUrl = filter === "all"
-        ? `${window.location.pathname}${window.location.search}`
-        : `#${filter}`;
-      window.history.replaceState(null, "", targetUrl);
-    }
-  };
-
-  btns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      applyFilter(btn.dataset.filter, { animate: true, updateHash: true });
+    window.addEventListener("hashchange", () => {
+      const hashFilter = decodeURIComponent((window.location.hash || "").slice(1));
+      applyFilter(validFilters.has(hashFilter) ? hashFilter : "all", { animate: true, updateHash: false });
     });
-  });
 
-  window.addEventListener("hashchange", () => {
-    const hashFilter = decodeURIComponent((window.location.hash || "").slice(1));
-    applyFilter(validFilters.has(hashFilter) ? hashFilter : "all", { animate: true, updateHash: false });
+    const initialHash = decodeURIComponent((window.location.hash || "").slice(1));
+    applyFilter(validFilters.has(initialHash) ? initialHash : "all", { animate: false, updateHash: false });
   });
-
-  const initialHash = decodeURIComponent((window.location.hash || "").slice(1));
-  applyFilter(validFilters.has(initialHash) ? initialHash : "all", { animate: false, updateHash: false });
 }
 
 /* ---------------------------------------------------------
@@ -1227,7 +1069,7 @@ function initLightbox() {
     trigger.addEventListener("click", () => {
       if (!frame.classList.contains("is-loaded")) return;
       items = Array.from(document.querySelectorAll(".img-frame.is-loaded")).filter(
-        (f) => !f.closest(".photo-card")?.classList.contains("is-hidden")
+        (f) => !f.closest(".photo-card, .tour-card")?.classList.contains("is-hidden")
       );
       const idx = items.indexOf(frame);
       if (idx !== -1) {
@@ -1250,7 +1092,7 @@ function initLightbox() {
     cur = (i + items.length) % items.length;
     const frame = items[cur];
     const img = frame.querySelector("img");
-    const card = frame.closest(".photo-card, .timeline-item, .hero");
+    const card = frame.closest(".photo-card, .tour-card, .timeline-item, .hero");
     const wasClosed = !lb.classList.contains("is-open");
 
     if (!wasClosed && !prefersReducedMotion()) {
@@ -1264,7 +1106,7 @@ function initLightbox() {
 
     const heading = card?.querySelector("h2, h3, h1")?.textContent?.trim() || img.alt || "Terfens";
     lbTitle.textContent = `${heading} (${cur + 1} / ${items.length})`;
-    lbDesc.textContent = card?.querySelector(".photo-caption p, .timeline-item p")?.textContent?.trim() || "";
+    lbDesc.textContent = card?.querySelector(".photo-caption p, .tour-desc, .timeline-item p")?.textContent?.trim() || "";
     lbCredit.innerHTML = img.dataset.artist
       ? `Foto: ${escapeHtml(img.dataset.artist)} · <a href="${escapeHtml(img.dataset.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(img.dataset.license)} (Wikimedia)</a>`
       : "";
@@ -1370,7 +1212,152 @@ function initLightbox() {
 }
 
 /* ---------------------------------------------------------
-   7. Zwei-Klick-Karte & Nach oben
+   7. Zwei-Klick-Wetter-Widget (Open-Meteo für Terfens)
+--------------------------------------------------------- */
+function describeWeatherCode(code) {
+  const n = Number(code);
+  if (n === 0) return { label: "Klarer Himmel", icon: "sun" };
+  if (n === 1) return { label: "Überwiegend klar", icon: "partly" };
+  if (n === 2) return { label: "Teilweise bewölkt", icon: "partly" };
+  if (n === 3) return { label: "Bedeckt", icon: "cloud" };
+  if (n === 45 || n === 48) return { label: "Nebel", icon: "fog" };
+  if ([51, 53, 55].includes(n)) return { label: "Nieselregen", icon: "rain" };
+  if ([56, 57].includes(n)) return { label: "Gefrierender Nieselregen", icon: "rain" };
+  if ([61, 63, 65].includes(n)) return { label: "Regen", icon: "rain" };
+  if ([66, 67].includes(n)) return { label: "Gefrierender Regen", icon: "rain" };
+  if ([71, 73, 75, 77].includes(n)) return { label: "Schneefall", icon: "snow" };
+  if ([80, 81, 82].includes(n)) return { label: "Regenschauer", icon: "rain" };
+  if ([85, 86].includes(n)) return { label: "Schneeschauer", icon: "snow" };
+  if ([95, 96, 99].includes(n)) return { label: "Gewitter", icon: "storm" };
+  return { label: "Wechselhaft", icon: "partly" };
+}
+
+function renderWeatherIcon(iconType) {
+  switch (iconType) {
+    case "sun":
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
+    case "cloud":
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H7a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17.2 9.5 4.5 4.5 0 0 1 17.5 19z"/></svg>`;
+    case "fog":
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10h16M3 14h18M5 18h14M7 7a5 5 0 0 1 10 0"/></svg>`;
+    case "rain":
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 15H7a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17.1 5.6 4 4 0 0 1 17 15z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/></svg>`;
+    case "snow":
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 15H7a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17.1 5.6 4 4 0 0 1 17 15z"/><path d="M8 19h.01M12 19h.01M16 19h.01M10 21h.01M14 21h.01"/></svg>`;
+    case "storm":
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 14H7a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17.1 4.6 4 4 0 0 1 17 14z"/><path d="M13 14l-3 5h4l-2 4"/></svg>`;
+    default:
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M9 2v1M3 8h1M4.8 3.8l.7.7M17.5 19H8a4 4 0 0 1-.4-7.98A5 5 0 0 1 17 10.5a4 4 0 0 1 .5 8.5z"/></svg>`;
+  }
+}
+
+function formatNumberDe(val, decimals = 1) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return "–";
+  return num.toFixed(decimals).replace(".", ",");
+}
+
+function initWeatherWidgets() {
+  const widgets = Array.from(document.querySelectorAll("[data-weather-widget]"));
+  if (!widgets.length) return;
+
+  const endpoint = `https://api.open-meteo.com/v1/forecast?latitude=${TRACKER_CONFIG.TERFENS_LAT}&longitude=${TRACKER_CONFIG.TERFENS_LON}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FVienna&forecast_days=4`;
+  const dayFmt = new Intl.DateTimeFormat("de-AT", { weekday: "short", day: "2-digit", month: "2-digit" });
+  const timeFmt = new Intl.DateTimeFormat("de-AT", { hour: "2-digit", minute: "2-digit" });
+
+  widgets.forEach((widget) => {
+    const loadWeather = async () => {
+      const loadBtn = widget.querySelector("[data-weather-load]");
+      if (loadBtn) {
+        loadBtn.disabled = true;
+        loadBtn.textContent = "Lade Wetterdaten für Terfens …";
+      }
+
+      try {
+        const res = await fetch(endpoint);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const cur = data?.current;
+        const daily = data?.daily;
+        if (!cur || !daily || !Array.isArray(daily.time)) {
+          throw new Error("Ungültige Wetterdaten");
+        }
+
+        const curInfo = describeWeatherCode(cur.weather_code);
+        const updatedStr = timeFmt.format(new Date());
+
+        const forecastDays = daily.time
+          .map((dateStr, idx) => ({
+            dateStr,
+            code: daily.weather_code?.[idx],
+            tmax: daily.temperature_2m_max?.[idx],
+            tmin: daily.temperature_2m_min?.[idx],
+            rain: daily.precipitation_probability_max?.[idx]
+          }))
+          .slice(1, 4);
+
+        const forecastHtml = forecastDays.map((day) => {
+          const dInfo = describeWeatherCode(day.code);
+          const dateObj = new Date(`${day.dateStr}T12:00:00`);
+          const label = Number.isNaN(dateObj.getTime()) ? day.dateStr : dayFmt.format(dateObj);
+          const rainText = Number.isFinite(Number(day.rain)) ? `Niederschlag: ${Math.round(day.rain)} %` : "Niederschlag: –";
+          return `
+            <div class="weather-day">
+              <div class="weather-day-header">
+                <span class="weather-day-name">${escapeHtml(label)}</span>
+                <span class="weather-day-icon">${renderWeatherIcon(dInfo.icon)}</span>
+              </div>
+              <span class="weather-day-desc">${escapeHtml(dInfo.label)}</span>
+              <span class="weather-day-temps">${escapeHtml(formatNumberDe(day.tmax, 0))}&deg; <span>/ ${escapeHtml(formatNumberDe(day.tmin, 0))}&deg; C</span></span>
+              <span class="weather-day-rain">${escapeHtml(rainText)}</span>
+            </div>
+          `;
+        }).join("");
+
+        widget.innerHTML = `
+          <div class="weather-live">
+            <div class="weather-current">
+              <div class="weather-current-main">
+                <span class="weather-icon-badge">${renderWeatherIcon(curInfo.icon)}</span>
+                <div>
+                  <div class="weather-temp">${escapeHtml(formatNumberDe(cur.temperature_2m, 1))} &deg;C</div>
+                  <div class="weather-summary">${escapeHtml(curInfo.label)} in Terfens</div>
+                  <div class="weather-details">Gefühlt ${escapeHtml(formatNumberDe(cur.apparent_temperature, 1))} &deg;C &middot; Wind ${escapeHtml(String(Math.round(cur.wind_speed_10m || 0)))} km/h</div>
+                </div>
+              </div>
+              <div class="weather-current-meta">
+                <span>Aktualisiert: ${escapeHtml(updatedStr)} Uhr</span>
+                <button type="button" class="btn btn-secondary weather-refresh-btn" data-weather-load>Aktualisieren</button>
+              </div>
+            </div>
+            <div class="weather-forecast" aria-label="3-Tage-Wettervorschau für Terfens">
+              ${forecastHtml}
+            </div>
+            <p class="weather-source">
+              Wetterdaten für Terfens (591 m ü. A.) via
+              <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.
+            </p>
+          </div>
+        `;
+
+        widget.querySelector("[data-weather-load]")?.addEventListener("click", loadWeather);
+      } catch (_) {
+        widget.innerHTML = `
+          <div class="weather-error" role="status">
+            <p>Die aktuellen Wetterdaten für Terfens konnten gerade nicht abgerufen werden. Bitte prüfe deine Verbindung.</p>
+            <button type="button" class="btn btn-secondary" data-weather-load>Erneut versuchen</button>
+          </div>
+        `;
+        widget.querySelector("[data-weather-load]")?.addEventListener("click", loadWeather);
+      }
+    };
+
+    widget.querySelector("[data-weather-load]")?.addEventListener("click", loadWeather);
+  });
+}
+
+/* ---------------------------------------------------------
+   8. Zwei-Klick-Karte, Offline Service Worker & Nach oben
 --------------------------------------------------------- */
 function initMapConsent() {
   const wrapper = document.querySelector(".map-wrapper[data-map-src]");
@@ -1392,6 +1379,23 @@ function initMapConsent() {
   });
 }
 
+function initServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  if (window.location.protocol === "file:") return;
+  const path = (window.location.pathname || "").toLowerCase();
+  if (path.endsWith("/admin.html") || path.endsWith("admin.html")) return;
+
+  const register = () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  };
+
+  if (document.readyState === "complete") {
+    register();
+  } else {
+    window.addEventListener("load", register, { once: true });
+  }
+}
+
 function initBackToTop() {
   const btn = document.getElementById("back-to-top");
   if (btn) {
@@ -1411,3 +1415,4 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+

@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0e1116">
   <title>Terfens in Tirol – Gemeinde, Natur &amp; Ausflugsziele | terfens.me</title>
   <meta name="description" content="Informationen, Eckdaten, Ausflugsziele und Impressionen rund um die Gemeinde Terfens im Tiroler Inntal (Bezirk Schwaz).">
   <meta name="keywords" content="Terfens, Tirol, Inntal, Bezirk Schwaz, Maria Larch, Weißlahn, Vomperbach, Vomper Loch">
   <link rel="canonical" href="https://terfens.me/">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <!-- OpenGraph & Twitter Meta-Tags -->
   <meta property="og:title" content="Terfens in Tirol – terfens.me">
   <meta property="og:description" content="Entdecke Terfens auf der Sonnenterrasse des Tiroler Inntals: Geschichte, Maria Larch, Weißlahn und das Karwendel.">
@@ -56,7 +59,10 @@
       try {
         var saved = localStorage.getItem("terfens-theme");
         var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-        document.documentElement.setAttribute("data-theme", saved || (prefersLight ? "light" : "dark"));
+        var theme = saved || (prefersLight ? "light" : "dark");
+        document.documentElement.setAttribute("data-theme", theme);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "light" ? "#f6f8fa" : "#0e1116");
       } catch (_) {}
     })();
   </script>
@@ -78,6 +84,7 @@
         <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
           <ul>
             <li><a href="index.html" class="active" aria-current="page">Startseite</a></li>
+            <li><a href="ausfluege.html">Ausflüge</a></li>
             <li><a href="geschichte.html">Geschichte</a></li>
             <li><a href="galerie.html">Galerie &amp; Orte</a></li>
           </ul>
@@ -366,6 +373,33 @@
             <span><strong>Ideal für:</strong> Baden &amp; Bergtouren</span>
           </div>
         </article>
+      </div>
+
+      <div class="section-actions">
+        <a href="ausfluege.html" class="btn btn-secondary">Alle Touren &amp; Ausflüge ansehen &rarr;</a>
+      </div>
+
+      <div class="weather-card weather-card--compact" data-weather-widget>
+        <div class="weather-consent">
+          <div class="weather-consent-copy">
+            <span class="weather-icon-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="9" cy="8" r="3"/>
+                <path d="M9 2v1M3 8h1M4.8 3.8l.7.7M17.5 19H8a4 4 0 0 1-.4-7.98A5 5 0 0 1 17 10.5a4 4 0 0 1 .5 8.5z"/>
+              </svg>
+            </span>
+            <div>
+              <h3>Aktuelles Wetter in Terfens</h3>
+              <p>
+                Wetterbericht und 3-Tage-Vorschau werden erst nach deinem Klick über
+                <strong>Open-Meteo</strong> geladen (<a href="datenschutz.html#wetter">Datenschutzhinweis</a>).
+              </p>
+            </div>
+          </div>
+          <div class="weather-consent-actions">
+            <button type="button" class="btn btn-primary" data-weather-load>Aktuelles Wetter laden</button>
+          </div>
+        </div>
       </div>
     </section>
 
