@@ -3,9 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0e1116">
   <title>Geschichte von Terfens – Chronik &amp; Entwicklung | terfens.me</title>
   <meta name="description" content="Historische Chronik der Gemeinde Terfens in Tirol: Von der ersten Erwähnung im 11. Jahrhundert über Maria Larch bis zur Gegenwart.">
   <link rel="canonical" href="https://terfens.me/geschichte.html">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <!-- OpenGraph & Twitter Meta-Tags -->
   <meta property="og:title" content="Geschichte von Terfens – terfens.me">
   <meta property="og:description" content="Chronologische Zeitreise durch die Geschichte von Terfens, Schloss Mitterhart und der Wallfahrtskirche Maria Larch.">
@@ -24,7 +27,10 @@
       try {
         var saved = localStorage.getItem("terfens-theme");
         var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-        document.documentElement.setAttribute("data-theme", saved || (prefersLight ? "light" : "dark"));
+        var theme = saved || (prefersLight ? "light" : "dark");
+        document.documentElement.setAttribute("data-theme", theme);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "light" ? "#f6f8fa" : "#0e1116");
       } catch (_) {}
     })();
   </script>
@@ -46,6 +52,7 @@
         <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
           <ul>
             <li><a href="index.html">Startseite</a></li>
+            <li><a href="ausfluege.html">Ausflüge</a></li>
             <li><a href="geschichte.html" class="active" aria-current="page">Geschichte</a></li>
             <li><a href="galerie.html">Galerie &amp; Orte</a></li>
           </ul>
