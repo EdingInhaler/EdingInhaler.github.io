@@ -1,6 +1,5 @@
-const CACHE_NAME = "terfens-static-v1";
+const CACHE_NAME = "terfens-static-v2";
 const PRECACHE_URLS = [
-  "/",
   "/index.html",
   "/ausfluege.html",
   "/geschichte.html",
@@ -8,7 +7,9 @@ const PRECACHE_URLS = [
   "/impressum.html",
   "/datenschutz.html",
   "/404.html",
+  "/offline.html",
   "/style.css",
+  "/theme-init.js",
   "/script.js",
   "/manifest.webmanifest",
   "/assets/img/icon-192.png",
@@ -16,11 +17,33 @@ const PRECACHE_URLS = [
   "/assets/img/apple-touch-icon.png"
 ];
 
+const OFFLINE_IMG_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">' +
+  '<rect width="640" height="400" fill="#151921"/>' +
+  '<polygon points="140,300 265,135 375,300" fill="#247347"/>' +
+  '<polygon points="275,300 390,165 500,300" fill="#4ec783" opacity="0.85"/>' +
+  '<text x="320" y="352" fill="#a1b0c4" font-family="sans-serif" font-size="22" text-anchor="middle">terfens.me (offline)</text>' +
+  '</svg>';
+
+const EXTENSIONLESS_PAGES = new Set([
+  "/ausfluege",
+  "/geschichte",
+  "/galerie",
+  "/impressum",
+  "/datenschutz",
+  "/offline",
+  "/404"
+]);
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) =>
+        Promise.allSettled(
+          PRECACHE_URLS.map((url) => cache.add(new Request(url, { cache: "reload" })))
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -40,25 +63,53 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+async function matchNavigationFallback(req, pathname) {
+  const direct = await caches.match(req, { ignoreSearch: true });
+  if (direct) return direct;
+
+  const clean = pathname.replace(/\/+$/, "") || "/";
+  if (clean === "/") {
+    const idx = await caches.match("/index.html", { ignoreSearch: true });
+    if (idx) return idx;
+  }
+  if (EXTENSIONLESS_PAGES.has(clean)) {
+    const htmlMatch = await caches.match(`${clean}.html`, { ignoreSearch: true });
+    if (htmlMatch) return htmlMatch;
+  }
+
+  return (
+    (await caches.match("/offline.html", { ignoreSearch: true })) ||
+    (await caches.match("/index.html", { ignoreSearch: true })) ||
+    Response.error()
+  );
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname === "/admin.html" || url.pathname.endsWith("/admin.html")) return;
+  if (/^\/admin(?:\.html)?\/?$/i.test(url.pathname)) return;
 
   if (url.pathname.startsWith("/assets/img/")) {
     event.respondWith(
-      caches.match(req).then((cached) => {
+      caches.match(req, { ignoreSearch: true }).then((cached) => {
         if (cached) return cached;
-        return fetch(req).then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        });
+        return fetch(req)
+          .then((res) => {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+            }
+            return res;
+          })
+          .catch(() =>
+            new Response(OFFLINE_IMG_SVG, {
+              status: 200,
+              headers: { "Content-Type": "image/svg+xml; charset=utf-8" }
+            })
+          );
       })
     );
     return;
@@ -74,28 +125,23 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         })
-        .catch(async () => {
-          const cached = await caches.match(req);
-          if (cached) return cached;
-          return (await caches.match("/404.html")) || (await caches.match("/index.html"));
-        })
+        .catch(() => matchNavigationFallback(req, url.pathname))
     );
     return;
   }
 
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const networkFetch = fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-
-      return cached || networkFetch;
-    })
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      })
+      .catch(async () => {
+        const cached = await caches.match(req, { ignoreSearch: true });
+        return cached || Response.error();
+      })
   );
 });

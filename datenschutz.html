@@ -1,15 +1,18 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="dark">
+<html lang="de-AT" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0e1116">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Datenschutzerklärung – DSGVO &amp; TKG 2021 | terfens.me</title>
-  <meta name="description" content="Datenschutzerklärung nach DSGVO und TKG 2021 für terfens.me: Informationen zu Hosting, Zwei-Klick-Karte, Zwei-Klick-Wetter, Bildquellen, IP-Anonymisierung, Opt-out und freiwilliger GPS-Funktion.">
+  <meta name="description" content="Datenschutzerklärung (DSGVO &amp; TKG 2021) für terfens.me: Hosting, lokale Speicherung, Zwei-Klick-Karte &amp; -Wetter, Statistik, Opt-out und Betroffenenrechte.">
   <link rel="canonical" href="https://terfens.me/datenschutz.html">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <!-- OpenGraph & Twitter Meta-Tags -->
+  <meta property="og:site_name" content="terfens.me">
   <meta property="og:title" content="Datenschutzerklärung – terfens.me">
   <meta property="og:description" content="Informationen zur Datenverarbeitung nach DSGVO und österreichischem TKG 2021 auf terfens.me.">
   <meta property="og:type" content="website">
@@ -22,22 +25,41 @@
   <meta name="twitter:card" content="summary_large_image">
   <!-- Inline SVG Favicon -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem("terfens-theme");
-        var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-        var theme = saved || (prefersLight ? "light" : "dark");
-        document.documentElement.setAttribute("data-theme", theme);
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", theme === "light" ? "#f6f8fa" : "#0e1116");
-      } catch (_) {}
-    })();
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "name": "Datenschutzerklärung – terfens.me",
+        "url": "https://terfens.me/datenschutz.html",
+        "inLanguage": "de-AT"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Startseite",
+            "item": "https://terfens.me/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Datenschutz",
+            "item": "https://terfens.me/datenschutz.html"
+          }
+        ]
+      }
+    ]
+  }
   </script>
+  <script src="theme-init.js"></script>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
-<body id="top">
+<body id="top" data-no-tracker="true">
   <a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
 
   <header class="site-header">
@@ -49,14 +71,6 @@
         <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
       </a>
       <div class="nav-controls">
-        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
-          <ul>
-            <li><a href="index.html">Startseite</a></li>
-            <li><a href="ausfluege.html">Ausflüge</a></li>
-            <li><a href="geschichte.html">Geschichte</a></li>
-            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
-          </ul>
-        </nav>
         <div class="header-utilities">
           <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
           <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Menü öffnen">
@@ -68,20 +82,28 @@
             </svg>
           </button>
         </div>
+        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="index.html">Startseite</a></li>
+            <li><a href="ausfluege.html">Ausflüge</a></li>
+            <li><a href="geschichte.html">Geschichte</a></li>
+            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
+          </ul>
+        </nav>
       </div>
     </div>
   </header>
 
   <main id="main-content" tabindex="-1">
-    <section class="legal-content reveal">
+    <section class="legal-content first-fold reveal">
       <span class="badge">DSGVO &amp; TKG 2021</span>
       <h1>Datenschutzerklärung</h1>
       <p class="section-subtitle">
         Der Schutz deiner personenbezogenen Daten ist mir ein besonderes Anliegen. Nachfolgend informiere ich dich
-        transparent über Art, Umfang und Zweck der Datenverarbeitung beim Besuch von <strong>terfens.me</strong>
-        gemäß der Datenschutz-Grundverordnung (DSGVO) und dem österreichischen Telekommunikationsgesetz 2021 (TKG 2021).
+        transparent über Art, Umfang, Rechtsgrundlage, Empfänger und Speicherdauer der Datenverarbeitung auf <strong>terfens.me</strong>
+        gemäß der Datenschutz-Grundverordnung (DSGVO) und dem österreichischen Telekommunikationsgesetz 2021 (TKG&nbsp;2021).
       </p>
-      <p class="legal-meta">Stand: 2026</p>
+      <p class="legal-meta">Stand: Dezember 2026</p>
 
       <!-- Schnellnavigation -->
       <nav class="epoch-nav" aria-label="Abschnitte der Datenschutzerklärung">
@@ -122,31 +144,30 @@
           in sogenannten Server-Logfiles, um die Auslieferung, Stabilität und Sicherheit des Dienstes zu gewährleisten.
         </p>
         <p>
-          <strong>Rechtsgrundlage:</strong> Berechtigtes Interesse an der sicheren und zuverlässigen Bereitstellung der Website
-          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO). Bei Übermittlungen in die USA stützt sich GitHub auf das
+          <strong>Rechtsgrundlage &amp; Speicherdauer:</strong> Berechtigtes Interesse an der sicheren und zuverlässigen Bereitstellung der Website
+          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO). Die Server-Logfiles werden gemäß den Vorgaben von GitHub nach Zweckerreichung automatisiert
+          rotiert bzw. gelöscht (eine Weitergabe oder dauerhafte Speicherung durch mich findet nicht statt). Bei Übermittlungen in die USA stützt sich GitHub auf das
           EU-US Data Privacy Framework sowie EU-Standardvertragsklauseln. Weitere Informationen findest du in der
           <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">Datenschutzerklärung von GitHub</a>.
         </p>
       </article>
 
       <article id="speicherung" class="legal-section reveal">
-        <h2>3. Lokale Speicherung &amp; Offline-Cache (&sect; 165 Abs. 3 TKG 2021)</h2>
+        <h2>3. Lokale Speicherung &amp; Offline-Cache (&sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021)</h2>
         <p>
-          Diese Website setzt keine Werbe-, Tracking- oder Analyse-Cookies von Drittanbietern ein.
-          Für rein funktionale Einstellungen und schnelles Laden verwendet dein Browser den lokalen Speicher
+          Diese Website setzt keine Werbe- oder Tracking-Cookies von Drittanbietern ein.
+          Für funktionale Einstellungen, dein Widerspruchsrecht und Offline-Verfügbarkeit verwendet dein Browser lokale Speicherfunktionen
           (<code>localStorage</code>, <code>sessionStorage</code> sowie den Cache-Speicher über den Service Worker <code>sw.js</code>):
         </p>
         <ul>
-          <li><code>terfens-theme</code> (<code>localStorage</code>): Speichert deine gewählte Darstellung (Dunkel- oder Hellmodus).</li>
-          <li><code>terfens-ignore-tracking</code> (<code>localStorage</code>): Speichert deinen Widerspruch (Opt-out), wenn du die anonymisierte Besucherstatistik und den Begrüßungshinweis auf diesem Gerät deaktivierst.</li>
-          <li><code>terfens-banner-dismissed</code> (<code>sessionStorage</code>): Merkt sich für die Dauer der aktuellen Browser-Sitzung, dass du den Begrüßungshinweis geschlossen hast.</li>
-          <li><code>terfens-geo-cache</code> (<code>sessionStorage</code>): Zwischenspeicherung der erkannten Region innerhalb der Sitzung, um unnötige Mehrfachabfragen beim Seitenwechsel zu vermeiden.</li>
-          <li><code>terfens-static-v1</code> (Browser-Cache via <code>sw.js</code>): Zwischenspeicherung statischer HTML-Seiten, Stylesheets, Skripte und lokaler Bilder für schnelle Ladezeiten und Offline-Nutzung unterwegs. Externe Dienste sowie <code>admin.html</code> werden nicht zwischengespeichert.</li>
+          <li><code>terfens-theme</code> (<code>localStorage</code>, Speicherdauer: dauerhaft bis zur manuellen Löschung): Speichert auf deinen Wunsch deine gewählte Darstellung (Dunkel- oder Hellmodus). Rechtsgrundlage: &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021 (für gewünschten Funktionsumfang unbedingt erforderlich).</li>
+          <li><code>terfens-ignore-tracking</code> (<code>localStorage</code>, Speicherdauer: dauerhaft bis zur manuellen Löschung): Speichert deinen ausdrücklichen Widerspruch (Opt-out), wenn du die Statistik und das Hinweisbanner auf diesem Gerät deaktivierst. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;c DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021.</li>
+          <li><code>terfens-banner-dismissed</code> (<code>sessionStorage</code>, Speicherdauer: bis zum Schließen des Browser-Tabs): Wird ausschließlich nach deinem Klick auf Schließen (<code>&times;</code>) gesetzt, um das Hinweisbanner innerhalb der laufenden Sitzung nicht erneut anzuzeigen. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021.</li>
+          <li><code>terfens-geo-cache</code> (<code>sessionStorage</code>, Speicherdauer: bis zum Schließen des Browser-Tabs): Wird <strong>erst nach deiner aktiven Einwilligung</strong> (Klick auf „Region per IP erkennen“) angelegt und speichert innerhalb derselben Sitzung ausschließlich die grobe Region/das Land (niemals deine IP-Adresse oder deinen genauen Ort), um Mehrfachabfragen beim Seitenwechsel zu vermeiden. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO.</li>
+          <li><code>terfens-static-v2</code> (Browser-Cache via <code>sw.js</code>, Speicherdauer: bis zur Cache-Aktualisierung oder manuellen Löschung): Zwischenspeicherung statischer HTML-Seiten (inkl. <code>offline.html</code>), Stylesheets, Skripte (<code>theme-init.js</code>, <code>script.js</code>) und lokaler Bilder für schnelle Ladezeiten und Offline-Nutzung. Externe Dienste sowie <code>admin.html</code> werden vom Service Worker nicht zwischengespeichert. Rechtsgrundlage: &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021 bzw. Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO.</li>
         </ul>
         <p>
-          <strong>Rechtsgrundlage:</strong> Unbedingt erforderliche Speicherung für den ausdrücklich gewünschten Funktionsumfang
-          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG 2021). Du kannst diese
-          Einträge jederzeit in den Einstellungen deines Browsers löschen.
+          Du kannst sämtliche gespeicherten Daten jederzeit in den Einstellungen deines Browsers löschen oder den untenstehenden Opt-out-Schalter nutzen.
         </p>
       </article>
 
@@ -154,7 +175,7 @@
         <h2>4. Interaktive Karte – OpenStreetMap (Zwei-Klick-Schutz)</h2>
         <p>
           Auf der Startseite ist eine Übersichtskarte der Gemeinde Terfens über den Dienst <strong>OpenStreetMap</strong>
-          (OpenStreetMap Foundation, St John’s Innovation Centre, Cowley Road, Cambridge CB4 0WS, Großbritannien) vorgesehen.
+          (OpenStreetMap Foundation, St John’s Innovation Centre, Cowley Road, Cambridge CB4 0WS, Vereinigtes Königreich) vorgesehen.
         </p>
         <p>
           Zum Schutz deiner Daten ist die Karte standardmäßig durch eine <strong>Zwei-Klick-Lösung</strong> blockiert.
@@ -163,8 +184,9 @@
           nachgeladen; dabei werden deine IP-Adresse sowie technische Browser-Daten an OpenStreetMap übertragen.
         </p>
         <p>
-          <strong>Rechtsgrundlage:</strong> Deine ausdrückliche Einwilligung durch das aktive Nachladen der Karte
-          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG 2021). Weitere Hinweise
+          <strong>Rechtsgrundlage &amp; Drittlandtransfer:</strong> Deine ausdrückliche Einwilligung durch das aktive Nachladen der Karte
+          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021). Für das Vereinigte Königreich liegt ein
+          Angemessenheitsbeschluss der EU-Kommission gemäß Art.&nbsp;45 DSGVO vor. Weitere Hinweise
           bietet die <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener noreferrer">Datenschutzrichtlinie der OpenStreetMap Foundation</a>.
         </p>
       </article>
@@ -172,20 +194,22 @@
       <article id="wetter" class="legal-section reveal">
         <h2>5. Optionales Wetter-Modul – Open-Meteo (Zwei-Klick-Schutz)</h2>
         <p>
-          Auf der Startseite und unter <a href="ausfluege.html#wetter">Ausflüge &amp; Wandern</a> steht ein optionales
-          Wetter-Modul für die Region Terfens (Koordinaten 47,33&deg;&nbsp;N, 11,65&deg;&nbsp;O) zur Verfügung.
+          Auf der <a href="index.html#wetter">Startseite</a> sowie unter <a href="ausfluege.html#wetter">Ausflüge &amp; Wandern</a> steht ein optionales
+          Wetter-Modul für die Region Terfens (Koordinaten 47,33&deg;&nbsp;N, 11,65&deg;&nbsp;O) zur Verfügung. Anbieter ist
+          <strong>Open-Meteo</strong> (Patrick Zippenfenig, Basel, Schweiz; Server-Infrastruktur u.&nbsp;a. in der EU/Deutschland).
         </p>
         <p>
           Auch hier gilt der <strong>Zwei-Klick-Schutz</strong>: Beim Seitenaufruf findet keinerlei Verbindung zu einem
           Wetterdienst statt. Erst wenn du ausdrücklich auf <strong>„Aktuelles Wetter laden“</strong> (oder anschließend
           auf „Aktualisieren“) klickst, ruft dein Browser die aktuellen Messwerte und eine 3-Tage-Vorschau bei
-          <strong>Open-Meteo</strong> (<code>api.open-meteo.com</code>) ab. Dabei werden aus technischen Gründen deine
+          <code>api.open-meteo.com</code> (ohne Referrer-Übermittlung) ab. Dabei werden aus technischen Gründen deine
           IP-Adresse und übliche HTTP-Header an den Server von Open-Meteo übertragen.
         </p>
         <p>
-          <strong>Rechtsgrundlage:</strong> Deine ausdrückliche Einwilligung durch den aktiven Abruf
-          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG 2021). Weitere
-          Informationen findest du unter <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">open-meteo.com/en/terms</a>.
+          <strong>Rechtsgrundlage &amp; Drittlandtransfer:</strong> Deine ausdrückliche Einwilligung durch den aktiven Abruf
+          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021). Für die Schweiz besteht ein
+          Angemessenheitsbeschluss der EU-Kommission (Art.&nbsp;45 DSGVO). Weitere Informationen findest du unter
+          <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">open-meteo.com/en/terms</a>.
         </p>
       </article>
 
@@ -205,61 +229,74 @@
       </article>
 
       <article id="standort" class="legal-section reveal">
-        <h2>7. Standortfunktionen &amp; anonymisierte Besucherstatistik</h2>
+        <h2>7. Standortfunktionen &amp; datensparsame Besucherstatistik</h2>
 
-        <h3>a) IP-basierte Regionserkennung</h3>
+        <h3>a) Freiwillige IP-Regionserkennung (Zwei-Klick-Schutz)</h3>
         <p>
-          Für eine passende regionale Begrüßung auf den redaktionellen Seiten (z.&nbsp;B. innerhalb Tirols oder Österreichs)
-          fragt dein Browser eine grobe Herkunftsregion über <strong>ipwho.is</strong> (bzw. im Ausweichfall über
-          <strong>ipapi.co</strong>) ab. Dabei erhält der jeweilige Dienst technisch bedingt deine IP-Adresse, um Region und
-          Land zurückzugeben. Auf den rechtlichen Seiten (<code>impressum.html</code>, <code>datenschutz.html</code>) sowie
-          auf der Fehlerseite (<code>404.html</code>) ist diese Funktion vollständig deaktiviert.
-        </p>
-
-        <h3>b) Anonymisierte Besucherstatistik (Supabase)</h3>
-        <p>
-          Um grobe Seitenaufrufe und regionale Zugriffe nachvollziehen zu können, werden folgende Angaben an eine
-          Datenbank bei <strong>Supabase</strong> übermittelt: <strong>gekürzte (anonymisierte) IP-Adresse</strong>
-          (bei IPv4 wird das letzte Oktett auf <code>.0</code> gesetzt; bei IPv6 werden nur die ersten 48 Bit gespeichert),
-          grobe Region/Land, Gerätetyp (Desktop/Mobil), aufgerufene Seite sowie Zeitpunkt. Eine Speicherung der
-          ungekürzten IP-Adresse findet nicht statt. In lokalen Testumgebungen (<code>localhost</code>/<code>127.0.0.1</code>)
-          sowie bei gesetztem Opt-out erfolgt keinerlei Übermittlung.
+          Beim bloßen Aufruf einer Seite von <code>terfens.me</code> findet <strong>keine</strong> automatische Verbindung zu
+          externen IP-Geolokalisierungsdiensten statt. Erst wenn du im Hinweisbanner ausdrücklich auf
+          <strong>„Region per IP erkennen“</strong> klickst, fragt dein Browser eine grobe Herkunftsregion bei
+          <strong>ipwho.is</strong> (IPWHOIS.IO) bzw. im Ausweichfall bei <strong>ipapi.co</strong> (Kloudend, Inc., San Francisco, CA, USA)
+          ohne Referrer ab. Dabei erhält der gewählte Dienst technisch bedingt deine IP-Adresse. Deine IP-Adresse wird unmittelbar
+          im Browser gekürzt und niemals ungekürzt gespeichert.
         </p>
         <p>
-          <strong>Rechtsgrundlage:</strong> Berechtigtes Interesse an einer datensparsamen Reichweiten- und Betriebsstatistik
-          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO). Du kannst dieser Verarbeitung jederzeit mit Wirkung für die Zukunft
-          über den folgenden Schalter widersprechen:
+          <strong>Rechtsgrundlage:</strong> Deine ausdrückliche, freiwillige Einwilligung nach Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO
+          (für Drittlandabfragen bei Kloudend/USA ggf. Art.&nbsp;49 Abs.&nbsp;1 lit.&nbsp;a DSGVO; Datenschutzhinweise der Dienste unter
+          <a href="https://ipwhois.io/privacy" target="_blank" rel="noopener noreferrer">ipwhois.io/privacy</a> bzw.
+          <a href="https://ipapi.co/privacy/" target="_blank" rel="noopener noreferrer">ipapi.co/privacy</a>).
+        </p>
+
+        <h3>b) Datensparsame Besucherstatistik (Supabase)</h3>
+        <p>
+          Auf redaktionellen Seiten (ausgenommen <code>impressum.html</code>, <code>datenschutz.html</code>, <code>404.html</code>,
+          <code>offline.html</code> und <code>admin.html</code>) werden ohne gesonderte Klicks ausschließlich datensparsame Nutzungsdaten
+          (aufgerufene Seite, Gerätetyp Mobil/Desktop, angezeigter Begrüßungstext, Quelle und Zeitpunkt) übermittelt – <strong>ohne</strong> IP-Lookup-Dienst.
+          Erst wenn du zusätzlich die freiwillige IP-Regionserkennung oder GPS-Abfrage nutzt, werden zusätzlich eine <strong>gekürzte (anonymisierte) IP-Adresse</strong>
+          (IPv4: letztes Oktett <code>.0</code>; IPv6: nur erste 48&nbsp;Bit), erkannte Region/Land/Ort sowie bei GPS die gewählten Standortdaten protokolliert.
+          In lokalen Testumgebungen (<code>localhost</code>/<code>127.0.0.1</code>) sowie bei gesetztem Opt-out erfolgt keinerlei Übermittlung.
+        </p>
+        <p>
+          <strong>Empfänger, Drittlandtransfer, Rechtsgrundlage &amp; Speicherdauer:</strong> Empfänger ist die <strong>Supabase Inc.</strong>
+          (970 Toa Payoh North, Singapur / 650 California St, San Francisco, CA 94108, USA; Datenverarbeitung mit EU-Standardvertragsklauseln gemäß
+          <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer">supabase.com/privacy</a>).
+          Die Basis-Statistik erfolgt auf Grundlage von Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO (berechtigtes Interesse an einer technischen Reichweiten-
+          und Fehleranalyse). Gespeicherte Statistik-Einträge werden regelmäßig bereinigt und spätestens nach 12&nbsp;Monaten sowie jederzeit auf formlose Anfrage
+          gelöscht. Du kannst dieser Verarbeitung jederzeit mit Wirkung für die Zukunft widersprechen:
         </p>
 
         <div class="privacy-control">
           <div class="privacy-control-header">
             <strong>Einstellung für dieses Gerät (Opt-out)</strong>
-            <span id="tracking-optout-badge" class="privacy-status-badge">Statistik aktiv (gekürzte IP)</span>
+            <span id="tracking-optout-badge" class="privacy-status-badge">Statistik aktiv (ohne Auto-IP-Geo)</span>
           </div>
           <p id="tracking-optout-status" role="status">
-            Status: Aktiv (nur außerhalb lokaler Testumgebungen, mit gekürzter IP und ohne automatische GPS-Abfrage).
+            Status: Aktiv (nur außerhalb lokaler Testumgebungen; externe IP-Regionserkennung und GPS erst nach aktivem Klick).
           </p>
           <button type="button" id="tracking-optout-btn" class="btn btn-secondary" aria-pressed="false">
-            Anonymisierte Statistik &amp; Begrüßungshinweis für dieses Gerät deaktivieren
+            Statistik &amp; Begrüßungshinweis für dieses Gerät deaktivieren
           </button>
         </div>
 
         <h3>c) Freiwillige Browser-GPS-Abfrage</h3>
         <p>
           Beim Aufruf der Website wird <strong>keine</strong> automatische Abfrage deines genauen Gerätestandorts
-          (Geolocation/GPS) ausgelöst. Erst wenn du im Begrüßungshinweis ausdrücklich auf die Schaltfläche
+          (Geolocation/GPS) ausgelöst. Erst wenn du im Begrüßungshinweis ausdrücklich auf
           <strong>„Standort freiwillig per GPS prüfen“</strong> klickst und anschließend die Browser-Abfrage bestätigst,
-          ermittelt dein Gerät deine ungefähren oder genauen Koordinaten sowie die Entfernung zu Terfens.
+          ermittelt dein Gerät deine Koordinaten sowie die Entfernung zu Terfens.
         </p>
         <p>
           Zur Anzeige des Ortsnamens werden die ermittelten Koordinaten ausschließlich nach deiner Bestätigung an
-          <strong>BigDataCloud</strong> (<code>api.bigdatacloud.net</code>, Reverse-Geocoding-Dienst) übertragen und die
-          Ergebnisse zusammen mit dem freiwilligen Standortcheck in der Statistik protokolliert.
+          <strong>BigDataCloud Pty Ltd</strong> (Australien; <code>api.bigdatacloud.net</code>) übertragen. Bei freiwilligem Check werden
+          die ermittelten Koordinaten (auf 6&nbsp;Nachkommastellen gerundet: <code>latitude</code>/<code>longitude</code>), die
+          Genauigkeit (<code>gps_accuracy</code> in Metern) sowie Orts-/Regionsangaben in der Statistik gespeichert und wie in Abs.&nbsp;7b spätestens nach 12&nbsp;Monaten
+          oder auf Anfrage gelöscht.
         </p>
         <p>
-          <strong>Rechtsgrundlage:</strong> Deine ausdrückliche, freiwillige Einwilligung (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO).
-          Du kannst die Standortfreigabe jederzeit in den Website-Einstellungen deines Browsers widerrufen oder die Löschung
-          übermittelter Einträge per E-Mail anfordern.
+          <strong>Rechtsgrundlage &amp; Drittlandtransfer:</strong> Deine ausdrückliche, freiwillige Einwilligung nach Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO
+          (i.&nbsp;V.&nbsp;m. Art.&nbsp;49 Abs.&nbsp;1 lit.&nbsp;a DSGVO für Australien als Drittstaat ohne EU-Angemessenheitsbeschluss; Hinweise unter
+          <a href="https://www.bigdatacloud.com/privacy" target="_blank" rel="noopener noreferrer">bigdatacloud.com/privacy</a>).
+          Du kannst die Standortfreigabe jederzeit im Browser widerrufen und die Löschung übermittelter Einträge per E-Mail verlangen.
         </p>
       </article>
 
@@ -282,7 +319,7 @@
           <strong>Österreichische Datenschutzbehörde (DSB)</strong><br>
           Barichgasse 40–42<br>
           1030 Wien, Österreich<br>
-          Telefon: +43 1 52 152-0<br>
+          Telefon: +43&nbsp;1&nbsp;52&nbsp;152-0<br>
           E-Mail: <a href="mailto:dsb@dsb.gv.at">dsb@dsb.gv.at</a><br>
           Website: <a href="https://www.dsb.gv.at" target="_blank" rel="noopener noreferrer">https://www.dsb.gv.at</a>
         </p>

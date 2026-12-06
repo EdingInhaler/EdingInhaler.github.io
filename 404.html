@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="dark">
+<html lang="de-AT" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0e1116">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="robots" content="noindex, follow">
   <title>Seite nicht gefunden (404) | terfens.me</title>
   <meta name="description" content="Die angeforderte Seite auf terfens.me wurde nicht gefunden.">
@@ -11,18 +13,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <!-- Inline SVG Favicon -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem("terfens-theme");
-        var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-        var theme = saved || (prefersLight ? "light" : "dark");
-        document.documentElement.setAttribute("data-theme", theme);
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", theme === "light" ? "#f6f8fa" : "#0e1116");
-      } catch (_) {}
-    })();
-  </script>
+  <script src="/theme-init.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script src="/script.js" defer></script>
 </head>
@@ -38,14 +29,6 @@
         <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
       </a>
       <div class="nav-controls">
-        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
-          <ul>
-            <li><a href="/index.html">Startseite</a></li>
-            <li><a href="/ausfluege.html">Ausflüge</a></li>
-            <li><a href="/geschichte.html">Geschichte</a></li>
-            <li><a href="/galerie.html">Galerie &amp; Orte</a></li>
-          </ul>
-        </nav>
         <div class="header-utilities">
           <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
           <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Menü öffnen">
@@ -57,12 +40,20 @@
             </svg>
           </button>
         </div>
+        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="/index.html">Startseite</a></li>
+            <li><a href="/ausfluege.html">Ausflüge</a></li>
+            <li><a href="/geschichte.html">Geschichte</a></li>
+            <li><a href="/galerie.html">Galerie &amp; Orte</a></li>
+          </ul>
+        </nav>
       </div>
     </div>
   </header>
 
   <main id="main-content" tabindex="-1">
-    <section class="reveal">
+    <section class="first-fold reveal">
       <div class="error-card">
         <span class="error-code" aria-hidden="true">404</span>
         <h1>Seite nicht gefunden</h1>

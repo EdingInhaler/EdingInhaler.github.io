@@ -1,15 +1,18 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="dark">
+<html lang="de-AT" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0e1116">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Impressum – Rechtliche Hinweise | terfens.me</title>
-  <meta name="description" content="Impressum und Offenlegung gemäß § 5 ECG und § 25 MedienG für die unabhängige Informationsseite terfens.me.">
+  <meta name="description" content="Impressum und Offenlegung gemäß § 25 MedienG (sowie freiwillige Angaben nach § 5 ECG) für die unabhängige Informationsseite terfens.me.">
   <link rel="canonical" href="https://terfens.me/impressum.html">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <!-- OpenGraph & Twitter Meta-Tags -->
+  <meta property="og:site_name" content="terfens.me">
   <meta property="og:title" content="Impressum – terfens.me">
   <meta property="og:description" content="Anbieterkennzeichnung, Offenlegung und Bildnachweise für terfens.me.">
   <meta property="og:type" content="website">
@@ -22,22 +25,41 @@
   <meta name="twitter:card" content="summary_large_image">
   <!-- Inline SVG Favicon -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem("terfens-theme");
-        var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-        var theme = saved || (prefersLight ? "light" : "dark");
-        document.documentElement.setAttribute("data-theme", theme);
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", theme === "light" ? "#f6f8fa" : "#0e1116");
-      } catch (_) {}
-    })();
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "name": "Impressum – terfens.me",
+        "url": "https://terfens.me/impressum.html",
+        "inLanguage": "de-AT"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Startseite",
+            "item": "https://terfens.me/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Impressum",
+            "item": "https://terfens.me/impressum.html"
+          }
+        ]
+      }
+    ]
+  }
   </script>
+  <script src="theme-init.js"></script>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
-<body id="top">
+<body id="top" data-no-tracker="true">
   <a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
 
   <header class="site-header">
@@ -49,14 +71,6 @@
         <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
       </a>
       <div class="nav-controls">
-        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
-          <ul>
-            <li><a href="index.html">Startseite</a></li>
-            <li><a href="ausfluege.html">Ausflüge</a></li>
-            <li><a href="geschichte.html">Geschichte</a></li>
-            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
-          </ul>
-        </nav>
         <div class="header-utilities">
           <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
           <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Menü öffnen">
@@ -68,16 +82,25 @@
             </svg>
           </button>
         </div>
+        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="index.html">Startseite</a></li>
+            <li><a href="ausfluege.html">Ausflüge</a></li>
+            <li><a href="geschichte.html">Geschichte</a></li>
+            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
+          </ul>
+        </nav>
       </div>
     </div>
   </header>
 
   <main id="main-content" tabindex="-1">
-    <section class="legal-content reveal">
+    <section class="legal-content first-fold reveal">
       <span class="badge">Rechtliche Angaben</span>
       <h1>Impressum</h1>
       <p class="section-subtitle">
-        Informationspflichten gemäß &sect; 5 E-Commerce-Gesetz (ECG) sowie Offenlegung nach &sect; 25 Mediengesetz (MedienG).
+        Offenlegung gemäß &sect;&nbsp;25 Mediengesetz (MedienG) sowie freiwillige Angaben gemäß &sect;&nbsp;5 E-Commerce-Gesetz (ECG)
+        für ein rein privates, nicht-kommerzielles Informationsangebot.
       </p>
 
       <div class="legal-card">
@@ -95,7 +118,7 @@
       </div>
 
       <div class="legal-section">
-        <h2>Offenlegung gemäß &sect; 25 MedienG</h2>
+        <h2>Offenlegung gemäß &sect;&nbsp;25 MedienG</h2>
         <h3>Unternehmensgegenstand &amp; Blattlinie</h3>
         <p>
           <strong>terfens.me</strong> ist ein privates, unabhängiges und nicht-kommerzielles Informationsangebot
@@ -114,7 +137,7 @@
           Die auf dieser Website dargestellten Fotografien stammen von
           <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>,
           werden optimiert lokal bereitgestellt und stehen unter freien Creative-Commons-Lizenzen
-          (z.&nbsp;B. CC BY 4.0, CC BY-SA 4.0, CC0) bzw. sind gemeinfrei (Public Domain).
+          (z.&nbsp;B. CC&nbsp;BY&nbsp;4.0, CC&nbsp;BY-SA&nbsp;4.0, CC0) bzw. sind gemeinfrei (Public Domain).
         </p>
         <p>
           Die jeweilige Urheberangabe, die konkrete Lizenzbezeichnung sowie ein direkter Link zur Dateibeschreibungsseite auf
@@ -137,7 +160,7 @@
 
         <h3>Haftung für externe Links</h3>
         <p>
-          Diese Website enthält Verknüpfungen zu externen Websites Dritter (z.&nbsp;B. OpenStreetMap, Wikimedia Commons).
+          Diese Website enthält Verknüpfungen zu externen Websites Dritter (z.&nbsp;B. OpenStreetMap, Open-Meteo, Wikimedia Commons).
           Auf die aktuellen und künftigen Inhalte dieser verlinkten Seiten besteht kein Einfluss. Zum Zeitpunkt der Verlinkung
           waren keine rechtswidrigen Inhalte erkennbar; bei Bekanntwerden konkreter Rechtsverletzungen werden betroffene
           Verweise umgehend entfernt.

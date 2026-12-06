@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de-AT" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Offline – Keine Internetverbindung | terfens.me</title>
+  <meta name="description" content="Offline-Hinweis von terfens.me: Bereits zwischengespeicherte Seiten stehen weiterhin zur Verfügung.">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
+  <!-- Inline SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
+  <script src="/theme-init.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/script.js" defer></script>
+</head>
+<body id="top" data-no-tracker="true">
+  <a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
+
+  <header class="site-header">
+    <div class="nav-container">
+      <a href="/index.html" class="logo">
+        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+        </svg>
+        <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
+      </a>
+      <div class="nav-controls">
+        <div class="header-utilities">
+          <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
+          <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Menü öffnen">
+            <svg class="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"/>
+            </svg>
+            <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6l-12 12"/>
+            </svg>
+          </button>
+        </div>
+        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="/index.html">Startseite</a></li>
+            <li><a href="/ausfluege.html">Ausflüge</a></li>
+            <li><a href="/geschichte.html">Geschichte</a></li>
+            <li><a href="/galerie.html">Galerie &amp; Orte</a></li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="first-fold reveal">
+      <div class="error-card">
+        <span class="error-code" aria-hidden="true">Offline</span>
+        <h1>Aktuell besteht keine Internetverbindung</h1>
+        <p>
+          Diese Seite konnte im Offline-Cache noch nicht gefunden werden. Bereits geladene Bereiche von
+          <strong>terfens.me</strong> bleiben über die folgenden Verknüpfungen verfügbar; sobald wieder Netz besteht,
+          lässt sich die Seite neu laden.
+        </p>
+        <div class="error-actions">
+          <button type="button" class="btn btn-primary" data-reload-page>Erneut laden</button>
+          <a href="/index.html" class="btn btn-secondary">Zur Startseite</a>
+          <a href="/ausfluege.html" class="btn btn-secondary">Ausflüge</a>
+          <a href="/geschichte.html" class="btn btn-secondary">Geschichte</a>
+          <a href="/galerie.html" class="btn btn-secondary">Galerie &amp; Orte</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-container">
+      <div class="footer-meta">
+        <p>&copy; 2026 terfens.me &middot; Unabhängige Informationsseite über Terfens in Tirol</p>
+        <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen und Urheber unter den Bildern vermerkt)</p>
+      </div>
+      <div class="footer-actions">
+        <nav class="footer-legal" aria-label="Rechtliche Hinweise">
+          <a href="/impressum.html">Impressum</a>
+          <a href="/datenschutz.html">Datenschutz</a>
+        </nav>
+        <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

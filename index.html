@@ -1,16 +1,18 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="dark">
+<html lang="de-AT" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0e1116">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://api.open-meteo.com; frame-src https://www.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Terfens in Tirol – Gemeinde, Natur &amp; Ausflugsziele | terfens.me</title>
   <meta name="description" content="Informationen, Eckdaten, Ausflugsziele und Impressionen rund um die Gemeinde Terfens im Tiroler Inntal (Bezirk Schwaz).">
-  <meta name="keywords" content="Terfens, Tirol, Inntal, Bezirk Schwaz, Maria Larch, Weißlahn, Vomperbach, Vomper Loch">
   <link rel="canonical" href="https://terfens.me/">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <!-- OpenGraph & Twitter Meta-Tags -->
+  <meta property="og:site_name" content="terfens.me">
   <meta property="og:title" content="Terfens in Tirol – terfens.me">
   <meta property="og:description" content="Entdecke Terfens auf der Sonnenterrasse des Tiroler Inntals: Geschichte, Maria Larch, Weißlahn und das Karwendel.">
   <meta property="og:type" content="website">
@@ -50,22 +52,22 @@
           "latitude": 47.3258,
           "longitude": 11.6465
         }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Startseite",
+            "item": "https://terfens.me/"
+          }
+        ]
       }
     ]
   }
   </script>
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem("terfens-theme");
-        var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-        var theme = saved || (prefersLight ? "light" : "dark");
-        document.documentElement.setAttribute("data-theme", theme);
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", theme === "light" ? "#f6f8fa" : "#0e1116");
-      } catch (_) {}
-    })();
-  </script>
+  <script src="theme-init.js"></script>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
@@ -81,14 +83,6 @@
         <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
       </a>
       <div class="nav-controls">
-        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
-          <ul>
-            <li><a href="index.html" class="active" aria-current="page">Startseite</a></li>
-            <li><a href="ausfluege.html">Ausflüge</a></li>
-            <li><a href="geschichte.html">Geschichte</a></li>
-            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
-          </ul>
-        </nav>
         <div class="header-utilities">
           <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
           <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Menü öffnen">
@@ -100,6 +94,14 @@
             </svg>
           </button>
         </div>
+        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="index.html" class="active" aria-current="page">Startseite</a></li>
+            <li><a href="ausfluege.html">Ausflüge</a></li>
+            <li><a href="geschichte.html">Geschichte</a></li>
+            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
+          </ul>
+        </nav>
       </div>
     </div>
   </header>
@@ -122,24 +124,24 @@
       </div>
 
       <!-- Kompakte Kennzahlen-Leiste -->
-      <div class="stats-bar" aria-label="Gemeinde-Eckdaten">
-        <div class="stat-item">
+      <ul class="stats-bar" aria-label="Gemeinde-Eckdaten">
+        <li class="stat-item">
           <span class="stat-label">Seehöhe</span>
-          <span class="stat-value" data-count-to="591" data-count-decimals="0" data-count-suffix=" m ü. A.">591 m ü. A.</span>
-        </div>
-        <div class="stat-item">
+          <span class="stat-value" data-count-to="591" data-count-decimals="0" data-count-suffix="&nbsp;m&nbsp;ü.&nbsp;A.">591&nbsp;m&nbsp;ü.&nbsp;A.</span>
+        </li>
+        <li class="stat-item">
           <span class="stat-label">Postleitzahl</span>
           <span class="stat-value">6123</span>
-        </div>
-        <div class="stat-item">
+        </li>
+        <li class="stat-item">
           <span class="stat-label">Bezirk</span>
           <span class="stat-value">Schwaz (Tirol)</span>
-        </div>
-        <div class="stat-item">
+        </li>
+        <li class="stat-item">
           <span class="stat-label">Gemeindefläche</span>
-          <span class="stat-value" data-count-to="15.22" data-count-decimals="2" data-count-suffix=" km²">15,22 km&sup2;</span>
-        </div>
-      </div>
+          <span class="stat-value" data-count-to="15.22" data-count-decimals="2" data-count-suffix="&nbsp;km²">15,22&nbsp;km&sup2;</span>
+        </li>
+      </ul>
 
       <div class="media-block">
         <div class="img-frame panorama">
@@ -147,20 +149,20 @@
             <img
               src="assets/img/terfens-panorama-1280.webp"
               srcset="assets/img/terfens-panorama-640.webp 640w, assets/img/terfens-panorama-1280.webp 1280w, assets/img/terfens-panorama-1600.webp 1600w"
-              sizes="(max-width: 720px) calc(100vw - 2rem), min(1092px, calc(100vw - 3rem))"
+              sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 720px) calc(100vw - 3rem), min(1092px, calc(100vw - 3rem))"
               width="1280"
               height="857"
               fetchpriority="high"
-              decoding="async"
+              decoding="sync"
               data-full-url="assets/img/terfens-panorama-1600.webp"
               data-artist="Haneburger"
-              data-license="Gemeinfrei (Public Domain)"
+              data-license="Gemeinfrei / Public Domain"
               data-source-url="https://commons.wikimedia.org/wiki/File:Terfens_from_west.JPG"
               alt="Panoramablick auf Terfens im Tiroler Inntal mit Pfarrkirche St. Juliana">
             <span class="img-placeholder-hint"><strong>Panoramablick auf Terfens im Tiroler Inntal</strong></span>
           </button>
         </div>
-        <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Terfens_from_west.JPG" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
+        <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Terfens_from_west.JPG" target="_blank" rel="noopener noreferrer">Gemeinfrei / Public Domain (Wikimedia)</a></div>
       </div>
     </section>
 
@@ -173,7 +175,7 @@
         <div class="info-card">
           <div class="label">Lage &amp; Region</div>
           <h3>Sonnenterrasse im Inntal</h3>
-          <p>Rund 20 km östlich von Innsbruck gelegen, mit freiem Blick auf die Tuxer Alpen und das Karwendelgebirge.</p>
+          <p>Rund 20&nbsp;km östlich von Innsbruck gelegen, mit freiem Blick auf die Tuxer Alpen und das Karwendelgebirge.</p>
         </div>
 
         <div class="info-card">
@@ -191,7 +193,7 @@
         <div class="info-card">
           <div class="label">Mobilität &amp; Anbindung</div>
           <h3>Zwischen Innsbruck &amp; Schwaz</h3>
-          <p>Über die Inntalautobahn (A12), den Bahnhof Terfens-Weer und das Radwegenetz am Inn optimal erreichbar.</p>
+          <p>Über die Inntalautobahn (A12), die S-Bahn-Haltestelle Terfens-Weer und das Radwegenetz am Inn optimal erreichbar.</p>
         </div>
       </div>
     </section>
@@ -216,17 +218,17 @@
                   decoding="async"
                   data-full-url="assets/img/maria-larch-1280.webp"
                   data-artist="Haneburger"
-                  data-license="Gemeinfrei (Public Domain)"
+                  data-license="Gemeinfrei / Public Domain"
                   data-source-url="https://commons.wikimedia.org/wiki/File:Maria_Larch.jpg"
                   alt="Wallfahrtskirche Maria Larch am Waldrand">
                 <span class="img-placeholder-hint"><strong>Wallfahrtskirche Maria Larch</strong></span>
               </button>
             </div>
-            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Maria_Larch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
+            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Maria_Larch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei / Public Domain (Wikimedia)</a></div>
           </div>
           <div class="photo-caption">
             <h3>Wallfahrtskirche Maria Larch</h3>
-            <p>Idyllisch im Lärchenwald gelegen – seit dem 17. Jahrhundert ein Ort der Ruhe mit historischem Gnadenbrunnen.</p>
+            <p>Idyllisch im Lärchenwald gelegen – seit dem 17.&nbsp;Jahrhundert ein Ort der Ruhe mit historischem Gnadenbrunnen.</p>
           </div>
         </article>
 
@@ -244,13 +246,13 @@
                   decoding="async"
                   data-full-url="assets/img/vomper-loch-1280.webp"
                   data-artist="Haneburger"
-                  data-license="Gemeinfrei (Public Domain)"
+                  data-license="Gemeinfrei / Public Domain"
                   data-source-url="https://commons.wikimedia.org/wiki/File:Von_der_Ganalm_ins_Vomper_Loch.jpg"
                   alt="Blick von der Ganalm ins Vomper Loch im Karwendel">
                 <span class="img-placeholder-hint"><strong>Vomper Loch im Karwendel</strong></span>
               </button>
             </div>
-            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Von_der_Ganalm_ins_Vomper_Loch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
+            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Von_der_Ganalm_ins_Vomper_Loch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei / Public Domain (Wikimedia)</a></div>
           </div>
           <div class="photo-caption">
             <h3>Vomper Loch</h3>
@@ -333,9 +335,9 @@
             <span class="tip-kicker">Mobilität</span>
           </div>
           <h3>Anreise &amp; ÖPNV</h3>
-          <p>Mit der Tiroler S-Bahn (S4/S5) bis Terfens-Weer oder per VVT-Regiobus aus Innsbruck und Schwaz erreichbar. Für Radfahrende verläuft der Innradweg direkt am Talboden.</p>
+          <p>Mit der Tiroler S-Bahn (S4) bis Terfens-Weer oder Pill-Vomperbach sowie per VVT-Regiobus aus Innsbruck und Schwaz erreichbar. Für Radfahrende verläuft der Innradweg direkt am Talboden.</p>
           <div class="tip-meta">
-            <span><strong>Bahn:</strong> Terfens-Weer</span>
+            <span><strong>Bahn:</strong> Terfens-Weer (S4)</span>
             <span><strong>A12:</strong> Ausfahrt Wattens / Vomp</span>
           </div>
         </article>
@@ -352,7 +354,7 @@
           <h3>Dorfzentrum &rarr; Maria Larch</h3>
           <p>Vom Dorfplatz führt ein ruhiger Weg vorbei an Wiesen und durch den Lärchenwald hinauf zur Wallfahrtskirche und zum Gnadenbrunnen.</p>
           <div class="tip-meta">
-            <span><strong>Gehzeit:</strong> ca. 20–25 Min.</span>
+            <span><strong>Gehzeit:</strong> ca.&nbsp;20–25&nbsp;Min. (einfach)</span>
             <span><strong>Weg:</strong> leicht, ganzjährig</span>
           </div>
         </article>
@@ -379,7 +381,7 @@
         <a href="ausfluege.html" class="btn btn-secondary">Alle Touren &amp; Ausflüge ansehen &rarr;</a>
       </div>
 
-      <div class="weather-card weather-card--compact" data-weather-widget>
+      <div id="wetter" class="weather-card weather-card--compact" data-weather-widget>
         <div class="weather-consent">
           <div class="weather-consent-copy">
             <span class="weather-icon-badge" aria-hidden="true">
@@ -431,7 +433,7 @@
           </div>
         </div>
         <div class="map-footer">
-          <span>Koordinaten: 47&deg; 19&prime; N, 11&deg; 39&prime; O &middot; Kartendaten &copy; OpenStreetMap-Mitwirkende</span>
+          <span>Koordinaten: 47&deg;&nbsp;20&prime;&nbsp;N, 11&deg;&nbsp;39&prime;&nbsp;O &middot; Kartendaten &copy; OpenStreetMap-Mitwirkende</span>
           <a href="https://www.openstreetmap.org/?mlat=47.3258&amp;mlon=11.6465#map=14/47.3258/11.6465" target="_blank" rel="noopener noreferrer">Größere Karte öffnen &rarr;</a>
         </div>
       </div>

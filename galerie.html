@@ -1,16 +1,19 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="dark">
+<html lang="de-AT" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0e1116">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://api.open-meteo.com; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Galerie &amp; Orte in Terfens – Fotos &amp; Impressionen | terfens.me</title>
   <meta name="description" content="Fotogalerie der Gemeinde Terfens in Tirol: Entdecke Ortsteile, Kirchen, das Vomper Loch und die Natur rund um Terfens.">
   <link rel="canonical" href="https://terfens.me/galerie.html">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <!-- OpenGraph & Twitter Meta-Tags -->
-  <meta property="og:title" content="Galerie & Orte in Terfens – terfens.me">
+  <meta property="og:site_name" content="terfens.me">
+  <meta property="og:title" content="Galerie &amp; Orte in Terfens – terfens.me">
   <meta property="og:description" content="Impressionen aus Terfens Dorf, Maria Larch, Vomperbach, Vomper Loch und dem Tiroler Inntal.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://terfens.me/galerie.html">
@@ -22,18 +25,38 @@
   <meta name="twitter:card" content="summary_large_image">
   <!-- Inline SVG Favicon -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem("terfens-theme");
-        var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-        var theme = saved || (prefersLight ? "light" : "dark");
-        document.documentElement.setAttribute("data-theme", theme);
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", theme === "light" ? "#f6f8fa" : "#0e1116");
-      } catch (_) {}
-    })();
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "ImageGallery",
+        "name": "Orte & Ansichten in Terfens",
+        "url": "https://terfens.me/galerie.html",
+        "inLanguage": "de-AT",
+        "description": "Fotogalerie der Ortsteile, historischen Bauten und Naturräume rund um Terfens im Tiroler Unterinntal."
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Startseite",
+            "item": "https://terfens.me/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Galerie & Orte",
+            "item": "https://terfens.me/galerie.html"
+          }
+        ]
+      }
+    ]
+  }
   </script>
+  <script src="theme-init.js"></script>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
@@ -49,14 +72,6 @@
         <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
       </a>
       <div class="nav-controls">
-        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
-          <ul>
-            <li><a href="index.html">Startseite</a></li>
-            <li><a href="ausfluege.html">Ausflüge</a></li>
-            <li><a href="geschichte.html">Geschichte</a></li>
-            <li><a href="galerie.html" class="active" aria-current="page">Galerie &amp; Orte</a></li>
-          </ul>
-        </nav>
         <div class="header-utilities">
           <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
           <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Menü öffnen">
@@ -68,12 +83,20 @@
             </svg>
           </button>
         </div>
+        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="index.html">Startseite</a></li>
+            <li><a href="ausfluege.html">Ausflüge</a></li>
+            <li><a href="geschichte.html">Geschichte</a></li>
+            <li><a href="galerie.html" class="active" aria-current="page">Galerie &amp; Orte</a></li>
+          </ul>
+        </nav>
       </div>
     </div>
   </header>
 
   <main id="main-content" tabindex="-1">
-    <section class="reveal">
+    <section class="first-fold reveal">
       <span class="badge">Fotogalerie</span>
       <h1>Orte &amp; Ansichten</h1>
       <p class="section-subtitle">
@@ -92,7 +115,7 @@
         <p class="gallery-status" data-filter-status aria-live="polite">Alle 8 Ansichten</p>
       </div>
 
-      <div class="grid-gallery" data-filter-grid data-filter-noun="Ansichten" data-filter="all" data-cols="3" style="--gallery-cols: 3;">
+      <div class="grid-gallery" data-filter-grid data-filter-noun="Ansichten" data-filter="all" data-cols="3">
         <article class="photo-card photo-card--featured" data-category="ortsteile">
           <div class="photo-media">
             <div class="img-frame card-img">
@@ -104,21 +127,21 @@
                   width="1280"
                   height="951"
                   fetchpriority="high"
-                  decoding="async"
+                  decoding="sync"
                   data-full-url="assets/img/terfens-unterinntal-1280.webp"
                   data-artist="Sammlung Risch-Lau, Vorarlberger Landesbibliothek"
                   data-license="CC BY 4.0"
                   data-source-url="https://commons.wikimedia.org/wiki/File:Terfens-im-Unterinntal-gegen-Kellerjoch-und-Gilfert-Tirol.jpg"
-                  alt="Terfens im Unterinntal gegen Kellerjoch und Gilfert in Tirol">
-                <span class="img-placeholder-hint"><strong>Terfens Dorf</strong></span>
+                  alt="Historische Ansicht von Terfens im Unterinntal gegen Kellerjoch und Gilfert (1963)">
+                <span class="img-placeholder-hint"><strong>Terfens Dorf (1963)</strong></span>
               </button>
             </div>
             <div class="photo-credit">Foto: Sammlung Risch-Lau, Vorarlberger Landesbibliothek &middot; <a href="https://commons.wikimedia.org/wiki/File:Terfens-im-Unterinntal-gegen-Kellerjoch-und-Gilfert-Tirol.jpg" target="_blank" rel="noopener noreferrer">CC BY 4.0 (Wikimedia)</a></div>
           </div>
           <div class="photo-caption">
-            <span class="photo-card-kicker">Hauptort &middot; Überblick</span>
+            <span class="photo-card-kicker">Hauptort &middot; Historischer Überblick (1963)</span>
             <h2>Terfens Dorf</h2>
-            <p>Blick über die Terfner Mittelgebirgsterrasse mit Kellerjoch, Gilfert und den umliegenden Tiroler Alpen.</p>
+            <p>Historische Aufnahme aus dem Jahr 1963: Blick über die Terfner Mittelgebirgsterrasse mit Kellerjoch, Gilfert und den umliegenden Tiroler Alpen.</p>
           </div>
         </article>
 
@@ -132,17 +155,16 @@
                   sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 899px) calc(50vw - 2.2rem), min(348px, 31vw)"
                   width="1280"
                   height="857"
-                  loading="lazy"
                   decoding="async"
                   data-full-url="assets/img/maria-larch-1280.webp"
                   data-artist="Haneburger"
-                  data-license="Gemeinfrei (Public Domain)"
+                  data-license="Gemeinfrei / Public Domain"
                   data-source-url="https://commons.wikimedia.org/wiki/File:Maria_Larch.jpg"
                   alt="Wallfahrtskirche Maria Larch oberhalb von Terfens">
                 <span class="img-placeholder-hint"><strong>Wallfahrtskirche Maria Larch</strong></span>
               </button>
             </div>
-            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Maria_Larch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
+            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Maria_Larch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei / Public Domain (Wikimedia)</a></div>
           </div>
           <div class="photo-caption">
             <h2>Wallfahrtskirche Maria Larch</h2>
@@ -195,14 +217,14 @@
                   data-license="CC0"
                   data-source-url="https://commons.wikimedia.org/wiki/File:Vomperbach.jpg"
                   alt="Ansicht des Ortsteils Vomperbach am Vomper Bach">
-                <span class="img-placeholder-hint"><strong>Vomperbach &amp; Umlberg</strong></span>
+                <span class="img-placeholder-hint"><strong>Vomperbach</strong></span>
               </button>
             </div>
             <div class="photo-credit">Foto: Hermann Hammer (User:Haneburger) &middot; <a href="https://commons.wikimedia.org/wiki/File:Vomperbach.jpg" target="_blank" rel="noopener noreferrer">CC0 (Wikimedia)</a></div>
           </div>
           <div class="photo-caption">
-            <h2>Vomperbach &amp; Umlberg</h2>
-            <p>Der westliche Gemeindeteil am Ausgang des Vomper Bachs Richtung Inntal.</p>
+            <h2>Vomperbach</h2>
+            <p>Der östliche Gemeindeteil am Ausgang des Vomper Bachs Richtung Inntal.</p>
           </div>
         </article>
 
@@ -220,13 +242,13 @@
                   decoding="async"
                   data-full-url="assets/img/vomper-loch-1280.webp"
                   data-artist="Haneburger"
-                  data-license="Gemeinfrei (Public Domain)"
+                  data-license="Gemeinfrei / Public Domain"
                   data-source-url="https://commons.wikimedia.org/wiki/File:Von_der_Ganalm_ins_Vomper_Loch.jpg"
                   alt="Blick von der Ganalm in das Vomper Loch im Karwendel">
                 <span class="img-placeholder-hint"><strong>Karwendel &amp; Vomper Loch</strong></span>
               </button>
             </div>
-            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Von_der_Ganalm_ins_Vomper_Loch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
+            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Von_der_Ganalm_ins_Vomper_Loch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei / Public Domain (Wikimedia)</a></div>
           </div>
           <div class="photo-caption">
             <h2>Karwendel &amp; Vomper Loch</h2>
@@ -250,15 +272,15 @@
                   data-artist="Simon Legner (User:simon04)"
                   data-license="CC BY-SA 4.0"
                   data-source-url="https://commons.wikimedia.org/wiki/File:Birnbaumallee_Schloss_Mitterhart_01.JPG"
-                  alt="Historische Birnbaumallee bei Schloss Mitterhart in Vomperbach">
-                <span class="img-placeholder-hint"><strong>Schloss Mitterhart</strong></span>
+                  alt="Historische Birnbaumallee bei Schloss Mitterhart nahe Vomperbach">
+                <span class="img-placeholder-hint"><strong>Birnbaumallee bei Schloss Mitterhart</strong></span>
               </button>
             </div>
             <div class="photo-credit">Foto: Simon Legner (User:simon04) &middot; <a href="https://commons.wikimedia.org/wiki/File:Birnbaumallee_Schloss_Mitterhart_01.JPG" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0 (Wikimedia)</a></div>
           </div>
           <div class="photo-caption">
-            <h2>Schloss Mitterhart</h2>
-            <p>Traditionsreicher Ansitz und geschützte Birnbaumallee im Ortsteil Vomperbach mit Wurzeln bis ins Spätmittelalter.</p>
+            <h2>Birnbaumallee bei Schloss Mitterhart</h2>
+            <p>Geschützte Birnbaumallee am traditionsreichen Ansitz in der Nachbargemeinde Vomp unmittelbar bei Vomperbach mit Wurzeln bis ins Spätmittelalter.</p>
           </div>
         </article>
 
