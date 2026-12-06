@@ -12,9 +12,24 @@ const HTML_FILES = [
   "impressum.html",
   "datenschutz.html",
   "404.html",
+  "offline.html",
   "admin.html"
 ];
-const PUBLIC_HTML = HTML_FILES.filter((f) => f !== "admin.html");
+const INDEXABLE_HTML = [
+  "index.html",
+  "ausfluege.html",
+  "geschichte.html",
+  "galerie.html",
+  "impressum.html",
+  "datenschutz.html"
+];
+const TRACKER_EXCLUDED_HTML = [
+  "impressum.html",
+  "datenschutz.html",
+  "404.html",
+  "offline.html",
+  "admin.html"
+];
 
 function fail(msg) {
   console.error(`FAIL: ${msg}`);
@@ -30,15 +45,75 @@ function assertExists(relPath, context) {
   }
 }
 
+function collectIds(html) {
+  const ids = [];
+  for (const m of html.matchAll(/\bid="([^"]+)"/gi)) {
+    ids.push(m[1]);
+  }
+  return new Set(ids);
+}
+
 // 1. JS-Syntax prüfen
-for (const jsFile of ["script.js", "sw.js"]) {
+const JS_FILES = ["script.js", "sw.js", "theme-init.js", "admin.js"];
+for (const jsFile of JS_FILES) {
   execFileSync(process.execPath, ["--check", jsFile], { stdio: "inherit" });
 }
-console.log("OK: JS syntax check passed (script.js, sw.js)");
+console.log(`OK: JS syntax check passed (${JS_FILES.join(", ")})`);
 
-// 2. HTML-Struktur, Überschriften, Assets & Links prüfen
+// Alle HTML-Dateien und ihre IDs vorladen (für Cross-Page-#Anker-Prüfung)
+const htmlByFile = new Map();
+const idsByFile = new Map();
 for (const file of HTML_FILES) {
-  const html = fs.readFileSync(path.join(ROOT, file), "utf8");
+  const content = fs.readFileSync(path.join(ROOT, file), "utf8");
+  htmlByFile.set(file, content);
+
+  const idList = Array.from(content.matchAll(/\bid="([^"]+)"/gi)).map((m) => m[1]);
+  const seen = new Set();
+  for (const id of idList) {
+    if (seen.has(id)) {
+      fail(`${file}: doppelte ID "${id}"`);
+    }
+    seen.add(id);
+  }
+  idsByFile.set(file, collectIds(content));
+}
+
+// 2. HTML-Struktur, Überschriften, CSP, SEO, Anker & Assets prüfen
+for (const file of HTML_FILES) {
+  const html = htmlByFile.get(file);
+
+  if (!/<html\b[^>]*\blang="de-AT"/i.test(html)) {
+    fail(`${file}: <html lang="de-AT"> fehlt`);
+  }
+
+  if (!/<meta\s+http-equiv="Content-Security-Policy"/i.test(html)) {
+    fail(`${file}: Content-Security-Policy Meta-Tag fehlt`);
+  }
+
+  if (!/<meta\s+name="referrer"/i.test(html)) {
+    fail(`${file}: Referrer-Policy Meta-Tag fehlt`);
+  }
+
+  if (/<iframe\b/i.test(html)) {
+    fail(`${file}: statisches <iframe> verstößt gegen Zwei-Klick-Schutz`);
+  }
+
+  if (/\bstyle="/i.test(html)) {
+    fail(`${file}: Inline style="..." verstößt gegen strikte CSP`);
+  }
+
+  if (/<style\b/i.test(html)) {
+    fail(`${file}: Inline <style> verstößt gegen strikte CSP`);
+  }
+
+  for (const sm of html.matchAll(/<script\b([^>]*)>/gi)) {
+    const attrs = sm[1];
+    const isJsonLd = /type="application\/ld\+json"/i.test(attrs);
+    const hasSrc = /\bsrc="/i.test(attrs);
+    if (!isJsonLd && !hasSrc) {
+      fail(`${file}: Inline <script> ohne src/JSON-LD verstößt gegen strikte CSP`);
+    }
+  }
 
   // Genau ein <h1> und keine Überschriftensprünge
   const headings = Array.from(html.matchAll(/<h([1-6])\b[^>]*>/gi)).map((m) => Number(m[1]));
@@ -52,7 +127,35 @@ for (const file of HTML_FILES) {
     }
   }
 
-  // Lokale src, data-full-url, srcset & href prüfen
+  // Alle <img> prüfen (alt-Attribut & keine ° C Fehler)
+  for (const imgTag of html.matchAll(/<img\b[^>]*>/gi)) {
+    if (!/\balt="[^"]+"/i.test(imgTag[0])) {
+      fail(`${file}: <img> ohne aussagekräftiges alt-Attribut (${imgTag[0].slice(0, 60)})`);
+    }
+  }
+
+  if (/data-wiki-(?:file|query)/i.test(html)) {
+    fail(`${file}: veraltetes data-wiki-* Attribut gefunden`);
+  }
+  if (/Public Domain\)\s*\(Wikimedia/i.test(html)) {
+    fail(`${file}: doppelte Klammerung "(Public Domain) (Wikimedia)" gefunden`);
+  }
+  if (/&deg;\s+C\b|°\s+C\b/.test(html)) {
+    fail(`${file}: fehlerhaftes Leerzeichen in Temperatureinheit "° C"`);
+  }
+  if (/\bS4\/S5\b|\bS4 und S5\b|Teruines|Terfnes/.test(html)) {
+    fail(`${file}: überholte Faktenangabe (S4/S5 oder Teruines/Terfnes) gefunden`);
+  }
+
+  // Alle target="_blank" auf rel="noopener noreferrer" prüfen
+  for (const am of html.matchAll(/<a\b[^>]*\btarget="_blank"[^>]*>/gi)) {
+    const tag = am[0];
+    if (!/\brel="[^"]*\bnoopener\b[^"]*\bnoreferrer\b[^"]*"/i.test(tag)) {
+      fail(`${file}: target="_blank" Link ohne rel="noopener noreferrer" (${tag})`);
+    }
+  }
+
+  // Lokale src, data-full-url, srcset & href prüfen inkl. #Anker-Ziele
   for (const m of html.matchAll(/\b(?:src|data-full-url)="([^"]+)"/gi)) {
     const val = m[1];
     if (/^(https?:|data:|mailto:|tel:|#)/i.test(val)) continue;
@@ -70,47 +173,85 @@ for (const file of HTML_FILES) {
 
   for (const m of html.matchAll(/\bhref="([^"]+)"/gi)) {
     const val = m[1];
-    if (/^(https?:|data:|mailto:|tel:|#)/i.test(val)) continue;
+    if (/^(https?:|data:|mailto:|tel:)/i.test(val)) continue;
+    if (val.startsWith("#")) {
+      const frag = decodeURIComponent(val.slice(1));
+      if (frag && !idsByFile.get(file)?.has(frag)) {
+        fail(`${file}: fehlendes Anker-Ziel "#${frag}"`);
+      }
+      continue;
+    }
     assertExists(val, `${file} href`);
+    const [targetPath, frag] = val.split("#");
+    const targetFile = targetPath.replace(/^\//, "");
+    if (frag && idsByFile.has(targetFile) && !idsByFile.get(targetFile).has(decodeURIComponent(frag))) {
+      fail(`${file}: fehlendes Cross-Page-Anker-Ziel "${val}"`);
+    }
+  }
+
+  if (TRACKER_EXCLUDED_HTML.includes(file) && !/<body\b[^>]*\bdata-no-tracker="true"/i.test(html)) {
+    fail(`${file}: data-no-tracker="true" auf <body> fehlt`);
   }
 
   if (file !== "admin.html") {
-    for (const reqRef of ["manifest.webmanifest", "apple-touch-icon.png", "theme-color", "ausfluege.html", "impressum.html", "datenschutz.html"]) {
+    for (const reqRef of ["manifest.webmanifest", "apple-touch-icon.png", "theme-color", "theme-init.js", "ausfluege.html", "impressum.html", "datenschutz.html"]) {
       if (!html.includes(reqRef)) {
         fail(`${file}: erwarteter Verweis "${reqRef}" fehlt`);
       }
     }
-    if (/data-wiki-(?:file|query)/i.test(html)) {
-      fail(`${file}: veraltetes data-wiki-* Attribut gefunden`);
-    }
   }
 
-  if (file === "index.html") {
-    if (/<iframe\b/i.test(html)) {
-      fail("index.html: statisches <iframe> verstößt gegen Zwei-Klick-Schutz");
+  if (INDEXABLE_HTML.includes(file)) {
+    for (const seoTag of [
+      /<title>[^<]+<\/title>/i,
+      /<meta\s+name="description"\s+content="[^"]+"/i,
+      /<link\s+rel="canonical"\s+href="https:\/\/terfens\.me\//i,
+      /<meta\s+property="og:site_name"\s+content="terfens\.me"/i,
+      /<meta\s+property="og:title"\s+content="[^"]+"/i,
+      /<meta\s+property="og:description"\s+content="[^"]+"/i,
+      /<meta\s+property="og:url"\s+content="https:\/\/terfens\.me\//i,
+      /<meta\s+property="og:image"\s+content="https:\/\/terfens\.me\/assets\/img\/og-terfens\.jpg"/i,
+      /<meta\s+name="twitter:card"\s+content="summary_large_image"/i
+    ]) {
+      if (!seoTag.test(html)) {
+        fail(`${file}: SEO-/OG-Tag fehlt (${seoTag})`);
+      }
     }
+
     const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/i);
     if (!ldMatch) {
-      fail("index.html: JSON-LD Block fehlt");
+      fail(`${file}: JSON-LD Block fehlt`);
     } else {
       try {
         JSON.parse(ldMatch[1]);
       } catch (err) {
-        fail(`index.html: ungültiges JSON-LD (${err.message})`);
+        fail(`${file}: ungültiges JSON-LD (${err.message})`);
       }
+    }
+  } else {
+    if (!/<meta\s+name="robots"\s+content="noindex/i.test(html)) {
+      fail(`${file}: noindex Meta-Tag fehlt`);
     }
   }
 }
-console.log(`OK: HTML structure, headings, and local assets verified across ${HTML_FILES.length} files`);
+console.log(`OK: HTML structure, CSP, SEO, anchors, headings, and assets verified across ${HTML_FILES.length} files`);
 
 // 3. manifest.webmanifest prüfen
 try {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.webmanifest"), "utf8"));
-  if (!manifest.name || !manifest.short_name || !Array.isArray(manifest.icons) || !manifest.icons.length) {
-    fail("manifest.webmanifest: unvollständige Pflichtfelder");
+  if (!manifest.id || !manifest.name || !manifest.short_name || !Array.isArray(manifest.icons) || manifest.icons.length < 4) {
+    fail("manifest.webmanifest: unvollständige Pflichtfelder oder getrennte Icons fehlen");
   }
+  const purposes = new Set();
   for (const icon of manifest.icons) {
     assertExists(icon.src, "manifest.webmanifest icon");
+    if (String(icon.purpose || "").includes("any maskable")) {
+      fail("manifest.webmanifest: any und maskable dürfen nicht kombiniert werden");
+    }
+    purposes.add(icon.purpose);
+  }
+  if (!purposes.has("any") || !purposes.has("maskable")) {
+    fail("manifest.webmanifest: getrennte any- und maskable-Icons erforderlich");
   }
   console.log("OK: manifest.webmanifest valid");
 } catch (err) {
@@ -132,18 +273,25 @@ for (const expected of [
     fail(`sitemap.xml: erwartete URL "${expected}" fehlt`);
   }
 }
-if (locs.some((u) => u.includes("admin.html") || u.includes("404.html"))) {
-  fail("sitemap.xml: admin.html oder 404.html darf nicht in Sitemap stehen");
+if (locs.some((u) => u.includes("admin.html") || u.includes("404.html") || u.includes("offline.html"))) {
+  fail("sitemap.xml: admin.html, 404.html oder offline.html darf nicht in Sitemap stehen");
 }
 
 const robots = fs.readFileSync(path.join(ROOT, "robots.txt"), "utf8");
-if (!robots.includes("Disallow: /admin.html") || !robots.includes("Sitemap: https://terfens.me/sitemap.xml")) {
+if (
+  !robots.includes("Disallow: /admin.html") ||
+  !robots.includes("Disallow: /admin") ||
+  !robots.includes("Sitemap: https://terfens.me/sitemap.xml")
+) {
   fail("robots.txt: erwartete Disallow-/Sitemap-Regeln fehlen");
 }
 console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+if (!swCode.includes('"terfens-static-v2"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v2 aktualisiert sein");
+}
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
   fail("sw.js: PRECACHE_URLS nicht gefunden");
@@ -152,48 +300,160 @@ if (!precacheMatch) {
   for (const u of urls) {
     assertExists(u === "/" ? "index.html" : u, "sw.js PRECACHE_URLS");
   }
-  if (!urls.includes("/ausfluege.html")) {
-    fail("sw.js: /ausfluege.html fehlt in PRECACHE_URLS");
+  for (const req of ["/index.html", "/ausfluege.html", "/offline.html", "/theme-init.js"]) {
+    if (!urls.includes(req)) {
+      fail(`sw.js: ${req} fehlt in PRECACHE_URLS`);
+    }
   }
   console.log(`OK: sw.js PRECACHE_URLS verified (${urls.length} entries)`);
 }
 
-// 6. JS-Logik-Unit-Tests via vm
+// 6. WCAG 2.1 AA Kontrastprüfung für style.css Tokens
+function parseThemeVars(css, selectorPattern) {
+  const blockMatch = css.match(selectorPattern);
+  if (!blockMatch) return {};
+  const vars = {};
+  for (const m of blockMatch[1].matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/gi)) {
+    vars[m[1]] = m[2].trim();
+  }
+  return vars;
+}
+
+function parseColor(val) {
+  if (/^#[0-9a-f]{6}$/i.test(val)) {
+    const n = parseInt(val.slice(1), 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: 1 };
+  }
+  const rgba = val.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([0-9.]+)\s*)?\)$/i);
+  if (rgba) {
+    return {
+      r: Number(rgba[1]),
+      g: Number(rgba[2]),
+      b: Number(rgba[3]),
+      a: rgba[4] !== undefined ? Number(rgba[4]) : 1
+    };
+  }
+  throw new Error(`Nicht unterstützte Farbe: ${val}`);
+}
+
+function blendColor(fg, bg) {
+  const fgC = typeof fg === "string" ? parseColor(fg) : fg;
+  const bgC = typeof bg === "string" ? parseColor(bg) : bg;
+  return {
+    r: Math.round(fgC.r * fgC.a + bgC.r * (1 - fgC.a)),
+    g: Math.round(fgC.g * fgC.a + bgC.g * (1 - fgC.a)),
+    b: Math.round(fgC.b * fgC.a + bgC.b * (1 - fgC.a)),
+    a: 1
+  };
+}
+
+function contrastRatio(fg, bg) {
+  const lum = (c) => {
+    const ch = [c.r, c.g, c.b].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  };
+  const l1 = lum(fg);
+  const l2 = lum(bg);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+const styleCss = fs.readFileSync(path.join(ROOT, "style.css"), "utf8");
+const themes = {
+  dark: parseThemeVars(styleCss, /:root,\s*\[data-theme="dark"\]\s*\{([\s\S]*?)\}/),
+  light: parseThemeVars(styleCss, /\[data-theme="light"\]\s*\{([\s\S]*?)\}/)
+};
+
+for (const [mode, v] of Object.entries(themes)) {
+  const white = parseColor("#ffffff");
+  const pri = parseColor(v["--bg-primary"]);
+  const sec = parseColor(v["--bg-secondary"]);
+  const card = parseColor(v["--bg-card"]);
+  const elev = parseColor(v["--bg-elevated"]);
+  const softElev = blendColor(v["--accent-soft"], elev);
+
+  const checks = [
+    ["#fff auf --accent", contrastRatio(white, parseColor(v["--accent"])), 4.5],
+    ["#fff auf --accent-hover", contrastRatio(white, parseColor(v["--accent-hover"])), 4.5],
+    ["--accent-text auf --bg-card", contrastRatio(parseColor(v["--accent-text"]), card), 4.5],
+    ["--accent-text auf --accent-soft/elev", contrastRatio(parseColor(v["--accent-text"]), softElev), 4.5],
+    ["--text-primary auf --bg-primary", contrastRatio(parseColor(v["--text-primary"]), pri), 4.5],
+    ["--text-secondary auf --bg-elevated", contrastRatio(parseColor(v["--text-secondary"]), elev), 4.5],
+    ["--text-muted auf --bg-elevated", contrastRatio(parseColor(v["--text-muted"]), elev), 4.5],
+    ["--control-border auf --bg-elevated", contrastRatio(parseColor(v["--control-border"]), elev), 3.0],
+    ["--danger-text auf --bg-secondary", contrastRatio(parseColor(v["--danger-text"]), sec), 4.5]
+  ];
+  for (const [label, ratio, minRatio] of checks) {
+    if (!(ratio >= minRatio)) {
+      fail(`style.css (${mode}): WCAG-Kontrast zu gering für ${label} (${ratio.toFixed(2)}:1 < ${minRatio}:1)`);
+    }
+  }
+}
+console.log("OK: WCAG 2.1 AA contrast ratios verified for dark and light modes");
+
+// 7. JS-Logik-Unit-Tests via vm (script.js & admin.js)
 const scriptCode = fs.readFileSync(path.join(ROOT, "script.js"), "utf8");
-const ctx = vm.createContext({
-  window: {
-    location: { hostname: "localhost", protocol: "http:", pathname: "/" },
-    matchMedia: () => ({ matches: false }),
-    addEventListener: () => {}
-  },
-  document: {
-    documentElement: { classList: { add: () => {} }, setAttribute: () => {}, getAttribute: () => "dark" },
-    body: { dataset: {} },
-    addEventListener: () => {},
-    querySelectorAll: () => [],
-    querySelector: () => null
-  },
-  navigator: { userAgent: "Node" },
-  localStorage: { getItem: () => null, setItem: () => {} },
-  sessionStorage: { getItem: () => null, setItem: () => {} },
-  Intl,
-  console
-});
+const adminCode = fs.readFileSync(path.join(ROOT, "admin.js"), "utf8");
+const makeCtx = (pathname = "/") =>
+  vm.createContext({
+    window: {
+      location: { hostname: "terfens.me", protocol: "https:", pathname },
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {}
+    },
+    document: {
+      documentElement: { classList: { add: () => {} }, setAttribute: () => {}, getAttribute: () => "dark" },
+      body: { dataset: {} },
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: () => null
+    },
+    navigator: { userAgent: "Node" },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    Intl,
+    console
+  });
+
+const ctx = makeCtx("/");
 vm.runInContext(scriptCode, ctx);
+vm.runInContext(adminCode, ctx);
 
 const unitOk = vm.runInContext(`(() => {
   if (TRACKER_CONFIG.ANONYMIZE_IP !== true) throw new Error("ANONYMIZE_IP muss true sein");
+
   const ipCases = [
     ["192.168.12.34", "192.168.12.0"],
+    ["192.168.12.34:8080", "192.168.12.0"],
     ["2001:0db8:85a3:0000:0000:8a2e:0370:7334", "2001:db8:85a3::"],
     ["2a02:8109::1234", "2a02:8109:0::"],
+    ["[2001:0db8:85a3::1]:443", "2001:db8:85a3::"],
     ["::ffff:192.0.2.128", "::ffff:192.0.2.0"],
+    ["0:0:0:0:0:ffff:192.0.2.128", "::ffff:192.0.2.0"],
+    ["::ffff:c000:0280", "::ffff:192.0.2.0"],
+    ["2001::1::2", "Unbekannt"],
+    ["999.168.1.1", "Unbekannt"],
     ["Unbekannt", "Unbekannt"]
   ];
   for (const [inp, exp] of ipCases) {
     const got = anonymizeIp(inp);
     if (got !== exp) throw new Error("anonymizeIp(" + inp + ") = " + got + ", erwartet " + exp);
   }
+
+  for (const exPath of ["/admin", "/admin.html", "/impressum", "/datenschutz", "/404", "/offline"]) {
+    window.location.pathname = exPath;
+    if (!isExcludedFromTracking()) {
+      throw new Error("isExcludedFromTracking() sollte für " + exPath + " true liefern");
+    }
+  }
+  window.location.pathname = "/ausfluege.html";
+  if (isExcludedFromTracking()) throw new Error("ausfluege.html darf nicht ausgeschlossen sein");
+
+  if (safeDecodeHash("100%") !== "100%") throw new Error("safeDecodeHash hat defektes % nicht abgefangen");
+
   const greetings = [
     buildIpGreeting({ countryCode: "AT", region: localizeRegion("Tyrol"), country: "Österreich" }),
     buildIpGreeting({ countryCode: "AT", region: localizeRegion("Burgenland"), country: "Österreich" }),
@@ -209,15 +469,36 @@ const unitOk = vm.runInContext(`(() => {
       throw new Error("Englischer Text in Begrüßung: " + g);
     }
   }
-  if (escapeHtml('<a "x">') !== '&lt;a &quot;x&quot;&gt;') throw new Error("escapeHtml fehlerhaft");
+
+  if (escapeHtml('<a "x" \\'y\\'>') !== '&lt;a &quot;x&quot; &#39;y&#39;&gt;') {
+    throw new Error("escapeHtml fehlerhaft");
+  }
+  if (escapeHtml(null) !== "") throw new Error("escapeHtml(null) muss leer sein");
+
   if (describeWeatherCode(0).icon !== "sun" || describeWeatherCode(63).label !== "Regen" || describeWeatherCode(95).icon !== "storm") {
     throw new Error("describeWeatherCode fehlerhaft");
   }
+
+  // CSV Formula Injection Tests
+  const csvChecks = [
+    ["=CMD()", '"\\x27=CMD()"'],
+    ["+1+1", '"\\x27+1+1"'],
+    ["-A1", '"\\x27-A1"'],
+    ["@SUM(1)", '"\\x27@SUM(1)"'],
+    [" =1+1", '"\\x27 =1+1"'],
+    [-12.345, '"-12.345"'],
+    ['Terfens "Tirol"', '"Terfens ""Tirol"""']
+  ];
+  for (const [inp, exp] of csvChecks) {
+    const got = csvCell(inp);
+    if (got !== exp) throw new Error("csvCell(" + inp + ") = " + got + ", erwartet " + exp);
+  }
+
   return true;
 })()`, ctx);
 
 if (unitOk) {
-  console.log("OK: script.js unit tests passed");
+  console.log("OK: script.js & admin.js unit tests passed");
 }
 
 if (process.exitCode) {

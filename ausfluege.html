@@ -1,16 +1,19 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="dark">
+<html lang="de-AT" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0e1116">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://api.open-meteo.com; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Ausflüge &amp; Wandern rund um Terfens | terfens.me</title>
   <meta name="description" content="Ausflugsziele, Spaziergänge, Wanderungen und Radwege in Terfens (Tirol): Maria Larch, Weißlahn, Vomper Loch und aktuelles Wetter für Terfens.">
   <link rel="canonical" href="https://terfens.me/ausfluege.html">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <!-- OpenGraph & Twitter Meta-Tags -->
-  <meta property="og:title" content="Ausflüge & Wandern in Terfens – terfens.me">
+  <meta property="og:site_name" content="terfens.me">
+  <meta property="og:title" content="Ausflüge &amp; Wandern in Terfens – terfens.me">
   <meta property="og:description" content="Touren, Spaziergänge, Badesee Weißlahn, Vomper Loch und optionales Terfens-Wetter auf einen Blick.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://terfens.me/ausfluege.html">
@@ -22,18 +25,38 @@
   <meta name="twitter:card" content="summary_large_image">
   <!-- Inline SVG Favicon -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem("terfens-theme");
-        var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-        var theme = saved || (prefersLight ? "light" : "dark");
-        document.documentElement.setAttribute("data-theme", theme);
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", theme === "light" ? "#f6f8fa" : "#0e1116");
-      } catch (_) {}
-    })();
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "name": "Ausflüge & Wandern rund um Terfens",
+        "url": "https://terfens.me/ausfluege.html",
+        "inLanguage": "de-AT",
+        "description": "Kuratiertes Touren- und Ausflugsverzeichnis für Spaziergänge, Wanderungen und Radwege rund um Terfens in Tirol."
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Startseite",
+            "item": "https://terfens.me/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Ausflüge & Wandern",
+            "item": "https://terfens.me/ausfluege.html"
+          }
+        ]
+      }
+    ]
+  }
   </script>
+  <script src="theme-init.js"></script>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
@@ -49,14 +72,6 @@
         <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
       </a>
       <div class="nav-controls">
-        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
-          <ul>
-            <li><a href="index.html">Startseite</a></li>
-            <li><a href="ausfluege.html" class="active" aria-current="page">Ausflüge</a></li>
-            <li><a href="geschichte.html">Geschichte</a></li>
-            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
-          </ul>
-        </nav>
         <div class="header-utilities">
           <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
           <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Menü öffnen">
@@ -68,12 +83,20 @@
             </svg>
           </button>
         </div>
+        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="index.html">Startseite</a></li>
+            <li><a href="ausfluege.html" class="active" aria-current="page">Ausflüge</a></li>
+            <li><a href="geschichte.html">Geschichte</a></li>
+            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
+          </ul>
+        </nav>
       </div>
     </div>
   </header>
 
   <main id="main-content" tabindex="-1">
-    <section class="reveal">
+    <section class="first-fold reveal">
       <span class="badge">Unterwegs in Tirol</span>
       <h1>Ausflüge &amp; Wandern rund um Terfens</h1>
       <p class="section-subtitle">
@@ -88,7 +111,7 @@
       </nav>
     </section>
 
-    <section id="touren" class="reveal">
+    <section id="touren" class="first-fold reveal">
       <h2>Kuratiertes Touren- &amp; Ausflugsverzeichnis</h2>
       <p class="section-subtitle">Filtere nach Aktivität oder öffne die Aufnahmen per Klick auf ein Foto in der Lightbox.</p>
 
@@ -102,7 +125,7 @@
         <p class="gallery-status" data-filter-status aria-live="polite">Alle 6 Ausflugsziele</p>
       </div>
 
-      <div class="grid-tours" data-filter-grid data-filter-noun="Ausflugsziele" data-filter="all" data-cols="3" style="--grid-cols: 3;">
+      <div class="grid-tours" data-filter-grid data-filter-noun="Ausflugsziele" data-filter="all" data-cols="3">
         <article class="tour-card" data-category="spaziergang">
           <div class="photo-media">
             <div class="img-frame card-img">
@@ -114,16 +137,16 @@
                   width="1280"
                   height="857"
                   fetchpriority="high"
-                  decoding="async"
+                  decoding="sync"
                   data-full-url="assets/img/maria-larch-1280.webp"
                   data-artist="Haneburger"
-                  data-license="Gemeinfrei (Public Domain)"
+                  data-license="Gemeinfrei / Public Domain"
                   data-source-url="https://commons.wikimedia.org/wiki/File:Maria_Larch.jpg"
                   alt="Wallfahrtskirche Maria Larch am Waldrand oberhalb von Terfens">
                 <span class="img-placeholder-hint"><strong>Wallfahrtskirche Maria Larch</strong></span>
               </button>
             </div>
-            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Maria_Larch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
+            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Maria_Larch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei / Public Domain (Wikimedia)</a></div>
           </div>
           <div class="tour-body">
             <div class="tour-tags">
@@ -133,8 +156,8 @@
             <h3>Wallfahrtskirche Maria Larch &amp; Gnadenbrunnen</h3>
             <p class="tour-desc">Ruhiger Spaziergang vom Ortszentrum über Wiesenwege hinauf zum Waldrand zur barocken Wallfahrtskirche und Quelle.</p>
             <dl class="tour-specs">
-              <div class="tour-spec"><dt>Dauer</dt><dd>ca. 45 Min. hin &amp; zurück</dd></div>
-              <div class="tour-spec"><dt>Strecke / HM</dt><dd>ca. 2,4 km &middot; +75 hm</dd></div>
+              <div class="tour-spec"><dt>Dauer</dt><dd>ca.&nbsp;45&nbsp;Min. hin &amp; zurück</dd></div>
+              <div class="tour-spec"><dt>Strecke / HM</dt><dd>ca.&nbsp;2,4&nbsp;km &middot; +75&nbsp;hm</dd></div>
               <div class="tour-spec"><dt>Beste Zeit</dt><dd>Ganzjährig</dd></div>
               <div class="tour-spec"><dt>Start &amp; ÖPNV</dt><dd>Dorfplatz / VVT-Bus Terfens</dd></div>
             </dl>
@@ -151,17 +174,16 @@
                   sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 899px) calc(50vw - 2.2rem), min(348px, 31vw)"
                   width="1280"
                   height="857"
-                  loading="lazy"
                   decoding="async"
                   data-full-url="assets/img/terfens-panorama-1600.webp"
                   data-artist="Haneburger"
-                  data-license="Gemeinfrei (Public Domain)"
+                  data-license="Gemeinfrei / Public Domain"
                   data-source-url="https://commons.wikimedia.org/wiki/File:Terfens_from_west.JPG"
                   alt="Ortsansicht von Terfens auf der Sonnenterrasse mit Pfarrkirche St. Juliana">
                 <span class="img-placeholder-hint"><strong>Umlberg &amp; Sonnenterrasse</strong></span>
               </button>
             </div>
-            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Terfens_from_west.JPG" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
+            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Terfens_from_west.JPG" target="_blank" rel="noopener noreferrer">Gemeinfrei / Public Domain (Wikimedia)</a></div>
           </div>
           <div class="tour-body">
             <div class="tour-tags">
@@ -169,10 +191,10 @@
               <span class="tour-pill tour-pill--neutral">Leicht</span>
             </div>
             <h3>Umlberg &amp; Sonnenterrasse</h3>
-            <p class="tour-desc">Aussichtsreiche Runde über die sonnigen Felder westlich des Dorfkerns mit weitem Blick Richtung Tuxer Alpen.</p>
+            <p class="tour-desc">Aussichtsreiche Runde über die sonnigen Felder nordwestlich des Dorfkerns mit weitem Blick Richtung Tuxer Alpen.</p>
             <dl class="tour-specs">
-              <div class="tour-spec"><dt>Dauer</dt><dd>ca. 1 Std.</dd></div>
-              <div class="tour-spec"><dt>Strecke / HM</dt><dd>ca. 3,8 km &middot; +110 hm</dd></div>
+              <div class="tour-spec"><dt>Dauer</dt><dd>ca.&nbsp;1&nbsp;Std.</dd></div>
+              <div class="tour-spec"><dt>Strecke / HM</dt><dd>ca.&nbsp;3,8&nbsp;km &middot; +110&nbsp;hm</dd></div>
               <div class="tour-spec"><dt>Beste Zeit</dt><dd>Frühling bis Herbst</dd></div>
               <div class="tour-spec"><dt>Start &amp; ÖPNV</dt><dd>Terfens Dorf / VVT-Bus</dd></div>
             </dl>
@@ -189,17 +211,16 @@
                   sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 899px) calc(50vw - 2.2rem), min(348px, 31vw)"
                   width="1280"
                   height="960"
-                  loading="lazy"
                   decoding="async"
                   data-full-url="assets/img/vomper-loch-1280.webp"
                   data-artist="Haneburger"
-                  data-license="Gemeinfrei (Public Domain)"
+                  data-license="Gemeinfrei / Public Domain"
                   data-source-url="https://commons.wikimedia.org/wiki/File:Von_der_Ganalm_ins_Vomper_Loch.jpg"
                   alt="Blick von der Ganalm ins Vomper Loch im Naturpark Karwendel">
                 <span class="img-placeholder-hint"><strong>Vomper Loch &amp; Ganalm</strong></span>
               </button>
             </div>
-            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Von_der_Ganalm_ins_Vomper_Loch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
+            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Von_der_Ganalm_ins_Vomper_Loch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei / Public Domain (Wikimedia)</a></div>
           </div>
           <div class="tour-body">
             <div class="tour-tags">
@@ -209,8 +230,8 @@
             <h3>Vomper Loch – Richtung Ganalm</h3>
             <p class="tour-desc">Eindrucksvolle Bergwanderung direkt oberhalb von Vomperbach entlang steiler Kalkwände hinein in den Naturpark Karwendel.</p>
             <dl class="tour-specs">
-              <div class="tour-spec"><dt>Dauer</dt><dd>ca. 3,5–4,5 Std.</dd></div>
-              <div class="tour-spec"><dt>Strecke / HM</dt><dd>ca. 12 km &middot; +580 hm</dd></div>
+              <div class="tour-spec"><dt>Dauer</dt><dd>ca.&nbsp;3,5–4,5&nbsp;Std.</dd></div>
+              <div class="tour-spec"><dt>Strecke / HM</dt><dd>ca.&nbsp;12&nbsp;km &middot; +580&nbsp;hm</dd></div>
               <div class="tour-spec"><dt>Beste Zeit</dt><dd>Mai bis Oktober</dd></div>
               <div class="tour-spec"><dt>Start &amp; ÖPNV</dt><dd>Vomperbach / VVT-Bus</dd></div>
             </dl>
@@ -247,8 +268,8 @@
             <h3>Vomper Bach &amp; Historisches Terfens</h3>
             <p class="tour-desc">Verbindungsweg vom Talboden bei Vomperbach hinauf zum alten Ortskern und vorbei an historischen Ansitzen und Hofstellen.</p>
             <dl class="tour-specs">
-              <div class="tour-spec"><dt>Dauer</dt><dd>ca. 2 Std.</dd></div>
-              <div class="tour-spec"><dt>Strecke / HM</dt><dd>ca. 6,8 km &middot; +170 hm</dd></div>
+              <div class="tour-spec"><dt>Dauer</dt><dd>ca.&nbsp;2&nbsp;Std.</dd></div>
+              <div class="tour-spec"><dt>Strecke / HM</dt><dd>ca.&nbsp;6,8&nbsp;km &middot; +170&nbsp;hm</dd></div>
               <div class="tour-spec"><dt>Beste Zeit</dt><dd>April bis November</dd></div>
               <div class="tour-spec"><dt>Start &amp; ÖPNV</dt><dd>Bahnhof Terfens-Weer / Vomperbach</dd></div>
             </dl>
@@ -285,10 +306,10 @@
             <h3>Naturbadesee Weißlahn &amp; Innauen</h3>
             <p class="tour-desc">Erholung am Badesee im Talboden kombiniert mit einem ebenen Rundweg durch die schattigen Innauen bis zur Bachmündung.</p>
             <dl class="tour-specs">
-              <div class="tour-spec"><dt>Dauer</dt><dd>ca. 1–2 Std. (+ Badezeit)</dd></div>
-              <div class="tour-spec"><dt>Strecke / HM</dt><dd>ca. 4,0 km &middot; flach</dd></div>
+              <div class="tour-spec"><dt>Dauer</dt><dd>ca.&nbsp;1–2&nbsp;Std. (+ Badezeit)</dd></div>
+              <div class="tour-spec"><dt>Strecke / HM</dt><dd>ca.&nbsp;4,0&nbsp;km &middot; flach</dd></div>
               <div class="tour-spec"><dt>Beste Zeit</dt><dd>Mai bis September</dd></div>
-              <div class="tour-spec"><dt>Start &amp; ÖPNV</dt><dd>S-Bahn Terfens-Weer (S4/S5)</dd></div>
+              <div class="tour-spec"><dt>Start &amp; ÖPNV</dt><dd>S-Bahn Terfens-Weer (S4)</dd></div>
             </dl>
           </div>
         </article>
@@ -321,10 +342,10 @@
               <span class="tour-pill tour-pill--neutral">Leicht</span>
             </div>
             <h3>Innradweg &amp; Birnbaumallee Mitterhart</h3>
-            <p class="tour-desc">Gemütliche Radrunde entlang des Inns zwischen Terfens-Weer und Vomperbach mit Abstecher zur geschützten Birnbaumallee.</p>
+            <p class="tour-desc">Gemütliche Radrunde entlang des Inns zwischen Terfens-Weer und Vomperbach mit Abstecher zur geschützten Birnbaumallee bei Schloss Mitterhart (Nachbargemeinde Vomp).</p>
             <dl class="tour-specs">
-              <div class="tour-spec"><dt>Dauer</dt><dd>ca. 1,5 Std. (Rad)</dd></div>
-              <div class="tour-spec"><dt>Strecke / HM</dt><dd>ca. 11 km &middot; +60 hm</dd></div>
+              <div class="tour-spec"><dt>Dauer</dt><dd>ca.&nbsp;1,5&nbsp;Std. (Rad)</dd></div>
+              <div class="tour-spec"><dt>Strecke / HM</dt><dd>ca.&nbsp;11&nbsp;km &middot; +60&nbsp;hm</dd></div>
               <div class="tour-spec"><dt>Beste Zeit</dt><dd>April bis Oktober</dd></div>
               <div class="tour-spec"><dt>Start &amp; ÖPNV</dt><dd>S-Bahn Terfens-Weer / Innradweg</dd></div>
             </dl>
@@ -347,7 +368,7 @@
               </svg>
             </span>
             <div>
-              <h3>Lokalwetter für Terfens (591 m ü. A.)</h3>
+              <h3>Lokalwetter für Terfens (591&nbsp;m&nbsp;ü.&nbsp;A.)</h3>
               <p>
                 Erst nach deinem aktiven Klick werden die aktuellen Wetterdaten von
                 <strong>Open-Meteo</strong> (<code>api.open-meteo.com</code>) abgerufen. Dabei wird deine IP-Adresse an
@@ -370,7 +391,7 @@
         <article class="info-card">
           <div class="label">Öffentliche Verkehrsmittel</div>
           <h3>S-Bahn &amp; VVT-Regiobus</h3>
-          <p>Der Bahnhof Terfens-Weer liegt direkt im Talboden an den Linien S4 und S5. Von dort sowie über die Busverbindungen gelangst du ohne Parkplatzsuche zu den Ausgangspunkten.</p>
+          <p>Die Haltestelle Terfens-Weer liegt direkt im Talboden an der S-Bahn-Linie S4 (wie auch Pill-Vomperbach). Von dort sowie über die Busverbindungen gelangst du ohne Parkplatzsuche zu den Ausgangspunkten.</p>
         </article>
 
         <article class="info-card">

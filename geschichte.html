@@ -1,15 +1,18 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="dark">
+<html lang="de-AT" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0e1116">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://api.open-meteo.com; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Geschichte von Terfens – Chronik &amp; Entwicklung | terfens.me</title>
   <meta name="description" content="Historische Chronik der Gemeinde Terfens in Tirol: Von der ersten Erwähnung im 11. Jahrhundert über Maria Larch bis zur Gegenwart.">
   <link rel="canonical" href="https://terfens.me/geschichte.html">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <!-- OpenGraph & Twitter Meta-Tags -->
+  <meta property="og:site_name" content="terfens.me">
   <meta property="og:title" content="Geschichte von Terfens – terfens.me">
   <meta property="og:description" content="Chronologische Zeitreise durch die Geschichte von Terfens, Schloss Mitterhart und der Wallfahrtskirche Maria Larch.">
   <meta property="og:type" content="article">
@@ -22,18 +25,42 @@
   <meta name="twitter:card" content="summary_large_image">
   <!-- Inline SVG Favicon -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem("terfens-theme");
-        var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-        var theme = saved || (prefersLight ? "light" : "dark");
-        document.documentElement.setAttribute("data-theme", theme);
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", theme === "light" ? "#f6f8fa" : "#0e1116");
-      } catch (_) {}
-    })();
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "headline": "Geschichte von Terfens",
+        "url": "https://terfens.me/geschichte.html",
+        "inLanguage": "de-AT",
+        "description": "Historische Chronik der Gemeinde Terfens im Tiroler Unterinntal von 1085–1097 bis zur Gegenwart.",
+        "author": {
+          "@type": "Person",
+          "name": "Johannes Kopp"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Startseite",
+            "item": "https://terfens.me/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Geschichte",
+            "item": "https://terfens.me/geschichte.html"
+          }
+        ]
+      }
+    ]
+  }
   </script>
+  <script src="theme-init.js"></script>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
@@ -49,14 +76,6 @@
         <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
       </a>
       <div class="nav-controls">
-        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
-          <ul>
-            <li><a href="index.html">Startseite</a></li>
-            <li><a href="ausfluege.html">Ausflüge</a></li>
-            <li><a href="geschichte.html" class="active" aria-current="page">Geschichte</a></li>
-            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
-          </ul>
-        </nav>
         <div class="header-utilities">
           <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
           <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Menü öffnen">
@@ -68,12 +87,20 @@
             </svg>
           </button>
         </div>
+        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="index.html">Startseite</a></li>
+            <li><a href="ausfluege.html">Ausflüge</a></li>
+            <li><a href="geschichte.html" class="active" aria-current="page">Geschichte</a></li>
+            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
+          </ul>
+        </nav>
       </div>
     </div>
   </header>
 
   <main id="main-content" tabindex="-1">
-    <section class="reveal">
+    <section class="first-fold reveal">
       <span class="badge">Historischer Überblick</span>
       <h1>Geschichte von Terfens</h1>
       <p class="section-subtitle">
@@ -83,21 +110,21 @@
 
       <!-- Schnellnavigation zu den Epochen -->
       <nav class="epoch-nav" aria-label="Epochen-Schnellnavigation">
-        <a href="#epoche-1050">Um 1050 &middot; Ursprünge</a>
-        <a href="#epoche-1337">14.–15. Jh. &middot; Kirche &amp; Ansitze</a>
+        <a href="#epoche-1085">Um 1085 &middot; Ursprünge</a>
+        <a href="#epoche-1337">14.–15.&nbsp;Jh. &middot; Kirche &amp; Ansitze</a>
         <a href="#epoche-1665">Ab 1665 &middot; Maria Larch</a>
-        <a href="#epoche-1858">19. Jh. &middot; Pfarre &amp; Bahn</a>
-        <a href="#epoche-heute">20. Jh. bis heute</a>
+        <a href="#epoche-1858">19.&nbsp;Jh. &middot; Pfarre &amp; Bahn</a>
+        <a href="#epoche-heute">20.&nbsp;Jh. bis heute</a>
       </nav>
 
       <div class="timeline">
-        <article id="epoche-1050" class="timeline-item reveal">
-          <span class="timeline-year">Um 1050 – 1070</span>
+        <article id="epoche-1085" class="timeline-item first-fold reveal">
+          <span class="timeline-year">Ende 11.&nbsp;Jahrhundert (1085–1097)</span>
           <h2>Erste urkundliche Erwähnung</h2>
           <p>
-            Terfens wird erstmals in den Traditionsbüchern des Hochstifts Brixen unter dem Namen
-            „Teruines“ bzw. „Terfnes“ erwähnt. Die sonnige, hochwassersichere Terrasse oberhalb des Inns
-            bot schon früh ideale Bedingungen für Landwirtschaft und dauerhafte Besiedlung.
+            Bereits im ausgehenden 11.&nbsp;Jahrhundert (1085–1097) wird Terfens in einer Traditionsnotiz des Hochstifts Brixen
+            als „Teruanes“ schriftlich bezeugt. Der Ortsname keltischen Ursprungs wird als „Eichat“ (Eichenwald) gedeutet;
+            die sonnige, hochwassersichere Terrasse oberhalb des Inns bot schon in vorgeschichtlicher Zeit ideale Siedlungsbedingungen.
           </p>
           <div class="media-block">
             <div class="img-frame timeline-img">
@@ -109,30 +136,30 @@
                   width="1280"
                   height="857"
                   fetchpriority="high"
-                  decoding="async"
+                  decoding="sync"
                   data-full-url="assets/img/terfens-widum-1280.webp"
                   data-artist="Haneburger"
-                  data-license="Gemeinfrei (Public Domain)"
+                  data-license="Gemeinfrei / Public Domain"
                   data-source-url="https://commons.wikimedia.org/wiki/File:Terfens,_Widum.JPG"
                   alt="Historisches Widum im alten Ortskern von Terfens">
                 <span class="img-placeholder-hint"><strong>Historisches Widum in Terfens</strong></span>
               </button>
             </div>
-            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Terfens,_Widum.JPG" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
+            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Terfens,_Widum.JPG" target="_blank" rel="noopener noreferrer">Gemeinfrei / Public Domain (Wikimedia)</a></div>
           </div>
         </article>
 
         <article id="epoche-1337" class="timeline-item reveal">
-          <span class="timeline-year">14. &amp; 15. Jahrhundert</span>
+          <span class="timeline-year">14. &amp; 15.&nbsp;Jahrhundert</span>
           <h2>Kirche St. Juliana und Schloss Mitterhart</h2>
           <p>
-            Bereits 1337 ist eine Kirche in Terfens urkundlich belegt. Im Ortsteil Vomperbach entwickelte
-            sich mit dem Ansitz Mitterhart (später Schloss Mitterhart) ein bedeutender Edelsitz an der
-            wichtigen Verkehrs- und Handelsroute entlang des Vomper Bachs.
+            Bereits 1337 ist eine Kirche in Terfens urkundlich belegt. Unmittelbar bei Vomperbach – jenseits des Bachs
+            in der heutigen Nachbargemeinde Vomp – entstand ab dem Spätmittelalter der Ansitz Mitterhart (später Schloss Mitterhart),
+            ein historisch eng mit dem Übergang am Vomper Bach verbundener Adelssitz.
           </p>
           <div class="media-block">
             <div class="img-frame timeline-img">
-              <button type="button" class="img-trigger" aria-label="Ansitz Mitterhart bei Vomperbach vergrößern">
+              <button type="button" class="img-trigger" aria-label="Ansitz Mitterhart nahe Vomperbach vergrößern">
                 <img
                   src="assets/img/ansitz-mitterhart-1280.webp"
                   srcset="assets/img/ansitz-mitterhart-640.webp 640w, assets/img/ansitz-mitterhart-1280.webp 1280w"
@@ -143,13 +170,13 @@
                   decoding="async"
                   data-full-url="assets/img/ansitz-mitterhart-1280.webp"
                   data-artist="Haneburger"
-                  data-license="Gemeinfrei (Public Domain)"
+                  data-license="Gemeinfrei / Public Domain"
                   data-source-url="https://commons.wikimedia.org/wiki/File:Ansitz_Mitterhart,_Vomp.JPG"
-                  alt="Historischer Ansitz Mitterhart im Bereich Vomperbach">
-                <span class="img-placeholder-hint"><strong>Ansitz Mitterhart</strong></span>
+                  alt="Historischer Ansitz Mitterhart in Vomp nahe Vomperbach">
+                <span class="img-placeholder-hint"><strong>Ansitz Mitterhart (Vomp bei Vomperbach)</strong></span>
               </button>
             </div>
-            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Ansitz_Mitterhart,_Vomp.JPG" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
+            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Ansitz_Mitterhart,_Vomp.JPG" target="_blank" rel="noopener noreferrer">Gemeinfrei / Public Domain (Wikimedia)</a></div>
           </div>
         </article>
 
@@ -157,36 +184,36 @@
           <span class="timeline-year">Ab 1665</span>
           <h2>Entstehung der Wallfahrt Maria Larch</h2>
           <p>
-            Nach Berichten über Gebetserhörungen bei einer Marienstatue an einer Lärche entwickelte
-            sich eine rege Wallfahrt. 1678 wurde eine erste Holzkapelle errichtet, die 1720 durch die
-            heutige barocke Wallfahrtskirche Maria Larch mit ihrem Gnadenbrunnen ersetzt wurde.
+            Nachdem um 1665 eine Marienstatue an einer Lärche (Larch) angebracht worden war, entwickelte sich rasch eine rege Wallfahrt.
+            1678 entstand zunächst eine Holzkapelle; 1698/1699 wurde der heutige barocke Kirchenbau errichtet (1718–1723 erweitert)
+            und um 1720 durch das Brunnenhaus mit dem historischen Gnadenbrunnen ergänzt.
           </p>
           <div class="media-block">
-            <div class="img-frame timeline-img">
+            <div class="img-frame timeline-img timeline-img--portrait">
               <button type="button" class="img-trigger" aria-label="Gnadenbrunnen von Maria Larch vergrößern">
                 <img
-                  class="img-pos-28"
+                  class="img-pos-portrait"
                   src="assets/img/brunnen-maria-larch-1280.webp"
                   srcset="assets/img/brunnen-maria-larch-640.webp 640w, assets/img/brunnen-maria-larch-1280.webp 1280w"
-                  sizes="(max-width: 640px) calc(100vw - 4.25rem), min(736px, calc(100vw - 6rem))"
+                  sizes="(max-width: 640px) calc(100vw - 4.25rem), 440px"
                   width="1280"
                   height="1908"
                   loading="lazy"
                   decoding="async"
                   data-full-url="assets/img/brunnen-maria-larch-1280.webp"
                   data-artist="Haneburger"
-                  data-license="Gemeinfrei (Public Domain)"
+                  data-license="Gemeinfrei / Public Domain"
                   data-source-url="https://commons.wikimedia.org/wiki/File:Brunnen_von_Maria_Larch.jpg"
                   alt="Historischer Gnadenbrunnen bei der Wallfahrtskirche Maria Larch in Terfens">
                 <span class="img-placeholder-hint"><strong>Gnadenbrunnen Maria Larch</strong></span>
               </button>
             </div>
-            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Brunnen_von_Maria_Larch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
+            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Brunnen_von_Maria_Larch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei / Public Domain (Wikimedia)</a></div>
           </div>
         </article>
 
         <article id="epoche-1858" class="timeline-item reveal">
-          <span class="timeline-year">19. Jahrhundert</span>
+          <span class="timeline-year">19.&nbsp;Jahrhundert</span>
           <h2>Eigenständige Pfarre und Unterinntalbahn</h2>
           <p>
             Durch den Bau der Unterinntalbahn (1858) entlang des Inns erhielt die Region Anschluss an das
@@ -217,7 +244,7 @@
         </article>
 
         <article id="epoche-heute" class="timeline-item reveal">
-          <span class="timeline-year">20. Jahrhundert bis heute</span>
+          <span class="timeline-year">20.&nbsp;Jahrhundert bis heute</span>
           <h2>Wandel zur modernen Wohngemeinde</h2>
           <p>
             Während das Dorf auf der Terrasse seinen ländlichen Charakter bewahrte, wuchs besonders

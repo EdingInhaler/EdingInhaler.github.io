@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /admin.html
+Disallow: /admin
+Disallow: /offline.html
 
 Sitemap: https://terfens.me/sitemap.xml

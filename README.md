@@ -8,10 +8,12 @@ Unabhängige, statische Informationswebsite über die Gemeinde **Terfens** im Ti
 - `ausfluege.html` – Filterbare Spazier-, Wander- und Radtouren rund um Terfens inkl. Gehzeiten, ÖPNV-Tipps und Zwei-Klick-Wetter-Widget (Open-Meteo)
 - `geschichte.html` – Chronik von Terfens mit Epochen-Schnellnavigation und Scroll-Spy
 - `galerie.html` – Filterbare Fotogalerie mit Split-Feature-Karte, URL-Hash-Filtern und tastatur-/touchbedienbarer Lightbox
-- `impressum.html` – Angaben gemäß § 5 ECG und § 25 MedienG
+- `impressum.html` – Offenlegung gemäß § 25 MedienG sowie freiwillige Angaben gemäß § 5 ECG
 - `datenschutz.html` – DSGVO- & TKG-2021-konforme Datenschutzerklärung inkl. 1-Klick-Opt-out
 - `404.html` – Benutzerdefinierte Fehlerseite für GitHub Pages
-- `admin.html` – Passwortgeschützte Besucher-Übersicht (Supabase RPC, KPI-Karten, Filter, CSV-Export)
+- `offline.html` – Dedizierte Offline-Fallback-Seite für den Service Worker
+- `admin.html` & `admin.js` – Passwortgeschützte Besucher-Übersicht (Supabase RPC, KPI-Karten, Filter, CSV-Export mit Formula-Injection-Schutz)
+- `theme-init.js` – CSP-konforme Theme-Initialisierung ohne Inline-Skripte
 
 ## Lokale Entwicklung & Prüfung
 
@@ -21,19 +23,20 @@ Da die Seite ohne Build-Schritt aus reinem HTML, CSS und JavaScript besteht, gen
 python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
-Die automatische Struktur-, Asset-, Manifest- und Logikprüfung lässt sich lokal mit Node.js 22 ausführen:
+Die automatische Struktur-, Asset-, Kontrast-, Manifest- und Logikprüfung lässt sich lokal mit Node.js 22 ausführen:
 
 ```bash
 node .github/scripts/check.mjs
 ```
 
-## Bilder & Lizenzen
+## Bilder & Medien
 
-Alle Fotografien stammen von [Wikimedia Commons](https://commons.wikimedia.org) und stehen unter freien Creative-Commons-Lizenzen bzw. sind gemeinfrei (Public Domain). Sie werden optimiert als lokale WebP-Dateien (`640w` / `1280w` / `1600w`) unter `assets/img/` ausgeliefert; Urheber, konkrete Lizenz und Link zur Originaldatei stehen direkt unter jedem Bild sowie in der Lightbox.
+Alle Fotografien stammen von [Wikimedia Commons](https://commons.wikimedia.org) und stehen unter freien Creative-Commons-Lizenzen bzw. sind gemeinfrei (Public Domain). Sie werden optimiert als lokale WebP-Dateien (`640w` / `1280w` / `1600w`) unter `assets/img/` ausgeliefert; Urheber, konkrete Lizenz und Link zur Originaldatei stehen direkt unter jedem Bild sowie in der Lightbox. Zusätzlich liegen in `assets/img/` die Social-Vorschau (`og-terfens.jpg`) sowie die PWA- und Apple-Touch-Icons (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`).
 
 ## Datenschutz, PWA & Sicherheitshinweise
 
-- **Zwei-Klick-Schutz:** OpenStreetMap (`index.html`) und Open-Meteo (`index.html`, `ausfluege.html`) werden erst nach aktivem Nutzerklick geladen.
-- **Datensparsame Statistik:** IP-Adressen werden vor Speicherung anonymisiert (`ANONYMIZE_IP: true`, IPv4 `/24` bzw. IPv6 `/48`); auf `localhost`/`127.0.0.1` sowie auf `impressum.html`, `datenschutz.html` und `404.html` ist das Tracking deaktiviert. GPS-Abfragen erfolgen ausschließlich freiwillig per Button-Klick.
-- **Offline-Unterstützung (PWA):** `manifest.webmanifest` und `sw.js` cachen ausschließlich statische öffentliche Seiten und lokale Bilder; `admin.html` sowie externe APIs bleiben unberührt.
-- **Hinweis zu `admin.html`:** Die Besucher-Abfrage nutzt aktuell Supabase-RPC-Funktionen mit Passwort-Parameter. Mittelfristig empfiehlt sich eine Umstellung auf **Supabase Auth** (E-Mail/Passwort mit JWT und Row-Level-Security-Policies).
+- **Strikte Content-Security-Policy (CSP):** Alle Seiten setzen eine CSP ohne `'unsafe-inline'` sowie strikte `Referrer-Policy`-Header (`strict-origin-when-cross-origin` bzw. `no-referrer` im Admin-Bereich).
+- **Zwei-Klick-Schutz:** OpenStreetMap (`index.html`), Open-Meteo (`index.html`, `ausfluege.html`) und externe IP-Regionserkennung (`ipwho.is` / `ipapi.co`) werden erst nach aktivem Nutzerklick geladen.
+- **Datensparsame Statistik:** Beim bloßen Seitenaufruf findet kein automatischer IP-Geo-Abruf statt; freiwillige IP-Checks werden sofort anonymisiert (`ANONYMIZE_IP: true`, IPv4 `/24` bzw. IPv6 `/48`), `localStorage`/`sessionStorage` speichern keine ungekürzten IPs. Auf `localhost`/`127.0.0.1` sowie auf `impressum.html`, `datenschutz.html`, `404.html`, `offline.html` und `admin.html` (auch ohne `.html`-Endung) ist die Statistik vollständig deaktiviert.
+- **Offline-Unterstützung (PWA):** `manifest.webmanifest` (mit getrennten `any`/`maskable`-Icons) und `sw.js` (`terfens-static-v2`) cachen ausschließlich statische öffentliche Seiten (inkl. `offline.html`) und lokale Bilder; `admin.html` (`/admin`) sowie externe APIs bleiben unberührt.
+- **Hinweis zu `admin.html` / Supabase:** Die Besucher-Abfrage nutzt aktuell die Supabase-RPC-Funktionen `get_visitors` und `delete_visitors` mit Passwort-Parameter (`admin_pw` / `target_id`). Mittelfristig empfiehlt sich eine Umstellung auf **Supabase Auth** (E-Mail/Passwort mit JWT und Row-Level-Security-Policies).

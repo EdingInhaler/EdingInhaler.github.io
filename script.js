@@ -22,12 +22,50 @@ document.addEventListener("DOMContentLoaded", () => {
   initWeatherWidgets();
   initPrivacyOptOut();
   initBackToTop();
+  initReloadButtons();
   initServiceWorker();
   initVisitorTracker();
 });
 
 function prefersReducedMotion() {
   return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+function safeDecodeHash(raw) {
+  const val = String(raw || "");
+  try {
+    return decodeURIComponent(val);
+  } catch (_) {
+    return val;
+  }
+}
+
+function safeStorageGet(store, key) {
+  try {
+    return store ? store.getItem(key) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function safeStorageSet(store, key, value) {
+  try {
+    if (store) store.setItem(key, value);
+  } catch (_) {}
+}
+
+function safeStorageRemove(store, key) {
+  try {
+    if (store) store.removeItem(key);
+  } catch (_) {}
+}
+
+function getStorageSafe(name) {
+  try {
+    return window[name] || null;
+  } catch (_) {
+    return null;
+  }
 }
 
 /* ---------------------------------------------------------
@@ -123,7 +161,10 @@ function isLocalEnvironment() {
   const host = (window.location.hostname || "").toLowerCase();
   return (
     host === "localhost" ||
+    host.endsWith(".localhost") ||
     host === "127.0.0.1" ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) ||
+    host === "0.0.0.0" ||
     host === "::1" ||
     host === "[::1]" ||
     host === "" ||
@@ -132,66 +173,104 @@ function isLocalEnvironment() {
 }
 
 function isExcludedFromTracking() {
-  if (document.body?.dataset.noTracker === "true") return true;
+  if (document.body?.dataset?.noTracker === "true") return true;
   const path = (window.location.pathname || "").toLowerCase();
-  return (
-    path.endsWith("/admin.html") ||
-    path.endsWith("admin.html") ||
-    path.endsWith("/impressum.html") ||
-    path.endsWith("impressum.html") ||
-    path.endsWith("/datenschutz.html") ||
-    path.endsWith("datenschutz.html") ||
-    path.endsWith("/404.html") ||
-    path.endsWith("404.html")
-  );
+  return /(?:^|\/)(?:admin|impressum|datenschutz|404|offline)(?:\.html)?\/?$/i.test(path);
+}
+
+function isTrackingOptedOut() {
+  return safeStorageGet(getStorageSafe("localStorage"), "terfens-ignore-tracking") === "true";
+}
+
+function parseValidIpv4(candidate) {
+  const match = String(candidate).match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!match) return null;
+  const octets = match.slice(1).map((n) => Number(n));
+  if (octets.some((o) => !Number.isInteger(o) || o < 0 || o > 255)) return null;
+  return octets;
 }
 
 function anonymizeIp(ip) {
   if (!ip) return "Unbekannt";
-  const cleaned = String(ip).trim().split("%")[0];
+  let cleaned = String(ip).trim();
   if (!cleaned || /^unbekannt$/i.test(cleaned)) return "Unbekannt";
 
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(cleaned)) {
-    return cleaned.replace(/\.\d{1,3}$/, ".0");
+  const bracketed = cleaned.match(/^\[([^\]]+)\](?::\d+)?$/);
+  if (bracketed) {
+    cleaned = bracketed[1];
+  } else {
+    const v4WithPort = cleaned.match(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/);
+    if (v4WithPort) cleaned = v4WithPort[1];
   }
 
-  const v4Mapped = cleaned.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/i);
-  if (v4Mapped) {
-    return `::ffff:${v4Mapped[1]}.0`;
+  cleaned = cleaned.split("%")[0].trim();
+  if (!cleaned) return "Unbekannt";
+
+  const v4 = parseValidIpv4(cleaned);
+  if (v4) {
+    return `${v4[0]}.${v4[1]}.${v4[2]}.0`;
   }
 
-  if (cleaned.includes(":")) {
-    const halves = cleaned.split("::");
-    if (halves.length > 2) return "::";
-    const left = halves[0] ? halves[0].split(":").filter(Boolean) : [];
-    const right = halves[1] ? halves[1].split(":").filter(Boolean) : [];
+  if (!cleaned.includes(":")) return "Unbekannt";
 
-    const lastPart = right[right.length - 1] || left[left.length - 1] || "";
-    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(lastPart)) {
-      const octets = lastPart.split(".").map((n) => parseInt(n, 10));
-      const hi = ((octets[0] << 8) | octets[1]).toString(16);
-      const lo = ((octets[2] << 8) | octets[3]).toString(16);
-      if (right.length) {
-        right.splice(right.length - 1, 1, hi, lo);
-      } else {
-        left.splice(left.length - 1, 1, hi, lo);
-      }
+  const halves = cleaned.split("::");
+  if (halves.length > 2) return "Unbekannt";
+
+  const left = halves[0] ? halves[0].split(":") : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  if (left.some((p) => !p) || right.some((p) => !p)) return "Unbekannt";
+
+  const lastRight = right[right.length - 1];
+  const lastLeft = !halves[1] && left[left.length - 1];
+  const embeddedCandidate = lastRight || lastLeft || "";
+  const embeddedV4 = embeddedCandidate.includes(".") ? parseValidIpv4(embeddedCandidate) : null;
+  if (embeddedCandidate.includes(".") && !embeddedV4) return "Unbekannt";
+
+  if (embeddedV4) {
+    const hi = ((embeddedV4[0] << 8) | embeddedV4[1]).toString(16);
+    const lo = ((embeddedV4[2] << 8) | embeddedV4[3]).toString(16);
+    if (lastRight) {
+      right.splice(right.length - 1, 1, hi, lo);
+    } else {
+      left.splice(left.length - 1, 1, hi, lo);
     }
-
-    const missing = Math.max(0, 8 - (left.length + right.length));
-    const full = halves.length === 2
-      ? [...left, ...Array(missing).fill("0"), ...right]
-      : left;
-
-    const normalized = full.slice(0, 8).map((part) => {
-      const stripped = part.replace(/^0+/, "").toLowerCase();
-      return stripped || "0";
-    });
-    while (normalized.length < 3) normalized.push("0");
-    return `${normalized[0]}:${normalized[1]}:${normalized[2]}::`;
   }
 
-  return "Unbekannt";
+  const hexPartRe = /^[0-9a-f]{1,4}$/i;
+  if (left.some((p) => !hexPartRe.test(p)) || right.some((p) => !hexPartRe.test(p))) {
+    return "Unbekannt";
+  }
+
+  const totalExplicit = left.length + right.length;
+  if (halves.length === 1 && totalExplicit !== 8) return "Unbekannt";
+  if (halves.length === 2 && totalExplicit > 7) return "Unbekannt";
+
+  const missing = halves.length === 2 ? 8 - totalExplicit : 0;
+  const full = [...left, ...Array(missing).fill("0"), ...right].map((part) => {
+    const stripped = part.replace(/^0+/, "").toLowerCase();
+    return stripped || "0";
+  });
+
+  if (full.length !== 8) return "Unbekannt";
+
+  const isMappedV4 =
+    full[0] === "0" &&
+    full[1] === "0" &&
+    full[2] === "0" &&
+    full[3] === "0" &&
+    full[4] === "0" &&
+    full[5] === "ffff";
+
+  if (isMappedV4) {
+    const hiVal = parseInt(full[6], 16);
+    const loVal = parseInt(full[7], 16);
+    const a = (hiVal >> 8) & 255;
+    const b = hiVal & 255;
+    const c = (loVal >> 8) & 255;
+    return `::ffff:${a}.${b}.${c}.0`;
+  }
+
+  return `${full[0]}:${full[1]}:${full[2]}::`;
 }
 
 function localizeCountry(code, fallbackName) {
@@ -283,52 +362,100 @@ function buildGpsGreeting(place, distKm) {
     return "Servus direkt aus Terfens! Schön, dass du vor Ort auf terfens.me vorbeischaust.";
   }
   if (distKm < 35 && city) {
-    return `Servus aus ${city} (nur ${distKm.toFixed(1).replace(".", ",")} km von Terfens entfernt)!`;
+    return `Servus aus ${city} (nur ${distKm.toFixed(1).replace(".", ",")} km von Terfens entfernt)!`;
   }
   if (city) {
-    return `Herzlich willkommen auf terfens.me! Viele Grüße nach ${city} (${Math.round(distKm)} km entfernt).`;
+    return `Herzlich willkommen auf terfens.me! Viele Grüße nach ${city} (${Math.round(distKm)} km entfernt).`;
   }
-  return `Herzlich willkommen auf terfens.me! Dein aktueller Abstand nach Terfens beträgt rund ${Math.round(distKm)} km.`;
+  return `Herzlich willkommen auf terfens.me! Dein aktueller Abstand nach Terfens beträgt rund ${Math.round(distKm)} km.`;
 }
 
 async function initVisitorTracker() {
-  if (isExcludedFromTracking()) return;
-  if (localStorage.getItem("terfens-ignore-tracking") === "true") return;
+  if (isExcludedFromTracking() || isTrackingOptedOut()) return;
 
+  const sStorage = getStorageSafe("sessionStorage");
   const device = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "Mobil" : "Desktop";
-  let ipGeo = { ip: "Unbekannt", country: "Unbekannt", countryCode: "", region: "", city: "" };
+  let ipGeo = { country: "Unbekannt", countryCode: "", region: "", city: "" };
 
   try {
-    const cached = sessionStorage.getItem("terfens-geo-cache");
+    const cached = safeStorageGet(sStorage, "terfens-geo-cache");
     if (cached) {
-      ipGeo = JSON.parse(cached);
-    } else {
-      ipGeo = await fetchVisitorGeo();
-      if (ipGeo.ip !== "Unbekannt") {
-        sessionStorage.setItem("terfens-geo-cache", JSON.stringify(ipGeo));
+      const parsed = JSON.parse(cached);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        ipGeo = {
+          country: typeof parsed.country === "string" ? parsed.country : "Unbekannt",
+          countryCode: typeof parsed.countryCode === "string" ? parsed.countryCode : "",
+          region: typeof parsed.region === "string" ? parsed.region : "",
+          city: ""
+        };
       }
     }
   } catch (_) {}
 
-  const ipToStore = TRACKER_CONFIG.ANONYMIZE_IP ? anonymizeIp(ipGeo.ip) : ipGeo.ip;
   const initialGreeting = buildIpGreeting(ipGeo);
+  let anonymizedIp = "Nicht erhoben";
 
   let bannerCtrl = null;
-  if (sessionStorage.getItem("terfens-banner-dismissed") !== "true") {
+  if (safeStorageGet(sStorage, "terfens-banner-dismissed") !== "true") {
     bannerCtrl = showGreetingBanner(
       initialGreeting,
       ipGeo,
       false,
-      () => requestExactGps(ipToStore, device, bannerCtrl)
+      {
+        onRequestIp: async () => {
+          if (isTrackingOptedOut()) return;
+          const fetched = await fetchVisitorGeo();
+          if (fetched.ip === "Unbekannt") {
+            bannerCtrl?.setStatus("Die ungefähre Region konnte gerade nicht ermittelt werden.");
+            bannerCtrl?.resetButtons();
+            return;
+          }
+
+          anonymizedIp = TRACKER_CONFIG.ANONYMIZE_IP ? anonymizeIp(fetched.ip) : fetched.ip;
+          ipGeo = {
+            country: fetched.country,
+            countryCode: fetched.countryCode,
+            region: fetched.region,
+            city: ""
+          };
+          safeStorageSet(
+            sStorage,
+            "terfens-geo-cache",
+            JSON.stringify({
+              country: ipGeo.country,
+              countryCode: ipGeo.countryCode,
+              region: ipGeo.region
+            })
+          );
+
+          const ipGreeting = buildIpGreeting(ipGeo);
+          bannerCtrl?.update(ipGreeting, ipGeo, false);
+          bannerCtrl?.setStatus("Ungefähre Region anhand gekürzter IP angezeigt.");
+          bannerCtrl?.focusActionOrClose();
+
+          await saveVisitToSupabase({
+            ip_address: anonymizedIp,
+            country: ipGeo.country,
+            country_code: ipGeo.countryCode,
+            region: ipGeo.region,
+            city: fetched.city || "",
+            page: window.location.pathname || "/",
+            device,
+            greeting_shown: ipGreeting,
+            location_source: "IP"
+          });
+        },
+        onRequestGps: () => requestExactGps(anonymizedIp, device, bannerCtrl)
+      }
     );
   }
 
   await saveVisitToSupabase({
-    ip_address: ipToStore,
+    ip_address: anonymizedIp,
     country: ipGeo.country,
     country_code: ipGeo.countryCode,
     region: ipGeo.region,
-    city: ipGeo.city,
+    city: "",
     page: window.location.pathname || "/",
     device,
     greeting_shown: initialGreeting,
@@ -337,13 +464,16 @@ async function initVisitorTracker() {
 }
 
 function requestExactGps(ipToStore, device, bannerCtrl) {
+  if (isTrackingOptedOut()) return;
   if (!("geolocation" in navigator)) {
     bannerCtrl?.setStatus("Dein Browser unterstützt keine Standortabfrage.");
+    bannerCtrl?.resetButtons();
     return;
   }
 
   navigator.geolocation.getCurrentPosition(
     async (pos) => {
+      if (isTrackingOptedOut()) return;
       const lat = pos.coords.latitude;
       const lon = pos.coords.longitude;
       const accuracy = Math.round(pos.coords.accuracy || 0);
@@ -354,8 +484,10 @@ function requestExactGps(ipToStore, device, bannerCtrl) {
 
       if (bannerCtrl) {
         bannerCtrl.update(gpsGreeting, place, true);
+        bannerCtrl.setStatus("Freiwillige Standortabfrage abgeschlossen.");
+        bannerCtrl.focusActionOrClose();
       } else {
-        showGreetingBanner(gpsGreeting, place, true, null);
+        showGreetingBanner(gpsGreeting, place, true, {});
       }
 
       await saveVisitToSupabase({
@@ -381,22 +513,24 @@ function requestExactGps(ipToStore, device, bannerCtrl) {
         msg = "Zeitüberschreitung bei der Standortabfrage. Bitte versuche es bei Bedarf erneut.";
       }
       bannerCtrl?.setStatus(msg);
-      bannerCtrl?.resetGpsButton();
+      bannerCtrl?.resetButtons();
+      bannerCtrl?.focusActionOrClose();
     },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
   );
 }
 
 async function saveVisitToSupabase(payload) {
-  if (isLocalEnvironment()) return;
+  if (isLocalEnvironment() || isExcludedFromTracking() || isTrackingOptedOut()) return;
   try {
     await fetch(`${TRACKER_CONFIG.SUPABASE_URL}/rest/v1/visitors`, {
       method: "POST",
+      referrerPolicy: "no-referrer",
       headers: {
         "Content-Type": "application/json",
-        "apikey": TRACKER_CONFIG.SUPABASE_ANON_KEY,
-        "Authorization": `Bearer ${TRACKER_CONFIG.SUPABASE_ANON_KEY}`,
-        "Prefer": "return=minimal"
+        apikey: TRACKER_CONFIG.SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${TRACKER_CONFIG.SUPABASE_ANON_KEY}`,
+        Prefer: "return=minimal"
       },
       body: JSON.stringify(payload)
     });
@@ -405,8 +539,8 @@ async function saveVisitToSupabase(payload) {
 
 async function reverseGeocodeGps(lat, lon) {
   try {
-    const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=de`;
-    const res = await fetch(url);
+    const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&localityLanguage=de`;
+    const res = await fetch(url, { referrerPolicy: "no-referrer" });
     const d = await res.json();
     const countryCode = (d.countryCode || "").toUpperCase();
     return {
@@ -431,7 +565,7 @@ function calcDistanceKm(lat1, lon1, lat2, lon2) {
 
 async function fetchVisitorGeo() {
   try {
-    const r = await fetch("https://ipwho.is/");
+    const r = await fetch("https://ipwho.is/", { referrerPolicy: "no-referrer" });
     const d = await r.json();
     if (d && d.success !== false && d.ip) {
       const code = (d.country_code || "").toUpperCase();
@@ -446,7 +580,7 @@ async function fetchVisitorGeo() {
   } catch (_) {}
 
   try {
-    const r2 = await fetch("https://ipapi.co/json/");
+    const r2 = await fetch("https://ipapi.co/json/", { referrerPolicy: "no-referrer" });
     const f = await r2.json();
     if (f && f.ip) {
       const code = (f.country_code || "").toUpperCase();
@@ -475,7 +609,7 @@ function formatLocationLabel(loc) {
   return parts;
 }
 
-function showGreetingBanner(message, geo, isGps, onRequestGps) {
+function showGreetingBanner(message, geo, isGps, handlers) {
   const existing = document.querySelector(".geo-banner-slot");
   if (existing) existing.remove();
 
@@ -487,9 +621,13 @@ function showGreetingBanner(message, geo, isGps, onRequestGps) {
   banner.className = "geo-banner";
   slot.appendChild(banner);
 
-  let statusText = "";
+  let currentLoc = geo;
+  let currentGps = isGps;
 
   const render = (msg, loc, gpsActive) => {
+    currentLoc = loc;
+    currentGps = gpsActive;
+
     const locParts = gpsActive
       ? formatLocationLabel({ city: loc.city, region: loc.region })
       : formatLocationLabel({ region: loc.region, country: loc.country });
@@ -500,50 +638,57 @@ function showGreetingBanner(message, geo, isGps, onRequestGps) {
         ? `Region erkannt: ${locParts.join(" · ")}`
         : "Willkommen auf terfens.me";
 
-    const gpsControls = !gpsActive && "geolocation" in navigator
-      ? `
-        <div class="geo-banner-actions">
-          <button type="button" class="geo-gps-btn">Standort freiwillig per GPS prüfen</button>
-          <a class="geo-privacy-link" href="datenschutz.html#standort">Datenschutzhinweis zum Standort</a>
-        </div>
-      `
-      : `
-        <div class="geo-banner-actions">
-          <a class="geo-privacy-link" href="datenschutz.html#standort">Datenschutzhinweis zum Standort</a>
-        </div>
-      `;
-
-    const statusHtml = statusText
-      ? `<p class="geo-status-note" role="status">${escapeHtml(statusText)}</p>`
-      : "";
+    const showIpBtn = !gpsActive && !locParts.length && typeof handlers?.onRequestIp === "function";
+    const showGpsBtn = !gpsActive && "geolocation" in navigator && typeof handlers?.onRequestGps === "function";
 
     banner.innerHTML = `
       <div class="geo-banner-body">
         <span class="geo-banner-tag">${escapeHtml(tag)}</span>
         <p>${escapeHtml(msg)}</p>
-        ${gpsControls}
-        ${statusHtml}
+        <div class="geo-banner-actions">
+          ${showIpBtn ? '<button type="button" class="geo-action-btn geo-ip-btn">Region per IP erkennen</button>' : ""}
+          ${showGpsBtn ? '<button type="button" class="geo-action-btn geo-gps-btn">Standort freiwillig per GPS prüfen</button>' : ""}
+          <a class="geo-privacy-link" href="datenschutz.html#standort">Datenschutzhinweis zum Standort</a>
+        </div>
+        <p class="geo-status-note" role="status" aria-live="polite"></p>
       </div>
       <button type="button" class="geo-banner-close" aria-label="Begrüßungshinweis schließen">&times;</button>
     `;
 
-    banner.querySelector(".geo-banner-close").addEventListener("click", () => {
-      sessionStorage.setItem("terfens-banner-dismissed", "true");
+    const closeBtn = banner.querySelector(".geo-banner-close");
+    closeBtn.addEventListener("click", () => {
+      safeStorageSet(getStorageSafe("sessionStorage"), "terfens-banner-dismissed", "true");
       slot.remove();
+      const target = document.getElementById("back-to-top") || document.getElementById("main-content");
+      target?.focus();
     });
 
+    const ipBtn = banner.querySelector(".geo-ip-btn");
+    if (ipBtn && handlers?.onRequestIp) {
+      ipBtn.addEventListener("click", () => {
+        ipBtn.disabled = true;
+        ipBtn.setAttribute("aria-busy", "true");
+        ipBtn.textContent = "Ermittle Region …";
+        const note = banner.querySelector(".geo-status-note");
+        if (note) note.textContent = "Ungefähre Region wird über IP abgefragt …";
+        handlers.onRequestIp();
+      });
+    }
+
     const gpsBtn = banner.querySelector(".geo-gps-btn");
-    if (gpsBtn && onRequestGps) {
+    if (gpsBtn && handlers?.onRequestGps) {
       gpsBtn.addEventListener("click", () => {
-        statusText = "Standortabfrage wird vorbereitet …";
         gpsBtn.disabled = true;
+        gpsBtn.setAttribute("aria-busy", "true");
         gpsBtn.textContent = "Ermittle Standort …";
-        onRequestGps();
+        const note = banner.querySelector(".geo-status-note");
+        if (note) note.textContent = "Standortabfrage wird vorbereitet …";
+        handlers.onRequestGps();
       });
     }
   };
 
-  render(message, geo, isGps);
+  render(message, currentLoc, currentGps);
 
   const footer = document.querySelector("footer");
   if (footer) {
@@ -554,26 +699,32 @@ function showGreetingBanner(message, geo, isGps, onRequestGps) {
 
   return {
     update(msg, loc, gpsActive) {
-      statusText = "";
       render(msg, loc, gpsActive);
     },
     setStatus(text) {
-      statusText = text;
-      let note = banner.querySelector(".geo-status-note");
-      if (!note) {
-        note = document.createElement("p");
-        note.className = "geo-status-note";
-        note.setAttribute("role", "status");
-        banner.querySelector(".geo-banner-body").appendChild(note);
-      }
-      note.textContent = text;
+      const note = banner.querySelector(".geo-status-note");
+      if (note) note.textContent = text;
     },
-    resetGpsButton() {
+    resetButtons() {
+      const ipBtn = banner.querySelector(".geo-ip-btn");
+      if (ipBtn) {
+        ipBtn.disabled = false;
+        ipBtn.removeAttribute("aria-busy");
+        ipBtn.textContent = "Region per IP erkennen";
+      }
       const gpsBtn = banner.querySelector(".geo-gps-btn");
       if (gpsBtn) {
         gpsBtn.disabled = false;
+        gpsBtn.removeAttribute("aria-busy");
         gpsBtn.textContent = "Standort freiwillig per GPS prüfen";
       }
+    },
+    focusActionOrClose() {
+      const nextFocus =
+        banner.querySelector(".geo-gps-btn:not([disabled])") ||
+        banner.querySelector(".geo-privacy-link") ||
+        banner.querySelector(".geo-banner-close");
+      nextFocus?.focus();
     }
   };
 }
@@ -584,27 +735,30 @@ function initPrivacyOptOut() {
   const badgeEl = document.getElementById("tracking-optout-badge");
   if (!btn || !statusEl) return;
 
+  const lStorage = getStorageSafe("localStorage");
+  const sStorage = getStorageSafe("sessionStorage");
+
   const render = () => {
-    const ignored = localStorage.getItem("terfens-ignore-tracking") === "true";
+    const ignored = safeStorageGet(lStorage, "terfens-ignore-tracking") === "true";
     btn.setAttribute("aria-pressed", String(ignored));
     btn.textContent = ignored
-      ? "Anonymisierte Statistik für dieses Gerät wieder aktivieren"
-      : "Anonymisierte Statistik & Begrüßungshinweis für dieses Gerät deaktivieren";
+      ? "Statistik für dieses Gerät wieder aktivieren"
+      : "Statistik & Begrüßungshinweis für dieses Gerät deaktivieren";
     if (badgeEl) {
-      badgeEl.textContent = ignored ? "Statistik deaktiviert" : "Statistik aktiv (gekürzte IP)";
+      badgeEl.textContent = ignored ? "Statistik deaktiviert" : "Statistik aktiv (ohne Auto-IP-Geo)";
       badgeEl.classList.toggle("is-ignored", ignored);
     }
     statusEl.textContent = ignored
-      ? "Status: Deaktiviert. Dieser Browser sendet auf terfens.me weder gekürzte Zugriffsdaten noch fragt er eine Region ab."
-      : "Status: Aktiv (nur außerhalb lokaler Testumgebungen, mit gekürzter IP und ohne automatische GPS-Abfrage).";
+      ? "Status: Deaktiviert. Dieser Browser sendet auf terfens.me weder Zugriffsdaten noch startet er Standortfunktionen."
+      : "Status: Aktiv (nur außerhalb lokaler Testumgebungen; externe IP-Regionserkennung und GPS erst nach aktivem Klick).";
   };
 
   btn.addEventListener("click", () => {
-    const nextIgnored = localStorage.getItem("terfens-ignore-tracking") !== "true";
-    localStorage.setItem("terfens-ignore-tracking", String(nextIgnored));
+    const nextIgnored = safeStorageGet(lStorage, "terfens-ignore-tracking") !== "true";
+    safeStorageSet(lStorage, "terfens-ignore-tracking", String(nextIgnored));
     if (nextIgnored) {
-      sessionStorage.removeItem("terfens-geo-cache");
-      sessionStorage.removeItem("terfens-banner-dismissed");
+      safeStorageRemove(sStorage, "terfens-geo-cache");
+      safeStorageRemove(sStorage, "terfens-banner-dismissed");
     }
     render();
   });
@@ -618,7 +772,8 @@ function initPrivacyOptOut() {
 function initTheme() {
   const root = document.documentElement;
   const btn = document.getElementById("theme-toggle");
-  const saved = localStorage.getItem("terfens-theme");
+  const lStorage = getStorageSafe("localStorage");
+  const saved = safeStorageGet(lStorage, "terfens-theme");
   const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
 
   const apply = (t) => {
@@ -634,13 +789,13 @@ function initTheme() {
       : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg><span>Hell</span>`;
   };
 
-  apply(saved || (prefersLight ? "light" : "dark"));
+  apply(saved === "light" || saved === "dark" ? saved : (prefersLight ? "light" : "dark"));
   if (btn) {
     btn.addEventListener("click", () => {
       const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
       btn.classList.add("is-switching");
       apply(next);
-      localStorage.setItem("terfens-theme", next);
+      safeStorageSet(lStorage, "terfens-theme", next);
       window.setTimeout(() => btn.classList.remove("is-switching"), 280);
     });
   }
@@ -653,21 +808,29 @@ function initMobileNav() {
   if (!header || !toggle || !nav) return;
 
   let isOpen = false;
+  let resizeTimer = 0;
+
+  const setBackgroundInert = (inertState) => {
+    document.querySelectorAll("main, footer, .geo-banner-slot").forEach((el) => {
+      el.inert = Boolean(inertState);
+    });
+  };
 
   const syncInert = () => {
     const isMobile = window.innerWidth <= 720;
     nav.inert = isMobile && !isOpen;
+    setBackgroundInert(isMobile && isOpen);
   };
 
   const setOpen = (open) => {
-    isOpen = open;
-    header.classList.toggle("is-nav-open", open);
-    toggle.setAttribute("aria-expanded", String(open));
-    toggle.setAttribute("aria-label", open ? "Menü schließen" : "Menü öffnen");
+    isOpen = Boolean(open);
+    header.classList.toggle("is-nav-open", isOpen);
+    toggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    toggle.setAttribute("aria-label", isOpen ? "Menü schließen" : "Menü öffnen");
     syncInert();
   };
 
-  syncInert();
+  setOpen(false);
 
   toggle.addEventListener("click", () => setOpen(!isOpen));
 
@@ -677,10 +840,25 @@ function initMobileNav() {
     });
   });
 
-  document.addEventListener("click", (e) => {
-    if (isOpen && !header.contains(e.target)) {
-      setOpen(false);
-    }
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (isOpen && !header.contains(e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+      }
+    },
+    true
+  );
+
+  header.addEventListener("focusout", () => {
+    if (!isOpen) return;
+    window.requestAnimationFrame(() => {
+      if (isOpen && !header.contains(document.activeElement)) {
+        setOpen(false);
+      }
+    });
   });
 
   document.addEventListener("keydown", (e) => {
@@ -691,7 +869,11 @@ function initMobileNav() {
   });
 
   window.addEventListener("resize", () => {
-    if (window.innerWidth > 720 && isOpen) {
+    document.body.classList.add("is-resizing");
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => document.body.classList.remove("is-resizing"), 150);
+
+    if (window.innerWidth > 720) {
       setOpen(false);
     } else {
       syncInert();
@@ -760,7 +942,7 @@ function initScrollReveal() {
   const revealHashTarget = () => {
     const hash = window.location.hash;
     if (!hash || hash.length < 2) return;
-    const id = decodeURIComponent(hash.slice(1));
+    const id = safeDecodeHash(hash.slice(1));
     const target = document.getElementById(id);
     if (target) revealTree(target);
   };
@@ -770,14 +952,17 @@ function initScrollReveal() {
     return;
   }
 
-  const obs = new IntersectionObserver((entries, observer) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        revealTree(entry.target);
-        observer.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.08 });
+  const obs = new IntersectionObserver(
+    (entries, observer) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          revealTree(entry.target);
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.08 }
+  );
 
   els.forEach((el) => obs.observe(el));
 
@@ -788,7 +973,7 @@ function initScrollReveal() {
     anchor.addEventListener("click", () => {
       const href = anchor.getAttribute("href");
       if (!href || href.length < 2) return;
-      const target = document.getElementById(decodeURIComponent(href.slice(1)));
+      const target = document.getElementById(safeDecodeHash(href.slice(1)));
       if (target) revealTree(target);
     });
   });
@@ -832,14 +1017,17 @@ function initStatCounters() {
     window.requestAnimationFrame(tick);
   };
 
-  const obs = new IntersectionObserver((entries, observer) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        animateStat(entry.target);
-        observer.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.25 });
+  const obs = new IntersectionObserver(
+    (entries, observer) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          animateStat(entry.target);
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.25 }
+  );
 
   stats.forEach((el) => obs.observe(el));
 }
@@ -871,7 +1059,7 @@ function initEpochScrollSpy() {
     });
   };
 
-  const initialHash = decodeURIComponent((window.location.hash || "").slice(1));
+  const initialHash = safeDecodeHash((window.location.hash || "").slice(1));
   if (linkById.has(initialHash)) {
     setActive(initialHash);
   } else {
@@ -885,41 +1073,81 @@ function initEpochScrollSpy() {
     });
   });
 
-  if (!("IntersectionObserver" in window)) return;
+  if ("IntersectionObserver" in window) {
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 24;
+        if (atBottom) {
+          setActive(sections[sections.length - 1].id);
+          return;
+        }
+        const visible = entries.filter((e) => e.isIntersecting);
+        if (!visible.length) return;
+        visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        setActive(visible[0].target.id);
+      },
+      { rootMargin: "-25% 0px -60% 0px", threshold: 0 }
+    );
+    sections.forEach((sec) => obs.observe(sec));
+  }
 
-  const obs = new IntersectionObserver((entries) => {
-    const visible = entries.filter((e) => e.isIntersecting);
-    if (!visible.length) return;
-    visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-    setActive(visible[0].target.id);
-  }, { rootMargin: "-25% 0px -60% 0px", threshold: 0 });
-
-  sections.forEach((sec) => obs.observe(sec));
+  let endTicking = false;
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (endTicking) return;
+      endTicking = true;
+      window.requestAnimationFrame(() => {
+        endTicking = false;
+        if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 24) {
+          setActive(sections[sections.length - 1].id);
+        }
+      });
+    },
+    { passive: true }
+  );
 }
 
 /* ---------------------------------------------------------
-   4. Lokale Bilder & Wikimedia Commons Fallback
+   4. Lokale Bilder & Ladezustände
 --------------------------------------------------------- */
 function initLocalImages() {
   document.querySelectorAll(".img-frame img[src]").forEach((img) => {
     const frame = img.closest(".img-frame");
+    const trigger = frame?.querySelector(".img-trigger");
     if (!frame || !img.getAttribute("src")) return;
 
-    if (img.complete && img.naturalWidth > 0) {
-      frame.classList.remove("is-loading");
+    const markLoaded = () => {
+      frame.classList.remove("is-loading", "is-error");
       frame.classList.add("is-loaded");
-    } else {
-      frame.classList.add("is-loading");
-      img.addEventListener("load", () => {
-        frame.classList.remove("is-loading");
-        frame.classList.add("is-loaded");
-      }, { once: true });
-      img.addEventListener("error", () => {
-        frame.classList.remove("is-loading");
-        const hint = frame.querySelector(".img-placeholder-hint");
-        if (hint) hint.innerHTML = `<strong>${escapeHtml(img.alt || "Terfens in Tirol")}</strong>`;
-      }, { once: true });
+      if (trigger) {
+        trigger.disabled = false;
+        trigger.removeAttribute("aria-disabled");
+      }
+    };
+
+    const markError = () => {
+      frame.classList.remove("is-loading", "is-loaded");
+      frame.classList.add("is-error");
+      if (trigger) {
+        trigger.disabled = true;
+        trigger.setAttribute("aria-disabled", "true");
+      }
+      const hint = frame.querySelector(".img-placeholder-hint");
+      if (hint) hint.innerHTML = `<strong>${escapeHtml(img.alt || "Terfens in Tirol")}</strong>`;
+    };
+
+    if (img.complete) {
+      if (img.naturalWidth > 0) markLoaded();
+      else markError();
+      return;
     }
+
+    if (img.getAttribute("fetchpriority") !== "high") {
+      frame.classList.add("is-loading");
+    }
+    img.addEventListener("load", markLoaded, { once: true });
+    img.addEventListener("error", markError, { once: true });
   });
 }
 
@@ -951,12 +1179,14 @@ function initCategoryFilters() {
       });
 
       let visibleCount = 0;
+      let firstVisibleCard = null;
       cards.forEach((card) => {
         const hidden = filter !== "all" && card.dataset.category !== filter;
         card.classList.toggle("is-hidden", hidden);
-        card.classList.remove("is-entering");
+        card.classList.remove("is-entering", "is-tablet-lead");
 
         if (!hidden) {
+          if (!firstVisibleCard) firstVisibleCard = card;
           if (animate && !prefersReducedMotion()) {
             const delayMs = Math.min(180, visibleCount * 35);
             card.style.setProperty("--enter-delay", `${delayMs}ms`);
@@ -967,6 +1197,10 @@ function initCategoryFilters() {
           visibleCount += 1;
         }
       });
+
+      if (grid.classList.contains("grid-gallery") && filter !== "all" && firstVisibleCard && visibleCount >= 3 && visibleCount % 2 === 1) {
+        firstVisibleCard.classList.add("is-tablet-lead");
+      }
 
       const cols = filter === "all"
         ? 3
@@ -1002,11 +1236,11 @@ function initCategoryFilters() {
     });
 
     window.addEventListener("hashchange", () => {
-      const hashFilter = decodeURIComponent((window.location.hash || "").slice(1));
+      const hashFilter = safeDecodeHash((window.location.hash || "").slice(1));
       applyFilter(validFilters.has(hashFilter) ? hashFilter : "all", { animate: true, updateHash: false });
     });
 
-    const initialHash = decodeURIComponent((window.location.hash || "").slice(1));
+    const initialHash = safeDecodeHash((window.location.hash || "").slice(1));
     applyFilter(validFilters.has(initialHash) ? initialHash : "all", { animate: false, updateHash: false });
   });
 }
@@ -1027,6 +1261,7 @@ function initLightbox() {
   lb.setAttribute("aria-hidden", "true");
   lb.inert = true;
   lb.innerHTML = `
+    <span class="sr-only lightbox-live" aria-live="polite"></span>
     <button type="button" class="lightbox-btn lightbox-close" aria-label="Vollansicht schließen">&times;</button>
     <button type="button" class="lightbox-btn lightbox-prev" aria-label="Vorheriges Bild">&#8249;</button>
     <div class="lightbox-content">
@@ -1041,6 +1276,7 @@ function initLightbox() {
   `;
   document.body.appendChild(lb);
 
+  const lbLive = lb.querySelector(".lightbox-live");
   const lbImg = lb.querySelector(".lightbox-img");
   const lbTitle = lb.querySelector(".lightbox-title");
   const lbDesc = lb.querySelector(".lightbox-desc");
@@ -1055,6 +1291,25 @@ function initLightbox() {
   let touchStartX = 0;
   let touchStartY = 0;
   let touchTracking = false;
+  let switchToken = 0;
+  let switchFallbackTimer = 0;
+  const savedInertStates = new Map();
+
+  const setSiblingsInert = (active) => {
+    if (active) {
+      savedInertStates.clear();
+      Array.from(document.body.children).forEach((el) => {
+        if (el === lb) return;
+        savedInertStates.set(el, el.inert);
+        el.inert = true;
+      });
+    } else {
+      savedInertStates.forEach((prevInert, el) => {
+        if (el.isConnected) el.inert = prevInert;
+      });
+      savedInertStates.clear();
+    }
+  };
 
   triggers.forEach((trigger) => {
     const frame = trigger.closest(".img-frame");
@@ -1067,9 +1322,9 @@ function initLightbox() {
     trigger.appendChild(badge);
 
     trigger.addEventListener("click", () => {
-      if (!frame.classList.contains("is-loaded")) return;
-      items = Array.from(document.querySelectorAll(".img-frame.is-loaded")).filter(
-        (f) => !f.closest(".photo-card, .tour-card")?.classList.contains("is-hidden")
+      if (frame.classList.contains("is-error")) return;
+      items = Array.from(document.querySelectorAll(".img-frame:not(.is-error)")).filter(
+        (f) => f.querySelector("img[src]") && !f.closest(".photo-card, .tour-card")?.classList.contains("is-hidden")
       );
       const idx = items.indexOf(frame);
       if (idx !== -1) {
@@ -1080,9 +1335,7 @@ function initLightbox() {
   });
 
   function getFocusable() {
-    return Array.from(
-      lb.querySelectorAll("button:not([disabled]), a[href]")
-    ).filter((el) => {
+    return Array.from(lb.querySelectorAll("button:not([disabled]), a[href]")).filter((el) => {
       const style = window.getComputedStyle(el);
       return style.display !== "none" && style.visibility !== "hidden" && el.getClientRects().length > 0;
     });
@@ -1095,52 +1348,87 @@ function initLightbox() {
     const card = frame.closest(".photo-card, .tour-card, .timeline-item, .hero");
     const wasClosed = !lb.classList.contains("is-open");
 
+    switchToken += 1;
+    const activeToken = switchToken;
+    window.clearTimeout(switchFallbackTimer);
+
+    const nextSrc = img.dataset.fullUrl || img.currentSrc || img.src;
+
     if (!wasClosed && !prefersReducedMotion()) {
       lbImg.classList.add("is-switching");
-      lbImg.addEventListener("load", () => lbImg.classList.remove("is-switching"), { once: true });
-      window.setTimeout(() => lbImg.classList.remove("is-switching"), 250);
+      const finishFade = () => {
+        if (activeToken !== switchToken) return;
+        lbImg.classList.remove("is-switching");
+      };
+      lbImg.addEventListener("load", finishFade, { once: true });
+      lbImg.addEventListener("error", finishFade, { once: true });
+      switchFallbackTimer = window.setTimeout(finishFade, 1800);
+    } else {
+      lbImg.classList.remove("is-switching");
     }
 
-    lbImg.src = img.dataset.fullUrl || img.currentSrc || img.src;
+    lbImg.src = nextSrc;
     lbImg.alt = img.alt || "Ansicht aus Terfens";
 
-    const heading = card?.querySelector("h2, h3, h1")?.textContent?.trim() || img.alt || "Terfens";
+    const isHero = Boolean(card?.classList.contains("hero"));
+    const heading = isHero
+      ? frame.querySelector(".img-placeholder-hint strong")?.textContent?.trim() || img.alt || "Terfens"
+      : card?.querySelector("h2, h3, h1")?.textContent?.trim() || img.alt || "Terfens";
+    const desc = isHero
+      ? card.querySelector(".hero-text p")?.textContent?.trim() || ""
+      : card?.querySelector(".photo-caption p, .tour-desc, .timeline-item p")?.textContent?.trim() || "";
+
     lbTitle.textContent = `${heading} (${cur + 1} / ${items.length})`;
-    lbDesc.textContent = card?.querySelector(".photo-caption p, .tour-desc, .timeline-item p")?.textContent?.trim() || "";
-    lbCredit.innerHTML = img.dataset.artist
-      ? `Foto: ${escapeHtml(img.dataset.artist)} · <a href="${escapeHtml(img.dataset.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(img.dataset.license)} (Wikimedia)</a>`
-      : "";
+    lbDesc.textContent = desc;
+
+    const srcUrl = img.dataset.sourceUrl || "";
+    const safeUrl = /^https?:\/\//i.test(srcUrl) ? srcUrl : "";
+    if (img.dataset.artist && safeUrl) {
+      lbCredit.innerHTML = `Foto: ${escapeHtml(img.dataset.artist)} · <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(img.dataset.license)} (Wikimedia)</a>`;
+    } else if (img.dataset.artist) {
+      lbCredit.textContent = `Foto: ${img.dataset.artist}`;
+    } else {
+      lbCredit.textContent = "";
+    }
 
     const hasMultiple = items.length > 1;
     prevBtn.style.display = hasMultiple ? "flex" : "none";
     nextBtn.style.display = hasMultiple ? "flex" : "none";
 
-    lb.inert = false;
-    lb.setAttribute("aria-hidden", "false");
-    lb.classList.add("is-open");
-    document.body.style.overflow = "hidden";
-
     if (wasClosed) {
+      setSiblingsInert(true);
+      lb.inert = false;
+      lb.setAttribute("aria-hidden", "false");
+      lb.classList.add("is-open");
+      document.body.style.overflow = "hidden";
+      lb.scrollTop = 0;
       void lb.offsetHeight;
       closeBtn.focus();
-      requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
         if (lb.classList.contains("is-open") && !lb.contains(document.activeElement)) {
           closeBtn.focus();
         }
       });
     }
+
+    if (lbLive) {
+      lbLive.textContent = `Bild ${cur + 1} von ${items.length}: ${heading}`;
+    }
   }
 
   function close() {
+    switchToken += 1;
+    window.clearTimeout(switchFallbackTimer);
     lb.classList.remove("is-open");
     lb.setAttribute("aria-hidden", "true");
     lb.inert = true;
+    setSiblingsInert(false);
     document.body.style.overflow = "";
     lbImg.classList.remove("is-switching");
     lbImg.removeAttribute("src");
     lbImg.alt = "";
 
-    if (lastTrigger && lastTrigger.isConnected) {
+    if (lastTrigger && lastTrigger.isConnected && !lastTrigger.disabled) {
       lastTrigger.focus();
     }
     lastTrigger = null;
@@ -1155,28 +1443,36 @@ function initLightbox() {
     }
   });
 
-  lb.addEventListener("touchstart", (e) => {
-    if (!lb.classList.contains("is-open") || e.touches.length !== 1) {
+  lb.addEventListener(
+    "touchstart",
+    (e) => {
+      if (!lb.classList.contains("is-open") || e.touches.length !== 1) {
+        touchTracking = false;
+        return;
+      }
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      touchTracking = true;
+    },
+    { passive: true }
+  );
+
+  lb.addEventListener(
+    "touchend",
+    (e) => {
+      if (!touchTracking || !lb.classList.contains("is-open") || !e.changedTouches.length) return;
       touchTracking = false;
-      return;
-    }
-    touchStartX = e.touches[0].clientX;
-    touchStartY = e.touches[0].clientY;
-    touchTracking = true;
-  }, { passive: true });
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
 
-  lb.addEventListener("touchend", (e) => {
-    if (!touchTracking || !lb.classList.contains("is-open") || !e.changedTouches.length) return;
-    touchTracking = false;
-    const dx = e.changedTouches[0].clientX - touchStartX;
-    const dy = e.changedTouches[0].clientY - touchStartY;
-
-    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2 && items.length > 1) {
-      openAt(dx < 0 ? cur + 1 : cur - 1);
-    } else if (dy > 90 && dy > Math.abs(dx) * 1.4) {
-      close();
-    }
-  }, { passive: true });
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2 && items.length > 1) {
+        openAt(dx < 0 ? cur + 1 : cur - 1);
+      } else if (lb.scrollTop <= 0 && dy > 90 && dy > Math.abs(dx) * 1.4) {
+        close();
+      }
+    },
+    { passive: true }
+  );
 
   document.addEventListener("keydown", (e) => {
     if (!lb.classList.contains("is-open")) return;
@@ -1268,13 +1564,15 @@ function initWeatherWidgets() {
   widgets.forEach((widget) => {
     const loadWeather = async () => {
       const loadBtn = widget.querySelector("[data-weather-load]");
+      const hasLive = Boolean(widget.querySelector(".weather-live"));
       if (loadBtn) {
         loadBtn.disabled = true;
-        loadBtn.textContent = "Lade Wetterdaten für Terfens …";
+        loadBtn.setAttribute("aria-busy", "true");
+        loadBtn.textContent = hasLive ? "Aktualisiere …" : "Lade Wetter …";
       }
 
       try {
-        const res = await fetch(endpoint);
+        const res = await fetch(endpoint, { referrerPolicy: "no-referrer" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const cur = data?.current;
@@ -1296,59 +1594,80 @@ function initWeatherWidgets() {
           }))
           .slice(1, 4);
 
-        const forecastHtml = forecastDays.map((day) => {
-          const dInfo = describeWeatherCode(day.code);
-          const dateObj = new Date(`${day.dateStr}T12:00:00`);
-          const label = Number.isNaN(dateObj.getTime()) ? day.dateStr : dayFmt.format(dateObj);
-          const rainText = Number.isFinite(Number(day.rain)) ? `Niederschlag: ${Math.round(day.rain)} %` : "Niederschlag: –";
-          return `
-            <div class="weather-day">
-              <div class="weather-day-header">
-                <span class="weather-day-name">${escapeHtml(label)}</span>
-                <span class="weather-day-icon">${renderWeatherIcon(dInfo.icon)}</span>
-              </div>
-              <span class="weather-day-desc">${escapeHtml(dInfo.label)}</span>
-              <span class="weather-day-temps">${escapeHtml(formatNumberDe(day.tmax, 0))}&deg; <span>/ ${escapeHtml(formatNumberDe(day.tmin, 0))}&deg; C</span></span>
-              <span class="weather-day-rain">${escapeHtml(rainText)}</span>
-            </div>
-          `;
-        }).join("");
+        const forecastHtml = forecastDays
+          .map((day) => {
+            const dInfo = describeWeatherCode(day.code);
+            const dateObj = new Date(`${day.dateStr}T12:00:00`);
+            const label = Number.isNaN(dateObj.getTime()) ? day.dateStr : dayFmt.format(dateObj);
+            const rainText = Number.isFinite(Number(day.rain))
+              ? `Niederschlag: ${Math.round(day.rain)} %`
+              : "Niederschlag: –";
+            return `
+              <li class="weather-day">
+                <div class="weather-day-header">
+                  <span class="weather-day-name">${escapeHtml(label)}</span>
+                  <span class="weather-day-icon">${renderWeatherIcon(dInfo.icon)}</span>
+                </div>
+                <span class="weather-day-desc">${escapeHtml(dInfo.label)}</span>
+                <span class="weather-day-temps">${escapeHtml(formatNumberDe(day.tmax, 0))}&nbsp;&deg;C <span>/ ${escapeHtml(formatNumberDe(day.tmin, 0))}&nbsp;&deg;C</span></span>
+                <span class="weather-day-rain">${escapeHtml(rainText)}</span>
+              </li>
+            `;
+          })
+          .join("");
 
         widget.innerHTML = `
           <div class="weather-live">
             <div class="weather-current">
               <div class="weather-current-main">
-                <span class="weather-icon-badge">${renderWeatherIcon(curInfo.icon)}</span>
+                <span class="weather-icon-badge" aria-hidden="true">${renderWeatherIcon(curInfo.icon)}</span>
                 <div>
-                  <div class="weather-temp">${escapeHtml(formatNumberDe(cur.temperature_2m, 1))} &deg;C</div>
+                  <div class="weather-temp">${escapeHtml(formatNumberDe(cur.temperature_2m, 1))}&nbsp;&deg;C</div>
                   <div class="weather-summary">${escapeHtml(curInfo.label)} in Terfens</div>
-                  <div class="weather-details">Gefühlt ${escapeHtml(formatNumberDe(cur.apparent_temperature, 1))} &deg;C &middot; Wind ${escapeHtml(String(Math.round(cur.wind_speed_10m || 0)))} km/h</div>
+                  <div class="weather-details">Gefühlt ${escapeHtml(formatNumberDe(cur.apparent_temperature, 1))}&nbsp;&deg;C &middot; Wind ${escapeHtml(String(Math.round(cur.wind_speed_10m || 0)))}&nbsp;km/h</div>
                 </div>
               </div>
               <div class="weather-current-meta">
-                <span>Aktualisiert: ${escapeHtml(updatedStr)} Uhr</span>
+                <span role="status" aria-live="polite">Aktualisiert: ${escapeHtml(updatedStr)}&nbsp;Uhr</span>
                 <button type="button" class="btn btn-secondary weather-refresh-btn" data-weather-load>Aktualisieren</button>
               </div>
             </div>
-            <div class="weather-forecast" aria-label="3-Tage-Wettervorschau für Terfens">
+            <p class="weather-inline-error is-hidden" role="status" aria-live="polite"></p>
+            <ul class="weather-forecast" aria-label="3-Tage-Wettervorschau für Terfens">
               ${forecastHtml}
-            </div>
+            </ul>
             <p class="weather-source">
-              Wetterdaten für Terfens (591 m ü. A.) via
+              Wetterdaten für Terfens (591&nbsp;m&nbsp;ü.&nbsp;A.) via
               <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.
             </p>
           </div>
         `;
 
-        widget.querySelector("[data-weather-load]")?.addEventListener("click", loadWeather);
+        const refreshBtn = widget.querySelector("[data-weather-load]");
+        refreshBtn?.addEventListener("click", loadWeather);
+        refreshBtn?.focus();
       } catch (_) {
-        widget.innerHTML = `
-          <div class="weather-error" role="status">
-            <p>Die aktuellen Wetterdaten für Terfens konnten gerade nicht abgerufen werden. Bitte prüfe deine Verbindung.</p>
-            <button type="button" class="btn btn-secondary" data-weather-load>Erneut versuchen</button>
-          </div>
-        `;
-        widget.querySelector("[data-weather-load]")?.addEventListener("click", loadWeather);
+        const inlineErr = widget.querySelector(".weather-inline-error");
+        if (hasLive && inlineErr) {
+          if (loadBtn) {
+            loadBtn.disabled = false;
+            loadBtn.removeAttribute("aria-busy");
+            loadBtn.textContent = "Aktualisieren";
+          }
+          inlineErr.textContent = "Aktualisierung fehlgeschlagen. Die zuletzt geladenen Wetterdaten bleiben sichtbar.";
+          inlineErr.classList.remove("is-hidden");
+          loadBtn?.focus();
+        } else {
+          widget.innerHTML = `
+            <div class="weather-error" role="status" aria-live="polite">
+              <p>Die aktuellen Wetterdaten für Terfens konnten gerade nicht abgerufen werden. Bitte prüfe deine Verbindung.</p>
+              <button type="button" class="btn btn-secondary" data-weather-load>Erneut versuchen</button>
+            </div>
+          `;
+          const retryBtn = widget.querySelector("[data-weather-load]");
+          retryBtn?.addEventListener("click", loadWeather);
+          retryBtn?.focus();
+        }
       }
     };
 
@@ -1372,10 +1691,12 @@ function initMapConsent() {
     const iframe = document.createElement("iframe");
     iframe.title = "OpenStreetMap Karte von Terfens in Tirol";
     iframe.loading = "lazy";
-    iframe.referrerPolicy = "no-referrer-when-downgrade";
+    iframe.referrerPolicy = "strict-origin-when-cross-origin";
+    iframe.tabIndex = -1;
     iframe.src = src;
 
     consentBox.replaceWith(iframe);
+    iframe.focus();
   });
 }
 
@@ -1383,7 +1704,7 @@ function initServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
   if (window.location.protocol === "file:") return;
   const path = (window.location.pathname || "").toLowerCase();
-  if (path.endsWith("/admin.html") || path.endsWith("admin.html")) return;
+  if (/^\/admin(?:\.html)?\/?$/i.test(path)) return;
 
   const register = () => {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -1404,15 +1725,25 @@ function initBackToTop() {
         top: 0,
         behavior: prefersReducedMotion() ? "auto" : "smooth"
       });
+      const main = document.getElementById("main-content");
+      main?.focus({ preventScroll: true });
     });
   }
 }
 
+function initReloadButtons() {
+  document.querySelectorAll("[data-reload-page]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.location.reload();
+    });
+  });
+}
+
 function escapeHtml(str) {
-  return String(str)
+  return String(str ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
-
