@@ -4,14 +4,23 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Besucher-Log · terfens.me</title>
+  <title>Besucher-Log &middot; terfens.me</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("terfens-theme");
+        var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+        document.documentElement.setAttribute("data-theme", saved || (prefersLight ? "light" : "dark"));
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
   <style>
     .admin-box{background-color:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.75rem;box-shadow:var(--shadow-card)}
     .admin-controls{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-top:1rem}
-    .admin-input{padding:.6rem .9rem;border-radius:var(--radius-sm);border:1px solid var(--border-color);background-color:var(--bg-secondary);color:var(--text-primary);font-size:.95rem;min-width:230px}
+    .admin-input{padding:.6rem .9rem;border-radius:var(--radius-sm);border:1px solid var(--border-color);background-color:var(--bg-secondary);color:var(--text-primary);font-size:.95rem;flex:1 1 220px;min-width:0;max-width:300px}
     .admin-btn{padding:.6rem 1rem;border-radius:var(--radius-sm);border:1px solid var(--accent);background-color:var(--accent);color:#fff;font-weight:600;font-size:.9rem;cursor:pointer}
     .admin-btn.secondary{background-color:var(--bg-elevated);border-color:var(--border-color);color:var(--text-primary)}
     .admin-btn.danger{background-color:#991b1b;border-color:#991b1b}
@@ -27,18 +36,31 @@
     .status-msg{margin-top:.75rem;font-size:.9rem;color:var(--accent-hover)}
   </style>
 </head>
-<body>
-  <header>
+<body id="top">
+  <a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
+
+  <header class="site-header">
     <div class="nav-container">
-      <a href="index.html" class="logo">terfens<span>.me</span></a>
-      <div class="nav-actions">
-        <nav><ul><li><a href="index.html">&larr; Zur Website</a></li></ul></nav>
-        <button type="button" id="theme-toggle" class="theme-toggle"></button>
+      <a href="index.html" class="logo">
+        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+        </svg>
+        <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
+      </a>
+      <div class="nav-controls">
+        <nav class="admin-nav" aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="index.html">&larr; Zur Website</a></li>
+          </ul>
+        </nav>
+        <div class="header-utilities">
+          <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
+        </div>
       </div>
     </div>
   </header>
 
-  <main>
+  <main id="main-content" tabindex="-1">
     <section>
       <span class="badge">Privater Bereich</span>
       <h1>Besucher-Übersicht (IP &amp; GPS)</h1>
@@ -52,7 +74,7 @@
           <button type="button" id="ignore-self-btn" class="admin-btn secondary"></button>
           <button type="button" id="clear-all-btn" class="admin-btn danger" style="display:none;">Alle löschen</button>
         </div>
-        <p id="status-msg" class="status-msg"></p>
+        <p id="status-msg" class="status-msg" role="status"></p>
       </div>
 
       <div id="table-container" class="table-wrap" style="display:none;">
@@ -74,6 +96,22 @@
       </div>
     </section>
   </main>
+
+  <footer>
+    <div class="footer-container">
+      <div class="footer-meta">
+        <p>&copy; 2026 terfens.me &middot; Unabhängige Informationsseite über Terfens in Tirol</p>
+        <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen und Urheber unter den Bildern vermerkt)</p>
+      </div>
+      <div class="footer-actions">
+        <nav class="footer-legal" aria-label="Rechtliche Hinweise">
+          <a href="impressum.html">Impressum</a>
+          <a href="datenschutz.html">Datenschutz</a>
+        </nav>
+        <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
+      </div>
+    </div>
+  </footer>
 
   <script>
     document.addEventListener("DOMContentLoaded", () => {
@@ -157,7 +195,7 @@
             <td>${escapeHtml(row.page || "/")}</td>
             <td>${escapeHtml(row.device || "-")}</td>
             <td class="msg-cell">${escapeHtml(row.greeting_shown || "-")}</td>
-            <td><button type="button" class="admin-btn secondary" data-id="${row.id}">Löschen</button></td>
+            <td><button type="button" class="admin-btn secondary" data-id="${escapeHtml(row.id)}">Löschen</button></td>
           `;
           tr.querySelector("button").addEventListener("click", () => deleteEntry(pw, row.id));
           tbody.appendChild(tr);
