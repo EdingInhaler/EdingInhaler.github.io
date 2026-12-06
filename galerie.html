@@ -14,135 +14,191 @@
   <meta property="og:locale" content="de_AT">
   <!-- Inline SVG Favicon -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("terfens-theme");
+        var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+        document.documentElement.setAttribute("data-theme", saved || (prefersLight ? "light" : "dark"));
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
 <body id="top">
+  <a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
 
-  <header>
+  <header class="site-header">
     <div class="nav-container">
       <a href="index.html" class="logo">
         <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
           <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
         </svg>
-        terfens<span>.me</span>
+        <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
       </a>
-      <div class="nav-actions">
-        <nav aria-label="Hauptnavigation">
+      <div class="nav-controls">
+        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
           <ul>
             <li><a href="index.html">Startseite</a></li>
             <li><a href="geschichte.html">Geschichte</a></li>
             <li><a href="galerie.html" class="active" aria-current="page">Galerie &amp; Orte</a></li>
           </ul>
         </nav>
-        <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
+        <div class="header-utilities">
+          <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
+          <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Menü öffnen">
+            <svg class="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"/>
+            </svg>
+            <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6l-12 12"/>
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
   </header>
 
-  <main>
+  <main id="main-content" tabindex="-1">
     <section class="reveal">
       <span class="badge">Fotogalerie</span>
       <h1>Orte &amp; Ansichten</h1>
       <p class="section-subtitle">
-        Ein visueller Streifzug durch die Ortsteile, historischen Bauten und Naturplätze von Terfens. 
+        Ein visueller Streifzug durch die Ortsteile, historischen Bauten und Naturplätze von Terfens.
         Filtere nach Kategorie oder klicke auf ein Bild für die Lightbox-Vollansicht.
       </p>
 
       <!-- Kategorie-Filter -->
-      <div class="filter-bar" role="group" aria-label="Galerie nach Kategorie filtern">
-        <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">Alle</button>
-        <button type="button" class="filter-btn" data-filter="kultur" aria-pressed="false">Kultur &amp; Kirchen</button>
-        <button type="button" class="filter-btn" data-filter="natur" aria-pressed="false">Natur &amp; Berge</button>
-        <button type="button" class="filter-btn" data-filter="ortsteile" aria-pressed="false">Ortsteile</button>
+      <div class="filter-controls">
+        <div class="filter-bar" role="group" aria-label="Galerie nach Kategorie filtern">
+          <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">Alle</button>
+          <button type="button" class="filter-btn" data-filter="kultur" aria-pressed="false">Kultur &amp; Kirchen</button>
+          <button type="button" class="filter-btn" data-filter="natur" aria-pressed="false">Natur &amp; Berge</button>
+          <button type="button" class="filter-btn" data-filter="ortsteile" aria-pressed="false">Ortsteile</button>
+        </div>
+        <p class="gallery-status" aria-live="polite">Alle 8 Ansichten</p>
       </div>
 
-      <div class="grid-gallery">
-        <article class="photo-card" data-category="ortsteile">
-          <div class="img-frame card-img">
-            <img data-wiki-query="Terfens Tirol" data-wiki-fallback="Terfens" data-wiki-index="0" alt="Ortsansicht Terfens Dorf">
-            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+      <div class="grid-gallery" data-filter="all" data-cols="3" style="--gallery-cols: 3;">
+        <article class="photo-card photo-card--featured" data-category="ortsteile">
+          <div class="photo-media">
+            <div class="img-frame card-img">
+              <button type="button" class="img-trigger" aria-label="Ortsansicht Terfens Dorf vor Kellerjoch und Gilfert vergrößern">
+                <img data-wiki-file="File:Terfens-im-Unterinntal-gegen-Kellerjoch-und-Gilfert-Tirol.jpg" data-wiki-query="Terfens Tirol" data-wiki-fallback="Terfens" data-wiki-index="0" alt="Terfens im Unterinntal gegen Kellerjoch und Gilfert in Tirol">
+                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+              </button>
+            </div>
           </div>
           <div class="photo-caption">
-            <h3>Terfens Dorf</h3>
-            <p>Blick über die Terfner Mittelgebirgsterrasse mit den umliegenden Tiroler Alpen.</p>
+            <span class="photo-card-kicker">Hauptort &middot; Überblick</span>
+            <h2>Terfens Dorf</h2>
+            <p>Blick über die Terfner Mittelgebirgsterrasse mit Kellerjoch, Gilfert und den umliegenden Tiroler Alpen.</p>
           </div>
         </article>
 
         <article class="photo-card" data-category="kultur">
-          <div class="img-frame card-img">
-            <img data-wiki-query="Maria Larch Terfens" data-wiki-fallback="Maria Larch" data-wiki-index="0" alt="Wallfahrtskirche Maria Larch">
-            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          <div class="photo-media">
+            <div class="img-frame card-img">
+              <button type="button" class="img-trigger" aria-label="Wallfahrtskirche Maria Larch vergrößern">
+                <img data-wiki-file="File:Maria Larch.jpg" data-wiki-query="Maria Larch Terfens" data-wiki-fallback="Maria Larch" data-wiki-index="0" alt="Wallfahrtskirche Maria Larch oberhalb von Terfens">
+                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+              </button>
+            </div>
           </div>
           <div class="photo-caption">
-            <h3>Wallfahrtskirche Maria Larch</h3>
+            <h2>Wallfahrtskirche Maria Larch</h2>
             <p>Barocke Architektur und der historische Gnadenbrunnen am Waldrand oberhalb des Dorfes.</p>
           </div>
         </article>
 
         <article class="photo-card" data-category="kultur">
-          <div class="img-frame card-img">
-            <img data-wiki-query="Pfarrkirche Terfens" data-wiki-fallback="Terfens Kirche" data-wiki-index="0" alt="Pfarrkirche St. Juliana">
-            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          <div class="photo-media">
+            <div class="img-frame card-img">
+              <button type="button" class="img-trigger" aria-label="Innenansicht der Pfarrkirche St. Juliana vergrößern">
+                <img data-wiki-file="File:Pfarrkirche Terfens Blick Richtung Altar.jpg" data-wiki-query="Pfarrkirche Terfens" data-wiki-fallback="Terfens Kirche" data-wiki-index="0" alt="Innenraum der Pfarrkirche St. Juliana in Terfens mit Blick Richtung Altar">
+                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+              </button>
+            </div>
           </div>
           <div class="photo-caption">
-            <h3>Pfarrkirche St. Juliana</h3>
-            <p>Das historische Gotteshaus im Ortszentrum von Terfens.</p>
+            <h2>Pfarrkirche St. Juliana</h2>
+            <p>Blick in das historische Gotteshaus im Ortszentrum von Terfens Richtung Hochaltar.</p>
           </div>
         </article>
 
         <article class="photo-card" data-category="ortsteile">
-          <div class="img-frame card-img">
-            <img data-wiki-query="Vomperbach" data-wiki-fallback="Terfens Vomperbach" data-wiki-index="0" alt="Ortsteil Vomperbach">
-            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          <div class="photo-media">
+            <div class="img-frame card-img">
+              <button type="button" class="img-trigger" aria-label="Ortsteil Vomperbach vergrößern">
+                <img data-wiki-file="File:Vomperbach.jpg" data-wiki-query="Vomperbach" data-wiki-fallback="Terfens Vomperbach" data-wiki-index="0" alt="Ansicht des Ortsteils Vomperbach am Vomper Bach">
+                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+              </button>
+            </div>
           </div>
           <div class="photo-caption">
-            <h3>Vomperbach &amp; Umlberg</h3>
+            <h2>Vomperbach &amp; Umlberg</h2>
             <p>Der westliche Gemeindeteil am Ausgang des Vomper Bachs Richtung Inntal.</p>
           </div>
         </article>
 
         <article class="photo-card" data-category="natur">
-          <div class="img-frame card-img">
-            <img data-wiki-query="Vomper Loch" data-wiki-fallback="Karwendel Vomperbach" data-wiki-index="0" alt="Vomper Loch im Karwendel">
-            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          <div class="photo-media">
+            <div class="img-frame card-img">
+              <button type="button" class="img-trigger" aria-label="Karwendel und Vomper Loch vergrößern">
+                <img data-wiki-file="File:Von der Ganalm ins Vomper Loch.jpg" data-wiki-query="Vomper Loch" data-wiki-fallback="Karwendel Vomperbach" data-wiki-index="0" alt="Blick von der Ganalm in das Vomper Loch im Karwendel">
+                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+              </button>
+            </div>
           </div>
           <div class="photo-caption">
-            <h3>Karwendel &amp; Vomper Loch</h3>
+            <h2>Karwendel &amp; Vomper Loch</h2>
             <p>Schroffe Felswände und unberührte alpine Natur direkt oberhalb des Gemeindegebiets.</p>
           </div>
         </article>
 
         <article class="photo-card" data-category="kultur">
-          <div class="img-frame card-img">
-            <img data-wiki-query="Schloss Mitterhart" data-wiki-fallback="Vomperbach" data-wiki-index="0" alt="Schloss Mitterhart in Vomperbach">
-            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          <div class="photo-media">
+            <div class="img-frame card-img">
+              <button type="button" class="img-trigger" aria-label="Birnbaumallee beim Schloss Mitterhart vergrößern">
+                <img data-wiki-file="File:Birnbaumallee Schloss Mitterhart 01.JPG" data-wiki-query="Schloss Mitterhart" data-wiki-fallback="Vomperbach" data-wiki-index="0" alt="Historische Birnbaumallee bei Schloss Mitterhart in Vomperbach">
+                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+              </button>
+            </div>
           </div>
           <div class="photo-caption">
-            <h3>Schloss Mitterhart</h3>
-            <p>Traditionsreicher Ansitz im Ortsteil Vomperbach mit Wurzeln bis ins Spätmittelalter.</p>
+            <h2>Schloss Mitterhart</h2>
+            <p>Traditionsreicher Ansitz und geschützte Birnbaumallee im Ortsteil Vomperbach mit Wurzeln bis ins Spätmittelalter.</p>
           </div>
         </article>
 
         <article class="photo-card" data-category="natur">
-          <div class="img-frame card-img">
-            <img data-wiki-query="Weißlahn Terfens" data-wiki-fallback="Inn Schwaz Tirol" data-wiki-index="0" alt="Erholungsgebiet Weißlahn und Inntal">
-            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          <div class="photo-media">
+            <div class="img-frame card-img">
+              <button type="button" class="img-trigger" aria-label="Erholungsgebiet Weißlahn von Westen vergrößern">
+                <img data-wiki-file="File:Badesee Weißlahn von Westen.jpg" data-wiki-query="Weißlahn Terfens" data-wiki-fallback="Inn Schwaz Tirol" data-wiki-index="0" alt="Naturbadesee Weißlahn in Terfens von Westen gesehen">
+                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+              </button>
+            </div>
           </div>
           <div class="photo-caption">
-            <h3>Erholungsgebiet Weißlahn &amp; Inn</h3>
+            <h2>Erholungsgebiet Weißlahn &amp; Inn</h2>
             <p>Naturbadesee, Auwald und Spazierwege entlang des Inns.</p>
           </div>
         </article>
 
         <article class="photo-card" data-category="natur">
-          <div class="img-frame card-img">
-            <img data-wiki-query="Inntal Schwaz" data-wiki-fallback="Karwendel Tirol" data-wiki-index="1" alt="Blick über das Inntal und die Tiroler Bergwelt">
-            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          <div class="photo-media">
+            <div class="img-frame card-img">
+              <button type="button" class="img-trigger" aria-label="Mündung des Vomper Baches in den Inn vergrößern">
+                <img data-wiki-file="File:Mündung des Vomper Baches in den Inn.jpg" data-wiki-query="Inntal Schwaz" data-wiki-fallback="Karwendel Tirol" data-wiki-index="1" alt="Mündung des Vomper Baches in den Inn bei Terfens">
+                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+              </button>
+            </div>
           </div>
           <div class="photo-caption">
-            <h3>Inntal &amp; Bergpanorama</h3>
-            <p>Weitblick von der Terfner Terrasse über das Unterinntal und die umliegenden Gipfel.</p>
+            <h2>Vomper Bach &amp; Innauen</h2>
+            <p>Wo das klare Gebirgswasser aus dem Karwendel bei Terfens in den Inn mündet.</p>
           </div>
         </article>
       </div>
@@ -151,11 +207,17 @@
 
   <footer>
     <div class="footer-container">
-      <div>
-        <p>&copy; 2026 terfens.me · Unabhängige Informationsseite über Terfens in Tirol</p>
-        <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen unter den Bildern vermerkt)</p>
+      <div class="footer-meta">
+        <p>&copy; 2026 terfens.me &middot; Unabhängige Informationsseite über Terfens in Tirol</p>
+        <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen und Urheber unter den Bildern vermerkt)</p>
       </div>
-      <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
+      <div class="footer-actions">
+        <nav class="footer-legal" aria-label="Rechtliche Hinweise">
+          <a href="impressum.html">Impressum</a>
+          <a href="datenschutz.html">Datenschutz</a>
+        </nav>
+        <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
+      </div>
     </div>
   </footer>
 

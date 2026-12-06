@@ -15,43 +15,67 @@
   <meta property="og:locale" content="de_AT">
   <!-- Inline SVG Favicon (Bergsilhouette) -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("terfens-theme");
+        var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+        document.documentElement.setAttribute("data-theme", saved || (prefersLight ? "light" : "dark"));
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
 <body id="top">
+  <a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
 
-  <header>
+  <header class="site-header">
     <div class="nav-container">
       <a href="index.html" class="logo">
         <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
           <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
         </svg>
-        terfens<span>.me</span>
+        <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
       </a>
-      <div class="nav-actions">
-        <nav aria-label="Hauptnavigation">
+      <div class="nav-controls">
+        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
           <ul>
             <li><a href="index.html" class="active" aria-current="page">Startseite</a></li>
             <li><a href="geschichte.html">Geschichte</a></li>
             <li><a href="galerie.html">Galerie &amp; Orte</a></li>
           </ul>
         </nav>
-        <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
+        <div class="header-utilities">
+          <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
+          <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Menü öffnen">
+            <svg class="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"/>
+            </svg>
+            <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6l-12 12"/>
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
   </header>
 
-  <main>
+  <main id="main-content" tabindex="-1">
     <!-- Hero Bereich -->
     <section class="hero reveal">
       <div class="hero-text">
-        <span class="badge">Tirol · Bezirk Schwaz · Österreich</span>
+        <span class="badge">Tirol &middot; Bezirk Schwaz &middot; Österreich</span>
         <h1>Willkommen in Terfens</h1>
         <p>
-          Eingebettet auf einer sonnigen Mittelgebirgsterrasse am Nordufer des Inns, 
-          zwischen Schwaz und Innsbruck, verbindet Terfens alpine Natur mit 
+          Eingebettet auf einer sonnigen Mittelgebirgsterrasse am Nordufer des Inns,
+          zwischen Schwaz und Innsbruck, verbindet Terfens alpine Natur mit
           gewachsener Tiroler Dorfgeschichte.
         </p>
+        <div class="hero-actions">
+          <a href="#highlights" class="btn btn-primary">Highlights entdecken</a>
+          <a href="#karte" class="btn btn-secondary">Zur Karte</a>
+        </div>
       </div>
 
       <!-- Kompakte Kennzahlen-Leiste -->
@@ -70,16 +94,18 @@
         </div>
         <div class="stat-item">
           <span class="stat-label">Gemeindefläche</span>
-          <span class="stat-value">15,22 km²</span>
+          <span class="stat-value">15,22 km&sup2;</span>
         </div>
       </div>
 
       <div class="media-block">
         <div class="img-frame panorama">
-          <img data-wiki-query="Terfens Tirol" data-wiki-fallback="Terfens" data-wiki-index="0" alt="Panoramablick auf Terfens im Tiroler Inntal">
-          <div class="img-placeholder-hint">
-            <strong>Lade Panorama-Aufnahme aus Terfens …</strong>
-          </div>
+          <button type="button" class="img-trigger" aria-label="Panoramablick auf Terfens im Tiroler Inntal vergrößern">
+            <img data-wiki-file="File:Terfens from west.JPG" data-wiki-query="Terfens Tirol" data-wiki-fallback="Terfens" data-wiki-index="0" alt="Panoramablick auf Terfens im Tiroler Inntal mit Pfarrkirche St. Juliana">
+            <span class="img-placeholder-hint">
+              <strong>Lade Panorama-Aufnahme aus Terfens …</strong>
+            </span>
+          </button>
         </div>
       </div>
     </section>
@@ -88,7 +114,7 @@
     <section class="reveal">
       <h2>Die Gemeinde auf einen Blick</h2>
       <p class="section-subtitle">Geografische Lage, gewachsene Ortsteile und kulturelle Prägung im Unterinntal.</p>
-      
+
       <div class="grid-4">
         <div class="info-card">
           <div class="label">Lage &amp; Region</div>
@@ -116,16 +142,20 @@
       </div>
     </section>
 
-    <!-- Sehenswürdigkeiten & Ausflugsziele -->
-    <section class="reveal">
+    <!-- Sehenswürdigkeiten & Ausflugsziele (2x2 Desktop) -->
+    <section id="highlights" class="reveal">
       <h2>Ausflugsziele &amp; Highlights</h2>
       <p class="section-subtitle">Bekannte Plätze, Naturjuwele und Sehenswürdigkeiten in und rund um Terfens. Klicke auf ein Bild für die Vollansicht.</p>
 
-      <div class="grid-gallery">
+      <div class="grid-highlights">
         <article class="photo-card">
-          <div class="img-frame card-img">
-            <img data-wiki-query="Maria Larch Terfens" data-wiki-fallback="Maria Larch" data-wiki-index="0" alt="Wallfahrtskirche Maria Larch">
-            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          <div class="photo-media">
+            <div class="img-frame card-img">
+              <button type="button" class="img-trigger" aria-label="Wallfahrtskirche Maria Larch vergrößern">
+                <img data-wiki-file="File:Maria Larch.jpg" data-wiki-query="Maria Larch Terfens" data-wiki-fallback="Maria Larch" data-wiki-index="0" alt="Wallfahrtskirche Maria Larch am Waldrand">
+                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+              </button>
+            </div>
           </div>
           <div class="photo-caption">
             <h3>Wallfahrtskirche Maria Larch</h3>
@@ -134,9 +164,13 @@
         </article>
 
         <article class="photo-card">
-          <div class="img-frame card-img">
-            <img data-wiki-query="Vomper Loch" data-wiki-fallback="Karwendel Vomperbach" data-wiki-index="0" alt="Das Vomper Loch im Karwendel">
-            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          <div class="photo-media">
+            <div class="img-frame card-img">
+              <button type="button" class="img-trigger" aria-label="Vomper Loch im Karwendel vergrößern">
+                <img data-wiki-file="File:Von der Ganalm ins Vomper Loch.jpg" data-wiki-query="Vomper Loch" data-wiki-fallback="Karwendel Vomperbach" data-wiki-index="0" alt="Blick von der Ganalm ins Vomper Loch im Karwendel">
+                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+              </button>
+            </div>
           </div>
           <div class="photo-caption">
             <h3>Vomper Loch</h3>
@@ -145,9 +179,13 @@
         </article>
 
         <article class="photo-card">
-          <div class="img-frame card-img">
-            <img data-wiki-query="Weißlahn Terfens" data-wiki-fallback="Inn Schwaz Tirol" data-wiki-index="0" alt="Erholungsgebiet Weißlahn und Inntal">
-            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          <div class="photo-media">
+            <div class="img-frame card-img">
+              <button type="button" class="img-trigger" aria-label="Freizeitanlage Weißlahn und Inntal vergrößern">
+                <img data-wiki-file="File:Badesee Weißlahn von NW.jpg" data-wiki-query="Weißlahn Terfens" data-wiki-fallback="Inn Schwaz Tirol" data-wiki-index="0" alt="Badesee Weißlahn in Terfens von Nordwesten">
+                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+              </button>
+            </div>
           </div>
           <div class="photo-caption">
             <h3>Freizeitanlage Weißlahn &amp; Inn</h3>
@@ -156,9 +194,13 @@
         </article>
 
         <article class="photo-card">
-          <div class="img-frame card-img">
-            <img data-wiki-query="Pfarrkirche Terfens" data-wiki-fallback="Terfens" data-wiki-index="0" alt="Pfarrkirche St. Juliana in Terfens">
-            <div class="img-placeholder-hint"><strong>Lade Bild …</strong></div>
+          <div class="photo-media">
+            <div class="img-frame card-img">
+              <button type="button" class="img-trigger" aria-label="Pfarrkirche St. Juliana in Terfens vergrößern">
+                <img data-wiki-file="File:Kath. Pfarrkirche hl. Juliana, Terfens 02.jpg" data-wiki-query="Pfarrkirche Terfens" data-wiki-fallback="Terfens" data-wiki-index="0" alt="Katholische Pfarrkirche hl. Juliana im Dorfzentrum von Terfens">
+                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+              </button>
+            </div>
           </div>
           <div class="photo-caption">
             <h3>Pfarrkirche St. Juliana</h3>
@@ -168,19 +210,35 @@
       </div>
     </section>
 
-    <!-- Lagekarte (OpenStreetMap) -->
-    <section class="reveal">
+    <!-- Lagekarte (OpenStreetMap mit Zwei-Klick-Schutz) -->
+    <section id="karte" class="reveal">
       <h2>Lage im Tiroler Inntal</h2>
       <p class="section-subtitle">Interaktive Übersichtskarte von Terfens, Vomperbach und Umgebung.</p>
 
-      <div class="map-wrapper">
-        <iframe
-          title="OpenStreetMap Karte von Terfens in Tirol"
-          loading="lazy"
-          src="https://www.openstreetmap.org/export/embed.html?bbox=11.6150%2C47.3100%2C11.6780%2C47.3420&amp;layer=mapnik&amp;marker=47.3258%2C11.6465">
-        </iframe>
+      <div class="map-wrapper" data-map-src="https://www.openstreetmap.org/export/embed.html?bbox=11.6150%2C47.3100%2C11.6780%2C47.3420&amp;layer=mapnik&amp;marker=47.3258%2C11.6465">
+        <div class="map-consent">
+          <div class="map-consent-inner">
+            <span class="map-consent-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
+                <circle cx="12" cy="11" r="2.2"/>
+              </svg>
+            </span>
+            <h3>Interaktive Karte von Terfens</h3>
+            <p>
+              Zum Schutz deiner Privatsphäre wird die Karte von OpenStreetMap erst nach deinem aktiven Klick geladen.
+              Dabei wird deine IP-Adresse an den Kartenanbieter übertragen. Details findest du in unserer
+              <a href="datenschutz.html#karte">Datenschutzerklärung</a>.
+            </p>
+            <div class="map-consent-actions">
+              <button type="button" id="load-map-btn" class="btn btn-primary">Karte laden</button>
+              <a href="https://www.openstreetmap.org/?mlat=47.3258&amp;mlon=11.6465#map=14/47.3258/11.6465" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Auf OpenStreetMap öffnen &rarr;</a>
+            </div>
+            <span class="map-consent-note">Zwei-Klick-Schutz &middot; Keine automatische Verbindung zu OpenStreetMap beim Seitenaufruf</span>
+          </div>
+        </div>
         <div class="map-footer">
-          <span>Koordinaten: 47° 19′ N, 11° 39′ O · Kartendaten &copy; OpenStreetMap-Mitwirkende</span>
+          <span>Koordinaten: 47&deg; 19&prime; N, 11&deg; 39&prime; O &middot; Kartendaten &copy; OpenStreetMap-Mitwirkende</span>
           <a href="https://www.openstreetmap.org/?mlat=47.3258&amp;mlon=11.6465#map=14/47.3258/11.6465" target="_blank" rel="noopener noreferrer">Größere Karte öffnen &rarr;</a>
         </div>
       </div>
@@ -189,14 +247,19 @@
 
   <footer>
     <div class="footer-container">
-      <div>
-        <p>&copy; 2026 terfens.me · Unabhängige Informationsseite über Terfens in Tirol</p>
-        <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen unter den Bildern vermerkt)</p>
+      <div class="footer-meta">
+        <p>&copy; 2026 terfens.me &middot; Unabhängige Informationsseite über Terfens in Tirol</p>
+        <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen und Urheber unter den Bildern vermerkt)</p>
       </div>
-      <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
+      <div class="footer-actions">
+        <nav class="footer-legal" aria-label="Rechtliche Hinweise">
+          <a href="impressum.html">Impressum</a>
+          <a href="datenschutz.html">Datenschutz</a>
+        </nav>
+        <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
+      </div>
     </div>
   </footer>
 
 </body>
 </html>
-
