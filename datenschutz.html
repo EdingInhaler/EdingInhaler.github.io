@@ -4,14 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Datenschutzerklärung – DSGVO &amp; TKG 2021 | terfens.me</title>
-  <meta name="description" content="Datenschutzerklärung nach DSGVO und TKG 2021 für terfens.me: Informationen zu Hosting, Zwei-Klick-Karte, Wikimedia Commons, IP-Anonymisierung und freiwilliger GPS-Funktion.">
+  <meta name="description" content="Datenschutzerklärung nach DSGVO und TKG 2021 für terfens.me: Informationen zu Hosting, Zwei-Klick-Karte, Bildquellen, IP-Anonymisierung, Opt-out und freiwilliger GPS-Funktion.">
   <link rel="canonical" href="https://terfens.me/datenschutz.html">
-  <!-- OpenGraph Meta-Tags -->
+  <!-- OpenGraph & Twitter Meta-Tags -->
   <meta property="og:title" content="Datenschutzerklärung – terfens.me">
   <meta property="og:description" content="Informationen zur Datenverarbeitung nach DSGVO und österreichischem TKG 2021 auf terfens.me.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://terfens.me/datenschutz.html">
   <meta property="og:locale" content="de_AT">
+  <meta property="og:image" content="https://terfens.me/assets/img/og-terfens.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Panoramablick auf Terfens in Tirol mit Pfarrkirche St. Juliana">
+  <meta name="twitter:card" content="summary_large_image">
   <!-- Inline SVG Favicon -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
   <script>
@@ -69,7 +74,7 @@
         transparent über Art, Umfang und Zweck der Datenverarbeitung beim Besuch von <strong>terfens.me</strong>
         gemäß der Datenschutz-Grundverordnung (DSGVO) und dem österreichischen Telekommunikationsgesetz 2021 (TKG 2021).
       </p>
-      <p class="legal-meta">Stand: Dezember 2026</p>
+      <p class="legal-meta">Stand: 2026</p>
 
       <!-- Schnellnavigation -->
       <nav class="epoch-nav" aria-label="Abschnitte der Datenschutzerklärung">
@@ -77,8 +82,8 @@
         <a href="#hosting">2. Hosting</a>
         <a href="#speicherung">3. Lokale Speicherung</a>
         <a href="#karte">4. Zwei-Klick-Karte</a>
-        <a href="#bilder">5. Wikimedia Commons</a>
-        <a href="#standort">6. Standort &amp; Statistik</a>
+        <a href="#bilder">5. Bildquellen</a>
+        <a href="#standort">6. Standort &amp; Opt-out</a>
         <a href="#rechte">7. Betroffenenrechte</a>
       </nav>
 
@@ -125,7 +130,7 @@
         </p>
         <ul>
           <li><code>terfens-theme</code> (<code>localStorage</code>): Speichert deine gewählte Darstellung (Dunkel- oder Hellmodus).</li>
-          <li><code>terfens-ignore-tracking</code> (<code>localStorage</code>): Optionales Deaktivieren der Besucherzählung für eigene Geräte über den Admin-Bereich.</li>
+          <li><code>terfens-ignore-tracking</code> (<code>localStorage</code>): Speichert deinen Widerspruch (Opt-out), wenn du die anonymisierte Besucherstatistik und den Begrüßungshinweis auf diesem Gerät deaktivierst.</li>
           <li><code>terfens-banner-dismissed</code> (<code>sessionStorage</code>): Merkt sich für die Dauer der aktuellen Browser-Sitzung, dass du den Begrüßungshinweis geschlossen hast.</li>
           <li><code>terfens-geo-cache</code> (<code>sessionStorage</code>): Zwischenspeicherung der erkannten Region innerhalb der Sitzung, um unnötige Mehrfachabfragen beim Seitenwechsel zu vermeiden.</li>
         </ul>
@@ -156,21 +161,17 @@
       </article>
 
       <article id="bilder" class="legal-section reveal">
-        <h2>5. Externe Bilder über Wikimedia Commons</h2>
+        <h2>5. Bildquellen (Wikimedia Commons – lokal ausgeliefert)</h2>
         <p>
-          Die Fotografien auf Startseite, Chronik und Galerie werden dynamisch über die öffentliche Schnittstelle von
-          <strong>Wikimedia Commons</strong> (Wikimedia Foundation Inc., One Montgomery Street, Suite 1600, San Francisco,
-          CA 94104, USA) bezogen (<code>commons.wikimedia.org</code> und <code>upload.wikimedia.org</code>), um aktuelle
-          Aufnahmen samt Urheber- und Lizenzinformationen einzubinden.
+          Die Fotografien auf Startseite, Chronik und Galerie stammen aus freien Beständen von
+          <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>
+          (unter Creative-Commons-Lizenzen bzw. gemeinfrei). Sie werden optimiert und <strong>lokal direkt über den Webserver
+          dieser Website (GitHub Pages)</strong> ausgeliefert.
         </p>
         <p>
-          Dabei wird aus technischen Gründen deine IP-Adresse an die Server der Wikimedia Foundation übermittelt.
-          Es werden keine personalisierten Nutzungsprofile erstellt.
-        </p>
-        <p>
-          <strong>Rechtsgrundlage:</strong> Berechtigtes Interesse an einer anschaulichen und lizenzkonformen Darstellung
-          von Sehenswürdigkeiten in Terfens (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO). Weitere Informationen findest du in der
-          <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy" target="_blank" rel="noopener noreferrer">Datenschutzerklärung der Wikimedia Foundation</a>.
+          Beim bloßen Betrachten der Bilder findet somit keine automatische Datenübertragung an Server der Wikimedia
+          Foundation statt. Eine Verbindung zu <code>commons.wikimedia.org</code> entsteht erst dann, wenn du aktiv auf den
+          jeweiligen Lizenz- und Quellenlink unter einem Foto klickst.
         </p>
       </article>
 
@@ -179,9 +180,11 @@
 
         <h3>a) IP-basierte Regionserkennung</h3>
         <p>
-          Für eine passende regionale Begrüßung (z.&nbsp;B. innerhalb Tirols oder Österreichs) fragt dein Browser eine
-          grobe Herkunftsregion über <strong>ipwho.is</strong> (bzw. im Ausweichfall über <strong>ipapi.co</strong>) ab.
-          Dabei erhält der jeweilige Dienst technisch bedingt deine IP-Adresse, um Region und Land zurückzugeben.
+          Für eine passende regionale Begrüßung auf den redaktionellen Seiten (z.&nbsp;B. innerhalb Tirols oder Österreichs)
+          fragt dein Browser eine grobe Herkunftsregion über <strong>ipwho.is</strong> (bzw. im Ausweichfall über
+          <strong>ipapi.co</strong>) ab. Dabei erhält der jeweilige Dienst technisch bedingt deine IP-Adresse, um Region und
+          Land zurückzugeben. Auf den rechtlichen Seiten (<code>impressum.html</code>, <code>datenschutz.html</code>) sowie
+          auf der Fehlerseite (<code>404.html</code>) ist diese Funktion vollständig deaktiviert.
         </p>
 
         <h3>b) Anonymisierte Besucherstatistik (Supabase)</h3>
@@ -191,12 +194,26 @@
           (bei IPv4 wird das letzte Oktett auf <code>.0</code> gesetzt; bei IPv6 werden nur die ersten 48 Bit gespeichert),
           grobe Region/Land, Gerätetyp (Desktop/Mobil), aufgerufene Seite sowie Zeitpunkt. Eine Speicherung der
           ungekürzten IP-Adresse findet nicht statt. In lokalen Testumgebungen (<code>localhost</code>/<code>127.0.0.1</code>)
-          erfolgt keinerlei Übermittlung.
+          sowie bei gesetztem Opt-out erfolgt keinerlei Übermittlung.
         </p>
         <p>
           <strong>Rechtsgrundlage:</strong> Berechtigtes Interesse an einer datensparsamen Reichweiten- und Betriebsstatistik
-          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO).
+          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO). Du kannst dieser Verarbeitung jederzeit mit Wirkung für die Zukunft
+          über den folgenden Schalter widersprechen:
         </p>
+
+        <div class="privacy-control">
+          <div class="privacy-control-header">
+            <strong>Einstellung für dieses Gerät (Opt-out)</strong>
+            <span id="tracking-optout-badge" class="privacy-status-badge">Statistik aktiv (gekürzte IP)</span>
+          </div>
+          <p id="tracking-optout-status" role="status">
+            Status: Aktiv (nur außerhalb lokaler Testumgebungen, mit gekürzter IP und ohne automatische GPS-Abfrage).
+          </p>
+          <button type="button" id="tracking-optout-btn" class="btn btn-secondary" aria-pressed="false">
+            Anonymisierte Statistik &amp; Begrüßungshinweis für dieses Gerät deaktivieren
+          </button>
+        </div>
 
         <h3>c) Freiwillige Browser-GPS-Abfrage</h3>
         <p>

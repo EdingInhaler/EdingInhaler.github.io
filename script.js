@@ -11,15 +11,23 @@ document.documentElement.classList.add("js-ready");
 document.addEventListener("DOMContentLoaded", () => {
   initTheme();
   initMobileNav();
+  initScrollEffects();
   initScrollReveal();
+  initStatCounters();
+  initEpochScrollSpy();
   initLocalImages();
   initWikimediaImages();
   initGalleryFilter();
   initLightbox();
   initMapConsent();
+  initPrivacyOptOut();
   initBackToTop();
   initVisitorTracker();
 });
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
 
 /* ---------------------------------------------------------
    1. Datenschutzfreundlicher Besucher-Tracker & Geo-Banner
@@ -122,6 +130,21 @@ function isLocalEnvironment() {
   );
 }
 
+function isExcludedFromTracking() {
+  if (document.body?.dataset.noTracker === "true") return true;
+  const path = (window.location.pathname || "").toLowerCase();
+  return (
+    path.endsWith("/admin.html") ||
+    path.endsWith("admin.html") ||
+    path.endsWith("/impressum.html") ||
+    path.endsWith("impressum.html") ||
+    path.endsWith("/datenschutz.html") ||
+    path.endsWith("datenschutz.html") ||
+    path.endsWith("/404.html") ||
+    path.endsWith("404.html")
+  );
+}
+
 function anonymizeIp(ip) {
   if (!ip) return "Unbekannt";
   const cleaned = String(ip).trim().split("%")[0];
@@ -142,7 +165,6 @@ function anonymizeIp(ip) {
     const left = halves[0] ? halves[0].split(":").filter(Boolean) : [];
     const right = halves[1] ? halves[1].split(":").filter(Boolean) : [];
 
-    // Embedded IPv4 at end of IPv6
     const lastPart = right[right.length - 1] || left[left.length - 1] || "";
     if (/^\d{1,3}(\.\d{1,3}){3}$/.test(lastPart)) {
       const octets = lastPart.split(".").map((n) => parseInt(n, 10));
@@ -269,7 +291,7 @@ function buildGpsGreeting(place, distKm) {
 }
 
 async function initVisitorTracker() {
-  if (window.location.pathname.endsWith("admin.html")) return;
+  if (isExcludedFromTracking()) return;
   if (localStorage.getItem("terfens-ignore-tracking") === "true") return;
 
   const device = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "Mobil" : "Desktop";
@@ -300,7 +322,6 @@ async function initVisitorTracker() {
     );
   }
 
-  // Basis-Eintrag (gekürzte IP) ausschließlich außerhalb lokaler Testumgebungen senden
   await saveVisitToSupabase({
     ip_address: ipToStore,
     country: ipGeo.country,
@@ -556,8 +577,42 @@ function showGreetingBanner(message, geo, isGps, onRequestGps) {
   };
 }
 
+function initPrivacyOptOut() {
+  const btn = document.getElementById("tracking-optout-btn");
+  const statusEl = document.getElementById("tracking-optout-status");
+  const badgeEl = document.getElementById("tracking-optout-badge");
+  if (!btn || !statusEl) return;
+
+  const render = () => {
+    const ignored = localStorage.getItem("terfens-ignore-tracking") === "true";
+    btn.setAttribute("aria-pressed", String(ignored));
+    btn.textContent = ignored
+      ? "Anonymisierte Statistik für dieses Gerät wieder aktivieren"
+      : "Anonymisierte Statistik & Begrüßungshinweis für dieses Gerät deaktivieren";
+    if (badgeEl) {
+      badgeEl.textContent = ignored ? "Statistik deaktiviert" : "Statistik aktiv (gekürzte IP)";
+      badgeEl.classList.toggle("is-ignored", ignored);
+    }
+    statusEl.textContent = ignored
+      ? "Status: Deaktiviert. Dieser Browser sendet auf terfens.me weder gekürzte Zugriffsdaten noch fragt er eine Region ab."
+      : "Status: Aktiv (nur außerhalb lokaler Testumgebungen, mit gekürzter IP und ohne automatische GPS-Abfrage).";
+  };
+
+  btn.addEventListener("click", () => {
+    const nextIgnored = localStorage.getItem("terfens-ignore-tracking") !== "true";
+    localStorage.setItem("terfens-ignore-tracking", String(nextIgnored));
+    if (nextIgnored) {
+      sessionStorage.removeItem("terfens-geo-cache");
+      sessionStorage.removeItem("terfens-banner-dismissed");
+    }
+    render();
+  });
+
+  render();
+}
+
 /* ---------------------------------------------------------
-   2. Dark-/Light-Mode & Mobile Navigation
+   2. Dark-/Light-Mode, Mobile Navigation & Scroll-Effekte
 --------------------------------------------------------- */
 function initTheme() {
   const root = document.documentElement;
@@ -578,8 +633,10 @@ function initTheme() {
   if (btn) {
     btn.addEventListener("click", () => {
       const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+      btn.classList.add("is-switching");
       apply(next);
       localStorage.setItem("terfens-theme", next);
+      window.setTimeout(() => btn.classList.remove("is-switching"), 280);
     });
   }
 }
@@ -592,12 +649,20 @@ function initMobileNav() {
 
   let isOpen = false;
 
+  const syncInert = () => {
+    const isMobile = window.innerWidth <= 720;
+    nav.inert = isMobile && !isOpen;
+  };
+
   const setOpen = (open) => {
     isOpen = open;
     header.classList.toggle("is-nav-open", open);
     toggle.setAttribute("aria-expanded", String(open));
     toggle.setAttribute("aria-label", open ? "Menü schließen" : "Menü öffnen");
+    syncInert();
   };
+
+  syncInert();
 
   toggle.addEventListener("click", () => setOpen(!isOpen));
 
@@ -623,12 +688,51 @@ function initMobileNav() {
   window.addEventListener("resize", () => {
     if (window.innerWidth > 720 && isOpen) {
       setOpen(false);
+    } else {
+      syncInert();
     }
   });
 }
 
+function initScrollEffects() {
+  const header = document.querySelector(".site-header");
+  if (!header) return;
+
+  let bar = header.querySelector(".scroll-progress");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.className = "scroll-progress";
+    bar.setAttribute("aria-hidden", "true");
+    header.appendChild(bar);
+  }
+
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const scrollY = window.scrollY || window.pageYOffset || 0;
+    header.classList.toggle("is-scrolled", scrollY > 12);
+
+    if (!prefersReducedMotion()) {
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const ratio = docHeight > 0 ? Math.min(1, Math.max(0, scrollY / docHeight)) : 0;
+      bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    }
+  };
+
+  const schedule = () => {
+    if (!ticking) {
+      ticking = true;
+      window.requestAnimationFrame(update);
+    }
+  };
+
+  update();
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule, { passive: true });
+}
+
 /* ---------------------------------------------------------
-   3. Scroll-Reveal (Barrierefrei & Reduced Motion)
+   3. Scroll-Reveal, Kennzahlen-Counter & Epochen-ScrollSpy
 --------------------------------------------------------- */
 function initScrollReveal() {
   const els = document.querySelectorAll(".reveal");
@@ -656,8 +760,7 @@ function initScrollReveal() {
     if (target) revealTree(target);
   };
 
-  const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (prefersReduced || !("IntersectionObserver" in window)) {
+  if (prefersReducedMotion() || !("IntersectionObserver" in window)) {
     revealAll();
     return;
   }
@@ -693,17 +796,124 @@ function initScrollReveal() {
   window.addEventListener("beforeprint", revealAll);
 }
 
+function initStatCounters() {
+  const stats = document.querySelectorAll("[data-count-to]");
+  if (!stats.length) return;
+  if (prefersReducedMotion() || !("IntersectionObserver" in window)) return;
+
+  const animateStat = (el) => {
+    const target = parseFloat(el.dataset.countTo || "0");
+    const decimals = parseInt(el.dataset.countDecimals || "0", 10);
+    const suffix = el.dataset.countSuffix || "";
+    const duration = 750;
+    const start = performance.now();
+
+    const formatVal = (val) => {
+      const fixed = val.toFixed(decimals);
+      return `${decimals > 0 ? fixed.replace(".", ",") : fixed}${suffix}`;
+    };
+
+    const tick = (now) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = formatVal(target * eased);
+      if (progress < 1) {
+        window.requestAnimationFrame(tick);
+      } else {
+        el.textContent = formatVal(target);
+      }
+    };
+
+    window.requestAnimationFrame(tick);
+  };
+
+  const obs = new IntersectionObserver((entries, observer) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        animateStat(entry.target);
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.25 });
+
+  stats.forEach((el) => obs.observe(el));
+}
+
+function initEpochScrollSpy() {
+  const links = Array.from(document.querySelectorAll('.epoch-nav a[href^="#"]'));
+  if (!links.length) return;
+
+  const linkById = new Map();
+  links.forEach((link) => {
+    const id = link.getAttribute("href").slice(1);
+    if (id) linkById.set(id, link);
+  });
+
+  const sections = Array.from(linkById.keys())
+    .map((id) => document.getElementById(id))
+    .filter(Boolean);
+  if (!sections.length) return;
+
+  const setActive = (id) => {
+    links.forEach((link) => {
+      const isCurrent = link.getAttribute("href") === `#${id}`;
+      link.classList.toggle("is-current", isCurrent);
+      if (isCurrent) {
+        link.setAttribute("aria-current", "location");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    });
+  };
+
+  const initialHash = decodeURIComponent((window.location.hash || "").slice(1));
+  if (linkById.has(initialHash)) {
+    setActive(initialHash);
+  } else {
+    setActive(sections[0].id);
+  }
+
+  links.forEach((link) => {
+    link.addEventListener("click", () => {
+      const id = link.getAttribute("href").slice(1);
+      if (id) setActive(id);
+    });
+  });
+
+  if (!("IntersectionObserver" in window)) return;
+
+  const obs = new IntersectionObserver((entries) => {
+    const visible = entries.filter((e) => e.isIntersecting);
+    if (!visible.length) return;
+    visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    setActive(visible[0].target.id);
+  }, { rootMargin: "-25% 0px -60% 0px", threshold: 0 });
+
+  sections.forEach((sec) => obs.observe(sec));
+}
+
 /* ---------------------------------------------------------
-   4. Wikimedia Commons Bilder (gebündelte titles=-Abfrage)
+   4. Lokale Bilder & Wikimedia Commons Fallback
 --------------------------------------------------------- */
 function initLocalImages() {
   document.querySelectorAll(".img-frame img[src]").forEach((img) => {
     const frame = img.closest(".img-frame");
     if (!frame || !img.getAttribute("src")) return;
+
     if (img.complete && img.naturalWidth > 0) {
+      frame.classList.remove("is-loading");
       frame.classList.add("is-loaded");
     } else {
-      img.addEventListener("load", () => frame.classList.add("is-loaded"), { once: true });
+      frame.classList.add("is-loading");
+      img.addEventListener("load", () => {
+        frame.classList.remove("is-loading");
+        frame.classList.add("is-loaded");
+      }, { once: true });
+      img.addEventListener("error", () => {
+        frame.classList.remove("is-loading");
+        const hint = frame.querySelector(".img-placeholder-hint");
+        if (hint) hint.innerHTML = `<strong>${escapeHtml(img.alt || "Terfens in Tirol")}</strong>`;
+      }, { once: true });
     }
   });
 }
@@ -785,14 +995,19 @@ function applyWikimediaPhoto(img, frame, photo) {
   img.dataset.license = photo.license;
   img.dataset.sourceUrl = photo.sourceUrl;
 
-  img.addEventListener("load", () => frame.classList.add("is-loaded"), { once: true });
+  img.addEventListener("load", () => {
+    frame.classList.remove("is-loading");
+    frame.classList.add("is-loaded");
+  }, { once: true });
   img.addEventListener("error", () => {
+    frame.classList.remove("is-loading");
     const hint = frame.querySelector(".img-placeholder-hint");
     if (hint) hint.innerHTML = `<strong>${escapeHtml(img.alt || "Terfens in Tirol")}</strong>`;
   }, { once: true });
 
   img.src = photo.thumbUrl;
   if (img.complete && img.naturalWidth > 0) {
+    frame.classList.remove("is-loading");
     frame.classList.add("is-loaded");
   }
 
@@ -875,30 +1090,45 @@ async function initWikimediaImages() {
 }
 
 /* ---------------------------------------------------------
-   5. Galerie-Filter (dynamische Spaltenzahl ohne Lücken)
+   5. Galerie-Filter (dynamische Spalten, Animation & URL-Hash)
 --------------------------------------------------------- */
 function initGalleryFilter() {
   const grid = document.querySelector(".grid-gallery");
-  const btns = document.querySelectorAll(".filter-btn");
-  const cards = document.querySelectorAll(".photo-card[data-category]");
+  const btns = Array.from(document.querySelectorAll(".filter-btn"));
+  const cards = Array.from(document.querySelectorAll(".photo-card[data-category]"));
   const statusEl = document.querySelector(".gallery-status");
   if (!grid || !btns.length || !cards.length) return;
 
-  const applyFilter = (f) => {
+  const validFilters = new Set(btns.map((b) => b.dataset.filter));
+
+  const applyFilter = (f, { animate = false, updateHash = false } = {}) => {
+    const filter = validFilters.has(f) ? f : "all";
+
     btns.forEach((b) => {
-      const active = b.dataset.filter === f;
+      const active = b.dataset.filter === filter;
       b.classList.toggle("active", active);
       b.setAttribute("aria-pressed", String(active));
     });
 
     let visibleCount = 0;
     cards.forEach((card) => {
-      const hidden = f !== "all" && card.dataset.category !== f;
+      const hidden = filter !== "all" && card.dataset.category !== filter;
       card.classList.toggle("is-hidden", hidden);
-      if (!hidden) visibleCount += 1;
+      card.classList.remove("is-entering");
+
+      if (!hidden) {
+        if (animate && !prefersReducedMotion()) {
+          const delayMs = Math.min(180, visibleCount * 35);
+          card.style.setProperty("--enter-delay", `${delayMs}ms`);
+          void card.offsetWidth;
+          card.classList.add("is-entering");
+          card.addEventListener("animationend", () => card.classList.remove("is-entering"), { once: true });
+        }
+        visibleCount += 1;
+      }
     });
 
-    const cols = f === "all"
+    const cols = filter === "all"
       ? 3
       : visibleCount === 1
         ? 1
@@ -906,26 +1136,41 @@ function initGalleryFilter() {
           ? 2
           : 3;
 
-    grid.dataset.filter = f;
+    grid.dataset.filter = filter;
     grid.dataset.cols = String(cols);
     grid.style.setProperty("--gallery-cols", String(cols));
 
     if (statusEl) {
-      statusEl.textContent = f === "all"
+      statusEl.textContent = filter === "all"
         ? `Alle ${visibleCount} Ansichten`
         : `${visibleCount} Ansichten in dieser Kategorie`;
+    }
+
+    if (updateHash && window.history?.replaceState) {
+      const targetUrl = filter === "all"
+        ? `${window.location.pathname}${window.location.search}`
+        : `#${filter}`;
+      window.history.replaceState(null, "", targetUrl);
     }
   };
 
   btns.forEach((btn) => {
-    btn.addEventListener("click", () => applyFilter(btn.dataset.filter));
+    btn.addEventListener("click", () => {
+      applyFilter(btn.dataset.filter, { animate: true, updateHash: true });
+    });
   });
 
-  applyFilter("all");
+  window.addEventListener("hashchange", () => {
+    const hashFilter = decodeURIComponent((window.location.hash || "").slice(1));
+    applyFilter(validFilters.has(hashFilter) ? hashFilter : "all", { animate: true, updateHash: false });
+  });
+
+  const initialHash = decodeURIComponent((window.location.hash || "").slice(1));
+  applyFilter(validFilters.has(initialHash) ? initialHash : "all", { animate: false, updateHash: false });
 }
 
 /* ---------------------------------------------------------
-   6. Tastaturbedienbare Lightbox (Dialog, Fokus-Trap, Rückgabe)
+   6. Tastatur- & Touch-bedienbare Lightbox
 --------------------------------------------------------- */
 function initLightbox() {
   const triggers = document.querySelectorAll(".img-trigger");
@@ -965,6 +1210,9 @@ function initLightbox() {
   let items = [];
   let cur = 0;
   let lastTrigger = null;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchTracking = false;
 
   triggers.forEach((trigger) => {
     const frame = trigger.closest(".img-frame");
@@ -1003,8 +1251,15 @@ function initLightbox() {
     const frame = items[cur];
     const img = frame.querySelector("img");
     const card = frame.closest(".photo-card, .timeline-item, .hero");
+    const wasClosed = !lb.classList.contains("is-open");
 
-    lbImg.src = img.dataset.fullUrl || img.src;
+    if (!wasClosed && !prefersReducedMotion()) {
+      lbImg.classList.add("is-switching");
+      lbImg.addEventListener("load", () => lbImg.classList.remove("is-switching"), { once: true });
+      window.setTimeout(() => lbImg.classList.remove("is-switching"), 250);
+    }
+
+    lbImg.src = img.dataset.fullUrl || img.currentSrc || img.src;
     lbImg.alt = img.alt || "Ansicht aus Terfens";
 
     const heading = card?.querySelector("h2, h3, h1")?.textContent?.trim() || img.alt || "Terfens";
@@ -1018,7 +1273,6 @@ function initLightbox() {
     prevBtn.style.display = hasMultiple ? "flex" : "none";
     nextBtn.style.display = hasMultiple ? "flex" : "none";
 
-    const wasClosed = !lb.classList.contains("is-open");
     lb.inert = false;
     lb.setAttribute("aria-hidden", "false");
     lb.classList.add("is-open");
@@ -1040,6 +1294,7 @@ function initLightbox() {
     lb.setAttribute("aria-hidden", "true");
     lb.inert = true;
     document.body.style.overflow = "";
+    lbImg.classList.remove("is-switching");
     lbImg.removeAttribute("src");
     lbImg.alt = "";
 
@@ -1057,6 +1312,29 @@ function initLightbox() {
       close();
     }
   });
+
+  lb.addEventListener("touchstart", (e) => {
+    if (!lb.classList.contains("is-open") || e.touches.length !== 1) {
+      touchTracking = false;
+      return;
+    }
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    touchTracking = true;
+  }, { passive: true });
+
+  lb.addEventListener("touchend", (e) => {
+    if (!touchTracking || !lb.classList.contains("is-open") || !e.changedTouches.length) return;
+    touchTracking = false;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2 && items.length > 1) {
+      openAt(dx < 0 ? cur + 1 : cur - 1);
+    } else if (dy > 90 && dy > Math.abs(dx) * 1.4) {
+      close();
+    }
+  }, { passive: true });
 
   document.addEventListener("keydown", (e) => {
     if (!lb.classList.contains("is-open")) return;
@@ -1117,7 +1395,12 @@ function initMapConsent() {
 function initBackToTop() {
   const btn = document.getElementById("back-to-top");
   if (btn) {
-    btn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+    btn.addEventListener("click", () => {
+      window.scrollTo({
+        top: 0,
+        behavior: prefersReducedMotion() ? "auto" : "smooth"
+      });
+    });
   }
 }
 

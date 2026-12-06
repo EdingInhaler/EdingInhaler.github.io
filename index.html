@@ -7,14 +7,50 @@
   <meta name="description" content="Informationen, Eckdaten, Ausflugsziele und Impressionen rund um die Gemeinde Terfens im Tiroler Inntal (Bezirk Schwaz).">
   <meta name="keywords" content="Terfens, Tirol, Inntal, Bezirk Schwaz, Maria Larch, Weißlahn, Vomperbach, Vomper Loch">
   <link rel="canonical" href="https://terfens.me/">
-  <!-- OpenGraph Meta-Tags -->
+  <!-- OpenGraph & Twitter Meta-Tags -->
   <meta property="og:title" content="Terfens in Tirol – terfens.me">
   <meta property="og:description" content="Entdecke Terfens auf der Sonnenterrasse des Tiroler Inntals: Geschichte, Maria Larch, Weißlahn und das Karwendel.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://terfens.me/">
   <meta property="og:locale" content="de_AT">
+  <meta property="og:image" content="https://terfens.me/assets/img/og-terfens.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Panoramablick auf Terfens in Tirol mit Pfarrkirche St. Juliana und den Bergen im Hintergrund">
+  <meta name="twitter:card" content="summary_large_image">
   <!-- Inline SVG Favicon (Bergsilhouette) -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "name": "terfens.me",
+        "url": "https://terfens.me/",
+        "inLanguage": "de-AT",
+        "description": "Unabhängige Informationsseite über die Gemeinde Terfens im Tiroler Inntal."
+      },
+      {
+        "@type": "Place",
+        "name": "Terfens",
+        "description": "Gemeinde auf der Sonnenterrasse des Tiroler Unterinntals im Bezirk Schwaz.",
+        "address": {
+          "@type": "PostalAddress",
+          "postalCode": "6123",
+          "addressLocality": "Terfens",
+          "addressRegion": "Tirol",
+          "addressCountry": "AT"
+        },
+        "geo": {
+          "@type": "GeoCoordinates",
+          "latitude": 47.3258,
+          "longitude": 11.6465
+        }
+      }
+    ]
+  }
+  </script>
   <script>
     (function () {
       try {
@@ -82,7 +118,7 @@
       <div class="stats-bar" aria-label="Gemeinde-Eckdaten">
         <div class="stat-item">
           <span class="stat-label">Seehöhe</span>
-          <span class="stat-value">591 m ü. A.</span>
+          <span class="stat-value" data-count-to="591" data-count-decimals="0" data-count-suffix=" m ü. A.">591 m ü. A.</span>
         </div>
         <div class="stat-item">
           <span class="stat-label">Postleitzahl</span>
@@ -94,19 +130,30 @@
         </div>
         <div class="stat-item">
           <span class="stat-label">Gemeindefläche</span>
-          <span class="stat-value">15,22 km&sup2;</span>
+          <span class="stat-value" data-count-to="15.22" data-count-decimals="2" data-count-suffix=" km²">15,22 km&sup2;</span>
         </div>
       </div>
 
       <div class="media-block">
         <div class="img-frame panorama">
           <button type="button" class="img-trigger" aria-label="Panoramablick auf Terfens im Tiroler Inntal vergrößern">
-            <img data-wiki-file="File:Terfens from west.JPG" data-wiki-query="Terfens Tirol" data-wiki-fallback="Terfens" data-wiki-index="0" alt="Panoramablick auf Terfens im Tiroler Inntal mit Pfarrkirche St. Juliana">
-            <span class="img-placeholder-hint">
-              <strong>Lade Panorama-Aufnahme aus Terfens …</strong>
-            </span>
+            <img
+              src="assets/img/terfens-panorama-1280.webp"
+              srcset="assets/img/terfens-panorama-640.webp 640w, assets/img/terfens-panorama-1280.webp 1280w, assets/img/terfens-panorama-1600.webp 1600w"
+              sizes="(max-width: 720px) calc(100vw - 2rem), min(1092px, calc(100vw - 3rem))"
+              width="1280"
+              height="857"
+              fetchpriority="high"
+              decoding="async"
+              data-full-url="assets/img/terfens-panorama-1600.webp"
+              data-artist="Haneburger"
+              data-license="Gemeinfrei (Public Domain)"
+              data-source-url="https://commons.wikimedia.org/wiki/File:Terfens_from_west.JPG"
+              alt="Panoramablick auf Terfens im Tiroler Inntal mit Pfarrkirche St. Juliana">
+            <span class="img-placeholder-hint"><strong>Panoramablick auf Terfens im Tiroler Inntal</strong></span>
           </button>
         </div>
+        <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Terfens_from_west.JPG" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
       </div>
     </section>
 
@@ -152,10 +199,23 @@
           <div class="photo-media">
             <div class="img-frame card-img">
               <button type="button" class="img-trigger" aria-label="Wallfahrtskirche Maria Larch vergrößern">
-                <img data-wiki-file="File:Maria Larch.jpg" data-wiki-query="Maria Larch Terfens" data-wiki-fallback="Maria Larch" data-wiki-index="0" alt="Wallfahrtskirche Maria Larch am Waldrand">
-                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+                <img
+                  src="assets/img/maria-larch-1280.webp"
+                  srcset="assets/img/maria-larch-640.webp 640w, assets/img/maria-larch-1280.webp 1280w"
+                  sizes="(max-width: 720px) calc(100vw - 2rem), min(534px, calc(50vw - 2.25rem))"
+                  width="1280"
+                  height="857"
+                  loading="lazy"
+                  decoding="async"
+                  data-full-url="assets/img/maria-larch-1280.webp"
+                  data-artist="Haneburger"
+                  data-license="Gemeinfrei (Public Domain)"
+                  data-source-url="https://commons.wikimedia.org/wiki/File:Maria_Larch.jpg"
+                  alt="Wallfahrtskirche Maria Larch am Waldrand">
+                <span class="img-placeholder-hint"><strong>Wallfahrtskirche Maria Larch</strong></span>
               </button>
             </div>
+            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Maria_Larch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
           </div>
           <div class="photo-caption">
             <h3>Wallfahrtskirche Maria Larch</h3>
@@ -167,10 +227,23 @@
           <div class="photo-media">
             <div class="img-frame card-img">
               <button type="button" class="img-trigger" aria-label="Vomper Loch im Karwendel vergrößern">
-                <img data-wiki-file="File:Von der Ganalm ins Vomper Loch.jpg" data-wiki-query="Vomper Loch" data-wiki-fallback="Karwendel Vomperbach" data-wiki-index="0" alt="Blick von der Ganalm ins Vomper Loch im Karwendel">
-                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+                <img
+                  src="assets/img/vomper-loch-1280.webp"
+                  srcset="assets/img/vomper-loch-640.webp 640w, assets/img/vomper-loch-1280.webp 1280w"
+                  sizes="(max-width: 720px) calc(100vw - 2rem), min(534px, calc(50vw - 2.25rem))"
+                  width="1280"
+                  height="960"
+                  loading="lazy"
+                  decoding="async"
+                  data-full-url="assets/img/vomper-loch-1280.webp"
+                  data-artist="Haneburger"
+                  data-license="Gemeinfrei (Public Domain)"
+                  data-source-url="https://commons.wikimedia.org/wiki/File:Von_der_Ganalm_ins_Vomper_Loch.jpg"
+                  alt="Blick von der Ganalm ins Vomper Loch im Karwendel">
+                <span class="img-placeholder-hint"><strong>Vomper Loch im Karwendel</strong></span>
               </button>
             </div>
+            <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Von_der_Ganalm_ins_Vomper_Loch.jpg" target="_blank" rel="noopener noreferrer">Gemeinfrei (Public Domain) (Wikimedia)</a></div>
           </div>
           <div class="photo-caption">
             <h3>Vomper Loch</h3>
@@ -182,10 +255,23 @@
           <div class="photo-media">
             <div class="img-frame card-img">
               <button type="button" class="img-trigger" aria-label="Freizeitanlage Weißlahn und Inntal vergrößern">
-                <img data-wiki-file="File:Badesee Weißlahn von NW.jpg" data-wiki-query="Weißlahn Terfens" data-wiki-fallback="Inn Schwaz Tirol" data-wiki-index="0" alt="Badesee Weißlahn in Terfens von Nordwesten">
-                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+                <img
+                  src="assets/img/badesee-weisslahn-nw-1280.webp"
+                  srcset="assets/img/badesee-weisslahn-nw-640.webp 640w, assets/img/badesee-weisslahn-nw-1280.webp 1280w"
+                  sizes="(max-width: 720px) calc(100vw - 2rem), min(534px, calc(50vw - 2.25rem))"
+                  width="1280"
+                  height="857"
+                  loading="lazy"
+                  decoding="async"
+                  data-full-url="assets/img/badesee-weisslahn-nw-1280.webp"
+                  data-artist="Hermann Hammer (User:Haneburger)"
+                  data-license="CC0"
+                  data-source-url="https://commons.wikimedia.org/wiki/File:Badesee_Wei%C3%9Flahn_von_NW.jpg"
+                  alt="Badesee Weißlahn in Terfens von Nordwesten">
+                <span class="img-placeholder-hint"><strong>Freizeitanlage Weißlahn</strong></span>
               </button>
             </div>
+            <div class="photo-credit">Foto: Hermann Hammer (User:Haneburger) &middot; <a href="https://commons.wikimedia.org/wiki/File:Badesee_Wei%C3%9Flahn_von_NW.jpg" target="_blank" rel="noopener noreferrer">CC0 (Wikimedia)</a></div>
           </div>
           <div class="photo-caption">
             <h3>Freizeitanlage Weißlahn &amp; Inn</h3>
@@ -197,14 +283,87 @@
           <div class="photo-media">
             <div class="img-frame card-img">
               <button type="button" class="img-trigger" aria-label="Pfarrkirche St. Juliana in Terfens vergrößern">
-                <img data-wiki-file="File:Kath. Pfarrkirche hl. Juliana, Terfens 02.jpg" data-wiki-query="Pfarrkirche Terfens" data-wiki-fallback="Terfens" data-wiki-index="0" alt="Katholische Pfarrkirche hl. Juliana im Dorfzentrum von Terfens">
-                <span class="img-placeholder-hint"><strong>Lade Bild …</strong></span>
+                <img
+                  src="assets/img/pfarrkirche-juliana-1280.webp"
+                  srcset="assets/img/pfarrkirche-juliana-640.webp 640w, assets/img/pfarrkirche-juliana-1280.webp 1280w"
+                  sizes="(max-width: 720px) calc(100vw - 2rem), min(534px, calc(50vw - 2.25rem))"
+                  width="1280"
+                  height="840"
+                  loading="lazy"
+                  decoding="async"
+                  data-full-url="assets/img/pfarrkirche-juliana-1280.webp"
+                  data-artist="Braveheart"
+                  data-license="CC BY-SA 4.0"
+                  data-source-url="https://commons.wikimedia.org/wiki/File:Kath._Pfarrkirche_hl._Juliana,_Terfens_02.jpg"
+                  alt="Katholische Pfarrkirche hl. Juliana im Dorfzentrum von Terfens">
+                <span class="img-placeholder-hint"><strong>Pfarrkirche St. Juliana</strong></span>
               </button>
             </div>
+            <div class="photo-credit">Foto: Braveheart &middot; <a href="https://commons.wikimedia.org/wiki/File:Kath._Pfarrkirche_hl._Juliana,_Terfens_02.jpg" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0 (Wikimedia)</a></div>
           </div>
           <div class="photo-caption">
             <h3>Pfarrkirche St. Juliana</h3>
             <p>Das historische Wahrzeichen im Dorfzentrum mit seinem markanten spitzen Kirchturm.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Anreise & Ausflugstipps -->
+    <section id="anreise" class="reveal">
+      <h2>Anreise &amp; Ausflugstipps</h2>
+      <p class="section-subtitle">Praktische Orientierung für die öffentliche Anreise ins Unterinntal und kurze Wege direkt ab Terfens.</p>
+
+      <div class="grid-3">
+        <article class="tip-card">
+          <div class="tip-header">
+            <span class="tip-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="5" y="3" width="14" height="14" rx="3"/>
+                <path d="M5 12h14M8 21l2-4M16 21l-2-4"/>
+              </svg>
+            </span>
+            <span class="tip-kicker">Mobilität</span>
+          </div>
+          <h3>Anreise &amp; ÖPNV</h3>
+          <p>Mit der Tiroler S-Bahn (S4/S5) bis Terfens-Weer oder per VVT-Regiobus aus Innsbruck und Schwaz erreichbar. Für Radfahrende verläuft der Innradweg direkt am Talboden.</p>
+          <div class="tip-meta">
+            <span><strong>Bahn:</strong> Terfens-Weer</span>
+            <span><strong>A12:</strong> Ausfahrt Wattens / Vomp</span>
+          </div>
+        </article>
+
+        <article class="tip-card">
+          <div class="tip-header">
+            <span class="tip-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22v-6M12 16l-5-4 5-8 5 8-5 4z"/>
+              </svg>
+            </span>
+            <span class="tip-kicker">Kurzer Spaziergang</span>
+          </div>
+          <h3>Dorfzentrum &rarr; Maria Larch</h3>
+          <p>Vom Dorfplatz führt ein ruhiger Weg vorbei an Wiesen und durch den Lärchenwald hinauf zur Wallfahrtskirche und zum Gnadenbrunnen.</p>
+          <div class="tip-meta">
+            <span><strong>Gehzeit:</strong> ca. 20–25 Min.</span>
+            <span><strong>Weg:</strong> leicht, ganzjährig</span>
+          </div>
+        </article>
+
+        <article class="tip-card">
+          <div class="tip-header">
+            <span class="tip-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 19l6-10 4 6 3-4 5 8H3z"/>
+              </svg>
+            </span>
+            <span class="tip-kicker">Natur &amp; Erholung</span>
+          </div>
+          <h3>Weißlahn &amp; Vomper Loch</h3>
+          <p>Im Sommer lockt der Naturbadesee Weißlahn mit Spazierwegen entlang des Inns; oberhalb von Vomperbach startet der Zugang ins wildromantische Karwendeltal.</p>
+          <div class="tip-meta">
+            <span><strong>Start:</strong> Talboden / Vomperbach</span>
+            <span><strong>Ideal für:</strong> Baden &amp; Bergtouren</span>
           </div>
         </article>
       </div>
