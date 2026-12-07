@@ -1678,6 +1678,23 @@ function initWeatherWidgets() {
 /* ---------------------------------------------------------
    8. Zwei-Klick-Karte, Offline Service Worker & Nach oben
 --------------------------------------------------------- */
+function resolvePoiFromQuery(search, validIds) {
+  const rawSearch = String(search || "").trim();
+  if (!rawSearch) return null;
+  let candidate = "";
+  try {
+    const params = new URLSearchParams(rawSearch.startsWith("?") ? rawSearch : `?${rawSearch}`);
+    candidate = String(params.get("poi") || "").trim().toLowerCase();
+  } catch (_) {
+    return null;
+  }
+  if (!candidate) return null;
+  if (validIds && typeof validIds.has === "function" && !validIds.has(candidate)) {
+    return null;
+  }
+  return candidate;
+}
+
 function buildOsmUrls(poi = {}) {
   const defaultLat = TRACKER_CONFIG.TERFENS_LAT;
   const defaultLon = TRACKER_CONFIG.TERFENS_LON;
@@ -1739,6 +1756,7 @@ function initMapConsent() {
   if (!wrapper || !btn) return;
 
   const poiBtns = Array.from(document.querySelectorAll(".map-poi-btn"));
+  const poiById = new Map(poiBtns.map((b) => [(b.dataset.poiId || "").toLowerCase(), b]));
   const detailEl = document.getElementById("map-poi-detail");
   const coordsEl = document.getElementById("map-coords-text");
   const footerLink = document.getElementById("map-external-footer-link");
@@ -1748,7 +1766,7 @@ function initMapConsent() {
   let activeIframe = null;
   let activeTitle = "Terfens in Tirol";
 
-  const selectPoi = (poiBtn) => {
+  const selectPoi = (poiBtn, { updateUrl = false } = {}) => {
     if (!poiBtn) return;
     const poiId = poiBtn.dataset.poiId || "ueberblick";
     const poiTitle = poiBtn.dataset.poiTitle || "Terfens";
@@ -1803,11 +1821,30 @@ function initMapConsent() {
       activeIframe.title = `OpenStreetMap Karte: ${poiTitle}`;
       activeIframe.src = embedUrl;
     }
+
+    if (updateUrl && window.history?.replaceState) {
+      try {
+        const params = new URLSearchParams(window.location.search || "");
+        if (poiId === "ueberblick") {
+          params.delete("poi");
+        } else {
+          params.set("poi", poiId);
+        }
+        const qs = params.toString();
+        const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash || ""}`;
+        window.history.replaceState(null, "", nextUrl);
+      } catch (_) {}
+    }
   };
 
   poiBtns.forEach((poiBtn) => {
-    poiBtn.addEventListener("click", () => selectPoi(poiBtn));
+    poiBtn.addEventListener("click", () => selectPoi(poiBtn, { updateUrl: true }));
   });
+
+  const initialPoiId = resolvePoiFromQuery(window.location.search, poiById);
+  if (initialPoiId && poiById.has(initialPoiId)) {
+    selectPoi(poiById.get(initialPoiId), { updateUrl: false });
+  }
 
   btn.addEventListener("click", () => {
     const src = wrapper.dataset.mapSrc;

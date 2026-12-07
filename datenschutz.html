@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Panoramablick auf Terfens in Tirol mit Pfarrkirche St. Juliana">
   <meta name="twitter:card" content="summary_large_image">
   <!-- Inline SVG Favicon -->
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151921'/%3E%3Cpolygon points='8,48 26,18 42,48' fill='%232e8b57'/%3E%3Cpolygon points='26,48 42,24 56,48' fill='%233ca36a'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101311'/%3E%3Cpolygon points='8,45 26,16 42,45' fill='%23226b44'/%3E%3Cpolygon points='26,45 42,22 56,45' fill='%235cd390'/%3E%3Crect x='14' y='50' width='36' height='3' rx='1.5' fill='%23e0b262'/%3E%3C/svg%3E">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -165,7 +165,7 @@
           <li><code>terfens-ignore-tracking</code> (<code>localStorage</code>, Speicherdauer: dauerhaft bis zur manuellen Löschung): Speichert deinen ausdrücklichen Widerspruch (Opt-out), wenn du die Statistik und das Hinweisbanner auf diesem Gerät deaktivierst. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;c DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021.</li>
           <li><code>terfens-banner-dismissed</code> (<code>sessionStorage</code>, Speicherdauer: bis zum Schließen des Browser-Tabs): Wird ausschließlich nach deinem Klick auf Schließen (<code>&times;</code>) gesetzt, um das Hinweisbanner innerhalb der laufenden Sitzung nicht erneut anzuzeigen. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021.</li>
           <li><code>terfens-geo-cache</code> (<code>sessionStorage</code>, Speicherdauer: bis zum Schließen des Browser-Tabs): Wird <strong>erst nach deiner aktiven Einwilligung</strong> (Klick auf „Region per IP erkennen“) angelegt und speichert innerhalb derselben Sitzung ausschließlich die grobe Region/das Land (niemals deine IP-Adresse oder deinen genauen Ort), um Mehrfachabfragen beim Seitenwechsel zu vermeiden. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO.</li>
-          <li><code>terfens-static-v4</code> (Browser-Cache via <code>sw.js</code>, Speicherdauer: bis zur Cache-Aktualisierung oder manuellen Löschung): Zwischenspeicherung statischer HTML-Seiten (inkl. <code>ortsteile.html</code> und <code>offline.html</code>), Stylesheets, Skripte (<code>theme-init.js</code>, <code>script.js</code>), lokaler Schriftarten (<code>assets/fonts/</code>) und lokaler Bilder für schnelle Ladezeiten und Offline-Nutzung. Es werden keine externen Font-CDNs eingebunden; externe Dienste sowie <code>admin.html</code> werden vom Service Worker nicht zwischengespeichert. Rechtsgrundlage: &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021 bzw. Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO.</li>
+          <li><code>terfens-static-v5</code> (Browser-Cache via <code>sw.js</code>, Speicherdauer: bis zur Cache-Aktualisierung oder manuellen Löschung): Zwischenspeicherung statischer HTML-Seiten (inkl. <code>ortsteile.html</code> und <code>offline.html</code>), Stylesheets, Skripte (<code>theme-init.js</code>, <code>script.js</code>), lokaler Schriftarten (<code>assets/fonts/</code>) und lokaler Bilder für schnelle Ladezeiten und Offline-Nutzung. Es werden keine externen Font-CDNs eingebunden; externe Dienste sowie <code>admin.html</code> werden vom Service Worker nicht zwischengespeichert. Rechtsgrundlage: &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021 bzw. Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO.</li>
         </ul>
         <p>
           Du kannst sämtliche gespeicherten Daten jederzeit in den Einstellungen deines Browsers löschen oder den untenstehenden Opt-out-Schalter nutzen.
@@ -181,7 +181,7 @@
         </p>
         <p>
           Zum Schutz deiner Daten ist die Karte standardmäßig durch eine <strong>Zwei-Klick-Lösung</strong> blockiert.
-          Beim bloßen Aufruf von <code>index.html</code> sowie beim Wechseln zwischen den angebotenen Ortspunkten vor dem Laden
+          Beim bloßen Aufruf von <code>index.html</code> (auch über Direktlinks mit <code>?poi=…</code>) sowie beim Wechseln zwischen den angebotenen Ortspunkten vor dem Laden
           wird keinerlei Verbindung zu Servern von OpenStreetMap hergestellt; Koordinaten und Beschreibungstexte werden rein lokal
           im Browser aktualisiert. Erst wenn du aktiv auf die Schaltfläche <strong>„Karte laden“</strong> klickst, wird die
           eingebettete Karte nachgeladen; dabei werden deine IP-Adresse sowie technische Browser-Daten an OpenStreetMap übertragen.
