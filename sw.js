@@ -1,6 +1,7 @@
-const CACHE_NAME = "terfens-static-v2";
+const CACHE_NAME = "terfens-static-v3";
 const PRECACHE_URLS = [
   "/index.html",
+  "/ortsteile.html",
   "/ausfluege.html",
   "/geschichte.html",
   "/galerie.html",
@@ -26,6 +27,7 @@ const OFFLINE_IMG_SVG =
   '</svg>';
 
 const EXTENSIONLESS_PAGES = new Set([
+  "/ortsteile",
   "/ausfluege",
   "/geschichte",
   "/galerie",

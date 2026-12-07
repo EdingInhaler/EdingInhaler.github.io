@@ -81,6 +81,23 @@
         </div>
       </div>
 
+      <div id="admin-charts" class="admin-charts is-hidden" role="region" aria-label="Besucher-Diagramme">
+        <article class="admin-chart-card">
+          <div class="admin-chart-head">
+            <h2>Besuche der letzten 14 Tage</h2>
+            <span class="admin-chart-meta" id="chart-daily-meta">Gesamte Datenbasis</span>
+          </div>
+          <ul id="chart-daily" class="bar-chart-vertical" aria-label="Tägliche Besuche der letzten 14 Tage"></ul>
+        </article>
+        <article class="admin-chart-card">
+          <div class="admin-chart-head">
+            <h2>Top-Seiten</h2>
+            <span class="admin-chart-meta" id="chart-pages-meta">Aktueller Filter</span>
+          </div>
+          <ul id="chart-pages" class="bar-chart-horizontal" aria-label="Häufigste Seitenaufrufe im aktuellen Filter"></ul>
+        </article>
+      </div>
+
       <div id="admin-filters" class="admin-filters is-hidden" role="region" aria-label="Besucher filtern und exportieren">
         <label for="filter-search" class="sr-only">Suche nach Ort, Region, Land, IP oder Seite</label>
         <input type="search" id="filter-search" class="admin-input" placeholder="Suchen (Ort, Region, IP, Seite) …">

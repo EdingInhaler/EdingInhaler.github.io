@@ -85,9 +85,10 @@
         <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
           <ul>
             <li><a href="index.html">Startseite</a></li>
+            <li><a href="ortsteile.html">Ortsteile</a></li>
             <li><a href="ausfluege.html">Ausflüge</a></li>
             <li><a href="geschichte.html">Geschichte</a></li>
-            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
+            <li><a href="galerie.html">Galerie</a></li>
           </ul>
         </nav>
       </div>
@@ -164,7 +165,7 @@
           <li><code>terfens-ignore-tracking</code> (<code>localStorage</code>, Speicherdauer: dauerhaft bis zur manuellen Löschung): Speichert deinen ausdrücklichen Widerspruch (Opt-out), wenn du die Statistik und das Hinweisbanner auf diesem Gerät deaktivierst. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;c DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021.</li>
           <li><code>terfens-banner-dismissed</code> (<code>sessionStorage</code>, Speicherdauer: bis zum Schließen des Browser-Tabs): Wird ausschließlich nach deinem Klick auf Schließen (<code>&times;</code>) gesetzt, um das Hinweisbanner innerhalb der laufenden Sitzung nicht erneut anzuzeigen. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021.</li>
           <li><code>terfens-geo-cache</code> (<code>sessionStorage</code>, Speicherdauer: bis zum Schließen des Browser-Tabs): Wird <strong>erst nach deiner aktiven Einwilligung</strong> (Klick auf „Region per IP erkennen“) angelegt und speichert innerhalb derselben Sitzung ausschließlich die grobe Region/das Land (niemals deine IP-Adresse oder deinen genauen Ort), um Mehrfachabfragen beim Seitenwechsel zu vermeiden. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO.</li>
-          <li><code>terfens-static-v2</code> (Browser-Cache via <code>sw.js</code>, Speicherdauer: bis zur Cache-Aktualisierung oder manuellen Löschung): Zwischenspeicherung statischer HTML-Seiten (inkl. <code>offline.html</code>), Stylesheets, Skripte (<code>theme-init.js</code>, <code>script.js</code>) und lokaler Bilder für schnelle Ladezeiten und Offline-Nutzung. Externe Dienste sowie <code>admin.html</code> werden vom Service Worker nicht zwischengespeichert. Rechtsgrundlage: &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021 bzw. Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO.</li>
+          <li><code>terfens-static-v3</code> (Browser-Cache via <code>sw.js</code>, Speicherdauer: bis zur Cache-Aktualisierung oder manuellen Löschung): Zwischenspeicherung statischer HTML-Seiten (inkl. <code>ortsteile.html</code> und <code>offline.html</code>), Stylesheets, Skripte (<code>theme-init.js</code>, <code>script.js</code>) und lokaler Bilder für schnelle Ladezeiten und Offline-Nutzung. Externe Dienste sowie <code>admin.html</code> werden vom Service Worker nicht zwischengespeichert. Rechtsgrundlage: &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021 bzw. Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO.</li>
         </ul>
         <p>
           Du kannst sämtliche gespeicherten Daten jederzeit in den Einstellungen deines Browsers löschen oder den untenstehenden Opt-out-Schalter nutzen.
@@ -174,14 +175,16 @@
       <article id="karte" class="legal-section reveal">
         <h2>4. Interaktive Karte – OpenStreetMap (Zwei-Klick-Schutz)</h2>
         <p>
-          Auf der Startseite ist eine Übersichtskarte der Gemeinde Terfens über den Dienst <strong>OpenStreetMap</strong>
+          Auf der Startseite ist eine Übersichtskarte der Gemeinde Terfens mit Schnellwahl-Punkten (z.&nbsp;B. Überblick,
+          Ortsteile und S-Bahn-Halte) über den Dienst <strong>OpenStreetMap</strong>
           (OpenStreetMap Foundation, St John’s Innovation Centre, Cowley Road, Cambridge CB4 0WS, Vereinigtes Königreich) vorgesehen.
         </p>
         <p>
           Zum Schutz deiner Daten ist die Karte standardmäßig durch eine <strong>Zwei-Klick-Lösung</strong> blockiert.
-          Beim bloßen Aufruf von <code>index.html</code> wird keinerlei Verbindung zu Servern von OpenStreetMap hergestellt.
-          Erst wenn du aktiv auf die Schaltfläche <strong>„Karte laden“</strong> klickst, wird die eingebettete Karte
-          nachgeladen; dabei werden deine IP-Adresse sowie technische Browser-Daten an OpenStreetMap übertragen.
+          Beim bloßen Aufruf von <code>index.html</code> sowie beim Wechseln zwischen den angebotenen Ortspunkten vor dem Laden
+          wird keinerlei Verbindung zu Servern von OpenStreetMap hergestellt; Koordinaten und Beschreibungstexte werden rein lokal
+          im Browser aktualisiert. Erst wenn du aktiv auf die Schaltfläche <strong>„Karte laden“</strong> klickst, wird die
+          eingebettete Karte nachgeladen; dabei werden deine IP-Adresse sowie technische Browser-Daten an OpenStreetMap übertragen.
         </p>
         <p>
           <strong>Rechtsgrundlage &amp; Drittlandtransfer:</strong> Deine ausdrückliche Einwilligung durch das aktive Nachladen der Karte

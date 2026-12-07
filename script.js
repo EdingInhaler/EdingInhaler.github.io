@@ -1678,10 +1678,136 @@ function initWeatherWidgets() {
 /* ---------------------------------------------------------
    8. Zwei-Klick-Karte, Offline Service Worker & Nach oben
 --------------------------------------------------------- */
+function buildOsmUrls(poi = {}) {
+  const defaultLat = TRACKER_CONFIG.TERFENS_LAT;
+  const defaultLon = TRACKER_CONFIG.TERFENS_LON;
+  const defaultBbox = [11.615, 47.31, 11.678, 47.342];
+
+  const parseCoord = (raw, maxAbs) => {
+    if (raw === null || raw === undefined) return null;
+    if (typeof raw === "string" && raw.trim() === "") return null;
+    const num = Number(raw);
+    return Number.isFinite(num) && Math.abs(num) <= maxAbs ? num : null;
+  };
+
+  const latNum = parseCoord(poi.lat, 90);
+  const lonNum = parseCoord(poi.lon, 180);
+  const lat = latNum !== null ? latNum : defaultLat;
+  const lon = lonNum !== null ? lonNum : defaultLon;
+
+  const zoomRaw = poi.zoom !== null && poi.zoom !== undefined && String(poi.zoom).trim() !== "" ? Number(poi.zoom) : NaN;
+  const zoom = Number.isInteger(zoomRaw) && zoomRaw >= 1 && zoomRaw <= 19 ? zoomRaw : 15;
+
+  let bboxParts = defaultBbox;
+  if (typeof poi.bbox === "string" && poi.bbox.trim()) {
+    const rawParts = poi.bbox.split(",").map((part) => part.trim());
+    const parsed = rawParts.map((p) => (p === "" ? NaN : Number(p)));
+    if (parsed.length === 4 && parsed.every((n) => Number.isFinite(n))) {
+      bboxParts = parsed;
+    }
+  } else if (
+    Array.isArray(poi.bbox) &&
+    poi.bbox.length === 4 &&
+    poi.bbox.every((n) => n !== null && n !== undefined && String(n).trim() !== "" && Number.isFinite(Number(n)))
+  ) {
+    bboxParts = poi.bbox.map((n) => Number(n));
+  } else if (latNum !== null && lonNum !== null) {
+    const dLon = 0.008;
+    const dLat = 0.0045;
+    bboxParts = [
+      Number((lon - dLon).toFixed(4)),
+      Number((lat - dLat).toFixed(4)),
+      Number((lon + dLon).toFixed(4)),
+      Number((lat + dLat).toFixed(4))
+    ];
+  }
+
+  const bboxParam = encodeURIComponent(bboxParts.map((n) => n.toFixed(4)).join(","));
+  const markerParam = encodeURIComponent(`${lat.toFixed(4)},${lon.toFixed(4)}`);
+  const latStr = lat.toFixed(4);
+  const lonStr = lon.toFixed(4);
+
+  return {
+    embedUrl: `https://www.openstreetmap.org/export/embed.html?bbox=${bboxParam}&layer=mapnik&marker=${markerParam}`,
+    externalUrl: `https://www.openstreetmap.org/?mlat=${encodeURIComponent(latStr)}&mlon=${encodeURIComponent(lonStr)}#map=${zoom}/${encodeURIComponent(latStr)}/${encodeURIComponent(lonStr)}`
+  };
+}
+
 function initMapConsent() {
   const wrapper = document.querySelector(".map-wrapper[data-map-src]");
   const btn = document.getElementById("load-map-btn");
   if (!wrapper || !btn) return;
+
+  const poiBtns = Array.from(document.querySelectorAll(".map-poi-btn"));
+  const detailEl = document.getElementById("map-poi-detail");
+  const coordsEl = document.getElementById("map-coords-text");
+  const footerLink = document.getElementById("map-external-footer-link");
+  const consentExtLink = document.getElementById("map-external-consent-link");
+  const consentTitle = document.getElementById("map-consent-title");
+
+  let activeIframe = null;
+  let activeTitle = "Terfens in Tirol";
+
+  const selectPoi = (poiBtn) => {
+    if (!poiBtn) return;
+    const poiId = poiBtn.dataset.poiId || "ueberblick";
+    const poiTitle = poiBtn.dataset.poiTitle || "Terfens";
+    const poiDesc = poiBtn.dataset.poiDesc || "";
+    const poiCoords = poiBtn.dataset.poiCoords || "";
+    const { embedUrl, externalUrl } = buildOsmUrls({
+      lat: poiBtn.dataset.poiLat,
+      lon: poiBtn.dataset.poiLon,
+      bbox: poiBtn.dataset.poiBbox,
+      zoom: poiBtn.dataset.poiZoom
+    });
+
+    activeTitle = poiTitle;
+    wrapper.dataset.poiActive = poiId;
+    wrapper.dataset.mapSrc = embedUrl;
+
+    poiBtns.forEach((b) => {
+      const isCurrent = b === poiBtn;
+      b.classList.toggle("active", isCurrent);
+      b.setAttribute("aria-pressed", String(isCurrent));
+    });
+
+    if (detailEl) {
+      detailEl.innerHTML = "";
+      const strong = document.createElement("strong");
+      strong.textContent = poiTitle;
+      detailEl.appendChild(strong);
+      if (poiDesc) {
+        const span = document.createElement("span");
+        span.textContent = ` – ${poiDesc}`;
+        detailEl.appendChild(span);
+      }
+    }
+
+    if (coordsEl && poiCoords) {
+      coordsEl.textContent = `Koordinaten: ${poiCoords}`;
+    }
+    if (footerLink) footerLink.href = externalUrl;
+    if (consentExtLink) consentExtLink.href = externalUrl;
+    if (consentTitle) {
+      consentTitle.textContent =
+        poiId === "ueberblick"
+          ? "Interaktive Karte von Terfens"
+          : `Interaktive Karte: ${poiTitle}`;
+    }
+    if (btn && btn.isConnected) {
+      btn.textContent =
+        poiId === "ueberblick" ? "Karte laden" : `${poiBtn.textContent.trim()} auf Karte laden`;
+    }
+
+    if (activeIframe && activeIframe.isConnected) {
+      activeIframe.title = `OpenStreetMap Karte: ${poiTitle}`;
+      activeIframe.src = embedUrl;
+    }
+  };
+
+  poiBtns.forEach((poiBtn) => {
+    poiBtn.addEventListener("click", () => selectPoi(poiBtn));
+  });
 
   btn.addEventListener("click", () => {
     const src = wrapper.dataset.mapSrc;
@@ -1689,12 +1815,13 @@ function initMapConsent() {
     if (!src || !consentBox) return;
 
     const iframe = document.createElement("iframe");
-    iframe.title = "OpenStreetMap Karte von Terfens in Tirol";
+    iframe.title = `OpenStreetMap Karte: ${activeTitle}`;
     iframe.loading = "lazy";
     iframe.referrerPolicy = "strict-origin-when-cross-origin";
     iframe.tabIndex = -1;
     iframe.src = src;
 
+    activeIframe = iframe;
     consentBox.replaceWith(iframe);
     iframe.focus();
   });

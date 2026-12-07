@@ -97,9 +97,10 @@
         <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
           <ul>
             <li><a href="index.html" class="active" aria-current="page">Startseite</a></li>
+            <li><a href="ortsteile.html">Ortsteile</a></li>
             <li><a href="ausfluege.html">Ausflüge</a></li>
             <li><a href="geschichte.html">Geschichte</a></li>
-            <li><a href="galerie.html">Galerie &amp; Orte</a></li>
+            <li><a href="galerie.html">Galerie</a></li>
           </ul>
         </nav>
       </div>
@@ -182,6 +183,7 @@
           <div class="label">Ortsteile</div>
           <h3>Dorf, Vomperbach &amp; Umlberg</h3>
           <p>Neben dem Hauptort prägen Vomperbach, Umlberg, Eggen, Neu-Terfens und Schlögelsbach das Gemeindegebiet.</p>
+          <p class="info-card-link"><a href="ortsteile.html">Alle Ortsteile im Detail &rarr;</a></p>
         </div>
 
         <div class="info-card">
@@ -405,12 +407,76 @@
       </div>
     </section>
 
-    <!-- Lagekarte (OpenStreetMap mit Zwei-Klick-Schutz) -->
+    <!-- Lagekarte (OpenStreetMap mit Zwei-Klick-Schutz & Orts-POIs) -->
     <section id="karte" class="reveal">
       <h2>Lage im Tiroler Inntal</h2>
-      <p class="section-subtitle">Interaktive Übersichtskarte von Terfens, Vomperbach und Umgebung.</p>
+      <p class="section-subtitle">Interaktive Übersichtskarte von Terfens, Ortsteilen, Ausflugszielen und S-Bahn-Haltestellen.</p>
 
-      <div class="map-wrapper" data-map-src="https://www.openstreetmap.org/export/embed.html?bbox=11.6150%2C47.3100%2C11.6780%2C47.3420&amp;layer=mapnik&amp;marker=47.3258%2C11.6465">
+      <div class="map-wrapper" data-poi-active="ueberblick" data-map-src="https://www.openstreetmap.org/export/embed.html?bbox=11.6150%2C47.3100%2C11.6780%2C47.3420&amp;layer=mapnik&amp;marker=47.3258%2C11.6465">
+        <div class="map-poi-header">
+          <div class="map-poi-bar" role="group" aria-label="Punkte in Terfens auf der Karte wählen">
+            <button type="button" class="map-poi-btn active" aria-pressed="true"
+              data-poi-id="ueberblick"
+              data-poi-title="Terfens im Überblick"
+              data-poi-desc="Gemeindegebiet von Terfens Dorf über Maria Larch bis Vomperbach und Weißlahn."
+              data-poi-lat="47.3258" data-poi-lon="11.6465" data-poi-zoom="14"
+              data-poi-bbox="11.6150,47.3100,11.6780,47.3420"
+              data-poi-coords="47° 20′ N, 11° 39′ O">Überblick</button>
+            <button type="button" class="map-poi-btn" aria-pressed="false"
+              data-poi-id="dorf"
+              data-poi-title="Terfens Dorf &amp; St. Juliana"
+              data-poi-desc="Ortskern auf der Inntalterrasse (591 m ü. A.) mit Dorfplatz, Gemeindeamt und Pfarrkirche."
+              data-poi-lat="47.3222" data-poi-lon="11.6423" data-poi-zoom="16"
+              data-poi-bbox="11.6350,47.3185,11.6500,47.3260"
+              data-poi-coords="47° 19′ N, 11° 39′ O">Terfens Dorf</button>
+            <button type="button" class="map-poi-btn" aria-pressed="false"
+              data-poi-id="maria-larch"
+              data-poi-title="Wallfahrtskirche Maria Larch"
+              data-poi-desc="Barocke Wallfahrtskirche und Gnadenbründl am Waldrand oberhalb von Terfens."
+              data-poi-lat="47.3271" data-poi-lon="11.6308" data-poi-zoom="16"
+              data-poi-bbox="11.6240,47.3235,11.6380,47.3305"
+              data-poi-coords="47° 20′ N, 11° 38′ O">Maria Larch</button>
+            <button type="button" class="map-poi-btn" aria-pressed="false"
+              data-poi-id="weisslahn"
+              data-poi-title="Badesee &amp; Freizeitpark Weißlahn"
+              data-poi-desc="4,4 ha großer Naturbadesee (540 m ü. A.) mit Liegewiese und Innradweg-Anschluss."
+              data-poi-lat="47.3220" data-poi-lon="11.6570" data-poi-zoom="16"
+              data-poi-bbox="11.6495,47.3180,11.6645,47.3260"
+              data-poi-coords="47° 19′ N, 11° 39′ O">Badesee Weißlahn</button>
+            <button type="button" class="map-poi-btn" aria-pressed="false"
+              data-poi-id="vomperbach"
+              data-poi-title="Ortsteil Vomperbach"
+              data-poi-desc="Größter Terfener Ortsteil (564 m ü. A.) mit Christuskirche und Startpunkt des Planetenlehrpfads."
+              data-poi-lat="47.3265" data-poi-lon="11.6696" data-poi-zoom="16"
+              data-poi-bbox="11.6620,47.3225,11.6770,47.3305"
+              data-poi-coords="47° 20′ N, 11° 40′ O">Vomperbach</button>
+            <button type="button" class="map-poi-btn" aria-pressed="false"
+              data-poi-id="umlberg"
+              data-poi-title="Weiler Umlberg &amp; Karwendelhang"
+              data-poi-desc="Sonniger Bergweiler (~820 m ü. A.) mit Weitblick und Ausgangspunkt Richtung Ganalm."
+              data-poi-lat="47.3352" data-poi-lon="11.6396" data-poi-zoom="15"
+              data-poi-bbox="11.6300,47.3305,11.6490,47.3400"
+              data-poi-coords="47° 20′ N, 11° 38′ O">Umlberg</button>
+            <button type="button" class="map-poi-btn" aria-pressed="false"
+              data-poi-id="sbahn-terfens-weer"
+              data-poi-title="Bahnhalt Terfens-Weer (S-Bahn)"
+              data-poi-desc="Direkte S-Bahn-Verbindung im Halbstundentakt nach Innsbruck (~22 Min.) und Schwaz/Jenbach."
+              data-poi-lat="47.3156" data-poi-lon="11.6337" data-poi-zoom="16"
+              data-poi-bbox="11.6265,47.3120,11.6410,47.3195"
+              data-poi-coords="47° 19′ N, 11° 38′ O">S-Bahn Terfens-Weer</button>
+            <button type="button" class="map-poi-btn" aria-pressed="false"
+              data-poi-id="sbahn-pill-vomperbach"
+              data-poi-title="Bahnhalt Pill-Vomperbach (S-Bahn)"
+              data-poi-desc="Östliche S-Bahn-Station nahe Vomperbach, Forchat-Lehrpfad und Inntalradweg."
+              data-poi-lat="47.3237" data-poi-lon="11.6769" data-poi-zoom="16"
+              data-poi-bbox="11.6695,47.3200,11.6845,47.3275"
+              data-poi-coords="47° 19′ N, 11° 41′ O">S-Bahn Pill-Vomperbach</button>
+          </div>
+          <p id="map-poi-detail" class="map-poi-detail" aria-live="polite">
+            <strong>Terfens im Überblick</strong> &ndash; Gemeindegebiet von Terfens Dorf über Maria Larch bis Vomperbach und Weißlahn.
+          </p>
+        </div>
+
         <div class="map-consent">
           <div class="map-consent-inner">
             <span class="map-consent-icon" aria-hidden="true">
@@ -419,7 +485,7 @@
                 <circle cx="12" cy="11" r="2.2"/>
               </svg>
             </span>
-            <h3>Interaktive Karte von Terfens</h3>
+            <h3 id="map-consent-title">Interaktive Karte von Terfens</h3>
             <p>
               Zum Schutz deiner Privatsphäre wird die Karte von OpenStreetMap erst nach deinem aktiven Klick geladen.
               Dabei wird deine IP-Adresse an den Kartenanbieter übertragen. Details findest du in unserer
@@ -427,14 +493,14 @@
             </p>
             <div class="map-consent-actions">
               <button type="button" id="load-map-btn" class="btn btn-primary">Karte laden</button>
-              <a href="https://www.openstreetmap.org/?mlat=47.3258&amp;mlon=11.6465#map=14/47.3258/11.6465" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Auf OpenStreetMap öffnen &rarr;</a>
+              <a id="map-external-consent-link" href="https://www.openstreetmap.org/?mlat=47.3258&amp;mlon=11.6465#map=14/47.3258/11.6465" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Auf OpenStreetMap öffnen &rarr;</a>
             </div>
             <span class="map-consent-note">Zwei-Klick-Schutz &middot; Keine automatische Verbindung zu OpenStreetMap beim Seitenaufruf</span>
           </div>
         </div>
         <div class="map-footer">
-          <span>Koordinaten: 47&deg;&nbsp;20&prime;&nbsp;N, 11&deg;&nbsp;39&prime;&nbsp;O &middot; Kartendaten &copy; OpenStreetMap-Mitwirkende</span>
-          <a href="https://www.openstreetmap.org/?mlat=47.3258&amp;mlon=11.6465#map=14/47.3258/11.6465" target="_blank" rel="noopener noreferrer">Größere Karte öffnen &rarr;</a>
+          <span><span id="map-coords-text">Koordinaten: 47&deg;&nbsp;20&prime;&nbsp;N, 11&deg;&nbsp;39&prime;&nbsp;O</span> &middot; Kartendaten &copy; OpenStreetMap-Mitwirkende</span>
+          <a id="map-external-footer-link" href="https://www.openstreetmap.org/?mlat=47.3258&amp;mlon=11.6465#map=14/47.3258/11.6465" target="_blank" rel="noopener noreferrer">Größere Karte öffnen &rarr;</a>
         </div>
       </div>
     </section>
