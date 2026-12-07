@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0e1116">
+  <meta name="theme-color" content="#101311">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Ortsteile &amp; Leben in Terfens – Vomperbach, Umlberg &amp; Wappen | terfens.me</title>
   <meta name="description" content="Die sechs Siedlungsräume von Terfens in Tirol im Porträt: Terfens Dorf, Vomperbach, Neu-Terfens, Umlberg, Forchat und Weißlahn sowie Vereine, Brauchtum und Gemeindewappen.">
   <link rel="canonical" href="https://terfens.me/ortsteile.html">
@@ -57,6 +57,7 @@
   }
   </script>
   <script src="theme-init.js"></script>
+  <link rel="preload" href="assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
@@ -476,32 +477,49 @@
 
       <article class="wappen-card">
         <div class="wappen-emblem" aria-hidden="true">
-          <svg class="wappen-svg" viewBox="0 0 120 144" width="120" height="144" focusable="false">
-            <path d="M12 12h96v66c0 31-21 51-48 58-27-7-48-27-48-58V12z" fill="#b91c1c" stroke="#f59e0b" stroke-width="3.5" stroke-linejoin="round"/>
-            <!-- Obere linke Eichel (waagrecht nach links) -->
-            <g transform="translate(36 42)">
-              <rect x="6" y="-8" width="11" height="16" rx="3" fill="#b45309" stroke="#fcd34d" stroke-width="1.3"/>
-              <path d="M8 -6h-10c-9 0-13 4-13 6s4 6 13 6h10z" fill="#fbbf24" stroke="#78350f" stroke-width="1.2"/>
+          <svg class="wappen-svg" viewBox="0 0 140 168" width="140" height="168" focusable="false">
+            <!-- Klassischer Spitzschild -->
+            <path d="M16 14h108v74c0 36-24 58-54 66-30-8-54-30-54-66V14z" fill="#a61c1c" stroke="#e4b54a" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M22 20h96v67c0 32-21 51-48 59-27-8-48-27-48-59V20z" fill="none" stroke="#6b1313" stroke-width="1.5"/>
+            <!-- Obere linke Eichel (waagrecht nach außen/links) -->
+            <g transform="translate(46 48)">
+              <path d="M9 -11c-2.5 0-5 1.8-5 4.2v13.6c0 2.4 2.5 4.2 5 4.2 3.2 0 5.5-2.6 5.5-6v-10c0-3.4-2.3-6-5.5-6z" fill="#b47412" stroke="#633606" stroke-width="1.3"/>
+              <path d="M14.5 0h5.5" stroke="#e4b54a" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M6.5 -9.5l5 5M6.5 -2.5l5 5M6.5 4.5l5 5" stroke="#e8c366" stroke-width="1" opacity="0.65"/>
+              <path d="M4 -8.2c-10.5 0-19.5 3.6-23 8.2 3.5 4.6 12.5 8.2 23 8.2z" fill="#f3c44f" stroke="#633606" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M-1.5 -5c-6 .4-11.5 2-14.5 4" fill="none" stroke="#fef08a" stroke-width="1.4" stroke-linecap="round" opacity="0.75"/>
             </g>
-            <!-- Obere rechte Eichel (waagrecht nach rechts) -->
-            <g transform="translate(84 42) scale(-1 1)">
-              <rect x="6" y="-8" width="11" height="16" rx="3" fill="#b45309" stroke="#fcd34d" stroke-width="1.3"/>
-              <path d="M8 -6h-10c-9 0-13 4-13 6s4 6 13 6h10z" fill="#fbbf24" stroke="#78350f" stroke-width="1.2"/>
+            <!-- Obere rechte Eichel (waagrecht nach außen/rechts) -->
+            <g transform="translate(94 48) scale(-1 1)">
+              <path d="M9 -11c-2.5 0-5 1.8-5 4.2v13.6c0 2.4 2.5 4.2 5 4.2 3.2 0 5.5-2.6 5.5-6v-10c0-3.4-2.3-6-5.5-6z" fill="#b47412" stroke="#633606" stroke-width="1.3"/>
+              <path d="M14.5 0h5.5" stroke="#e4b54a" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M6.5 -9.5l5 5M6.5 -2.5l5 5M6.5 4.5l5 5" stroke="#e8c366" stroke-width="1" opacity="0.65"/>
+              <path d="M4 -8.2c-10.5 0-19.5 3.6-23 8.2 3.5 4.6 12.5 8.2 23 8.2z" fill="#f3c44f" stroke="#633606" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M-1.5 -5c-6 .4-11.5 2-14.5 4" fill="none" stroke="#fef08a" stroke-width="1.4" stroke-linecap="round" opacity="0.75"/>
             </g>
             <!-- Mittlere linke Eichel -->
-            <g transform="translate(36 74)">
-              <rect x="6" y="-8" width="11" height="16" rx="3" fill="#b45309" stroke="#fcd34d" stroke-width="1.3"/>
-              <path d="M8 -6h-10c-9 0-13 4-13 6s4 6 13 6h10z" fill="#fbbf24" stroke="#78350f" stroke-width="1.2"/>
+            <g transform="translate(46 84)">
+              <path d="M9 -11c-2.5 0-5 1.8-5 4.2v13.6c0 2.4 2.5 4.2 5 4.2 3.2 0 5.5-2.6 5.5-6v-10c0-3.4-2.3-6-5.5-6z" fill="#b47412" stroke="#633606" stroke-width="1.3"/>
+              <path d="M14.5 0h5.5" stroke="#e4b54a" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M6.5 -9.5l5 5M6.5 -2.5l5 5M6.5 4.5l5 5" stroke="#e8c366" stroke-width="1" opacity="0.65"/>
+              <path d="M4 -8.2c-10.5 0-19.5 3.6-23 8.2 3.5 4.6 12.5 8.2 23 8.2z" fill="#f3c44f" stroke="#633606" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M-1.5 -5c-6 .4-11.5 2-14.5 4" fill="none" stroke="#fef08a" stroke-width="1.4" stroke-linecap="round" opacity="0.75"/>
             </g>
             <!-- Mittlere rechte Eichel -->
-            <g transform="translate(84 74) scale(-1 1)">
-              <rect x="6" y="-8" width="11" height="16" rx="3" fill="#b45309" stroke="#fcd34d" stroke-width="1.3"/>
-              <path d="M8 -6h-10c-9 0-13 4-13 6s4 6 13 6h10z" fill="#fbbf24" stroke="#78350f" stroke-width="1.2"/>
+            <g transform="translate(94 84) scale(-1 1)">
+              <path d="M9 -11c-2.5 0-5 1.8-5 4.2v13.6c0 2.4 2.5 4.2 5 4.2 3.2 0 5.5-2.6 5.5-6v-10c0-3.4-2.3-6-5.5-6z" fill="#b47412" stroke="#633606" stroke-width="1.3"/>
+              <path d="M14.5 0h5.5" stroke="#e4b54a" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M6.5 -9.5l5 5M6.5 -2.5l5 5M6.5 4.5l5 5" stroke="#e8c366" stroke-width="1" opacity="0.65"/>
+              <path d="M4 -8.2c-10.5 0-19.5 3.6-23 8.2 3.5 4.6 12.5 8.2 23 8.2z" fill="#f3c44f" stroke="#633606" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M-1.5 -5c-6 .4-11.5 2-14.5 4" fill="none" stroke="#fef08a" stroke-width="1.4" stroke-linecap="round" opacity="0.75"/>
             </g>
             <!-- Untere fünfte Eichel -->
-            <g transform="translate(60 108)">
-              <rect x="4" y="-7.5" width="10" height="15" rx="3" fill="#b45309" stroke="#fcd34d" stroke-width="1.3"/>
-              <path d="M6 -5.5h-9c-8.5 0-12 3.8-12 5.5s3.5 5.5 12 5.5h9z" fill="#fbbf24" stroke="#78350f" stroke-width="1.2"/>
+            <g transform="translate(72 120)">
+              <path d="M8 -10.5c-2.4 0-4.5 1.7-4.5 4v13c0 2.3 2.1 4 4.5 4 3 0 5-2.5 5-5.6v-9.8c0-3.1-2-5.6-5-5.6z" fill="#b47412" stroke="#633606" stroke-width="1.3"/>
+              <path d="M13 0h5" stroke="#e4b54a" stroke-width="2" stroke-linecap="round"/>
+              <path d="M5.5 -8.5l4.5 4.5M5.5 -2l4.5 4.5M5.5 4l4.5 4.5" stroke="#e8c366" stroke-width="1" opacity="0.65"/>
+              <path d="M3.5 -7.8c-10 0-18.5 3.4-21.8 7.8 3.3 4.4 11.8 7.8 21.8 7.8z" fill="#f3c44f" stroke="#633606" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M-1.5 -4.6c-5.5 .4-10.5 1.8-13.5 3.6" fill="none" stroke="#fef08a" stroke-width="1.4" stroke-linecap="round" opacity="0.75"/>
             </g>
           </svg>
         </div>
@@ -524,18 +542,38 @@
   </main>
 
   <footer>
-    <div class="footer-container">
-      <div class="footer-meta">
-        <p>&copy; 2026 terfens.me &middot; Unabhängige Informationsseite über Terfens in Tirol</p>
-        <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen und Urheber unter den Bildern vermerkt)</p>
+    <div class="footer-container footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="footer-logo">
+          <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+          </svg>
+          <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
+        </a>
+        <p class="footer-tagline">Unabhängige Informationsseite über die Gemeinde Terfens auf der Sonnenterrasse des Tiroler Inntals.</p>
       </div>
-      <div class="footer-actions">
+      <nav class="footer-nav" aria-label="Bereiche im Überblick">
+        <p class="footer-heading">Entdecken</p>
+        <ul class="footer-nav-list">
+          <li><a href="index.html">Startseite</a></li>
+          <li><a href="ortsteile.html">Ortsteile</a></li>
+          <li><a href="ausfluege.html">Ausflüge</a></li>
+          <li><a href="geschichte.html">Geschichte</a></li>
+          <li><a href="galerie.html">Galerie</a></li>
+        </ul>
+      </nav>
+      <div class="footer-meta-col">
+        <p class="footer-heading">Rechtliches</p>
         <nav class="footer-legal" aria-label="Rechtliche Hinweise">
           <a href="impressum.html">Impressum</a>
           <a href="datenschutz.html">Datenschutz</a>
         </nav>
         <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
       </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; 2026 terfens.me &middot; Terfens im Tiroler Inntal (6123)</p>
+      <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen und Urheber unter den Bildern vermerkt)</p>
     </div>
   </footer>
 

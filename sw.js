@@ -1,4 +1,4 @@
-const CACHE_NAME = "terfens-static-v3";
+const CACHE_NAME = "terfens-static-v4";
 const PRECACHE_URLS = [
   "/index.html",
   "/ortsteile.html",
@@ -13,6 +13,8 @@ const PRECACHE_URLS = [
   "/theme-init.js",
   "/script.js",
   "/manifest.webmanifest",
+  "/assets/fonts/fraunces-latin.woff2",
+  "/assets/fonts/plus-jakarta-sans-latin.woff2",
   "/assets/img/icon-192.png",
   "/assets/img/icon-512.png",
   "/assets/img/apple-touch-icon.png"

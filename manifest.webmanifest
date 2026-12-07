@@ -8,8 +8,8 @@
   "scope": "/",
   "display": "standalone",
   "categories": ["travel", "navigation"],
-  "background_color": "#0e1116",
-  "theme_color": "#0e1116",
+  "background_color": "#101311",
+  "theme_color": "#101311",
   "icons": [
     {
       "src": "/assets/img/icon-192.png",
