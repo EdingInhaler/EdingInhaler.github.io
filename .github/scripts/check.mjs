@@ -292,8 +292,8 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v3"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v3 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v4"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v4 aktualisiert sein");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
@@ -303,7 +303,15 @@ if (!precacheMatch) {
   for (const u of urls) {
     assertExists(u === "/" ? "index.html" : u, "sw.js PRECACHE_URLS");
   }
-  for (const req of ["/index.html", "/ortsteile.html", "/ausfluege.html", "/offline.html", "/theme-init.js"]) {
+  for (const req of [
+    "/index.html",
+    "/ortsteile.html",
+    "/ausfluege.html",
+    "/offline.html",
+    "/theme-init.js",
+    "/assets/fonts/fraunces-latin.woff2",
+    "/assets/fonts/plus-jakarta-sans-latin.woff2"
+  ]) {
     if (!urls.includes(req)) {
       fail(`sw.js: ${req} fehlt in PRECACHE_URLS`);
     }
@@ -382,6 +390,9 @@ for (const [mode, v] of Object.entries(themes)) {
     ["#fff auf --accent-hover", contrastRatio(white, parseColor(v["--accent-hover"])), 4.5],
     ["--accent-text auf --bg-card", contrastRatio(parseColor(v["--accent-text"]), card), 4.5],
     ["--accent-text auf --accent-soft/elev", contrastRatio(parseColor(v["--accent-text"]), softElev), 4.5],
+    ["--warm-text auf --bg-primary", contrastRatio(parseColor(v["--warm-text"]), pri), 4.5],
+    ["--warm-text auf --bg-card", contrastRatio(parseColor(v["--warm-text"]), card), 4.5],
+    ["--warm-text auf --bg-elevated", contrastRatio(parseColor(v["--warm-text"]), elev), 4.5],
     ["--text-primary auf --bg-primary", contrastRatio(parseColor(v["--text-primary"]), pri), 4.5],
     ["--text-secondary auf --bg-elevated", contrastRatio(parseColor(v["--text-secondary"]), elev), 4.5],
     ["--text-muted auf --bg-elevated", contrastRatio(parseColor(v["--text-muted"]), elev), 4.5],

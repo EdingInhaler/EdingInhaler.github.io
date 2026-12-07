@@ -780,7 +780,7 @@ function initTheme() {
     root.setAttribute("data-theme", t);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", t === "light" ? "#f6f8fa" : "#0e1116");
+      metaTheme.setAttribute("content", t === "light" ? "#f7f4ee" : "#101311");
     }
     if (!btn) return;
     btn.setAttribute("aria-label", t === "light" ? "Zum Dunkelmodus wechseln" : "Zum Hellmodus wechseln");

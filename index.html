@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0e1116">
+  <meta name="theme-color" content="#101311">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://api.open-meteo.com; frame-src https://www.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Terfens in Tirol – Gemeinde, Natur &amp; Ausflugsziele | terfens.me</title>
@@ -68,6 +68,7 @@
   }
   </script>
   <script src="theme-init.js"></script>
+  <link rel="preload" href="assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
@@ -507,18 +508,38 @@
   </main>
 
   <footer>
-    <div class="footer-container">
-      <div class="footer-meta">
-        <p>&copy; 2026 terfens.me &middot; Unabhängige Informationsseite über Terfens in Tirol</p>
-        <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen und Urheber unter den Bildern vermerkt)</p>
+    <div class="footer-container footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="footer-logo">
+          <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+          </svg>
+          <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
+        </a>
+        <p class="footer-tagline">Unabhängige Informationsseite über die Gemeinde Terfens auf der Sonnenterrasse des Tiroler Inntals.</p>
       </div>
-      <div class="footer-actions">
+      <nav class="footer-nav" aria-label="Bereiche im Überblick">
+        <p class="footer-heading">Entdecken</p>
+        <ul class="footer-nav-list">
+          <li><a href="index.html">Startseite</a></li>
+          <li><a href="ortsteile.html">Ortsteile</a></li>
+          <li><a href="ausfluege.html">Ausflüge</a></li>
+          <li><a href="geschichte.html">Geschichte</a></li>
+          <li><a href="galerie.html">Galerie</a></li>
+        </ul>
+      </nav>
+      <div class="footer-meta-col">
+        <p class="footer-heading">Rechtliches</p>
         <nav class="footer-legal" aria-label="Rechtliche Hinweise">
           <a href="impressum.html">Impressum</a>
           <a href="datenschutz.html">Datenschutz</a>
         </nav>
         <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
       </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; 2026 terfens.me &middot; Terfens im Tiroler Inntal (6123)</p>
+      <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen und Urheber unter den Bildern vermerkt)</p>
     </div>
   </footer>
 

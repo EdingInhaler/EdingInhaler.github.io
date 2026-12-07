@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0e1116">
+  <meta name="theme-color" content="#101311">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Datenschutzerklärung – DSGVO &amp; TKG 2021 | terfens.me</title>
@@ -165,7 +165,7 @@
           <li><code>terfens-ignore-tracking</code> (<code>localStorage</code>, Speicherdauer: dauerhaft bis zur manuellen Löschung): Speichert deinen ausdrücklichen Widerspruch (Opt-out), wenn du die Statistik und das Hinweisbanner auf diesem Gerät deaktivierst. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;c DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021.</li>
           <li><code>terfens-banner-dismissed</code> (<code>sessionStorage</code>, Speicherdauer: bis zum Schließen des Browser-Tabs): Wird ausschließlich nach deinem Klick auf Schließen (<code>&times;</code>) gesetzt, um das Hinweisbanner innerhalb der laufenden Sitzung nicht erneut anzuzeigen. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021.</li>
           <li><code>terfens-geo-cache</code> (<code>sessionStorage</code>, Speicherdauer: bis zum Schließen des Browser-Tabs): Wird <strong>erst nach deiner aktiven Einwilligung</strong> (Klick auf „Region per IP erkennen“) angelegt und speichert innerhalb derselben Sitzung ausschließlich die grobe Region/das Land (niemals deine IP-Adresse oder deinen genauen Ort), um Mehrfachabfragen beim Seitenwechsel zu vermeiden. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO.</li>
-          <li><code>terfens-static-v3</code> (Browser-Cache via <code>sw.js</code>, Speicherdauer: bis zur Cache-Aktualisierung oder manuellen Löschung): Zwischenspeicherung statischer HTML-Seiten (inkl. <code>ortsteile.html</code> und <code>offline.html</code>), Stylesheets, Skripte (<code>theme-init.js</code>, <code>script.js</code>) und lokaler Bilder für schnelle Ladezeiten und Offline-Nutzung. Externe Dienste sowie <code>admin.html</code> werden vom Service Worker nicht zwischengespeichert. Rechtsgrundlage: &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021 bzw. Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO.</li>
+          <li><code>terfens-static-v4</code> (Browser-Cache via <code>sw.js</code>, Speicherdauer: bis zur Cache-Aktualisierung oder manuellen Löschung): Zwischenspeicherung statischer HTML-Seiten (inkl. <code>ortsteile.html</code> und <code>offline.html</code>), Stylesheets, Skripte (<code>theme-init.js</code>, <code>script.js</code>), lokaler Schriftarten (<code>assets/fonts/</code>) und lokaler Bilder für schnelle Ladezeiten und Offline-Nutzung. Es werden keine externen Font-CDNs eingebunden; externe Dienste sowie <code>admin.html</code> werden vom Service Worker nicht zwischengespeichert. Rechtsgrundlage: &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021 bzw. Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO.</li>
         </ul>
         <p>
           Du kannst sämtliche gespeicherten Daten jederzeit in den Einstellungen deines Browsers löschen oder den untenstehenden Opt-out-Schalter nutzen.
@@ -331,18 +331,38 @@
   </main>
 
   <footer>
-    <div class="footer-container">
-      <div class="footer-meta">
-        <p>&copy; 2026 terfens.me &middot; Unabhängige Informationsseite über Terfens in Tirol</p>
-        <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen und Urheber unter den Bildern vermerkt)</p>
+    <div class="footer-container footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="footer-logo">
+          <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+          </svg>
+          <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
+        </a>
+        <p class="footer-tagline">Unabhängige Informationsseite über die Gemeinde Terfens auf der Sonnenterrasse des Tiroler Inntals.</p>
       </div>
-      <div class="footer-actions">
+      <nav class="footer-nav" aria-label="Bereiche im Überblick">
+        <p class="footer-heading">Entdecken</p>
+        <ul class="footer-nav-list">
+          <li><a href="index.html">Startseite</a></li>
+          <li><a href="ortsteile.html">Ortsteile</a></li>
+          <li><a href="ausfluege.html">Ausflüge</a></li>
+          <li><a href="geschichte.html">Geschichte</a></li>
+          <li><a href="galerie.html">Galerie</a></li>
+        </ul>
+      </nav>
+      <div class="footer-meta-col">
+        <p class="footer-heading">Rechtliches</p>
         <nav class="footer-legal" aria-label="Rechtliche Hinweise">
           <a href="impressum.html">Impressum</a>
           <a href="datenschutz.html" aria-current="page">Datenschutz</a>
         </nav>
         <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
       </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; 2026 terfens.me &middot; Terfens im Tiroler Inntal (6123)</p>
+      <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen und Urheber unter den Bildern vermerkt)</p>
     </div>
   </footer>
 
