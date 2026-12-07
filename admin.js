@@ -6,6 +6,65 @@ function csvCell(val) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
+function toLocalDateKey(input) {
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return null;
+  const y = String(d.getFullYear());
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function aggregateDailyVisits(rows, days = 14, nowDate = new Date()) {
+  const span = Math.max(1, Math.min(90, Math.floor(Number(days) || 14)));
+  const ref = nowDate instanceof Date && !Number.isNaN(nowDate.getTime()) ? nowDate : new Date();
+  const todayStart = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+  const buckets = [];
+  const indexByKey = new Map();
+
+  for (let offset = span - 1; offset >= 0; offset -= 1) {
+    const dt = new Date(todayStart.getFullYear(), todayStart.getMonth(), todayStart.getDate() - offset);
+    const key = toLocalDateKey(dt);
+    const label = `${String(dt.getDate()).padStart(2, "0")}.${String(dt.getMonth() + 1).padStart(2, "0")}.`;
+    const bucket = { key, label, count: 0 };
+    indexByKey.set(key, bucket);
+    buckets.push(bucket);
+  }
+
+  if (Array.isArray(rows)) {
+    rows.forEach((row) => {
+      const k = toLocalDateKey(row && row.created_at);
+      if (k && indexByKey.has(k)) {
+        indexByKey.get(k).count += 1;
+      }
+    });
+  }
+  return buckets;
+}
+
+function aggregateTopPages(rows, limit = 6) {
+  const cap = Math.max(1, Math.min(20, Math.floor(Number(limit) || 6)));
+  if (!Array.isArray(rows) || !rows.length) return [];
+
+  const counts = new Map();
+  rows.forEach((row) => {
+    const page = String((row && row.page) || "/").trim() || "/";
+    counts.set(page, (counts.get(page) || 0) + 1);
+  });
+
+  const sorted = Array.from(counts.entries())
+    .map(([page, count]) => ({ page, count }))
+    .sort((a, b) => (b.count - a.count) || a.page.localeCompare(b.page))
+    .slice(0, cap);
+
+  const maxCount = sorted[0]?.count || 0;
+  return sorted.map((item) => ({
+    page: item.page,
+    count: item.count,
+    pct: maxCount ? Math.round((item.count / maxCount) * 100) : 0
+  }));
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("admin-login-form");
   const pwInput = document.getElementById("admin-pw");
@@ -14,6 +73,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const ignoreSelfBtn = document.getElementById("ignore-self-btn");
   const statusMsg = document.getElementById("status-msg");
   const kpiWrap = document.getElementById("admin-kpis");
+  const chartsWrap = document.getElementById("admin-charts");
+  const chartDailyEl = document.getElementById("chart-daily");
+  const chartDailyMeta = document.getElementById("chart-daily-meta");
+  const chartPagesEl = document.getElementById("chart-pages");
+  const chartPagesMeta = document.getElementById("chart-pages-meta");
   const filterWrap = document.getElementById("admin-filters");
   const tableContainer = document.getElementById("table-container");
   const tbody = document.getElementById("visitors-body");
@@ -58,6 +122,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function setDashboardVisible(visible) {
     kpiWrap.classList.toggle("is-hidden", !visible);
+    if (chartsWrap) chartsWrap.classList.toggle("is-hidden", !visible);
     filterWrap.classList.toggle("is-hidden", !visible);
     tableContainer.classList.toggle("is-hidden", !visible);
   }
@@ -163,6 +228,94 @@ document.addEventListener("DOMContentLoaded", () => {
     applyFilters();
   }
 
+  function renderCharts(rowsAll, rowsFiltered) {
+    if (chartDailyEl) {
+      const daily = aggregateDailyVisits(rowsAll, 14);
+      const maxDaily = Math.max(1, ...daily.map((d) => d.count));
+      const sumDaily = daily.reduce((sum, d) => sum + d.count, 0);
+      chartDailyEl.innerHTML = "";
+
+      if (chartDailyMeta) {
+        chartDailyMeta.textContent = sumDaily === 1 ? "1 Besuch (14 Tage)" : `${sumDaily} Besuche (14 Tage)`;
+      }
+
+      daily.forEach((d) => {
+        const li = document.createElement("li");
+        li.className = "bar-v-item";
+        li.title = `${d.label} (${d.key}): ${d.count} ${d.count === 1 ? "Besuch" : "Besuche"}`;
+
+        const valEl = document.createElement("span");
+        valEl.className = "bar-v-val";
+        valEl.textContent = d.count > 0 ? String(d.count) : "0";
+
+        const trackEl = document.createElement("span");
+        trackEl.className = "bar-v-track";
+
+        const fillEl = document.createElement("span");
+        fillEl.className = "bar-v-fill";
+        fillEl.classList.toggle("is-empty", d.count === 0);
+        const pct = d.count > 0 ? Math.max(8, Math.round((d.count / maxDaily) * 100)) : 0;
+        fillEl.style.setProperty("--bar-pct", `${pct}%`);
+        trackEl.appendChild(fillEl);
+
+        const labelEl = document.createElement("span");
+        labelEl.className = "bar-v-label";
+        labelEl.textContent = d.label.slice(0, 5);
+
+        li.appendChild(valEl);
+        li.appendChild(trackEl);
+        li.appendChild(labelEl);
+        chartDailyEl.appendChild(li);
+      });
+    }
+
+    if (chartPagesEl) {
+      const topPages = aggregateTopPages(rowsFiltered, 6);
+      chartPagesEl.innerHTML = "";
+      if (chartPagesMeta) {
+        chartPagesMeta.textContent = rowsFiltered.length === 1 ? "1 Aufruf" : `${rowsFiltered.length} Aufrufe`;
+      }
+
+      if (!topPages.length) {
+        const emptyLi = document.createElement("li");
+        emptyLi.className = "chart-empty";
+        emptyLi.textContent = "Keine Seitenaufrufe im aktuellen Filter.";
+        chartPagesEl.appendChild(emptyLi);
+      } else {
+        topPages.forEach((item) => {
+          const li = document.createElement("li");
+          li.className = "bar-h-item";
+
+          const rowHead = document.createElement("div");
+          rowHead.className = "bar-h-head";
+
+          const nameEl = document.createElement("span");
+          nameEl.className = "bar-h-name";
+          nameEl.textContent = item.page;
+
+          const countEl = document.createElement("span");
+          countEl.className = "bar-h-val";
+          countEl.textContent = String(item.count);
+
+          rowHead.appendChild(nameEl);
+          rowHead.appendChild(countEl);
+
+          const trackEl = document.createElement("span");
+          trackEl.className = "bar-h-track";
+
+          const fillEl = document.createElement("span");
+          fillEl.className = "bar-h-fill";
+          fillEl.style.setProperty("--bar-pct", `${Math.max(4, item.pct)}%`);
+          trackEl.appendChild(fillEl);
+
+          li.appendChild(rowHead);
+          li.appendChild(trackEl);
+          chartPagesEl.appendChild(li);
+        });
+      }
+    }
+  }
+
   function applyFilters() {
     const q = (searchInput.value || "").trim().toLowerCase();
     const src = sourceSelect.value;
@@ -203,6 +356,7 @@ document.addEventListener("DOMContentLoaded", () => {
     exportBtn.disabled = !filteredRows.length;
     if (resetFiltersBtn) resetFiltersBtn.disabled = !hasActiveFilters();
     updateKpis(allRows, filteredRows);
+    renderCharts(allRows, filteredRows);
     renderRows(filteredRows, activePw);
     setStatus(
       filteredRows.length === allRows.length

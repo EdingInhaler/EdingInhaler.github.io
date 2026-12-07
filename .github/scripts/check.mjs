@@ -6,6 +6,7 @@ import vm from "node:vm";
 const ROOT = process.cwd();
 const HTML_FILES = [
   "index.html",
+  "ortsteile.html",
   "ausfluege.html",
   "geschichte.html",
   "galerie.html",
@@ -17,6 +18,7 @@ const HTML_FILES = [
 ];
 const INDEXABLE_HTML = [
   "index.html",
+  "ortsteile.html",
   "ausfluege.html",
   "geschichte.html",
   "galerie.html",
@@ -194,7 +196,7 @@ for (const file of HTML_FILES) {
   }
 
   if (file !== "admin.html") {
-    for (const reqRef of ["manifest.webmanifest", "apple-touch-icon.png", "theme-color", "theme-init.js", "ausfluege.html", "impressum.html", "datenschutz.html"]) {
+    for (const reqRef of ["manifest.webmanifest", "apple-touch-icon.png", "theme-color", "theme-init.js", "ortsteile.html", "ausfluege.html", "impressum.html", "datenschutz.html"]) {
       if (!html.includes(reqRef)) {
         fail(`${file}: erwarteter Verweis "${reqRef}" fehlt`);
       }
@@ -263,6 +265,7 @@ const sitemap = fs.readFileSync(path.join(ROOT, "sitemap.xml"), "utf8");
 const locs = Array.from(sitemap.matchAll(/<loc>(.*?)<\/loc>/g)).map((m) => m[1].trim());
 for (const expected of [
   "https://terfens.me/",
+  "https://terfens.me/ortsteile.html",
   "https://terfens.me/ausfluege.html",
   "https://terfens.me/geschichte.html",
   "https://terfens.me/galerie.html",
@@ -289,8 +292,8 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v2"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v2 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v3"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v3 aktualisiert sein");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
@@ -300,7 +303,7 @@ if (!precacheMatch) {
   for (const u of urls) {
     assertExists(u === "/" ? "index.html" : u, "sw.js PRECACHE_URLS");
   }
-  for (const req of ["/index.html", "/ausfluege.html", "/offline.html", "/theme-init.js"]) {
+  for (const req of ["/index.html", "/ortsteile.html", "/ausfluege.html", "/offline.html", "/theme-init.js"]) {
     if (!urls.includes(req)) {
       fail(`sw.js: ${req} fehlt in PRECACHE_URLS`);
     }
@@ -494,11 +497,66 @@ const unitOk = vm.runInContext(`(() => {
     if (got !== exp) throw new Error("csvCell(" + inp + ") = " + got + ", erwartet " + exp);
   }
 
+  // POI Map URL Builder Tests
+  const validOsm = buildOsmUrls({
+    lat: 47.3265,
+    lon: 11.6696,
+    bbox: "11.6620,47.3225,11.6770,47.3305",
+    zoom: 16
+  });
+  if (!validOsm.embedUrl.startsWith("https://www.openstreetmap.org/export/embed.html?bbox=")) {
+    throw new Error("buildOsmUrls valid embedUrl fehlerhaft: " + validOsm.embedUrl);
+  }
+  if (!validOsm.embedUrl.includes("47.3265%2C11.6696") || !validOsm.externalUrl.includes("#map=16/47.3265/11.6696")) {
+    throw new Error("buildOsmUrls Koordinaten oder Zoom fehlen");
+  }
+  const fallbackOsm = buildOsmUrls({ lat: "broken", lon: null, bbox: "x,y", zoom: 99 });
+  if (!fallbackOsm.externalUrl.includes("#map=15/47.3258/11.6465")) {
+    throw new Error("buildOsmUrls Fallback auf Terfens-Standardwerte fehlerhaft: " + fallbackOsm.externalUrl);
+  }
+
+  // Admin Chart Aggregation Tests
+  const refNow = new Date(2026, 11, 7, 15, 0, 0);
+  const sampleRows = [
+    { created_at: new Date(2026, 11, 7, 10, 0, 0).toISOString(), page: "/index.html" },
+    { created_at: new Date(2026, 11, 7, 12, 0, 0).toISOString(), page: "/ortsteile.html" },
+    { created_at: new Date(2026, 11, 5, 11, 0, 0).toISOString(), page: "/ortsteile.html" },
+    { created_at: new Date(2026, 10, 24, 9, 0, 0).toISOString(), page: "/ausfluege.html" },
+    { created_at: new Date(2026, 10, 20, 9, 0, 0).toISOString(), page: "/ortsteile.html" },
+    { created_at: "ungueltig", page: "" }
+  ];
+  const daily = aggregateDailyVisits(sampleRows, 14, refNow);
+  if (daily.length !== 14 || daily[0].key !== "2026-11-24" || daily[13].key !== "2026-12-07") {
+    throw new Error("aggregateDailyVisits Zeitraum oder Sortierung fehlerhaft");
+  }
+  if (daily[0].count !== 1 || daily[11].count !== 1 || daily[13].count !== 2) {
+    throw new Error("aggregateDailyVisits Tageszählung fehlerhaft");
+  }
+  const topPages = aggregateTopPages(sampleRows, 2);
+  if (topPages.length !== 2 || topPages[0].page !== "/ortsteile.html" || topPages[0].count !== 3 || topPages[0].pct !== 100) {
+    throw new Error("aggregateTopPages Ranking/Prozentwerte fehlerhaft");
+  }
+  if (aggregateTopPages([], 6).length !== 0) {
+    throw new Error("aggregateTopPages muss für leere Liste [] liefern");
+  }
+
   return true;
 })()`, ctx);
 
+// 8. Feature-Verträge für index.html (POI-Leiste) & ortsteile.html prüfen
+const indexHtml = htmlByFile.get("index.html");
+const poiMatches = Array.from(indexHtml.matchAll(/class="map-poi-btn/g));
+if (poiMatches.length < 8) {
+  fail(`index.html: erwartet mindestens 8 .map-poi-btn Einträge, gefunden ${poiMatches.length}`);
+}
+const ortsteileHtml = htmlByFile.get("ortsteile.html");
+const settlementMatches = Array.from(ortsteileHtml.matchAll(/class="photo-card"\s+data-category="/g));
+if (settlementMatches.length !== 6) {
+  fail(`ortsteile.html: erwartet 6 Siedlungsraum-Karten, gefunden ${settlementMatches.length}`);
+}
+
 if (unitOk) {
-  console.log("OK: script.js & admin.js unit tests passed");
+  console.log("OK: script.js & admin.js unit tests and feature assertions passed");
 }
 
 if (process.exitCode) {
