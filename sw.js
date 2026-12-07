@@ -1,4 +1,4 @@
-const CACHE_NAME = "terfens-static-v4";
+const CACHE_NAME = "terfens-static-v5";
 const PRECACHE_URLS = [
   "/index.html",
   "/ortsteile.html",
@@ -22,10 +22,10 @@ const PRECACHE_URLS = [
 
 const OFFLINE_IMG_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">' +
-  '<rect width="640" height="400" fill="#151921"/>' +
-  '<polygon points="140,300 265,135 375,300" fill="#247347"/>' +
-  '<polygon points="275,300 390,165 500,300" fill="#4ec783" opacity="0.85"/>' +
-  '<text x="320" y="352" fill="#a1b0c4" font-family="sans-serif" font-size="22" text-anchor="middle">terfens.me (offline)</text>' +
+  '<rect width="640" height="400" fill="#101311"/>' +
+  '<polygon points="140,300 265,135 375,300" fill="#226b44"/>' +
+  '<polygon points="275,300 390,165 500,300" fill="#5cd390" opacity="0.9"/>' +
+  '<text x="320" y="352" fill="#b5bdb6" font-family="sans-serif" font-size="22" text-anchor="middle">terfens.me (offline)</text>' +
   '</svg>';
 
 const EXTENSIONLESS_PAGES = new Set([

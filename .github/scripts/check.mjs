@@ -185,7 +185,7 @@ for (const file of HTML_FILES) {
     }
     assertExists(val, `${file} href`);
     const [targetPath, frag] = val.split("#");
-    const targetFile = targetPath.replace(/^\//, "");
+    const targetFile = targetPath.split("?")[0].replace(/^\//, "");
     if (frag && idsByFile.has(targetFile) && !idsByFile.get(targetFile).has(decodeURIComponent(frag))) {
       fail(`${file}: fehlendes Cross-Page-Anker-Ziel "${val}"`);
     }
@@ -292,8 +292,8 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v4"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v4 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v5"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v5 aktualisiert sein");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
@@ -318,6 +318,27 @@ if (!precacheMatch) {
   }
   console.log(`OK: sw.js PRECACHE_URLS verified (${urls.length} entries)`);
 }
+
+// 5b. Bildgrößen-Budget prüfen
+const imgDir = path.join(ROOT, "assets/img");
+let checkedImgCount = 0;
+for (const name of fs.readdirSync(imgDir)) {
+  const fullPath = path.join(imgDir, name);
+  if (!fs.statSync(fullPath).isFile()) continue;
+  const size = fs.statSync(fullPath).size;
+  let limit = null;
+  if (name.endsWith("-640.webp")) limit = 90 * 1024;
+  else if (name.endsWith("-1280.webp")) limit = 285 * 1024;
+  else if (name.endsWith("-1600.webp")) limit = 260 * 1024;
+  else if (name === "og-terfens.jpg") limit = 180 * 1024;
+  if (limit !== null) {
+    checkedImgCount++;
+    if (size > limit) {
+      fail(`Bildgröße überschritten: assets/img/${name} (${(size / 1024).toFixed(1)} KB > ${(limit / 1024).toFixed(0)} KB)`);
+    }
+  }
+}
+console.log(`OK: image asset budgets verified (${checkedImgCount} assets)`);
 
 // 6. WCAG 2.1 AA Kontrastprüfung für style.css Tokens
 function parseThemeVars(css, selectorPattern) {
@@ -428,6 +449,7 @@ const makeCtx = (pathname = "/") =>
     navigator: { userAgent: "Node" },
     localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
     sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    URLSearchParams,
     Intl,
     console
   });
@@ -551,10 +573,28 @@ const unitOk = vm.runInContext(`(() => {
     throw new Error("aggregateTopPages muss für leere Liste [] liefern");
   }
 
+  // POI Deep-Link Query-Parsing Tests
+  if (typeof resolvePoiFromQuery !== "function") {
+    throw new Error("resolvePoiFromQuery fehlt");
+  }
+  const validPoiIds = new Set(["dorf", "maria-larch", "weisslahn"]);
+  if (resolvePoiFromQuery("?poi=Maria-Larch", validPoiIds) !== "maria-larch") {
+    throw new Error("resolvePoiFromQuery Groß-/Kleinschreibung fehlerhaft");
+  }
+  if (resolvePoiFromQuery("poi=weisslahn", validPoiIds) !== "weisslahn") {
+    throw new Error("resolvePoiFromQuery ohne Fragezeichen fehlerhaft");
+  }
+  if (resolvePoiFromQuery("?foo=1", validPoiIds) !== null) {
+    throw new Error("resolvePoiFromQuery muss null bei fehlendem poi liefern");
+  }
+  if (resolvePoiFromQuery("?poi=unbekannt", validPoiIds) !== null) {
+    throw new Error("resolvePoiFromQuery muss unbekannte IDs ablehnen");
+  }
+
   return true;
 })()`, ctx);
 
-// 8. Feature-Verträge für index.html (POI-Leiste) & ortsteile.html prüfen
+// 8. Feature-Verträge für index.html (POI-Leiste), ortsteile.html & ausfluege.html prüfen
 const indexHtml = htmlByFile.get("index.html");
 const poiMatches = Array.from(indexHtml.matchAll(/class="map-poi-btn/g));
 if (poiMatches.length < 8) {
@@ -564,6 +604,18 @@ const ortsteileHtml = htmlByFile.get("ortsteile.html");
 const settlementMatches = Array.from(ortsteileHtml.matchAll(/class="photo-card"\s+data-category="/g));
 if (settlementMatches.length !== 6) {
   fail(`ortsteile.html: erwartet 6 Siedlungsraum-Karten, gefunden ${settlementMatches.length}`);
+}
+const ortsteilePoiLinks = Array.from(ortsteileHtml.matchAll(/href="index\.html\?poi=[a-z0-9-]+#karte"/g));
+if (ortsteilePoiLinks.length < 6) {
+  fail(`ortsteile.html: erwartet mindestens 6 POI-Deep-Links (?poi=...#karte), gefunden ${ortsteilePoiLinks.length}`);
+}
+const ausfluegeHtml = htmlByFile.get("ausfluege.html");
+if (!ausfluegeHtml.includes('id="jahreslauf"')) {
+  fail('ausfluege.html: Sektion id="jahreslauf" fehlt');
+}
+const ausfluegePoiLinks = Array.from(ausfluegeHtml.matchAll(/href="index\.html\?poi=[a-z0-9-]+#karte"/g));
+if (ausfluegePoiLinks.length < 6) {
+  fail(`ausfluege.html: erwartet mindestens 6 POI-Deep-Links (?poi=...#karte), gefunden ${ausfluegePoiLinks.length}`);
 }
 
 if (unitOk) {
