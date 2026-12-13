@@ -1106,6 +1106,14 @@ h2 {
   font-weight: 600;
 }
 
+.project-card-actions {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
 /* Highlights (2x2 Desktop) & Gallery Grids */
 .grid-highlights {
   display: grid;

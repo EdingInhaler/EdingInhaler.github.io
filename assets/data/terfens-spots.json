@@ -558,5 +558,95 @@
     "district": "Umlberg",
     "label": "Umlberg · Umlberg",
     "hint": "Oben am sonnigen Karwendelhang oberhalb des Dorfes (~750–900 m ü. A.)."
+  },
+  {
+    "id": "spot-57",
+    "panoId": "MiIkzOg70c2vGLBjFytUXA",
+    "lat": 47.323125,
+    "lng": 11.641029,
+    "heading": 317,
+    "district": "Terfens Dorf",
+    "label": "Schmiedweg · Terfens Dorf",
+    "hint": "Entlang des Schmiedwegs im alten Dorfbereich von Terfens Dorf."
+  },
+  {
+    "id": "spot-58",
+    "panoId": "bY2z2InNablrVYz2SBk7bg",
+    "lat": 47.322635,
+    "lng": 11.642301,
+    "heading": 127,
+    "district": "Terfens Dorf",
+    "label": "Dorfplatz · Terfens Dorf",
+    "hint": "Direkt am Dorfplatz im Zentrum von Terfens Dorf nahe Pfarrkirche und Gemeindeamt."
+  },
+  {
+    "id": "spot-59",
+    "panoId": "XBss_ENBl5kuTcq09oWUiQ",
+    "lat": 47.323491,
+    "lng": 11.644723,
+    "heading": 237,
+    "district": "Terfens Dorf",
+    "label": "Dorfstraße · Terfens Dorf",
+    "hint": "Entlang der Dorfstraße mitten durch Terfens Dorf."
+  },
+  {
+    "id": "spot-60",
+    "panoId": "NRFDZIuZDq04BadbdRJibw",
+    "lat": 47.32398,
+    "lng": 11.6462,
+    "heading": 259,
+    "district": "Terfens Dorf",
+    "label": "Dorfstraße · Terfens Dorf",
+    "hint": "Entlang der Dorfstraße mitten durch Terfens Dorf."
+  },
+  {
+    "id": "spot-61",
+    "panoId": "bCMA6B2TITA8sBh2e3MlMA",
+    "lat": 47.324714,
+    "lng": 11.647296,
+    "heading": 295,
+    "district": "Terfens Dorf",
+    "label": "Dorfstraße · Terfens Dorf",
+    "hint": "Entlang der Dorfstraße mitten durch Terfens Dorf."
+  },
+  {
+    "id": "spot-62",
+    "panoId": "QYXtbWwRDqlMxufftf0WBA",
+    "lat": 47.324906,
+    "lng": 11.638992,
+    "heading": 117,
+    "district": "Terfens Dorf",
+    "label": "Westliches Dorfgebiet · Terfens Dorf",
+    "hint": "Am oberen Westrand von Terfens Dorf Richtung Eggen & Maria Larch."
+  },
+  {
+    "id": "spot-63",
+    "panoId": "F8dx6XdBnmFDk2m1Lw7vLg",
+    "lat": 47.324247,
+    "lng": 11.648832,
+    "heading": 248,
+    "district": "Terfens Dorf",
+    "label": "Östlicher Ortsrand · Terfens Dorf",
+    "hint": "Am Übergang zwischen Terfens Dorf und dem Gebiet Richtung Weißlahn."
+  },
+  {
+    "id": "spot-64",
+    "panoId": "IBp8eUG1lcijfy03t5zdSQ",
+    "lat": 47.323037,
+    "lng": 11.648929,
+    "heading": 64,
+    "district": "Terfens Dorf",
+    "label": "Östlicher Ortsrand · Terfens Dorf",
+    "hint": "Am Übergang zwischen Terfens Dorf und dem Gebiet Richtung Weißlahn."
+  },
+  {
+    "id": "spot-65",
+    "panoId": "JFIDL6MDW-ojSlzTm8pZ3A",
+    "lat": 47.324735,
+    "lng": 11.649992,
+    "heading": 233,
+    "district": "Terfens Dorf",
+    "label": "Östlicher Ortsrand · Terfens Dorf",
+    "hint": "Am Übergang zwischen Terfens Dorf und dem Gebiet Richtung Weißlahn."
   }
 ]

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101311">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://api.open-meteo.com; frame-src https://www.google.com https://maps.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://guessr-api.terfens.me wss://guessr-api.terfens.me https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://api.open-meteo.com; frame-src https://www.google.com https://maps.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>TerfensGuessr – Erkennst du jeden Winkel in Terfens? | terfens.me</title>
   <meta name="description" content="Das interaktive Street-View-Ortsquiz für Terfens in Tirol: 5 Runden quer durch Terfens Dorf, Vomperbach, Neu-Terfens, Umlberg, Maria Larch und Weißlahn.">
   <link rel="canonical" href="https://terfens.me/guessr.html">
@@ -189,6 +189,97 @@
           </div>
         </div>
       </div>
+
+      <div class="guessr-online-grid">
+        <article id="guessr-daily-board-card" class="guessr-online-card">
+          <div class="guessr-online-head">
+            <div>
+              <span class="guessr-option-legend">Online-Bestenliste</span>
+              <h2>Heutige Terfens-Tagesrangliste</h2>
+            </div>
+            <button type="button" id="daily-board-load-btn" class="btn btn-secondary">Heutige Top 20 laden</button>
+          </div>
+          <p id="daily-board-status" class="guessr-online-status">
+            Erst nach deinem Klick auf <strong>„Heutige Top 20 laden“</strong> werden die besten Tages-Challenge-Ergebnisse von
+            <code>guessr-api.terfens.me</code> abgerufen.
+          </p>
+          <ol id="daily-board-list" class="guessr-rank-list" hidden></ol>
+        </article>
+
+        <article id="guessr-duel-entry-card" class="guessr-online-card">
+          <div class="guessr-online-head">
+            <div>
+              <span class="guessr-option-legend">Live per WebSocket &middot; 2&ndash;8 Spieler</span>
+              <h2>Freunde-Duell</h2>
+            </div>
+          </div>
+          <div id="duel-invite-banner" class="guessr-invite-banner" hidden>
+            Einladungs-Code erkannt! Klicke auf <strong>„Mit Code beitreten“</strong>, um dich jetzt zu verbinden.
+          </div>
+          <div class="guessr-duel-form">
+            <div class="guessr-input-row">
+              <label for="guessr-nick-input" class="guessr-field-label">Dein Spitzname (max. 16 Zeichen)</label>
+              <input type="text" id="guessr-nick-input" class="guessr-text-input" maxlength="16" autocomplete="username" placeholder="Terfener">
+            </div>
+            <div class="guessr-duel-actions-split">
+              <button type="button" id="duel-create-btn" class="btn btn-primary">Duell-Raum erstellen</button>
+              <div class="guessr-join-inline">
+                <label for="duel-join-code" class="sr-only">6-stelliger Freundschaftscode</label>
+                <input type="text" id="duel-join-code" class="guessr-text-input guessr-code-input" maxlength="7" autocomplete="off" placeholder="K7P-4M9">
+                <button type="button" id="duel-join-btn" class="btn btn-secondary">Mit Code beitreten</button>
+              </div>
+            </div>
+          </div>
+          <div id="duel-entry-error" class="guessr-error-box" hidden></div>
+          <p class="guessr-consent-note">
+            Verbindet erst nach aktivem Klick per <code>wss://guessr-api.terfens.me</code>. Gleicher 5-Runden-Seed für alle Mitspieler.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 1b. Aktive Freunde-Duell-Lobby -->
+    <section id="guessr-duel-lobby" class="guessr-duel-section" hidden>
+      <div class="guessr-hero-card guessr-duel-card">
+        <div class="guessr-duel-meta">
+          <span class="badge">Freunde-Duell Lobby</span>
+          <h2>Mit Freunden durch Terfens raten</h2>
+          <div class="guessr-code-box">
+            <div>
+              <span class="guessr-option-legend">Freundschaftscode</span>
+              <div id="duel-lobby-code" class="guessr-code-display">--- ---</div>
+            </div>
+            <div class="guessr-code-btns">
+              <button type="button" id="duel-copy-code-btn" class="btn btn-secondary">Code kopieren</button>
+              <button type="button" id="duel-share-btn" class="btn btn-primary">Einladungslink teilen</button>
+            </div>
+          </div>
+          <p id="duel-invite-url" class="guessr-invite-url"></p>
+
+          <div class="guessr-input-row">
+            <label for="duel-difficulty-select" class="guessr-field-label">Schwierigkeit (Host)</label>
+            <select id="duel-difficulty-select" class="guessr-select-input">
+              <option value="normal">Normal (ohne Zeitlimit + Hinweis)</option>
+              <option value="pro">Profi (45 Sek. Timer)</option>
+              <option value="nmpz">Standbild / NMPZ (60 Sek.)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="guessr-duel-roster">
+          <div class="guessr-duel-roster-head">
+            <span class="guessr-option-legend">Spieler im Raum (2&ndash;8)</span>
+          </div>
+          <ul id="duel-players-list" class="guessr-duel-players"></ul>
+          <p id="duel-lobby-hint" class="guessr-online-status"></p>
+          <div id="duel-lobby-error" class="guessr-error-box" hidden></div>
+          <div class="guessr-duel-lobby-btns">
+            <button type="button" id="duel-leave-btn" class="btn btn-secondary">Verlassen</button>
+            <button type="button" id="duel-ready-btn" class="btn btn-secondary">Bereit melden</button>
+            <button type="button" id="duel-start-btn" class="btn btn-primary">Duell starten!</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- 2. Aktive Spielbühne -->
@@ -284,6 +375,12 @@
               </button>
             </div>
           </div>
+
+          <div id="duel-round-panel" class="guessr-online-subpanel" hidden>
+            <h3>Duell-Zwischenstand</h3>
+            <p id="duel-round-status" class="guessr-online-status"></p>
+            <ul id="duel-round-board" class="guessr-rank-list"></ul>
+          </div>
         </div>
       </div>
     </section>
@@ -310,8 +407,26 @@
 
           <ul id="summary-round-list" class="summary-round-list"></ul>
 
+          <div id="daily-submit-box" class="guessr-online-subpanel" hidden>
+            <h3>In heutige Terfens-Tagesrangliste eintragen</h3>
+            <div class="guessr-daily-submit-row">
+              <label for="daily-submit-nick" class="sr-only">Spitzname für Tagesrangliste</label>
+              <input type="text" id="daily-submit-nick" class="guessr-text-input" maxlength="16" placeholder="Dein Spitzname">
+              <button type="button" id="daily-submit-btn" class="btn btn-primary">Score eintragen</button>
+            </div>
+            <p id="daily-submit-status" class="guessr-online-status"></p>
+            <ol id="summary-daily-board" class="guessr-rank-list" hidden></ol>
+          </div>
+
+          <div id="duel-summary-box" class="guessr-online-subpanel" hidden>
+            <h3>Duell-Siegerehrung</h3>
+            <p id="duel-summary-status" class="guessr-online-status"></p>
+            <ol id="duel-final-board" class="guessr-rank-list"></ol>
+          </div>
+
           <div class="summary-actions">
             <button type="button" id="summary-share-btn" class="btn btn-primary">Ergebnis teilen</button>
+            <button type="button" id="duel-rematch-btn" class="btn btn-primary" hidden>Neue Duell-Runde</button>
             <button type="button" id="summary-replay-btn" class="btn btn-secondary">Nochmal spielen</button>
             <button type="button" id="summary-lobby-btn" class="btn btn-secondary">Zur Übersicht</button>
           </div>

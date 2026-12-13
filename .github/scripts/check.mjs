@@ -295,8 +295,8 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v6"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v6 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v7"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v7 aktualisiert sein");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
@@ -667,15 +667,45 @@ const unitOk = vm.runInContext(`(() => {
   if (!share.includes("TerfensGuessr") || !share.includes("13.12.2026") || !share.includes("22.480 / 25.000") || !share.includes("🟩🟩🟨🟩🟩")) {
     throw new Error("buildShareText fehlerhaft: " + share);
   }
+  const duelShare = buildShareText({
+    mode: "duel",
+    difficulty: "pro",
+    totalScore: 19000,
+    rounds: [{ points: 4000 }, { points: 4000 }, { points: 4000 }, { points: 4000 }, { points: 3000 }]
+  });
+  if (!duelShare.includes("Freunde-Duell") || !duelShare.includes("Profi")) {
+    throw new Error("buildShareText Freunde-Duell fehlerhaft: " + duelShare);
+  }
+  if (
+    normalizeGuessrRoomCode(" k7p-4m9 ") !== "K7P4M9" ||
+    normalizeGuessrRoomCode("0O1IL2") !== "" ||
+    formatGuessrRoomCode("k7p4m9") !== "K7P-4M9"
+  ) {
+    throw new Error("Room-Code-Normalisierung in guessr.js fehlerhaft");
+  }
+  const cleanNick = sanitizeGuessrNickname("  <b>Terfener01234567890</b>  ");
+  if (cleanNick.includes("<") || cleanNick.includes(">") || Array.from(cleanNick).length > 16) {
+    throw new Error("sanitizeGuessrNickname fehlerhaft: " + cleanNick);
+  }
+  if (buildGuessrDuelInviteUrl("k7p-4m9", "https://terfens.me/") !== "https://terfens.me/guessr.html?room=K7P4M9") {
+    throw new Error("buildGuessrDuelInviteUrl fehlerhaft");
+  }
 
   return true;
 })()`, ctx);
 
-// 8. Feature-Verträge für index.html (POI-Leiste), ortsteile.html, ausfluege.html & TerfensGuessr prüfen
+// 8. Feature-Verträge für index.html (POI-Leiste & Projekte), ortsteile.html, ausfluege.html & TerfensGuessr prüfen
 const indexHtml = htmlByFile.get("index.html");
 const poiMatches = Array.from(indexHtml.matchAll(/class="map-poi-btn/g));
 if (poiMatches.length < 8) {
   fail(`index.html: erwartet mindestens 8 .map-poi-btn Einträge, gefunden ${poiMatches.length}`);
+}
+if (
+  !indexHtml.includes('id="projekte"') ||
+  !indexHtml.includes("https://besirunner.terfens.me") ||
+  !indexHtml.includes("https://odyssey9.terfens.me")
+) {
+  fail("index.html: Spiele & Projekte-Sektion (#projekte) oder erwartete Projekt-Links fehlen");
 }
 const ortsteileHtml = htmlByFile.get("ortsteile.html");
 const settlementMatches = Array.from(ortsteileHtml.matchAll(/class="photo-card"\s+data-category="/g));
@@ -700,6 +730,7 @@ if (!Array.isArray(spotsData) || spotsData.length < 25) {
   fail(`terfens-spots.json: erwartet mindestens 25 Orte, gefunden ${Array.isArray(spotsData) ? spotsData.length : 0}`);
 } else {
   const seenPanos = new Set();
+  let dorfCount = 0;
   for (const spot of spotsData) {
     if (!spot.panoId || !/^[A-Za-z0-9_-]{15,64}$/.test(spot.panoId) || seenPanos.has(spot.panoId)) {
       fail(`terfens-spots.json: ungültige oder doppelte panoId (${spot.panoId})`);
@@ -714,6 +745,12 @@ if (!Array.isArray(spotsData) || spotsData.length < 25) {
     if (/autobahn/i.test(spot.label)) {
       fail(`terfens-spots.json: Autobahn-Eintrag unerwünscht (${spot.id}: ${spot.label})`);
     }
+    if (spot.district === "Terfens Dorf") {
+      dorfCount += 1;
+    }
+  }
+  if (dorfCount < 8) {
+    fail(`terfens-spots.json: erwartet mindestens 8 Spots in Terfens Dorf, gefunden ${dorfCount}`);
   }
 }
 

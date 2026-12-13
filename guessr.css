@@ -967,3 +967,253 @@
     grid-column: 2;
   }
 }
+
+/* ---------------------------------------------------------
+   6. Online-Rangliste & Freunde-Duell (Dark & Light Theme)
+   --------------------------------------------------------- */
+.guessr-online-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.guessr-online-card,
+.guessr-online-subpanel {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.guessr-online-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.guessr-online-head h2 {
+  font-size: 1.25rem;
+  margin-top: 0.15rem;
+}
+
+.guessr-online-status {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.guessr-duel-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.guessr-input-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.guessr-field-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.guessr-text-input,
+.guessr-select-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.8rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--control-border);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.94rem;
+}
+
+.guessr-text-input:focus-visible,
+.guessr-select-input:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.guessr-code-input {
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-align: center;
+  max-width: 150px;
+}
+
+.guessr-duel-actions-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.guessr-join-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 auto;
+}
+
+.guessr-invite-banner {
+  padding: 0.7rem 0.95rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-border);
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.guessr-duel-section {
+  border-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+.guessr-duel-card {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.guessr-duel-meta,
+.guessr-duel-roster {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.guessr-code-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.9rem 1.05rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-border);
+  background-color: var(--bg-primary);
+}
+
+.guessr-code-display {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--accent-text);
+}
+
+.guessr-code-btns,
+.guessr-duel-lobby-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.guessr-invite-url {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.guessr-duel-players,
+.guessr-rank-list {
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+}
+
+.guessr-rank-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.9rem;
+  padding: 0.62rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  font-size: 0.9rem;
+}
+
+.guessr-rank-item.is-self {
+  border-color: var(--accent-border);
+  background-color: var(--accent-soft);
+}
+
+.guessr-rank-main {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.guessr-rank-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.guessr-rank-score {
+  font-weight: 700;
+  color: var(--accent-text);
+}
+
+.guessr-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+}
+
+.guessr-pill.is-ready {
+  background-color: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.guessr-pill.is-host {
+  background-color: var(--warm-soft);
+  border-color: var(--warm-border);
+  color: var(--warm-text);
+}
+
+.guessr-daily-submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.guessr-daily-submit-row .guessr-text-input {
+  flex: 1 1 180px;
+}
+
+@media (max-width: 960px) {
+  .guessr-online-grid,
+  .guessr-duel-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+

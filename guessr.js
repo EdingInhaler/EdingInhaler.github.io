@@ -12,6 +12,10 @@ const GUESSR_CONFIG = {
   NMPZ_TIMER_SEC: 60,
   STATS_KEY: "terfens-guessr-stats-v1",
   DAILY_KEY: "terfens-guessr-daily-v1",
+  NICK_KEY: "terfens-guessr-nick-v1",
+  CODE_ALPHABET: "23456789ABCDEFGHJKMNPQRSTUVWXYZ",
+  API_BASE: "https://guessr-api.terfens.me",
+  WS_URL: "wss://guessr-api.terfens.me/ws",
   CENTER: [47.3258, 11.6465],
   MAP_BOUNDS: [
     [47.295, 11.585],
@@ -204,11 +208,12 @@ function buildGoogleMapsExternalUrl(spot, heading) {
 }
 
 function buildShareText(params = {}) {
-  const mode = params.mode === "daily" ? "daily" : "free";
+  const mode = params.mode === "daily" ? "daily" : params.mode === "duel" ? "duel" : "free";
   const diffMap = { normal: "Normal", pro: "Profi", nmpz: "Standbild" };
   const diffLabel = diffMap[params.difficulty] || "Normal";
   const dateLabel = params.dateKey ? ` ${formatDateKeyReadable(params.dateKey)}` : "";
-  const modeHeader = mode === "daily" ? `Tages-Challenge${dateLabel}` : "Freies Spiel";
+  const modeHeader =
+    mode === "daily" ? `Tages-Challenge${dateLabel}` : mode === "duel" ? "Freunde-Duell" : "Freies Spiel";
   const totalScore = formatPointsDe(params.totalScore || 0);
   const maxScore = formatPointsDe(params.maxScore || GUESSR_CONFIG.ROUNDS_PER_GAME * GUESSR_CONFIG.MAX_ROUND_POINTS);
   const rank = getRankTitle(params.totalScore || 0);
@@ -226,8 +231,43 @@ function buildShareText(params = {}) {
     .join("\n");
 }
 
+function normalizeGuessrRoomCode(raw) {
+  if (typeof raw !== "string") return "";
+  const cleaned = raw.toUpperCase().replace(/[\s\-_]+/g, "");
+  if (cleaned.length !== 6) return "";
+  for (let i = 0; i < cleaned.length; i += 1) {
+    if (!GUESSR_CONFIG.CODE_ALPHABET.includes(cleaned[i])) return "";
+  }
+  return cleaned;
+}
+
+function formatGuessrRoomCode(code) {
+  const normalized = normalizeGuessrRoomCode(code);
+  if (!normalized) return "";
+  return `${normalized.slice(0, 3)}-${normalized.slice(3, 6)}`;
+}
+
+function sanitizeGuessrNickname(input, fallback = "Terfener") {
+  if (typeof input !== "string") return fallback;
+  const cleaned = input
+    .replace(/[\u0000-\u001F\u007F]/g, "")
+    .replace(/[<>&"'`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const chars = Array.from(cleaned).slice(0, 16).join("").trim();
+  return chars.length > 0 ? chars : fallback;
+}
+
+function buildGuessrDuelInviteUrl(code, origin = "https://terfens.me") {
+  const cleanCode = normalizeGuessrRoomCode(code);
+  const cleanOrigin = String(origin || "https://terfens.me").replace(/\/+$/, "");
+  if (!cleanCode) return `${cleanOrigin}/guessr.html`;
+  return `${cleanOrigin}/guessr.html?room=${cleanCode}`;
+}
+
 function initTerfensGuessr() {
   const lobbyEl = document.getElementById("guessr-lobby");
+  const duelLobbyEl = document.getElementById("guessr-duel-lobby");
   const stageEl = document.getElementById("guessr-stage");
   const resultEl = document.getElementById("guessr-round-result");
   const summaryEl = document.getElementById("guessr-summary");
@@ -241,6 +281,28 @@ function initTerfensGuessr() {
   const lobbyDailyBannerEl = document.getElementById("lobby-daily-banner");
   const modeBtns = Array.from(document.querySelectorAll("[data-mode]"));
   const diffBtns = Array.from(document.querySelectorAll("[data-difficulty]"));
+
+  const dailyBoardLoadBtn = document.getElementById("daily-board-load-btn");
+  const dailyBoardStatusEl = document.getElementById("daily-board-status");
+  const dailyBoardListEl = document.getElementById("daily-board-list");
+  const nickInputEl = document.getElementById("guessr-nick-input");
+  const duelInviteBannerEl = document.getElementById("duel-invite-banner");
+  const duelCreateBtn = document.getElementById("duel-create-btn");
+  const duelJoinCodeEl = document.getElementById("duel-join-code");
+  const duelJoinBtn = document.getElementById("duel-join-btn");
+  const duelEntryErrorEl = document.getElementById("duel-entry-error");
+
+  const duelLobbyCodeEl = document.getElementById("duel-lobby-code");
+  const duelCopyCodeBtn = document.getElementById("duel-copy-code-btn");
+  const duelShareBtn = document.getElementById("duel-share-btn");
+  const duelInviteUrlEl = document.getElementById("duel-invite-url");
+  const duelDifficultySelectEl = document.getElementById("duel-difficulty-select");
+  const duelPlayersListEl = document.getElementById("duel-players-list");
+  const duelLobbyHintEl = document.getElementById("duel-lobby-hint");
+  const duelLobbyErrorEl = document.getElementById("duel-lobby-error");
+  const duelLeaveBtn = document.getElementById("duel-leave-btn");
+  const duelReadyBtn = document.getElementById("duel-ready-btn");
+  const duelStartBtn = document.getElementById("duel-start-btn");
 
   const svMount = document.getElementById("sv-mount");
   const nmpzLockEl = document.getElementById("sv-nmpz-lock");
@@ -269,12 +331,24 @@ function initTerfensGuessr() {
   const resultSpotSubEl = document.getElementById("result-spot-sub");
   const resultMapsLinkEl = document.getElementById("result-maps-link");
   const resultNextBtn = document.getElementById("result-next-btn");
+  const duelRoundPanelEl = document.getElementById("duel-round-panel");
+  const duelRoundStatusEl = document.getElementById("duel-round-status");
+  const duelRoundBoardEl = document.getElementById("duel-round-board");
 
   const summaryTotalEl = document.getElementById("summary-total-points");
   const summaryRankEl = document.getElementById("summary-rank-title");
   const summaryHighscoreEl = document.getElementById("summary-highscore-pill");
   const summaryModePillEl = document.getElementById("summary-mode-pill");
   const summaryRoundListEl = document.getElementById("summary-round-list");
+  const dailySubmitBoxEl = document.getElementById("daily-submit-box");
+  const dailySubmitNickEl = document.getElementById("daily-submit-nick");
+  const dailySubmitBtn = document.getElementById("daily-submit-btn");
+  const dailySubmitStatusEl = document.getElementById("daily-submit-status");
+  const summaryDailyBoardEl = document.getElementById("summary-daily-board");
+  const duelSummaryBoxEl = document.getElementById("duel-summary-box");
+  const duelSummaryStatusEl = document.getElementById("duel-summary-status");
+  const duelFinalBoardEl = document.getElementById("duel-final-board");
+  const duelRematchBtn = document.getElementById("duel-rematch-btn");
   const summaryShareBtn = document.getElementById("summary-share-btn");
   const summaryReplayBtn = document.getElementById("summary-replay-btn");
   const summaryLobbyBtn = document.getElementById("summary-lobby-btn");
@@ -301,6 +375,15 @@ function initTerfensGuessr() {
   let timeRemaining = 0;
 
   let game = null;
+  let dailySubmittedForKey = "";
+
+  const duel = {
+    ws: null,
+    playerId: null,
+    room: null,
+    queue: [],
+    lastStandings: []
+  };
 
   const diffLabels = { normal: "Normal", pro: "Profi", nmpz: "Standbild" };
 
@@ -424,6 +507,7 @@ function initTerfensGuessr() {
 
   function showSection(sectionEl) {
     lobbyEl.hidden = sectionEl !== lobbyEl;
+    if (duelLobbyEl) duelLobbyEl.hidden = sectionEl !== duelLobbyEl;
     stageEl.hidden = sectionEl !== stageEl;
     resultEl.hidden = sectionEl !== resultEl;
     summaryEl.hidden = sectionEl !== summaryEl;
@@ -550,7 +634,7 @@ function initTerfensGuessr() {
       hudScoreEl.textContent = `${formatPointsDe(game.totalScore)} Pkt.`;
     }
     if (hudModeBadgeEl) {
-      const prefix = game.mode === "daily" ? "Tages-Challenge · " : "";
+      const prefix = game.mode === "daily" ? "Tages-Challenge · " : game.mode === "duel" ? "Freunde-Duell · " : "";
       hudModeBadgeEl.textContent = `${prefix}${diffLabels[game.difficulty] || "Normal"}`;
     }
     if (hudDotsEl) {
@@ -714,6 +798,24 @@ function initTerfensGuessr() {
       resultNextBtn.textContent = isLast ? "Endergebnis ansehen (Leertaste)" : "Nächste Runde (Leertaste)";
     }
 
+    if (duelRoundPanelEl) {
+      duelRoundPanelEl.hidden = game.mode !== "duel";
+    }
+    if (game.mode === "duel") {
+      sendDuel({
+        type: "submit_round",
+        roundIndex: game.roundIndex,
+        points,
+        distanceMeters: Number.isFinite(distance) ? Math.round(distance) : null,
+        timedOut: timedOutNoPin,
+        hintUsed: game.hintUsed
+      });
+      renderDuelStandings(duelRoundBoardEl, duel.lastStandings);
+      if (duelRoundStatusEl) {
+        duelRoundStatusEl.textContent = "Dein Tipp wurde gewertet – Live-Zwischenstand wird aktualisiert …";
+      }
+    }
+
     window.requestAnimationFrame(() => {
       resultMap.invalidateSize();
       if (fitPoints.length > 1) {
@@ -737,6 +839,377 @@ function initTerfensGuessr() {
       summaryLayerGroup = L.layerGroup().addTo(summaryMap);
     } else if (!summaryBoundaryLayer && boundaryCache && boundaryCache.length >= 3) {
       summaryBoundaryLayer = addBoundaryPolygon(summaryMap);
+    }
+  }
+
+  function readSavedNick() {
+    try {
+      const raw = localStorage.getItem(GUESSR_CONFIG.NICK_KEY);
+      if (raw) return sanitizeGuessrNickname(raw, "Terfener");
+    } catch (_) {}
+    return "Terfener";
+  }
+
+  function saveNick(val) {
+    const clean = sanitizeGuessrNickname(val, "Terfener");
+    try {
+      localStorage.setItem(GUESSR_CONFIG.NICK_KEY, clean);
+    } catch (_) {}
+    return clean;
+  }
+
+  function renderDailyRankList(listEl, entries) {
+    if (!listEl) return;
+    listEl.textContent = "";
+    if (!Array.isArray(entries) || entries.length === 0) {
+      listEl.hidden = true;
+      return;
+    }
+    listEl.hidden = false;
+    entries.forEach((entry) => {
+      const li = document.createElement("li");
+      li.className = "guessr-rank-item";
+
+      const main = document.createElement("span");
+      main.className = "guessr-rank-main";
+      main.textContent = `#${entry.rank} ${entry.nickname}`;
+
+      const meta = document.createElement("span");
+      meta.className = "guessr-rank-meta";
+      const diffTxt = document.createElement("span");
+      diffTxt.className = "guessr-pill";
+      diffTxt.textContent = diffLabels[entry.difficulty] || "Normal";
+      const distTxt = document.createElement("span");
+      distTxt.textContent = formatDistanceDe(entry.totalDistanceM);
+      const scoreTxt = document.createElement("span");
+      scoreTxt.className = "guessr-rank-score";
+      scoreTxt.textContent = `${formatPointsDe(entry.score)} Pkt.`;
+
+      meta.appendChild(diffTxt);
+      meta.appendChild(distTxt);
+      meta.appendChild(scoreTxt);
+      li.appendChild(main);
+      li.appendChild(meta);
+      listEl.appendChild(li);
+    });
+  }
+
+  function renderDuelStandings(listEl, standings) {
+    if (!listEl) return;
+    listEl.textContent = "";
+    const list = Array.isArray(standings) ? standings : [];
+    list.forEach((p, idx) => {
+      const li = document.createElement("li");
+      li.className = "guessr-rank-item" + (p.id === duel.playerId ? " is-self" : "");
+
+      const main = document.createElement("span");
+      main.className = "guessr-rank-main";
+      const prefix = idx === 0 && p.totalScore > 0 ? "🏆 " : "";
+      main.textContent = `${prefix}#${p.rank || idx + 1} ${p.name}`;
+
+      const meta = document.createElement("span");
+      meta.className = "guessr-rank-meta";
+      const roundsTxt = document.createElement("span");
+      roundsTxt.className = "guessr-pill";
+      roundsTxt.textContent = `${p.roundsCompleted || 0}/5 Runden`;
+      const scoreTxt = document.createElement("span");
+      scoreTxt.className = "guessr-rank-score";
+      scoreTxt.textContent = `${formatPointsDe(p.totalScore || 0)} Pkt.`;
+
+      meta.appendChild(roundsTxt);
+      meta.appendChild(scoreTxt);
+      li.appendChild(main);
+      li.appendChild(meta);
+      listEl.appendChild(li);
+    });
+  }
+
+  async function fetchDailyLeaderboard() {
+    if (!dailyBoardStatusEl) return;
+    const dateKey = getLocalDateKeyDe();
+    dailyBoardStatusEl.textContent = "Lade heutige Terfens-Tagesrangliste …";
+    if (dailyBoardLoadBtn) dailyBoardLoadBtn.disabled = true;
+
+    try {
+      const res = await fetch(`${GUESSR_CONFIG.API_BASE}/api/daily-leaderboard?date=${encodeURIComponent(dateKey)}`, {
+        referrerPolicy: "strict-origin-when-cross-origin"
+      });
+      if (!res.ok) throw new Error("Serverantwort fehlerhaft");
+      const json = await res.json();
+      const entries = Array.isArray(json.entries) ? json.entries : [];
+      if (entries.length === 0) {
+        dailyBoardStatusEl.textContent = `Für heute (${formatDateKeyReadable(dateKey)}) gibt es noch keinen Eintrag – sei der Erste!`;
+        if (dailyBoardListEl) dailyBoardListEl.hidden = true;
+      } else {
+        dailyBoardStatusEl.textContent = `Top ${entries.length} für heute (${formatDateKeyReadable(dateKey)}):`;
+        renderDailyRankList(dailyBoardListEl, entries);
+      }
+    } catch (_) {
+      dailyBoardStatusEl.textContent = "Tagesrangliste gerade nicht erreichbar – spiele offline einfach weiter!";
+    } finally {
+      if (dailyBoardLoadBtn) dailyBoardLoadBtn.disabled = false;
+    }
+  }
+
+  async function submitDailyScoreToServer() {
+    if (!game || game.mode !== "daily" || dailySubmittedForKey === game.dateKey) return;
+    const nickname = saveNick(dailySubmitNickEl ? dailySubmitNickEl.value : readSavedNick());
+    if (nickInputEl) nickInputEl.value = nickname;
+    if (dailySubmitNickEl) dailySubmitNickEl.value = nickname;
+
+    const totalDistanceM = game.results.reduce(
+      (sum, r) => sum + (Number.isFinite(r.distance) ? Math.round(r.distance) : 5000),
+      0
+    );
+
+    if (dailySubmitBtn) dailySubmitBtn.disabled = true;
+    if (dailySubmitStatusEl) dailySubmitStatusEl.textContent = "Trage Ergebnis ein …";
+
+    try {
+      const res = await fetch(`${GUESSR_CONFIG.API_BASE}/api/daily-leaderboard`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dateKey: game.dateKey,
+          nickname,
+          score: game.totalScore,
+          difficulty: game.difficulty,
+          totalDistanceM
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Konnte Score nicht speichern.");
+      }
+      dailySubmittedForKey = game.dateKey;
+      if (dailySubmitStatusEl) {
+        dailySubmitStatusEl.textContent = `Eingetragen auf Platz #${json.rank} der heutigen Tagesrangliste!`;
+      }
+      renderDailyRankList(summaryDailyBoardEl, json.entries);
+    } catch (err) {
+      if (dailySubmitBtn) dailySubmitBtn.disabled = false;
+      if (dailySubmitStatusEl) {
+        dailySubmitStatusEl.textContent = err && err.message ? err.message : "Server nicht erreichbar – lokal gespeichert bleibt dein Score.";
+      }
+    }
+  }
+
+  function showDuelError(msg) {
+    if (duelEntryErrorEl) {
+      duelEntryErrorEl.textContent = msg || "";
+      duelEntryErrorEl.hidden = !msg;
+    }
+    if (duelLobbyErrorEl) {
+      duelLobbyErrorEl.textContent = msg || "";
+      duelLobbyErrorEl.hidden = !msg;
+    }
+  }
+
+  function renderDuelLobby(noticeText = "") {
+    if (!duel.room) return;
+    const room = duel.room;
+    const isHost = room.hostId === duel.playerId;
+    const inviteUrl = buildGuessrDuelInviteUrl(room.code, window.location.origin);
+
+    if (duelLobbyCodeEl) duelLobbyCodeEl.textContent = room.displayCode || formatGuessrRoomCode(room.code);
+    if (duelInviteUrlEl) duelInviteUrlEl.textContent = `Einladungslink: ${inviteUrl}`;
+    if (duelDifficultySelectEl) {
+      duelDifficultySelectEl.value = room.difficulty || "normal";
+      duelDifficultySelectEl.disabled = !isHost;
+    }
+
+    if (duelPlayersListEl) {
+      duelPlayersListEl.textContent = "";
+      room.players.forEach((p) => {
+        const li = document.createElement("li");
+        li.className = "guessr-rank-item" + (p.id === duel.playerId ? " is-self" : "");
+
+        const main = document.createElement("span");
+        main.className = "guessr-rank-main";
+        main.textContent = p.name;
+
+        const meta = document.createElement("span");
+        meta.className = "guessr-rank-meta";
+        if (p.isHost) {
+          const h = document.createElement("span");
+          h.className = "guessr-pill is-host";
+          h.textContent = "HOST";
+          meta.appendChild(h);
+        }
+        const r = document.createElement("span");
+        r.className = "guessr-pill" + (p.ready ? " is-ready" : "");
+        r.textContent = p.ready ? "Bereit ✓" : "Wartet";
+        meta.appendChild(r);
+
+        li.appendChild(main);
+        li.appendChild(meta);
+        duelPlayersListEl.appendChild(li);
+      });
+    }
+
+    const me = room.players.find((p) => p.id === duel.playerId);
+    const allGuestsReady = room.players.every((p) => p.isHost || p.ready);
+    if (duelReadyBtn) {
+      duelReadyBtn.hidden = isHost;
+      duelReadyBtn.textContent = me && me.ready ? "Nicht mehr bereit" : "Bereit melden";
+    }
+    if (duelStartBtn) {
+      duelStartBtn.hidden = !isHost;
+      duelStartBtn.disabled = room.players.length < (room.minPlayers || 2) || !allGuestsReady;
+    }
+    if (duelLobbyHintEl) {
+      if (noticeText) {
+        duelLobbyHintEl.textContent = noticeText;
+      } else if (room.players.length < (room.minPlayers || 2)) {
+        duelLobbyHintEl.textContent = "Teile den Freundschaftscode oder Link – mindestens 2 Spieler nötig.";
+      } else if (!allGuestsReady) {
+        duelLobbyHintEl.textContent = "Warte darauf, dass alle Mitspieler „Bereit“ drücken.";
+      } else {
+        duelLobbyHintEl.textContent = isHost ? "Alle bereit – du kannst das Duell starten!" : "Alle bereit – warte auf Start durch den Host.";
+      }
+    }
+    if (duelRematchBtn) {
+      duelRematchBtn.hidden = !isHost || !game || game.mode !== "duel";
+    }
+  }
+
+  function handleDuelMessage(msg) {
+    if (!msg || typeof msg.type !== "string") return;
+    switch (msg.type) {
+      case "error":
+        showDuelError(msg.error || "Duell-Fehler.");
+        break;
+      case "room_joined":
+        showDuelError("");
+        duel.playerId = msg.playerId;
+        duel.room = msg.room;
+        duel.lastStandings = [];
+        if (duelLobbyEl) showSection(duelLobbyEl);
+        renderDuelLobby();
+        break;
+      case "room_update":
+        duel.room = msg.room;
+        if (msg.room && msg.room.status === "lobby" && !stageEl.hidden) {
+          stopRoundTimer();
+          if (svMount) svMount.innerHTML = "";
+          game = null;
+        }
+        if (msg.room && msg.room.status === "lobby") {
+          if (duelLobbyEl) showSection(duelLobbyEl);
+        }
+        renderDuelLobby(msg.notice || "");
+        break;
+      case "duel_started":
+        showDuelError("");
+        duel.room = msg.room;
+        duel.lastStandings = [];
+        startDuelMatch(msg.seed, msg.difficulty || "normal");
+        break;
+      case "duel_progress":
+        duel.room = msg.room;
+        duel.lastStandings = Array.isArray(msg.standings) ? msg.standings : [];
+        if (!resultEl.hidden) {
+          renderDuelStandings(duelRoundBoardEl, duel.lastStandings);
+          if (duelRoundStatusEl) {
+            const totalP = duel.room ? duel.room.players.length : duel.lastStandings.length;
+            const doneP = duel.lastStandings.filter((p) => (p.roundsCompleted || 0) > (msg.roundIndex || 0)).length;
+            duelRoundStatusEl.textContent =
+              doneP >= totalP
+                ? "Alle Spieler haben diese Runde abgegeben!"
+                : `${doneP} / ${totalP} Spieler haben diese Runde abgegeben …`;
+          }
+        }
+        if (!summaryEl.hidden && game && game.mode === "duel") {
+          renderDuelStandings(duelFinalBoardEl, duel.lastStandings);
+        }
+        break;
+      case "duel_round_complete":
+        duel.lastStandings = Array.isArray(msg.standings) ? msg.standings : duel.lastStandings;
+        if (!resultEl.hidden) {
+          renderDuelStandings(duelRoundBoardEl, duel.lastStandings);
+          if (duelRoundStatusEl) duelRoundStatusEl.textContent = "Alle bereit – weiter zur nächsten Runde!";
+        }
+        break;
+      case "duel_finished":
+        duel.room = msg.room;
+        duel.lastStandings = Array.isArray(msg.leaderboard) ? msg.leaderboard : duel.lastStandings;
+        if (summaryEl && !summaryEl.hidden && game && game.mode === "duel") {
+          renderDuelStandings(duelFinalBoardEl, duel.lastStandings);
+          if (duelSummaryStatusEl) duelSummaryStatusEl.textContent = "Alle Spieler im Ziel – Endstand fest!";
+        }
+        break;
+      case "left_room":
+        duel.room = null;
+        duel.playerId = null;
+        duel.lastStandings = [];
+        break;
+      default:
+        break;
+    }
+  }
+
+  function ensureDuelSocket() {
+    if (duel.ws && (duel.ws.readyState === WebSocket.OPEN || duel.ws.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+    const ws = new WebSocket(GUESSR_CONFIG.WS_URL);
+    duel.ws = ws;
+
+    ws.addEventListener("open", () => {
+      while (duel.queue.length > 0) {
+        ws.send(JSON.stringify(duel.queue.shift()));
+      }
+    });
+
+    ws.addEventListener("message", (ev) => {
+      try {
+        handleDuelMessage(JSON.parse(String(ev.data)));
+      } catch (_) {}
+    });
+
+    ws.addEventListener("close", () => {
+      duel.ws = null;
+      if (duel.room) {
+        showDuelError("Verbindung zum Duell-Server getrennt.");
+      }
+    });
+
+    ws.addEventListener("error", () => {
+      showDuelError("Duell-Server (guessr-api.terfens.me) konnte nicht erreicht werden.");
+    });
+  }
+
+  function sendDuel(payload) {
+    if (duel.ws && duel.ws.readyState === WebSocket.OPEN) {
+      duel.ws.send(JSON.stringify(payload));
+      return;
+    }
+    duel.queue.push(payload);
+    ensureDuelSocket();
+  }
+
+  async function startDuelMatch(seedStr, difficulty) {
+    try {
+      const { spots } = await ensureLocalData();
+      if (!spots || spots.length < GUESSR_CONFIG.ROUNDS_PER_GAME) {
+        throw new Error("Zu wenige Street-View-Orte verfügbar.");
+      }
+      const rounds = pickRoundSpots(spots, GUESSR_CONFIG.ROUNDS_PER_GAME, seedStr);
+      game = {
+        mode: "duel",
+        difficulty,
+        dateKey: getLocalDateKeyDe(),
+        duelSeed: seedStr,
+        rounds,
+        roundIndex: 0,
+        totalScore: 0,
+        userGuess: null,
+        hintUsed: false,
+        results: []
+      };
+      startRound(0);
+    } catch (err) {
+      showDuelError(err && err.message ? err.message : "Duell-Start fehlgeschlagen.");
     }
   }
 
@@ -781,11 +1254,47 @@ function initTerfensGuessr() {
       const prefix =
         game.mode === "daily"
           ? `Tages-Challenge ${formatDateKeyReadable(game.dateKey)} · `
-          : "Freies Spiel · ";
+          : game.mode === "duel"
+            ? "Freunde-Duell · "
+            : "Freies Spiel · ";
       summaryModePillEl.textContent = `${prefix}${diffLabels[game.difficulty] || "Normal"}`;
     }
     if (summaryShareBtn) {
       summaryShareBtn.textContent = "Ergebnis teilen";
+    }
+
+    if (dailySubmitBoxEl) {
+      dailySubmitBoxEl.hidden = game.mode !== "daily";
+      if (game.mode === "daily") {
+        if (dailySubmitNickEl) dailySubmitNickEl.value = readSavedNick();
+        if (dailySubmitBtn) dailySubmitBtn.disabled = dailySubmittedForKey === game.dateKey;
+        if (dailySubmitStatusEl) {
+          dailySubmitStatusEl.textContent =
+            dailySubmittedForKey === game.dateKey
+              ? "Dein heutiger Score ist bereits eingetragen."
+              : "Trage deinen Nickname ein und vergleiche dich mit Terfens!";
+        }
+        if (summaryDailyBoardEl) summaryDailyBoardEl.hidden = true;
+      }
+    }
+
+    const isDuel = game.mode === "duel";
+    if (duelSummaryBoxEl) {
+      duelSummaryBoxEl.hidden = !isDuel;
+      if (isDuel) {
+        renderDuelStandings(duelFinalBoardEl, duel.lastStandings);
+        if (duelSummaryStatusEl) {
+          const allDone = duel.lastStandings.length > 0 && duel.lastStandings.every((p) => p.finished);
+          duelSummaryStatusEl.textContent = allDone
+            ? "Alle Spieler im Ziel – Endstand fest!"
+            : "Warte noch auf restliche Mitspieler …";
+        }
+      }
+    }
+    if (summaryReplayBtn) summaryReplayBtn.hidden = isDuel;
+    if (duelRematchBtn) {
+      const isHost = duel.room && duel.room.hostId === duel.playerId;
+      duelRematchBtn.hidden = !(isDuel && isHost);
     }
 
     const fitPoints = [];
@@ -912,6 +1421,12 @@ function initTerfensGuessr() {
   function returnToLobby() {
     stopRoundTimer();
     if (svMount) svMount.innerHTML = "";
+    if (duel.room) {
+      sendDuel({ type: "leave_room" });
+      duel.room = null;
+      duel.playerId = null;
+      duel.lastStandings = [];
+    }
     game = null;
     refreshLobbyStats();
     showSection(lobbyEl);
@@ -934,6 +1449,111 @@ function initTerfensGuessr() {
   });
 
   startBtn?.addEventListener("click", launchNewGame);
+
+  dailyBoardLoadBtn?.addEventListener("click", fetchDailyLeaderboard);
+  dailySubmitBtn?.addEventListener("click", submitDailyScoreToServer);
+
+  if (nickInputEl) {
+    nickInputEl.value = readSavedNick();
+    nickInputEl.addEventListener("change", () => {
+      nickInputEl.value = saveNick(nickInputEl.value);
+    });
+  }
+
+  if (duelJoinCodeEl) {
+    duelJoinCodeEl.addEventListener("input", () => {
+      const cleaned = duelJoinCodeEl.value
+        .toUpperCase()
+        .replace(/[\s\-_]+/g, "")
+        .split("")
+        .filter((ch) => GUESSR_CONFIG.CODE_ALPHABET.includes(ch))
+        .slice(0, 6)
+        .join("");
+      duelJoinCodeEl.value = cleaned.length > 3 ? `${cleaned.slice(0, 3)}-${cleaned.slice(3)}` : cleaned;
+    });
+  }
+
+  duelCreateBtn?.addEventListener("click", () => {
+    showDuelError("");
+    const nickname = saveNick(nickInputEl ? nickInputEl.value : readSavedNick());
+    if (nickInputEl) nickInputEl.value = nickname;
+    sendDuel({
+      type: "create_room",
+      name: nickname,
+      difficulty: selectedDifficulty
+    });
+  });
+
+  duelJoinBtn?.addEventListener("click", () => {
+    showDuelError("");
+    const code = normalizeGuessrRoomCode(duelJoinCodeEl ? duelJoinCodeEl.value : "");
+    if (!code) {
+      showDuelError("Bitte gib einen gültigen 6-stelligen Code ein (z. B. K7P-4M9).");
+      return;
+    }
+    const nickname = saveNick(nickInputEl ? nickInputEl.value : readSavedNick());
+    if (nickInputEl) nickInputEl.value = nickname;
+    sendDuel({
+      type: "join_room",
+      code,
+      name: nickname
+    });
+  });
+
+  duelDifficultySelectEl?.addEventListener("change", () => {
+    sendDuel({ type: "update_settings", difficulty: duelDifficultySelectEl.value });
+  });
+
+  duelReadyBtn?.addEventListener("click", () => {
+    if (!duel.room) return;
+    const me = duel.room.players.find((p) => p.id === duel.playerId);
+    sendDuel({ type: "set_ready", ready: !(me && me.ready) });
+  });
+
+  duelStartBtn?.addEventListener("click", () => {
+    showDuelError("");
+    sendDuel({ type: "start_duel" });
+  });
+
+  duelLeaveBtn?.addEventListener("click", returnToLobby);
+
+  duelCopyCodeBtn?.addEventListener("click", async () => {
+    if (!duel.room) return;
+    const text = formatGuessrRoomCode(duel.room.code);
+    try {
+      await navigator.clipboard?.writeText(text);
+      duelCopyCodeBtn.textContent = "Kopiert ✓";
+      window.setTimeout(() => {
+        duelCopyCodeBtn.textContent = "Code kopieren";
+      }, 2000);
+    } catch (_) {}
+  });
+
+  duelShareBtn?.addEventListener("click", async () => {
+    if (!duel.room) return;
+    const url = buildGuessrDuelInviteUrl(duel.room.code, window.location.origin);
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "TerfensGuessr – Freunde-Duell",
+          text: `Rate mit mir durch Terfens! Code: ${formatGuessrRoomCode(duel.room.code)}`,
+          url
+        });
+        return;
+      } catch (_) {}
+    }
+    try {
+      await navigator.clipboard?.writeText(url);
+      duelShareBtn.textContent = "Link kopiert ✓";
+      window.setTimeout(() => {
+        duelShareBtn.textContent = "Einladungslink teilen";
+      }, 2000);
+    } catch (_) {}
+  });
+
+  duelRematchBtn?.addEventListener("click", () => {
+    sendDuel({ type: "rematch" });
+  });
 
   resetBtn?.addEventListener("click", () => {
     if (!game) return;
@@ -1043,6 +1663,15 @@ function initTerfensGuessr() {
       resultNextBtn?.click();
     }
   });
+
+  // ?room=XXXXXX Einladungscode nur vorbefüllen (Zwei-Klick-Schutz: kein Auto-Connect!)
+  try {
+    const queryRoom = normalizeGuessrRoomCode(new URLSearchParams(window.location.search).get("room") || "");
+    if (queryRoom && duelJoinCodeEl) {
+      duelJoinCodeEl.value = formatGuessrRoomCode(queryRoom);
+      if (duelInviteBannerEl) duelInviteBannerEl.hidden = false;
+    }
+  } catch (_) {}
 
   // Lokale Spot-Anzahl + persönliche Werte vorladen (keine externen Anfragen!)
   refreshLobbyStats();
