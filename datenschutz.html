@@ -89,6 +89,7 @@
             <li><a href="ausfluege.html">Ausflüge</a></li>
             <li><a href="geschichte.html">Geschichte</a></li>
             <li><a href="galerie.html">Galerie</a></li>
+            <li><a href="guessr.html">TerfensGuessr</a></li>
           </ul>
         </nav>
       </div>
@@ -112,6 +113,7 @@
         <a href="#hosting">2. Hosting</a>
         <a href="#speicherung">3. Lokale Speicherung</a>
         <a href="#karte">4. Zwei-Klick-Karte</a>
+        <a href="#guessr">4b. TerfensGuessr</a>
         <a href="#wetter">5. Wetter-Modul</a>
         <a href="#bilder">6. Bildquellen</a>
         <a href="#standort">7. Standort &amp; Opt-out</a>
@@ -162,10 +164,11 @@
         </p>
         <ul>
           <li><code>terfens-theme</code> (<code>localStorage</code>, Speicherdauer: dauerhaft bis zur manuellen Löschung): Speichert auf deinen Wunsch deine gewählte Darstellung (Dunkel- oder Hellmodus). Rechtsgrundlage: &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021 (für gewünschten Funktionsumfang unbedingt erforderlich).</li>
+          <li><code>terfens-guessr-stats-v1</code> &amp; <code>terfens-guessr-daily-v1</code> (<code>localStorage</code>, Speicherdauer: dauerhaft bis zur manuellen Löschung): Speichern ausschließlich lokal auf deinem Gerät deinen freiwilligen TerfensGuessr-Highscore, gespielte Runden und das Tagesergebnis der Tages-Challenge (keine Serverübermittlung). Rechtsgrundlage: &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021 (für die gewünschte Spielfunktion erforderlich).</li>
           <li><code>terfens-ignore-tracking</code> (<code>localStorage</code>, Speicherdauer: dauerhaft bis zur manuellen Löschung): Speichert deinen ausdrücklichen Widerspruch (Opt-out), wenn du die Statistik und das Hinweisbanner auf diesem Gerät deaktivierst. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;c DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021.</li>
           <li><code>terfens-banner-dismissed</code> (<code>sessionStorage</code>, Speicherdauer: bis zum Schließen des Browser-Tabs): Wird ausschließlich nach deinem Klick auf Schließen (<code>&times;</code>) gesetzt, um das Hinweisbanner innerhalb der laufenden Sitzung nicht erneut anzuzeigen. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021.</li>
           <li><code>terfens-geo-cache</code> (<code>sessionStorage</code>, Speicherdauer: bis zum Schließen des Browser-Tabs): Wird <strong>erst nach deiner aktiven Einwilligung</strong> (Klick auf „Region per IP erkennen“) angelegt und speichert innerhalb derselben Sitzung ausschließlich die grobe Region/das Land (niemals deine IP-Adresse oder deinen genauen Ort), um Mehrfachabfragen beim Seitenwechsel zu vermeiden. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO.</li>
-          <li><code>terfens-static-v5</code> (Browser-Cache via <code>sw.js</code>, Speicherdauer: bis zur Cache-Aktualisierung oder manuellen Löschung): Zwischenspeicherung statischer HTML-Seiten (inkl. <code>ortsteile.html</code> und <code>offline.html</code>), Stylesheets, Skripte (<code>theme-init.js</code>, <code>script.js</code>), lokaler Schriftarten (<code>assets/fonts/</code>) und lokaler Bilder für schnelle Ladezeiten und Offline-Nutzung. Es werden keine externen Font-CDNs eingebunden; externe Dienste sowie <code>admin.html</code> werden vom Service Worker nicht zwischengespeichert. Rechtsgrundlage: &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021 bzw. Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO.</li>
+          <li><code>terfens-static-v6</code> (Browser-Cache via <code>sw.js</code>, Speicherdauer: bis zur Cache-Aktualisierung oder manuellen Löschung): Zwischenspeicherung statischer HTML-Seiten (inkl. <code>ortsteile.html</code>, <code>guessr.html</code> und <code>offline.html</code>), Stylesheets, Skripte (<code>theme-init.js</code>, <code>script.js</code>, <code>guessr.js</code>), lokaler Kartendaten sowie lokaler Schriftarten (<code>assets/fonts/</code>) und Bilder für schnelle Ladezeiten und Offline-Nutzung. Es werden keine externen Font-CDNs eingebunden; externe Dienste sowie <code>admin.html</code> werden vom Service Worker nicht zwischengespeichert. Rechtsgrundlage: &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021 bzw. Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO.</li>
         </ul>
         <p>
           Du kannst sämtliche gespeicherten Daten jederzeit in den Einstellungen deines Browsers löschen oder den untenstehenden Opt-out-Schalter nutzen.
@@ -191,6 +194,32 @@
           (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021). Für das Vereinigte Königreich liegt ein
           Angemessenheitsbeschluss der EU-Kommission gemäß Art.&nbsp;45 DSGVO vor. Weitere Hinweise
           bietet die <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener noreferrer">Datenschutzrichtlinie der OpenStreetMap Foundation</a>.
+        </p>
+      </article>
+
+      <article id="guessr" class="legal-section reveal">
+        <h2>4b. TerfensGuessr – Google Street View &amp; Kartenkacheln (Zwei-Klick-Schutz)</h2>
+        <p>
+          Auf der Unterseite <a href="guessr.html">TerfensGuessr</a> steht ein interaktives Ortsquiz bereit. Auch hier gilt
+          konsequenter <strong>Zwei-Klick-Schutz</strong>: Beim bloßen Aufruf von <code>guessr.html</code> werden
+          ausschließlich lokale Spiel- und Gemeindegrenz-Dateien geladen; es findet noch <strong>keinerlei Verbindung</strong>
+          zu externen Karten- oder Panorama-Anbietern statt.
+        </p>
+        <p>
+          Erst nach deinem ausdrücklichen Klick auf <strong>„Spiel starten“</strong> lädt dein Browser eingebettete
+          Straßenpanoramen über <strong>Google Street View</strong> (<code>www.google.com/maps/embed</code>; Google Ireland Limited,
+          Gordon House, Barrow Street, Dublin 4, Irland bzw. Google LLC, 1600 Amphitheatre Parkway, Mountain View, CA 94043, USA)
+          sowie Kartenkacheln von <strong>OpenStreetMap</strong> (<code>tile.openstreetmap.org</code>; OpenStreetMap Foundation,
+          Vereinigtes Königreich) nach. Dabei werden technisch erforderliche Daten (insbesondere IP-Adresse, Browser-Informationen
+          und aufgerufene Panorama-/Kachelanfragen) an die jeweiligen Anbieter übertragen.
+        </p>
+        <p>
+          <strong>Rechtsgrundlage &amp; Drittlandtransfer:</strong> Deine ausdrückliche Einwilligung durch den Klick auf
+          <em>„Spiel starten“</em> (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021).
+          Für das Vereinigte Königreich (OpenStreetMap Foundation) liegt ein Angemessenheitsbeschluss nach Art.&nbsp;45 DSGVO vor;
+          Google LLC ist unter dem EU-US Data Privacy Framework zertifiziert. Details bieten die
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Datenschutzerklärung von Google</a>
+          und die <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener noreferrer">Datenschutzrichtlinie der OpenStreetMap Foundation</a>.
         </p>
       </article>
 
@@ -349,6 +378,7 @@
           <li><a href="ausfluege.html">Ausflüge</a></li>
           <li><a href="geschichte.html">Geschichte</a></li>
           <li><a href="galerie.html">Galerie</a></li>
+          <li><a href="guessr.html">TerfensGuessr</a></li>
         </ul>
       </nav>
       <div class="footer-meta-col">

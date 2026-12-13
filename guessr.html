@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="de-AT" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101311">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://api.open-meteo.com; frame-src https://www.google.com https://maps.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>TerfensGuessr – Erkennst du jeden Winkel in Terfens? | terfens.me</title>
+  <meta name="description" content="Das interaktive Street-View-Ortsquiz für Terfens in Tirol: 5 Runden quer durch Terfens Dorf, Vomperbach, Neu-Terfens, Umlberg, Maria Larch und Weißlahn.">
+  <link rel="canonical" href="https://terfens.me/guessr.html">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
+  <!-- OpenGraph & Twitter Meta-Tags -->
+  <meta property="og:site_name" content="terfens.me">
+  <meta property="og:title" content="TerfensGuessr – Erkennst du jeden Winkel in Terfens?">
+  <meta property="og:description" content="5 Runden Street View in Terfens (Tirol): Im freien Spiel oder in der Tages-Challenge zeigen, wie gut du die Gemeinde kennst.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://terfens.me/guessr.html">
+  <meta property="og:locale" content="de_AT">
+  <meta property="og:image" content="https://terfens.me/assets/img/og-terfens.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Panoramablick auf Terfens in Tirol mit Pfarrkirche St. Juliana und den Bergen im Hintergrund">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- Inline SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101311'/%3E%3Cpolygon points='8,45 26,16 42,45' fill='%23226b44'/%3E%3Cpolygon points='26,45 42,22 56,45' fill='%235cd390'/%3E%3Crect x='14' y='50' width='36' height='3' rx='1.5' fill='%23e0b262'/%3E%3C/svg%3E">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "name": "TerfensGuessr",
+        "description": "Interaktives Street-View-Ortsquiz für alle sechs Ortsteile der Gemeinde Terfens im Tiroler Inntal.",
+        "url": "https://terfens.me/guessr.html",
+        "inLanguage": "de-AT"
+      },
+      {
+        "@type": "VideoGame",
+        "name": "TerfensGuessr",
+        "genre": "Geography Quiz",
+        "playMode": "SinglePlayer",
+        "applicationCategory": "Game",
+        "operatingSystem": "Web Browser",
+        "url": "https://terfens.me/guessr.html",
+        "inLanguage": "de-AT"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Startseite",
+            "item": "https://terfens.me/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "TerfensGuessr",
+            "item": "https://terfens.me/guessr.html"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <script src="theme-init.js"></script>
+  <link rel="preload" href="assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="guessr.css">
+  <script src="assets/vendor/leaflet/leaflet.js" defer></script>
+  <script src="script.js" defer></script>
+  <script src="guessr.js" defer></script>
+</head>
+<body id="top">
+  <a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
+
+  <header class="site-header">
+    <div class="nav-container">
+      <a href="index.html" class="logo">
+        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+        </svg>
+        <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
+      </a>
+      <div class="nav-controls">
+        <div class="header-utilities">
+          <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
+          <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Menü öffnen">
+            <svg class="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"/>
+            </svg>
+            <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6l-12 12"/>
+            </svg>
+          </button>
+        </div>
+        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="index.html">Startseite</a></li>
+            <li><a href="ortsteile.html">Ortsteile</a></li>
+            <li><a href="ausfluege.html">Ausflüge</a></li>
+            <li><a href="geschichte.html">Geschichte</a></li>
+            <li><a href="galerie.html">Galerie</a></li>
+            <li><a href="guessr.html" class="active" aria-current="page">TerfensGuessr</a></li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="guessr-main" tabindex="-1">
+    <!-- 1. Lobby / Zwei-Klick-Start -->
+    <section id="guessr-lobby" class="guessr-lobby first-fold reveal">
+      <div class="guessr-hero-card">
+        <div class="guessr-hero-intro">
+          <span class="badge">6123 Terfens &middot; Street-View-Ortsquiz</span>
+          <h1>TerfensGuessr</h1>
+          <p>
+            Fünf zufällige Straßenansichten quer durch ganz Terfens &ndash; von der Dorfstraße und Maria Larch über
+            Neu-Terfens und den Badesee Weißlahn bis hinüber nach Vomperbach und hinauf auf den Umlberg.
+            Finde auf der Karte möglichst genau heraus, wo du stehst!
+          </p>
+
+          <ul class="guessr-stats-strip" aria-label="Deine bisherigen TerfensGuessr-Werte">
+            <li class="stat-item">
+              <span class="stat-label">Bestleistung</span>
+              <span id="lobby-stat-best" class="stat-value">&ndash; / 25.000</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-label">Spiele beendet</span>
+              <span id="lobby-stat-games" class="stat-value">0</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-label">Aktiver Spot-Pool</span>
+              <span id="lobby-stat-pool" class="stat-value">50+ Orte</span>
+            </li>
+          </ul>
+
+          <div id="lobby-daily-banner" class="guessr-daily-banner" hidden></div>
+        </div>
+
+        <div class="guessr-config-box">
+          <fieldset class="guessr-option-group">
+            <legend class="guessr-option-legend">Spielmodus</legend>
+            <div class="guessr-segmented" role="group" aria-label="Spielmodus wählen">
+              <button type="button" class="guessr-choice-btn" data-mode="free" aria-pressed="true">
+                <span class="guessr-choice-title">Freies Spiel</span>
+                <span class="guessr-choice-sub">5 zufällige Orte pro Runde</span>
+              </button>
+              <button type="button" class="guessr-choice-btn" data-mode="daily" aria-pressed="false">
+                <span class="guessr-choice-title">Tages-Challenge</span>
+                <span class="guessr-choice-sub">Heute für alle gleich</span>
+              </button>
+            </div>
+          </fieldset>
+
+          <fieldset class="guessr-option-group">
+            <legend class="guessr-option-legend">Schwierigkeit</legend>
+            <div class="guessr-segmented guessr-segmented--three" role="group" aria-label="Schwierigkeitsgrad wählen">
+              <button type="button" class="guessr-choice-btn" data-difficulty="normal" aria-pressed="true">
+                <span class="guessr-choice-title">Normal</span>
+                <span class="guessr-choice-sub">Ohne Zeitlimit + Hinweis</span>
+              </button>
+              <button type="button" class="guessr-choice-btn" data-difficulty="pro" aria-pressed="false">
+                <span class="guessr-choice-title">Profi</span>
+                <span class="guessr-choice-sub">45 Sek. Timer</span>
+              </button>
+              <button type="button" class="guessr-choice-btn" data-difficulty="nmpz" aria-pressed="false">
+                <span class="guessr-choice-title">Standbild</span>
+                <span class="guessr-choice-sub">Kein Drehen &middot; 60 Sek.</span>
+              </button>
+            </div>
+          </fieldset>
+
+          <div class="guessr-start-area">
+            <button type="button" id="guessr-start-btn" class="btn btn-primary guessr-start-btn">
+              Spiel starten (5 Runden)
+            </button>
+            <div id="guessr-lobby-error" class="guessr-error-box" hidden></div>
+            <p class="guessr-consent-note">
+              Zwei-Klick-Schutz: Beim Aufruf dieser Seite werden noch keine externen Dienste geladen. Erst mit Klick auf
+              <strong>„Spiel starten“</strong> werden Google Street View und OpenStreetMap-Kartenkacheln nachgeladen
+              (<a href="datenschutz.html#guessr">Datenschutzerklärung</a>).
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Aktive Spielbühne -->
+    <section id="guessr-stage" class="guessr-stage" hidden>
+      <h2 class="sr-only">Aktive Spielrunde</h2>
+      <div class="sv-stage">
+        <div class="sv-loading-badge" aria-hidden="true">Panorama wird geladen &hellip;</div>
+        <div id="sv-mount" class="sv-mount"></div>
+
+        <div id="sv-nmpz-lock" class="sv-nmpz-lock" hidden>
+          <span class="sv-nmpz-pill">Standbild-Modus (NMPZ) &middot; Kamerasperre aktiv</span>
+        </div>
+
+        <!-- Opaques Anti-Spoiler-HUD oben links über der Street-View-Adresse -->
+        <div class="sv-hud-shield" aria-live="polite">
+          <div class="sv-hud-top">
+            <span id="hud-round-label" class="sv-hud-round">Runde 1 / 5</span>
+            <span id="hud-score-label" class="sv-hud-score">0 Pkt.</span>
+          </div>
+          <div class="sv-hud-bottom">
+            <div id="hud-round-dots" class="sv-round-dots" aria-hidden="true">
+              <span class="sv-round-dot is-current"></span>
+              <span class="sv-round-dot"></span>
+              <span class="sv-round-dot"></span>
+              <span class="sv-round-dot"></span>
+              <span class="sv-round-dot"></span>
+            </div>
+            <div class="sv-hud-badges">
+              <span id="hud-mode-badge" class="sv-mode-pill">Normal</span>
+              <span id="hud-timer-badge" class="sv-timer-pill" hidden>0:45</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="sv-controls">
+          <button type="button" id="sv-reset-btn" class="sv-ctrl-btn" title="Zurück zur Startposition">Startpunkt</button>
+          <button type="button" id="sv-hint-btn" class="sv-ctrl-btn sv-ctrl-btn--hint">Hinweis (&minus;400 Pkt.)</button>
+          <button type="button" id="sv-quit-btn" class="sv-ctrl-btn">Beenden</button>
+        </div>
+
+        <div id="guessr-hint-banner" class="sv-hint-banner" hidden></div>
+
+        <button type="button" id="guess-mobile-toggle" class="btn btn-primary guess-mobile-toggle">
+          Karte zum Raten öffnen
+        </button>
+
+        <div id="guess-map-panel" class="guess-map-panel">
+          <div class="guess-map-panel-bar">
+            <span class="guess-map-title">Gemeinde Terfens &middot; Tipp setzen</span>
+            <div class="guess-map-panel-btns">
+              <button type="button" id="guess-map-expand-btn" class="guess-map-mini-btn guess-map-expand-btn" aria-pressed="false">Vergrößern</button>
+              <button type="button" id="guess-map-close-btn" class="guess-map-mini-btn guess-map-close-btn">Schließen</button>
+            </div>
+          </div>
+          <div id="guess-map" class="guess-map-canvas" role="application" aria-label="Rate-Karte der Gemeinde Terfens"></div>
+          <div class="guess-map-footer">
+            <span id="guess-map-status" class="guess-map-status">Auf die Karte klicken, um einen Pin zu setzen</span>
+            <button type="button" id="guess-submit-btn" class="btn btn-primary guess-submit-btn" disabled>Tipp abgeben</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Runden-Auswertung -->
+    <section id="guessr-round-result" class="guessr-result-section" hidden>
+      <h2>Runden-Auswertung</h2>
+      <div class="guessr-result-card">
+        <div id="result-map" class="result-map-canvas" role="region" aria-label="Ergebniskarte mit deinem Tipp und dem echten Standort"></div>
+        <div class="result-details-body">
+          <div class="result-score-header">
+            <div class="result-points-wrap">
+              <span id="result-points" class="result-points-num">+0 Pkt.</span>
+              <span id="result-feedback-badge" class="result-feedback-pill">Auswertung</span>
+            </div>
+            <span id="result-distance" class="result-distance-num">&ndash;</span>
+          </div>
+
+          <div class="result-meter-track" aria-hidden="true">
+            <div id="result-meter-fill" class="result-meter-fill"></div>
+          </div>
+
+          <div class="result-spot-meta">
+            <div class="result-spot-info">
+              <h3 id="result-spot-label">Standort</h3>
+              <p id="result-spot-sub" class="result-spot-sub"></p>
+            </div>
+            <div class="result-actions">
+              <a id="result-maps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+                In Google Maps öffnen &rarr;
+              </a>
+              <button type="button" id="result-next-btn" class="btn btn-primary">
+                Nächste Runde (Leertaste)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Endergebnis nach 5 Runden -->
+    <section id="guessr-summary" class="guessr-summary-section" hidden>
+      <h2>Endergebnis</h2>
+      <div class="guessr-summary-card">
+        <div id="summary-map" class="summary-map-canvas" role="region" aria-label="Gesamtkarte aller fünf Runden"></div>
+        <div class="summary-details-body">
+          <div class="summary-hero-row">
+            <div>
+              <div class="summary-total-score">
+                <span id="summary-total-points">0</span>
+                <span class="summary-total-max">/ 25.000 Pkt.</span>
+              </div>
+              <h3 id="summary-rank-title">Inntal-Entdecker</h3>
+            </div>
+            <div class="sv-hud-badges">
+              <span id="summary-highscore-pill" class="summary-highscore-pill" hidden>Neuer Rekord!</span>
+              <span id="summary-mode-pill" class="summary-rank-badge">Freies Spiel</span>
+            </div>
+          </div>
+
+          <ul id="summary-round-list" class="summary-round-list"></ul>
+
+          <div class="summary-actions">
+            <button type="button" id="summary-share-btn" class="btn btn-primary">Ergebnis teilen</button>
+            <button type="button" id="summary-replay-btn" class="btn btn-secondary">Nochmal spielen</button>
+            <button type="button" id="summary-lobby-btn" class="btn btn-secondary">Zur Übersicht</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Kurze Regeln & Hinweise -->
+    <section id="guessr-regeln" class="reveal">
+      <h2>So funktioniert TerfensGuessr</h2>
+      <p class="section-subtitle">
+        Jedes Panorama liegt innerhalb der Gemeindegrenzen von Terfens. Je genauer dein Pin auf der Karte sitzt,
+        desto mehr der maximal 5.000 Punkte pro Runde holst du dir.
+      </p>
+      <div class="grid-3">
+        <article class="tip-card">
+          <span class="card-kicker">Punkte-Skala</span>
+          <h3>1. Umschauen &amp; raten</h3>
+          <p>
+            Die Auswertung ist speziell aufs Dorf abgestimmt: Unter <strong>25&nbsp;Metern</strong> Abweichung gibt es
+            volle 5.000&nbsp;Punkte, danach fällt die Kurve über die rund 3&ndash;4&nbsp;km Gemeindeausdehnung gleichmäßig ab.
+          </p>
+        </article>
+        <article class="tip-card">
+          <span class="card-kicker">Drei Schwierigkeiten</span>
+          <h3>2. Runden &amp; Modi</h3>
+          <p>
+            Spiele spontan im <strong>Freien Spiel</strong> oder vergleiche dich in der <strong>Tages-Challenge</strong>
+            an denselben fünf Orten des Tages. Profis wählen 45&nbsp;Sekunden Zeitlimit oder das feste Standbild.
+          </p>
+        </article>
+        <article class="tip-card">
+          <span class="card-kicker">Zwei-Klick-Prinzip</span>
+          <h3>3. Datenschutz &amp; Zwei-Klick</h3>
+          <p>
+            Erst nach deinem Klick auf <em>Spiel starten</em> verbindet sich dein Browser mit Google Street View und
+            OpenStreetMap. Spielstände bleiben ausschließlich lokal in deinem Browser gespeichert
+            (<a href="datenschutz.html#guessr">Details</a>).
+          </p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-container footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="footer-logo">
+          <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+          </svg>
+          <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
+        </a>
+        <p class="footer-tagline">Unabhängige Informationsseite über die Gemeinde Terfens auf der Sonnenterrasse des Tiroler Inntals.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Bereiche im Überblick">
+        <p class="footer-heading">Entdecken</p>
+        <ul class="footer-nav-list">
+          <li><a href="index.html">Startseite</a></li>
+          <li><a href="ortsteile.html">Ortsteile</a></li>
+          <li><a href="ausfluege.html">Ausflüge</a></li>
+          <li><a href="geschichte.html">Geschichte</a></li>
+          <li><a href="galerie.html">Galerie</a></li>
+          <li><a href="guessr.html">TerfensGuessr</a></li>
+        </ul>
+      </nav>
+      <div class="footer-meta-col">
+        <p class="footer-heading">Rechtliches</p>
+        <nav class="footer-legal" aria-label="Rechtliche Hinweise">
+          <a href="impressum.html">Impressum</a>
+          <a href="datenschutz.html">Datenschutz</a>
+        </nav>
+        <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; 2026 terfens.me &middot; Terfens im Tiroler Inntal (6123)</p>
+      <p>Karten: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap-Mitwirkende</a> &middot; Panoramen: Google Street View</p>
+    </div>
+  </footer>
+
+</body>
+</html>
