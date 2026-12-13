@@ -1,0 +1,969 @@
+/* =========================================================
+   TerfensGuessr – Stylesheet (Dark & Light Theme kompatibel)
+   ========================================================= */
+
+[hidden] {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.guessr-main {
+  max-width: 1220px;
+}
+
+/* ---------------------------------------------------------
+   1. Lobby & Konfiguration
+   --------------------------------------------------------- */
+.guessr-lobby {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.guessr-hero-card {
+  background:
+    radial-gradient(circle at top right, var(--accent-soft), transparent 58%),
+    linear-gradient(155deg, var(--bg-card), var(--bg-secondary));
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: clamp(1.35rem, 3vw, 2.25rem);
+  box-shadow: var(--shadow-card);
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.95fr);
+  gap: 1.75rem 2.25rem;
+  align-items: start;
+}
+
+.guessr-hero-intro h1 {
+  margin-bottom: 0.7rem;
+}
+
+.guessr-hero-intro p {
+  color: var(--text-secondary);
+  font-size: 1.03rem;
+  max-width: 56ch;
+}
+
+.guessr-stats-strip {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.45rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.guessr-stats-strip .stat-item {
+  padding: 0.15rem 0.85rem;
+}
+
+.guessr-stats-strip .stat-item:first-child {
+  padding-left: 0;
+}
+
+.guessr-daily-banner {
+  margin-top: 1.15rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--warm-border);
+  background-color: var(--warm-soft);
+  color: var(--warm-text);
+  font-size: 0.89rem;
+  font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.guessr-config-box {
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.guessr-option-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.guessr-option-legend {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 0.15rem;
+}
+
+.guessr-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.guessr-segmented--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.guessr-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.18rem;
+  min-height: 58px;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--control-border);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.guessr-choice-btn:hover {
+  border-color: var(--accent-text);
+  background-color: var(--bg-elevated);
+}
+
+.guessr-choice-btn[aria-pressed="true"] {
+  background-color: var(--accent-soft);
+  border-color: var(--accent-text);
+  box-shadow: inset 0 0 0 1px var(--accent-text);
+}
+
+.guessr-choice-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.guessr-choice-btn[aria-pressed="true"] .guessr-choice-title {
+  color: var(--accent-text);
+}
+
+.guessr-choice-sub {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+.guessr-start-area {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.guessr-start-btn {
+  width: 100%;
+  min-height: 48px;
+  font-size: 1rem;
+}
+
+.guessr-consent-note {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.guessr-consent-note a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.guessr-error-box {
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--danger);
+  background-color: var(--bg-secondary);
+  color: var(--danger-text);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------
+   2. Aktive Spielbühne (Street View + Anti-Spoiler HUD + Karte)
+   --------------------------------------------------------- */
+.guessr-stage {
+  border-top: 0 !important;
+  padding-top: 0 !important;
+  margin-bottom: 2.5rem;
+}
+
+.sv-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(500px, 74vh, 720px);
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+  box-shadow: var(--shadow-card);
+}
+
+.sv-mount {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.sv-mount iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+/* Standbild (NMPZ) Sperr-Overlay über dem Panorama */
+.sv-nmpz-lock {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  cursor: not-allowed;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: 1rem;
+  background: transparent;
+}
+
+.sv-nmpz-lock[hidden] {
+  display: none;
+}
+
+.sv-nmpz-pill {
+  padding: 0.42rem 0.8rem;
+  border-radius: 999px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--warm-border);
+  color: var(--warm-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: var(--shadow-card);
+}
+
+/* Opaquer Anti-Spoiler HUD-Schild oben links (verdeckt Google-Adressfeld) */
+.sv-hud-shield {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  min-width: 340px;
+  min-height: 102px;
+  max-width: calc(100% - 12px);
+  padding: 0.78rem 1.05rem 0.82rem;
+  background-color: var(--bg-card);
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  border-bottom-right-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.48rem;
+  pointer-events: auto;
+}
+
+.sv-hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+
+.sv-hud-round {
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 650;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.sv-hud-score {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.sv-hud-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.sv-round-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.sv-round-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--border-color);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.sv-round-dot.is-done {
+  background-color: var(--accent-text);
+}
+
+.sv-round-dot.is-current {
+  background-color: var(--warm-text);
+  transform: scale(1.22);
+}
+
+.sv-hud-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.sv-mode-pill,
+.sv-timer-pill {
+  padding: 0.2rem 0.58rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.sv-timer-pill.is-warn {
+  border-color: var(--warm-border);
+  background-color: var(--warm-soft);
+  color: var(--warm-text);
+}
+
+.sv-timer-pill.is-critical {
+  border-color: var(--danger);
+  background-color: rgba(185, 28, 28, 0.16);
+  color: var(--danger-text);
+}
+
+/* Aktions-Leiste oben rechts */
+.sv-controls {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.45rem;
+}
+
+.sv-ctrl-btn {
+  min-height: 38px;
+  padding: 0.42rem 0.82rem;
+  border-radius: 999px;
+  border: 1px solid var(--control-border);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-header);
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.sv-ctrl-btn:hover {
+  border-color: var(--accent-text);
+  background-color: var(--bg-elevated);
+}
+
+.sv-ctrl-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sv-ctrl-btn--hint {
+  border-color: var(--warm-border);
+  color: var(--warm-text);
+}
+
+.sv-hint-banner {
+  position: absolute;
+  top: 7.15rem;
+  left: 0.75rem;
+  z-index: 19;
+  max-width: min(360px, calc(100% - 1.5rem));
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-card);
+  border: 1px solid var(--warm-border);
+  box-shadow: var(--shadow-card);
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+
+.sv-hint-banner strong {
+  color: var(--warm-text);
+}
+
+/* Ladeanzeige solange Panorama initialisiert */
+.sv-loading-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  padding: 0.65rem 1.15rem;
+  border-radius: 999px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/* Rate-Karten-Overlay unten rechts (Desktop) */
+.guess-map-panel {
+  position: absolute;
+  right: 0.85rem;
+  bottom: 1.5rem;
+  z-index: 25;
+  width: 340px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: width 0.24s var(--ease-out), height 0.24s var(--ease-out);
+}
+
+.guess-map-panel:hover,
+.guess-map-panel.is-expanded {
+  width: min(540px, 50vw);
+}
+
+.guess-map-panel-bar {
+  padding: 0.45rem 0.7rem;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.guess-map-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.guess-map-panel-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.guess-map-mini-btn {
+  min-height: 28px;
+  padding: 0.18rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid var(--control-border);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.guess-map-mini-btn:hover {
+  border-color: var(--accent-text);
+}
+
+.guess-map-close-btn {
+  display: none;
+}
+
+.guess-map-canvas {
+  width: 100%;
+  height: 215px;
+  background-color: var(--bg-secondary);
+  cursor: crosshair;
+  transition: height 0.24s var(--ease-out);
+}
+
+.guess-map-panel:hover .guess-map-canvas,
+.guess-map-panel.is-expanded .guess-map-canvas {
+  height: min(350px, 46vh);
+}
+
+.guess-map-footer {
+  padding: 0.6rem 0.75rem;
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.guess-map-status {
+  font-size: 0.79rem;
+  color: var(--text-muted);
+  min-width: 0;
+}
+
+.guess-map-status.is-ready {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.guess-submit-btn {
+  min-height: 38px;
+  padding: 0.42rem 0.95rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.guess-submit-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.guess-mobile-toggle {
+  display: none;
+}
+
+/* ---------------------------------------------------------
+   3. Runden-Auswertung & Endergebnis
+   --------------------------------------------------------- */
+.guessr-result-section,
+.guessr-summary-section {
+  border-top: 0 !important;
+  padding-top: 0 !important;
+  margin-bottom: 2.5rem;
+}
+
+.guessr-result-card,
+.guessr-summary-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.result-map-canvas,
+.summary-map-canvas {
+  width: 100%;
+  height: 380px;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.result-details-body,
+.summary-details-body {
+  padding: 1.45rem 1.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.05rem;
+}
+
+.result-score-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+
+.result-points-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.result-points-num {
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 3.2vw, 2.25rem);
+  font-weight: 700;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.result-feedback-pill {
+  padding: 0.25rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+  border: 1px solid var(--accent-border);
+}
+
+.result-distance-num {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--warm-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.result-meter-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+}
+
+.result-meter-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-text));
+  transition: width 0.55s var(--ease-out);
+}
+
+.result-spot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  padding-top: 0.45rem;
+}
+
+.result-spot-info h3 {
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  margin-bottom: 0.2rem;
+}
+
+.result-spot-sub {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+/* Summary View */
+.summary-hero-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.summary-total-score {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: 700;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-total-max {
+  font-size: 1.05rem;
+  font-weight: 550;
+  color: var(--text-muted);
+}
+
+.summary-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.9rem;
+  border-radius: 999px;
+  background-color: var(--warm-soft);
+  border: 1px solid var(--warm-border);
+  color: var(--warm-text);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.summary-highscore-pill {
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.summary-round-list {
+  list-style: none;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.summary-round-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.72rem 0.95rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.summary-round-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--control-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.summary-round-place {
+  min-width: 0;
+}
+
+.summary-round-place strong {
+  display: block;
+  font-size: 0.94rem;
+  color: var(--text-primary);
+}
+
+.summary-round-place span {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.summary-round-dist {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--warm-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-round-pts {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 0.35rem;
+}
+
+/* ---------------------------------------------------------
+   4. Leaflet Theme-Filter & Custom CSS Pins (ohne externe PNGs)
+   --------------------------------------------------------- */
+.guess-map-canvas .leaflet-tile-pane,
+.result-map-canvas .leaflet-tile-pane,
+.summary-map-canvas .leaflet-tile-pane {
+  filter: var(--map-filter);
+}
+
+.guess-map-canvas .leaflet-control-attribution,
+.result-map-canvas .leaflet-control-attribution,
+.summary-map-canvas .leaflet-control-attribution {
+  font-size: 10px;
+  background-color: rgba(16, 19, 17, 0.72);
+  color: #e2e8f0;
+}
+
+.guess-map-canvas .leaflet-control-attribution a,
+.result-map-canvas .leaflet-control-attribution a,
+.summary-map-canvas .leaflet-control-attribution a {
+  color: #93c5fd;
+}
+
+.guessr-pin-user,
+.guessr-pin-actual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+
+.guessr-pin-user {
+  background-color: #22c55e;
+}
+
+.guessr-pin-actual {
+  background-color: #eab308;
+  color: #101311;
+}
+
+/* ---------------------------------------------------------
+   5. Responsive (Tablet & Smartphone)
+   --------------------------------------------------------- */
+@media (max-width: 960px) {
+  .guessr-hero-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .guessr-segmented--three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guessr-stats-strip {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.55rem;
+  }
+
+  .guessr-stats-strip .stat-item,
+  .guessr-stats-strip .stat-item:first-child {
+    border-left: 2px solid var(--warm-border);
+    padding: 0.15rem 0.75rem;
+  }
+
+  .sv-stage {
+    height: clamp(460px, 76vh, 640px);
+  }
+
+  .sv-hud-shield {
+    min-width: 295px;
+    max-width: calc(100% - 8px);
+    min-height: 92px;
+    padding: 0.62rem 0.85rem;
+  }
+
+  .sv-controls {
+    top: 6.15rem;
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: auto;
+    justify-content: flex-start;
+    gap: 0.35rem;
+  }
+
+  .sv-ctrl-btn {
+    min-height: 34px;
+    padding: 0.3rem 0.68rem;
+    font-size: 0.77rem;
+  }
+
+  .sv-hint-banner {
+    top: 8.85rem;
+    left: 0.6rem;
+    right: 0.6rem;
+    max-width: none;
+  }
+
+  .guess-mobile-toggle {
+    display: inline-flex;
+    position: absolute;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 1.55rem;
+    z-index: 24;
+    min-height: 46px;
+    box-shadow: var(--shadow-card);
+  }
+
+  .guess-map-panel {
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: 1.45rem;
+    width: auto;
+    display: none;
+  }
+
+  .guess-map-panel.is-mobile-open {
+    display: flex;
+    width: auto;
+  }
+
+  .guess-map-panel:hover,
+  .guess-map-panel.is-expanded {
+    width: auto;
+  }
+
+  .guess-map-expand-btn {
+    display: none;
+  }
+
+  .guess-map-close-btn {
+    display: inline-flex;
+  }
+
+  .guess-map-canvas,
+  .guess-map-panel:hover .guess-map-canvas,
+  .guess-map-panel.is-expanded .guess-map-canvas {
+    height: min(300px, 44vh);
+  }
+
+  .result-map-canvas,
+  .summary-map-canvas {
+    height: 290px;
+  }
+
+  .result-details-body,
+  .summary-details-body {
+    padding: 1.1rem;
+  }
+
+  .summary-round-item {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .summary-round-dist,
+  .summary-round-pts {
+    grid-column: 2;
+  }
+}

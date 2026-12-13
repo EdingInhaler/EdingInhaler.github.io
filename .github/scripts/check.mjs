@@ -10,6 +10,7 @@ const HTML_FILES = [
   "ausfluege.html",
   "geschichte.html",
   "galerie.html",
+  "guessr.html",
   "impressum.html",
   "datenschutz.html",
   "404.html",
@@ -22,6 +23,7 @@ const INDEXABLE_HTML = [
   "ausfluege.html",
   "geschichte.html",
   "galerie.html",
+  "guessr.html",
   "impressum.html",
   "datenschutz.html"
 ];
@@ -56,7 +58,7 @@ function collectIds(html) {
 }
 
 // 1. JS-Syntax prüfen
-const JS_FILES = ["script.js", "sw.js", "theme-init.js", "admin.js"];
+const JS_FILES = ["script.js", "sw.js", "theme-init.js", "admin.js", "guessr.js"];
 for (const jsFile of JS_FILES) {
   execFileSync(process.execPath, ["--check", jsFile], { stdio: "inherit" });
 }
@@ -269,6 +271,7 @@ for (const expected of [
   "https://terfens.me/ausfluege.html",
   "https://terfens.me/geschichte.html",
   "https://terfens.me/galerie.html",
+  "https://terfens.me/guessr.html",
   "https://terfens.me/impressum.html",
   "https://terfens.me/datenschutz.html"
 ]) {
@@ -292,8 +295,8 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v5"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v5 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v6"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v6 aktualisiert sein");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
@@ -307,6 +310,9 @@ if (!precacheMatch) {
     "/index.html",
     "/ortsteile.html",
     "/ausfluege.html",
+    "/guessr.html",
+    "/guessr.css",
+    "/guessr.js",
     "/offline.html",
     "/theme-init.js",
     "/assets/fonts/fraunces-latin.woff2",
@@ -428,9 +434,10 @@ for (const [mode, v] of Object.entries(themes)) {
 }
 console.log("OK: WCAG 2.1 AA contrast ratios verified for dark and light modes");
 
-// 7. JS-Logik-Unit-Tests via vm (script.js & admin.js)
+// 7. JS-Logik-Unit-Tests via vm (script.js, admin.js & guessr.js)
 const scriptCode = fs.readFileSync(path.join(ROOT, "script.js"), "utf8");
 const adminCode = fs.readFileSync(path.join(ROOT, "admin.js"), "utf8");
+const guessrCode = fs.readFileSync(path.join(ROOT, "guessr.js"), "utf8");
 const makeCtx = (pathname = "/") =>
   vm.createContext({
     window: {
@@ -457,6 +464,7 @@ const makeCtx = (pathname = "/") =>
 const ctx = makeCtx("/");
 vm.runInContext(scriptCode, ctx);
 vm.runInContext(adminCode, ctx);
+vm.runInContext(guessrCode, ctx);
 
 const unitOk = vm.runInContext(`(() => {
   if (TRACKER_CONFIG.ANONYMIZE_IP !== true) throw new Error("ANONYMIZE_IP muss true sein");
@@ -591,10 +599,79 @@ const unitOk = vm.runInContext(`(() => {
     throw new Error("resolvePoiFromQuery muss unbekannte IDs ablehnen");
   }
 
+  // TerfensGuessr Logik-Tests
+  if (typeof haversineMeters !== "function" || typeof calculateGuessScore !== "function") {
+    throw new Error("TerfensGuessr-Funktionen fehlen in guessr.js");
+  }
+  if (haversineMeters(47.322949, 11.64364, 47.322949, 11.64364) !== 0) {
+    throw new Error("haversineMeters(identisch) muss 0 liefern");
+  }
+  const dKircheLarch = haversineMeters(47.322949, 11.64364, 47.326936, 11.631457);
+  if (!(dKircheLarch > 900 && dKircheLarch < 1200)) {
+    throw new Error("haversineMeters(Kirche->Maria Larch) unplausibel: " + dKircheLarch);
+  }
+  if (calculateGuessScore(0) !== 5000 || calculateGuessScore(25) !== 5000) {
+    throw new Error("calculateGuessScore muss <= 25m volle 5000 Punkte geben");
+  }
+  if (calculateGuessScore(15, { hintUsed: true }) !== 4600) {
+    throw new Error("calculateGuessScore Hinweis-Abzug fehlerhaft");
+  }
+  if (calculateGuessScore(Infinity, { timedOut: true }) !== 0) {
+    throw new Error("calculateGuessScore Timeout ohne Pin muss 0 geben");
+  }
+  if (!(calculateGuessScore(500) > calculateGuessScore(2000) && calculateGuessScore(2000) > 0)) {
+    throw new Error("calculateGuessScore muss monoton mit Distanz fallen");
+  }
+  if (getScoreEmoji(4200) !== "🟩" || getScoreEmoji(2500) !== "🟨" || getScoreEmoji(1000) !== "🟧" || getScoreEmoji(200) !== "🟥") {
+    throw new Error("getScoreEmoji fehlerhaft");
+  }
+  if (getRankTitle(23000) !== "Terfens-Legende" || getRankTitle(18500) !== "Dorfkenner" || getRankTitle(1000) !== "Touri auf Durchreise") {
+    throw new Error("getRankTitle fehlerhaft");
+  }
+  if (formatDistanceDe(340) !== "340 m" || formatDistanceDe(1450) !== "1,45 km" || formatDistanceDe(Infinity) !== "Kein Tipp") {
+    throw new Error("formatDistanceDe fehlerhaft");
+  }
+  const samplePool = Array.from({ length: 12 }, (_, idx) => ({
+    id: "s-" + idx,
+    panoId: "AbCdEfGhIjKlMnOpQr" + String(idx).padStart(4, "0"),
+    lat: 47.32 + idx * 0.001,
+    lng: 11.63 + idx * 0.001,
+    heading: idx * 20
+  }));
+  const d1 = pickRoundSpots(samplePool, 5, "terfens-daily-2026-12-13");
+  const d2 = pickRoundSpots(samplePool, 5, "terfens-daily-2026-12-13");
+  const d3 = pickRoundSpots(samplePool, 5, "terfens-daily-2026-12-14");
+  if (d1.length !== 5 || new Set(d1.map((x) => x.spot.id)).size !== 5) {
+    throw new Error("pickRoundSpots muss 5 eindeutige Orte wählen");
+  }
+  if (JSON.stringify(d1) !== JSON.stringify(d2)) {
+    throw new Error("pickRoundSpots mit gleichem Seed muss deterministisch sein");
+  }
+  if (d1.map((x) => x.spot.id).join(",") === d3.map((x) => x.spot.id).join(",")) {
+    throw new Error("pickRoundSpots mit anderem Seed muss variieren");
+  }
+  const svUrl = buildStreetViewEmbedUrl(samplePool[0], 370);
+  if (!svUrl || !svUrl.startsWith("https://www.google.com/maps/embed?pb=") || !svUrl.includes("!3f10!")) {
+    throw new Error("buildStreetViewEmbedUrl fehlerhaft: " + svUrl);
+  }
+  if (buildStreetViewEmbedUrl({ panoId: "bad", lat: 47.3, lng: 11.6 }, 0) !== null) {
+    throw new Error("buildStreetViewEmbedUrl muss ungültige panoId ablehnen");
+  }
+  const share = buildShareText({
+    mode: "daily",
+    difficulty: "normal",
+    dateKey: "2026-12-13",
+    totalScore: 22480,
+    rounds: [{ points: 4900 }, { points: 4500 }, { points: 3200 }, { points: 4980 }, { points: 4900 }]
+  });
+  if (!share.includes("TerfensGuessr") || !share.includes("13.12.2026") || !share.includes("22.480 / 25.000") || !share.includes("🟩🟩🟨🟩🟩")) {
+    throw new Error("buildShareText fehlerhaft: " + share);
+  }
+
   return true;
 })()`, ctx);
 
-// 8. Feature-Verträge für index.html (POI-Leiste), ortsteile.html & ausfluege.html prüfen
+// 8. Feature-Verträge für index.html (POI-Leiste), ortsteile.html, ausfluege.html & TerfensGuessr prüfen
 const indexHtml = htmlByFile.get("index.html");
 const poiMatches = Array.from(indexHtml.matchAll(/class="map-poi-btn/g));
 if (poiMatches.length < 8) {
@@ -618,8 +695,35 @@ if (ausfluegePoiLinks.length < 6) {
   fail(`ausfluege.html: erwartet mindestens 6 POI-Deep-Links (?poi=...#karte), gefunden ${ausfluegePoiLinks.length}`);
 }
 
+const spotsData = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/data/terfens-spots.json"), "utf8"));
+if (!Array.isArray(spotsData) || spotsData.length < 25) {
+  fail(`terfens-spots.json: erwartet mindestens 25 Orte, gefunden ${Array.isArray(spotsData) ? spotsData.length : 0}`);
+} else {
+  const seenPanos = new Set();
+  for (const spot of spotsData) {
+    if (!spot.panoId || !/^[A-Za-z0-9_-]{15,64}$/.test(spot.panoId) || seenPanos.has(spot.panoId)) {
+      fail(`terfens-spots.json: ungültige oder doppelte panoId (${spot.panoId})`);
+    }
+    seenPanos.add(spot.panoId);
+    if (!(spot.lat >= 47.308 && spot.lat <= 47.349 && spot.lng >= 11.594 && spot.lng <= 11.680)) {
+      fail(`terfens-spots.json: Koordinate außerhalb Gemeinde Terfens (${spot.id}: ${spot.lat}, ${spot.lng})`);
+    }
+    if (!spot.district || !spot.label || !spot.hint) {
+      fail(`terfens-spots.json: fehlende Metadaten bei ${spot.id}`);
+    }
+    if (/autobahn/i.test(spot.label)) {
+      fail(`terfens-spots.json: Autobahn-Eintrag unerwünscht (${spot.id}: ${spot.label})`);
+    }
+  }
+}
+
+const boundaryData = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/data/terfens-boundary.json"), "utf8"));
+if (!Array.isArray(boundaryData) || boundaryData.length < 20) {
+  fail("terfens-boundary.json: ungültiges Gemeindegrenz-Polygon");
+}
+
 if (unitOk) {
-  console.log("OK: script.js & admin.js unit tests and feature assertions passed");
+  console.log("OK: script.js, admin.js & guessr.js unit tests and feature assertions passed");
 }
 
 if (process.exitCode) {
