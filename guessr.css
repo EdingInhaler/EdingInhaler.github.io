@@ -275,8 +275,8 @@
   top: 0;
   left: 0;
   z-index: 20;
-  min-width: 340px;
-  min-height: 102px;
+  min-width: 395px;
+  min-height: 114px;
   max-width: calc(100% - 12px);
   padding: 0.78rem 1.05rem 0.82rem;
   background-color: var(--bg-card);
@@ -417,7 +417,7 @@
 
 .sv-hint-banner {
   position: absolute;
-  top: 7.15rem;
+  top: 7.65rem;
   left: 0.75rem;
   z-index: 19;
   max-width: min(360px, calc(100% - 1.5rem));
@@ -877,14 +877,17 @@
   }
 
   .sv-hud-shield {
-    min-width: 295px;
-    max-width: calc(100% - 8px);
-    min-height: 92px;
-    padding: 0.62rem 0.85rem;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 104px;
+    padding: 0.65rem 0.9rem;
+    border-right: 0;
+    border-bottom-right-radius: 0;
   }
 
   .sv-controls {
-    top: 6.15rem;
+    top: 7.05rem;
     left: 0.6rem;
     right: 0.6rem;
     bottom: auto;
@@ -899,7 +902,7 @@
   }
 
   .sv-hint-banner {
-    top: 8.85rem;
+    top: 9.75rem;
     left: 0.6rem;
     right: 0.6rem;
     max-width: none;

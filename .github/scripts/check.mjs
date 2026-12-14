@@ -295,8 +295,8 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v8"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v8 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v9"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v9 aktualisiert sein");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
@@ -741,8 +741,8 @@ if (ausfluegePoiLinks.length < 6) {
 }
 
 const boundaryData = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/data/terfens-boundary.json"), "utf8"));
-if (!Array.isArray(boundaryData) || boundaryData.length < 20) {
-  fail("terfens-boundary.json: ungültiges Gemeindegrenz-Polygon");
+if (!Array.isArray(boundaryData) || boundaryData.length < 200) {
+  fail("terfens-boundary.json: exaktes Gemeindegrenz-Polygon mit >= 200 Punkten erwartet");
 }
 
 function pointInBoundary(lat, lng, boundary) {
@@ -758,6 +758,32 @@ function pointInBoundary(lat, lng, boundary) {
   }
   return inside;
 }
+
+function minDistanceToBoundaryMeters(lat, lng, boundary) {
+  const cosLat = Math.cos((lat * Math.PI) / 180);
+  const px = lng * 111320 * cosLat;
+  const py = lat * 110540;
+  let min = Infinity;
+  const n = boundary.length;
+  for (let i = 0; i < n; i += 1) {
+    const a = boundary[i];
+    const b = boundary[(i + 1) % n];
+    const ax = Number(a[1]) * 111320 * cosLat;
+    const ay = Number(a[0]) * 110540;
+    const bx = Number(b[1]) * 111320 * cosLat;
+    const by = Number(b[0]) * 110540;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    const t = lenSq === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+    const d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+    if (d < min) min = d;
+  }
+  return min;
+}
+
+const HINT_STREET_SPOILER_RE =
+  /\b(?:straße|dorfstraße|schmiedweg|vomper landesstraße|alte landstraße|neue landstraße|austraße|riedstraße|terfnerweg|fritznerweg|stublerfeld|hangstraßen|überführer|innstraße|spitzarche|auweg|föhrenweg|karwendelweg|bahnhofsiedlung|kirchboden)\b|\bb\s*171\b|\bl\s*222\b|\bl\s*225\b|\bl\s*389\b/i;
 
 const spotsData = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/data/terfens-spots.json"), "utf8"));
 if (!Array.isArray(spotsData) || spotsData.length < 150) {
@@ -778,8 +804,15 @@ if (!Array.isArray(spotsData) || spotsData.length < 150) {
     if (!pointInBoundary(spot.lat, spot.lng, boundaryData)) {
       fail(`terfens-spots.json: Koordinate außerhalb Gemeindegrenz-Polygon (${spot.id}: ${spot.lat}, ${spot.lng})`);
     }
+    const borderDistM = minDistanceToBoundaryMeters(spot.lat, spot.lng, boundaryData);
+    if (borderDistM < 45) {
+      fail(`terfens-spots.json: Koordinate zu nah an Gemeindegrenze (${spot.id}: ${borderDistM.toFixed(1)}m < 45m)`);
+    }
     if (!spot.district || !spot.label || !spot.hint) {
       fail(`terfens-spots.json: fehlende Metadaten bei ${spot.id}`);
+    }
+    if (HINT_STREET_SPOILER_RE.test(spot.hint)) {
+      fail(`terfens-spots.json: Hinweis verrät Straßenname bei ${spot.id}: ${spot.hint}`);
     }
     if (/autobahn|\ba12\b|\be45\b|\be60\b/i.test(spot.label)) {
       fail(`terfens-spots.json: Autobahn-Eintrag unerwünscht (${spot.id}: ${spot.label})`);
