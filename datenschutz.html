@@ -222,12 +222,14 @@
           und die <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener noreferrer">Datenschutzrichtlinie der OpenStreetMap Foundation</a>.
         </p>
         <p>
-          <strong>Optionale Online-Tagesrangliste &amp; Freunde-Duell:</strong> Nur wenn du aktiv auf
+          <strong>Optionale Online-Tagesrangliste, Live-Zufallssuche &amp; Freunde-Duell:</strong> Nur wenn du aktiv auf
+          <em>„Spiel starten“</em> (im Freien Spiel für den optionalen Live-Zufallsabruf ohne personenbezogene Daten),
           <em>„Heutige Top 20 laden“</em>, <em>„In heutige Tagesrangliste eintragen“</em> oder eine der
           <em>Freunde-Duell</em>-Schaltflächen klickst, verbindet sich dein Browser mit dem selbst gehosteten Server
-          <code>guessr-api.terfens.me</code> (betrieben im eigenen Homelab via Cloudflare Tunnel). Dabei werden
-          ausschließlich dein frei gewählter Spitzname (zusätzlich lokal als <code>terfens-guessr-nick-v1</code> im Browser
-          gespeichert), Punktestand, Schwierigkeitsgrad, Distanz und Tagesdatum verarbeitet; IP-Adressen dienen nur dem
+          <code>guessr-api.terfens.me</code> (betrieben im eigenen Homelab via Cloudflare Tunnel). Dabei werden je nach
+          Funktion lediglich dein frei gewählter Spitzname (zusätzlich lokal als <code>terfens-guessr-nick-v1</code> im Browser
+          gespeichert), bereits gespielte Panorama-IDs gegen Wiederholungen (lokal als <code>terfens-guessr-recent-v1</code>),
+          Punktestand, Schwierigkeitsgrad, Distanz und Tagesdatum verarbeitet; IP-Adressen dienen ausschließlich dem
           kurzfristigen Schutz vor Missbrauch (Rate-Limiting) und werden nicht dauerhaft gespeichert.
         </p>
       </article>

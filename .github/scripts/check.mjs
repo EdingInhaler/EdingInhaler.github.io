@@ -295,8 +295,8 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v7"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v7 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v8"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v8 aktualisiert sein");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
@@ -631,11 +631,11 @@ const unitOk = vm.runInContext(`(() => {
   if (formatDistanceDe(340) !== "340 m" || formatDistanceDe(1450) !== "1,45 km" || formatDistanceDe(Infinity) !== "Kein Tipp") {
     throw new Error("formatDistanceDe fehlerhaft");
   }
-  const samplePool = Array.from({ length: 12 }, (_, idx) => ({
+  const samplePool = Array.from({ length: 18 }, (_, idx) => ({
     id: "s-" + idx,
     panoId: "AbCdEfGhIjKlMnOpQr" + String(idx).padStart(4, "0"),
-    lat: 47.32 + idx * 0.001,
-    lng: 11.63 + idx * 0.001,
+    lat: 47.312 + Math.floor(idx / 3) * 0.004,
+    lng: 11.615 + (idx % 3) * 0.012,
     heading: idx * 20
   }));
   const d1 = pickRoundSpots(samplePool, 5, "terfens-daily-2026-12-13");
@@ -649,6 +649,21 @@ const unitOk = vm.runInContext(`(() => {
   }
   if (d1.map((x) => x.spot.id).join(",") === d3.map((x) => x.spot.id).join(",")) {
     throw new Error("pickRoundSpots mit anderem Seed muss variieren");
+  }
+  for (let i = 0; i < d1.length; i += 1) {
+    if (!(d1[i].heading >= 0 && d1[i].heading < 360)) {
+      throw new Error("pickRoundSpots muss Start-Blickwinkel 0-359 vergeben");
+    }
+    for (let j = i + 1; j < d1.length; j += 1) {
+      if (haversineMeters(d1[i].spot.lat, d1[i].spot.lng, d1[j].spot.lat, d1[j].spot.lng) < 250) {
+        throw new Error("pickRoundSpots Mindestabstand 250m unterschritten");
+      }
+    }
+  }
+  const recentTestSet = new Set(samplePool.slice(0, 10).map((s) => s.panoId));
+  const freeNoRecent = pickRoundSpots(samplePool, 5, null, { recentPanoIds: recentTestSet });
+  if (freeNoRecent.some((r) => recentTestSet.has(r.spot.panoId))) {
+    throw new Error("pickRoundSpots muss kürzlich gespielte panoIds im Freien Spiel meiden");
   }
   const svUrl = buildStreetViewEmbedUrl(samplePool[0], 370);
   if (!svUrl || !svUrl.startsWith("https://www.google.com/maps/embed?pb=") || !svUrl.includes("!3f10!")) {
@@ -725,38 +740,69 @@ if (ausfluegePoiLinks.length < 6) {
   fail(`ausfluege.html: erwartet mindestens 6 POI-Deep-Links (?poi=...#karte), gefunden ${ausfluegePoiLinks.length}`);
 }
 
+const boundaryData = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/data/terfens-boundary.json"), "utf8"));
+if (!Array.isArray(boundaryData) || boundaryData.length < 20) {
+  fail("terfens-boundary.json: ungültiges Gemeindegrenz-Polygon");
+}
+
+function pointInBoundary(lat, lng, boundary) {
+  let inside = false;
+  for (let i = 0, j = boundary.length - 1; i < boundary.length; j = i++) {
+    const yi = Number(boundary[i][0]);
+    const xi = Number(boundary[i][1]);
+    const yj = Number(boundary[j][0]);
+    const xj = Number(boundary[j][1]);
+    if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-15) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 const spotsData = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/data/terfens-spots.json"), "utf8"));
-if (!Array.isArray(spotsData) || spotsData.length < 25) {
-  fail(`terfens-spots.json: erwartet mindestens 25 Orte, gefunden ${Array.isArray(spotsData) ? spotsData.length : 0}`);
+if (!Array.isArray(spotsData) || spotsData.length < 150) {
+  fail(`terfens-spots.json: erwartet mindestens 150 Orte für Ganz-Terfens-Abdeckung, gefunden ${Array.isArray(spotsData) ? spotsData.length : 0}`);
 } else {
   const seenPanos = new Set();
-  let dorfCount = 0;
+  const seenIds = new Set();
+  const districtCounts = new Map();
   for (const spot of spotsData) {
+    if (!spot.id || seenIds.has(spot.id)) {
+      fail(`terfens-spots.json: fehlende oder doppelte id (${spot.id})`);
+    }
+    seenIds.add(spot.id);
     if (!spot.panoId || !/^[A-Za-z0-9_-]{15,64}$/.test(spot.panoId) || seenPanos.has(spot.panoId)) {
       fail(`terfens-spots.json: ungültige oder doppelte panoId (${spot.panoId})`);
     }
     seenPanos.add(spot.panoId);
-    if (!(spot.lat >= 47.308 && spot.lat <= 47.349 && spot.lng >= 11.594 && spot.lng <= 11.680)) {
-      fail(`terfens-spots.json: Koordinate außerhalb Gemeinde Terfens (${spot.id}: ${spot.lat}, ${spot.lng})`);
+    if (!pointInBoundary(spot.lat, spot.lng, boundaryData)) {
+      fail(`terfens-spots.json: Koordinate außerhalb Gemeindegrenz-Polygon (${spot.id}: ${spot.lat}, ${spot.lng})`);
     }
     if (!spot.district || !spot.label || !spot.hint) {
       fail(`terfens-spots.json: fehlende Metadaten bei ${spot.id}`);
     }
-    if (/autobahn/i.test(spot.label)) {
+    if (/autobahn|\ba12\b|\be45\b|\be60\b/i.test(spot.label)) {
       fail(`terfens-spots.json: Autobahn-Eintrag unerwünscht (${spot.id}: ${spot.label})`);
     }
-    if (spot.district === "Terfens Dorf") {
-      dorfCount += 1;
+    districtCounts.set(spot.district, (districtCounts.get(spot.district) || 0) + 1);
+  }
+  const dorfCount = districtCounts.get("Terfens Dorf") || 0;
+  if (dorfCount < 15) {
+    fail(`terfens-spots.json: erwartet mindestens 15 Spots in Terfens Dorf, gefunden ${dorfCount}`);
+  }
+  for (const reqDist of [
+    "Terfens Dorf",
+    "Neu-Terfens",
+    "Vomperbach",
+    "Umlberg",
+    "Eggen, Schlögelsbach & Mairbach",
+    "Weißlahn & Mitterhart"
+  ]) {
+    const cnt = districtCounts.get(reqDist) || 0;
+    if (cnt < 5) {
+      fail(`terfens-spots.json: Ortsteil "${reqDist}" hat zu wenige Spots (${cnt} < 5)`);
     }
   }
-  if (dorfCount < 8) {
-    fail(`terfens-spots.json: erwartet mindestens 8 Spots in Terfens Dorf, gefunden ${dorfCount}`);
-  }
-}
-
-const boundaryData = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/data/terfens-boundary.json"), "utf8"));
-if (!Array.isArray(boundaryData) || boundaryData.length < 20) {
-  fail("terfens-boundary.json: ungültiges Gemeindegrenz-Polygon");
 }
 
 if (unitOk) {

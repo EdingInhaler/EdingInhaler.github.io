@@ -13,6 +13,10 @@ const GUESSR_CONFIG = {
   STATS_KEY: "terfens-guessr-stats-v1",
   DAILY_KEY: "terfens-guessr-daily-v1",
   NICK_KEY: "terfens-guessr-nick-v1",
+  RECENT_KEY: "terfens-guessr-recent-v1",
+  RECENT_MAX: 60,
+  MIN_ROUND_DISTANCE_M: 250,
+  LIVE_ROUND_TIMEOUT_MS: 2200,
   CODE_ALPHABET: "23456789ABCDEFGHJKMNPQRSTUVWXYZ",
   API_BASE: "https://guessr-api.terfens.me",
   WS_URL: "wss://guessr-api.terfens.me/ws",
@@ -140,26 +144,84 @@ function seededRng(seedStr) {
   };
 }
 
-function pickRoundSpots(spots, count = 5, seedStr = null) {
-  if (!Array.isArray(spots) || spots.length === 0) return [];
-  const targetCount = Math.max(0, Math.min(Number(count) || 5, spots.length));
-  if (targetCount === 0) return [];
-
-  const rng = seedStr ? seededRng(String(seedStr)) : Math.random;
-  const copy = spots.slice();
+function shuffleWithRng(list, rng) {
+  const copy = list.slice();
   for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng() * (i + 1));
     const tmp = copy[i];
     copy[i] = copy[j];
     copy[j] = tmp;
   }
+  return copy;
+}
 
-  return copy.slice(0, targetCount).map((spot) => {
-    const baseHeading = Number(spot.heading) || 0;
-    const flip = !seedStr && rng() >= 0.5 ? 180 : 0;
-    const heading = ((Math.round(baseHeading + flip) % 360) + 360) % 360;
-    return { spot, heading };
-  });
+function pickRoundSpots(spots, count = 5, seedStr = null, options = {}) {
+  if (!Array.isArray(spots) || spots.length === 0) return [];
+  const valid = spots.filter(
+    (s) => s && typeof s.panoId === "string" && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng))
+  );
+  const targetCount = Math.max(0, Math.min(Number(count) || 5, valid.length));
+  if (targetCount === 0) return [];
+
+  const rng = seedStr ? seededRng(String(seedStr)) : Math.random;
+  const minDistOpt =
+    options && Number.isFinite(Number(options.minDistanceMeters))
+      ? Number(options.minDistanceMeters)
+      : GUESSR_CONFIG.MIN_ROUND_DISTANCE_M;
+
+  let recentSet = new Set();
+  if (!seedStr && options && options.recentPanoIds) {
+    recentSet = new Set(Array.from(options.recentPanoIds).map(String));
+  }
+  const filtered = recentSet.size > 0 ? valid.filter((s) => !recentSet.has(s.panoId)) : valid;
+  const pool = filtered.length >= targetCount ? filtered : valid;
+
+  const orderedPool = seedStr
+    ? pool.slice().sort((a, b) => String(a.panoId).localeCompare(String(b.panoId)))
+    : pool.slice();
+
+  const cells = new Map();
+  for (const spot of orderedPool) {
+    const key = `${Math.floor(Number(spot.lat) / 0.0027)}:${Math.floor(Number(spot.lng) / 0.0038)}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(spot);
+  }
+
+  const cellBuckets = Array.from(cells.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([, list]) => shuffleWithRng(list, rng));
+  const shuffledBuckets = shuffleWithRng(cellBuckets, rng);
+
+  const chosen = [];
+  const chosenIds = new Set();
+  const passes = minDistOpt > 0 ? [minDistOpt, Math.round(minDistOpt / 2), 0] : [0];
+
+  for (const minDist of passes) {
+    if (chosen.length >= targetCount) break;
+    let progress = true;
+    while (chosen.length < targetCount && progress) {
+      progress = false;
+      for (const bucket of shuffledBuckets) {
+        if (chosen.length >= targetCount) break;
+        const candidateIdx = bucket.findIndex((cand) => {
+          if (chosenIds.has(cand.panoId)) return false;
+          if (minDist <= 0) return true;
+          return chosen.every((picked) => haversineMeters(cand.lat, cand.lng, picked.lat, picked.lng) >= minDist);
+        });
+        if (candidateIdx !== -1) {
+          const picked = bucket.splice(candidateIdx, 1)[0];
+          chosen.push(picked);
+          chosenIds.add(picked.panoId);
+          progress = true;
+        }
+      }
+    }
+  }
+
+  return chosen.slice(0, targetCount).map((spot) => ({
+    spot,
+    heading: Math.floor(rng() * 360)
+  }));
 }
 
 function buildStreetViewEmbedUrl(spot, heading) {
@@ -425,6 +487,84 @@ function initTerfensGuessr() {
     } catch (_) {}
   }
 
+  function readRecentPanoIds() {
+    try {
+      const raw = localStorage.getItem(GUESSR_CONFIG.RECENT_KEY);
+      if (!raw) return new Set();
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return new Set();
+      return new Set(arr.filter((id) => typeof id === "string" && /^[A-Za-z0-9_-]{15,64}$/.test(id)).slice(-GUESSR_CONFIG.RECENT_MAX));
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function recordRecentPanoIds(rounds) {
+    if (!Array.isArray(rounds) || rounds.length === 0) return;
+    try {
+      const prev = Array.from(readRecentPanoIds());
+      const next = prev.slice();
+      for (const r of rounds) {
+        const pid = r && r.spot && typeof r.spot.panoId === "string" ? r.spot.panoId : "";
+        if (!pid) continue;
+        const idx = next.indexOf(pid);
+        if (idx !== -1) next.splice(idx, 1);
+        next.push(pid);
+      }
+      localStorage.setItem(GUESSR_CONFIG.RECENT_KEY, JSON.stringify(next.slice(-GUESSR_CONFIG.RECENT_MAX)));
+    } catch (_) {}
+  }
+
+  function isValidRoundEntry(entry) {
+    if (!entry || typeof entry !== "object" || !entry.spot || typeof entry.spot !== "object") return false;
+    const s = entry.spot;
+    return (
+      typeof s.panoId === "string" &&
+      /^[A-Za-z0-9_-]{15,64}$/.test(s.panoId) &&
+      Number.isFinite(Number(s.lat)) &&
+      Number.isFinite(Number(s.lng)) &&
+      typeof s.label === "string" &&
+      typeof s.district === "string" &&
+      buildStreetViewEmbedUrl(s, entry.heading) !== null
+    );
+  }
+
+  async function fetchLiveFreeRounds(excludePanoIds) {
+    if (typeof fetch !== "function") return null;
+    let controller = null;
+    let timer = null;
+    try {
+      const params = new URLSearchParams({ mode: "free", live: "1" });
+      const excludeList = Array.from(excludePanoIds || []).slice(-GUESSR_CONFIG.RECENT_MAX);
+      if (excludeList.length > 0) {
+        params.set("exclude", excludeList.join(","));
+      }
+      const fetchOpts = { referrerPolicy: "strict-origin-when-cross-origin" };
+      if (typeof AbortController === "function") {
+        controller = new AbortController();
+        fetchOpts.signal = controller.signal;
+        timer = window.setTimeout(() => controller.abort(), GUESSR_CONFIG.LIVE_ROUND_TIMEOUT_MS);
+      }
+      const res = await fetch(`${GUESSR_CONFIG.API_BASE}/api/rounds?${params.toString()}`, fetchOpts);
+      if (!res.ok) return null;
+      const json = await res.json();
+      if (!json || !json.ok || !Array.isArray(json.rounds) || json.rounds.length !== GUESSR_CONFIG.ROUNDS_PER_GAME) {
+        return null;
+      }
+      if (!json.rounds.every(isValidRoundEntry)) return null;
+      if (lobbyPoolEl && Number.isFinite(Number(json.poolSize)) && Number(json.poolSize) > 0) {
+        lobbyPoolEl.textContent = `${Number(json.poolSize)} Orte · ganz Terfens`;
+      }
+      return json.rounds;
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
+    }
+  }
+
   function refreshLobbyStats() {
     const stats = readStats();
     if (lobbyBestEl) {
@@ -467,7 +607,7 @@ function initTerfensGuessr() {
         spotsCache = Array.isArray(spots) ? spots : [];
         boundaryCache = Array.isArray(boundary) ? boundary : [];
         if (lobbyPoolEl && spotsCache.length > 0) {
-          lobbyPoolEl.textContent = `${spotsCache.length} Orte`;
+          lobbyPoolEl.textContent = `${spotsCache.length} Orte · ganz Terfens`;
         }
         return { spots: spotsCache, boundary: boundaryCache };
       })
@@ -1103,7 +1243,7 @@ function initTerfensGuessr() {
         showDuelError("");
         duel.room = msg.room;
         duel.lastStandings = [];
-        startDuelMatch(msg.seed, msg.difficulty || "normal");
+        startDuelMatch(msg.seed, msg.difficulty || "normal", Array.isArray(msg.rounds) ? msg.rounds : null);
         break;
       case "duel_progress":
         duel.room = msg.room;
@@ -1188,13 +1328,22 @@ function initTerfensGuessr() {
     ensureDuelSocket();
   }
 
-  async function startDuelMatch(seedStr, difficulty) {
+  async function startDuelMatch(seedStr, difficulty, serverRounds = null) {
     try {
       const { spots } = await ensureLocalData();
-      if (!spots || spots.length < GUESSR_CONFIG.ROUNDS_PER_GAME) {
-        throw new Error("Zu wenige Street-View-Orte verfügbar.");
+      let rounds = null;
+      if (
+        Array.isArray(serverRounds) &&
+        serverRounds.length === GUESSR_CONFIG.ROUNDS_PER_GAME &&
+        serverRounds.every(isValidRoundEntry)
+      ) {
+        rounds = serverRounds;
+      } else {
+        if (!spots || spots.length < GUESSR_CONFIG.ROUNDS_PER_GAME) {
+          throw new Error("Zu wenige Street-View-Orte verfügbar.");
+        }
+        rounds = pickRoundSpots(spots, GUESSR_CONFIG.ROUNDS_PER_GAME, seedStr);
       }
-      const rounds = pickRoundSpots(spots, GUESSR_CONFIG.ROUNDS_PER_GAME, seedStr);
       game = {
         mode: "duel",
         difficulty,
@@ -1382,14 +1531,29 @@ function initTerfensGuessr() {
     }
 
     try {
-      const { spots } = await ensureLocalData();
-      if (!spots || spots.length < GUESSR_CONFIG.ROUNDS_PER_GAME) {
-        throw new Error("Zu wenige Street-View-Orte verfügbar.");
+      const dateKey = getLocalDateKeyDe();
+      const isDaily = selectedMode === "daily";
+      const recentSet = isDaily ? new Set() : readRecentPanoIds();
+
+      const [{ spots }, liveRounds] = await Promise.all([
+        ensureLocalData(),
+        isDaily ? Promise.resolve(null) : fetchLiveFreeRounds(recentSet)
+      ]);
+
+      let rounds = liveRounds;
+      if (!rounds) {
+        if (!spots || spots.length < GUESSR_CONFIG.ROUNDS_PER_GAME) {
+          throw new Error("Zu wenige Street-View-Orte verfügbar.");
+        }
+        const seedStr = isDaily ? `terfens-daily-${dateKey}` : null;
+        rounds = pickRoundSpots(spots, GUESSR_CONFIG.ROUNDS_PER_GAME, seedStr, {
+          recentPanoIds: isDaily ? null : recentSet
+        });
       }
 
-      const dateKey = getLocalDateKeyDe();
-      const seedStr = selectedMode === "daily" ? `terfens-daily-${dateKey}` : null;
-      const rounds = pickRoundSpots(spots, GUESSR_CONFIG.ROUNDS_PER_GAME, seedStr);
+      if (!isDaily) {
+        recordRecentPanoIds(rounds);
+      }
 
       game = {
         mode: selectedMode,
