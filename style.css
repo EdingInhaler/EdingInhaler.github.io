@@ -1774,6 +1774,110 @@ h2 {
   font-weight: 550;
 }
 
+.weather-stale-badge {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 0.45rem;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  background-color: var(--warm-soft);
+  color: var(--warm-text);
+  border: 1px solid var(--warm-border);
+}
+
+.live-services {
+  border-top: 1px solid var(--border-color);
+  padding-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.live-services-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+
+.live-services-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.live-services-note {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.live-services-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.live-service-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  text-decoration: none;
+  color: var(--text-primary);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+  min-width: 0;
+}
+
+.live-service-chip:hover,
+.live-service-chip:focus-visible {
+  border-color: var(--accent-border);
+  transform: translateY(-1px);
+}
+
+.live-service-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.live-service-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.live-service-chip.is-online .live-service-state {
+  color: var(--accent-text);
+}
+
+.live-service-chip.is-degraded .live-service-state {
+  color: var(--warm-text);
+}
+
+.live-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-color: currentColor;
+}
+
+@media (max-width: 720px) {
+  .weather-forecast,
+  .live-services-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Two-Click Map */
 .map-wrapper {
   background-color: var(--bg-card);

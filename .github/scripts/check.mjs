@@ -298,8 +298,8 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v11"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v11 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v12"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v12 aktualisiert sein");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
@@ -524,6 +524,25 @@ const unitOk = vm.runInContext(`(() => {
 
   if (describeWeatherCode(0).icon !== "sun" || describeWeatherCode(63).label !== "Regen" || describeWeatherCode(95).icon !== "storm") {
     throw new Error("describeWeatherCode fehlerhaft");
+  }
+
+  if (formatSunTime("2026-12-14T07:51") !== "07:51" || formatSunTime("invalid") !== "–") {
+    throw new Error("formatSunTime fehlerhaft");
+  }
+  if (sanitizeLiveServiceUrl("https://terfens.me/guessr.html").href !== "guessr.html") {
+    throw new Error("sanitizeLiveServiceUrl lokal fehlerhaft");
+  }
+  if (sanitizeLiveServiceUrl("https://evil.example/x").href !== "#") {
+    throw new Error("sanitizeLiveServiceUrl muss fremde Origins blockieren");
+  }
+  const liveServicesHtml = renderLiveServicesHtml({
+    items: [
+      { id: "guessr", name: "TerfensGuessr", url: "https://terfens.me/guessr.html", status: "online", latencyMs: 2 },
+      { id: "besirunner", name: "BESI Super Run", url: "https://besirunner.terfens.me", status: "degraded", latencyMs: null }
+    ]
+  });
+  if (!liveServicesHtml.includes("is-online") || !liveServicesHtml.includes("is-degraded") || !liveServicesHtml.includes("Eingeschränkt")) {
+    throw new Error("renderLiveServicesHtml fehlerhaft");
   }
 
   // CSV Formula Injection Tests

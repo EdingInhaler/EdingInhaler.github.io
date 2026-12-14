@@ -235,23 +235,34 @@
       </article>
 
       <article id="wetter" class="legal-section reveal">
-        <h2>5. Optionales Wetter-Modul – Open-Meteo (Zwei-Klick-Schutz)</h2>
+        <h2>5. Optionales „Terfens Live“-Modul – First-Party-Abruf (Zwei-Klick-Schutz)</h2>
         <p>
-          Auf der <a href="index.html#wetter">Startseite</a> sowie unter <a href="ausfluege.html#wetter">Ausflüge &amp; Wandern</a> steht ein optionales
-          Wetter-Modul für die Region Terfens (Koordinaten 47,33&deg;&nbsp;N, 11,65&deg;&nbsp;O) zur Verfügung. Anbieter ist
-          <strong>Open-Meteo</strong> (Patrick Zippenfenig, Basel, Schweiz; Server-Infrastruktur u.&nbsp;a. in der EU/Deutschland).
+          Auf der <a href="index.html#wetter">Startseite</a> sowie unter <a href="ausfluege.html#wetter">Ausflüge &amp; Wandern</a>
+          steht ein optionales Live-Modul für Wetterdaten der Region Terfens (47,33&deg;&nbsp;N, 11,65&deg;&nbsp;O)
+          sowie – auf der Startseite – den Erreichbarkeits-Status (Status-Ampel) der Projekte
+          <strong>TerfensGuessr</strong>, <strong>BESI Super Run</strong> und <strong>Odyssey&nbsp;9</strong> zur Verfügung.
         </p>
         <p>
-          Auch hier gilt der <strong>Zwei-Klick-Schutz</strong>: Beim Seitenaufruf findet keinerlei Verbindung zu einem
-          Wetterdienst statt. Erst wenn du ausdrücklich auf <strong>„Aktuelles Wetter laden“</strong> (oder anschließend
-          auf „Aktualisieren“) klickst, ruft dein Browser die aktuellen Messwerte und eine 3-Tage-Vorschau bei
-          <code>api.open-meteo.com</code> (ohne Referrer-Übermittlung) ab. Dabei werden aus technischen Gründen deine
-          IP-Adresse und übliche HTTP-Header an den Server von Open-Meteo übertragen.
+          Auch hier gilt der strikte <strong>Zwei-Klick-Schutz</strong>: Beim bloßen Seitenaufruf findet keinerlei
+          Verbindung zu Wetter- oder Status-Endpunkten statt. Erst wenn du ausdrücklich auf
+          <strong>„Live-Wetter &amp; Status laden“</strong> (bzw. „Live-Wetter laden“ oder „Aktualisieren“) klickst,
+          ruft dein Browser ausschließlich den selbst gehosteten First-Party-Endpunkt
+          <code>https://guessr-api.terfens.me/api/terfens-live</code> (betrieben im eigenen Homelab via Cloudflare Tunnel)
+          auf. Es erfolgen <strong>keine direkten Drittanbieter-Anfragen</strong> aus deinem Browser an Open-Meteo oder andere externe Dienste.
         </p>
         <p>
-          <strong>Rechtsgrundlage &amp; Drittlandtransfer:</strong> Deine ausdrückliche Einwilligung durch den aktiven Abruf
-          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021). Für die Schweiz besteht ein
-          Angemessenheitsbeschluss der EU-Kommission (Art.&nbsp;45 DSGVO). Weitere Informationen findest du unter
+          Serverseitig ruft <code>guessr-api.terfens.me</code> die Wetterdaten von
+          <strong>Open-Meteo</strong> (Patrick Zippenfenig, Basel, Schweiz) mit einem 15-Minuten-Zwischenspeicher
+          (Cache) sowie die Status-Checks der eigenen Spiele-Dienste mit einem 60-Sekunden-Cache ab – dabei werden
+          keine personenbezogenen Daten der Besucher an Open-Meteo weitergegeben. Deine IP-Adresse wird beim
+          First-Party-Abruf von <code>guessr-api.terfens.me</code> ausschließlich kurzfristig zum Schutz vor Missbrauch
+          (Rate-Limiting) im Arbeitsspeicher verarbeitet und nicht dauerhaft gespeichert.
+        </p>
+        <p>
+          <strong>Rechtsgrundlage:</strong> Deine ausdrückliche Einwilligung durch den aktiven Klick
+          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO i.&nbsp;V.&nbsp;m. &sect;&nbsp;165 Abs.&nbsp;3 TKG&nbsp;2021) sowie unser
+          berechtigtes Interesse an der Absicherung gegen Missbrauch durch Rate-Limiting (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO).
+          Weitere Informationen zu den Wetterdaten findest du unter
           <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">open-meteo.com/en/terms</a>.
         </p>
       </article>

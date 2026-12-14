@@ -1553,54 +1553,108 @@ function formatNumberDe(val, decimals = 1) {
   return num.toFixed(decimals).replace(".", ",");
 }
 
+const TERFENS_LIVE_ENDPOINT = "https://guessr-api.terfens.me/api/terfens-live";
+
+function formatSunTime(isoStr) {
+  const match = String(isoStr || "").match(/T(\d{2}:\d{2})/);
+  return match ? match[1] : "–";
+}
+
+function sanitizeLiveServiceUrl(rawUrl) {
+  const val = String(rawUrl || "").trim();
+  if (val === "guessr.html" || val === "https://terfens.me/guessr.html") {
+    return { href: "guessr.html", external: false };
+  }
+  if (/^https:\/\/[a-z0-9.-]+\.terfens\.me(?:\/.*)?$/i.test(val)) {
+    return { href: val, external: true };
+  }
+  return { href: "#", external: false };
+}
+
+function renderLiveServicesHtml(services) {
+  const items = Array.isArray(services?.items) ? services.items : [];
+  if (!items.length) return "";
+
+  const chips = items
+    .map((svc) => {
+      const isOnline = svc.status === "online";
+      const statusLabel = isOnline ? "Online" : "Eingeschränkt";
+      const statusClass = isOnline ? "is-online" : "is-degraded";
+      const latencyText = Number.isFinite(Number(svc.latencyMs)) ? ` · ${Math.round(Number(svc.latencyMs))} ms` : "";
+      const link = sanitizeLiveServiceUrl(svc.url);
+      const linkAttrs = link.external ? ' target="_blank" rel="noopener noreferrer"' : "";
+      return `
+        <a class="live-service-chip ${statusClass}" href="${escapeHtml(link.href)}"${linkAttrs}>
+          <span class="live-service-name">${escapeHtml(svc.name || svc.id)}</span>
+          <span class="live-service-state">
+            <span class="live-status-dot" aria-hidden="true"></span>
+            <span>${escapeHtml(statusLabel)}${escapeHtml(latencyText)}</span>
+          </span>
+        </a>
+      `;
+    })
+    .join("");
+
+  return `
+    <div class="live-services" aria-label="Status der Spiele-Dienste">
+      <div class="live-services-head">
+        <span class="live-services-title">Spiele-Status</span>
+        <span class="live-services-note">Server-Check (60&nbsp;s Cache)</span>
+      </div>
+      <div class="live-services-grid">
+        ${chips}
+      </div>
+    </div>
+  `;
+}
+
 function initWeatherWidgets() {
   const widgets = Array.from(document.querySelectorAll("[data-weather-widget]"));
   if (!widgets.length) return;
 
-  const endpoint = `https://api.open-meteo.com/v1/forecast?latitude=${TRACKER_CONFIG.TERFENS_LAT}&longitude=${TRACKER_CONFIG.TERFENS_LON}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FVienna&forecast_days=4`;
   const dayFmt = new Intl.DateTimeFormat("de-AT", { weekday: "short", day: "2-digit", month: "2-digit" });
   const timeFmt = new Intl.DateTimeFormat("de-AT", { hour: "2-digit", minute: "2-digit" });
 
   widgets.forEach((widget) => {
+    const isFullMode = widget.dataset.liveMode === "full";
+    const defaultLabel = isFullMode ? "Live-Wetter & Status laden" : "Live-Wetter laden";
+
     const loadWeather = async () => {
       const loadBtn = widget.querySelector("[data-weather-load]");
       const hasLive = Boolean(widget.querySelector(".weather-live"));
       if (loadBtn) {
         loadBtn.disabled = true;
         loadBtn.setAttribute("aria-busy", "true");
-        loadBtn.textContent = hasLive ? "Aktualisiere …" : "Lade Wetter …";
+        loadBtn.textContent = hasLive ? "Aktualisiere …" : "Lade Live-Daten …";
       }
 
       try {
-        const res = await fetch(endpoint, { referrerPolicy: "no-referrer" });
+        const res = await fetch(TERFENS_LIVE_ENDPOINT, { referrerPolicy: "no-referrer" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        const cur = data?.current;
-        const daily = data?.daily;
-        if (!cur || !daily || !Array.isArray(daily.time)) {
-          throw new Error("Ungültige Wetterdaten");
+        const weather = data?.weather;
+        const cur = weather?.current;
+        const forecast = weather?.forecast;
+        if (!data?.ok || !cur || !Array.isArray(forecast)) {
+          throw new Error("Ungültige Live-Daten");
         }
 
-        const curInfo = describeWeatherCode(cur.weather_code);
+        const curInfo = describeWeatherCode(cur.weatherCode);
         const updatedStr = timeFmt.format(new Date());
+        const sunriseStr = formatSunTime(weather.today?.sunrise);
+        const sunsetStr = formatSunTime(weather.today?.sunset);
+        const staleBadge = weather.stale
+          ? `<span class="weather-stale-badge">Zwischenspeicher (Fallback)</span>`
+          : "";
 
-        const forecastDays = daily.time
-          .map((dateStr, idx) => ({
-            dateStr,
-            code: daily.weather_code?.[idx],
-            tmax: daily.temperature_2m_max?.[idx],
-            tmin: daily.temperature_2m_min?.[idx],
-            rain: daily.precipitation_probability_max?.[idx]
-          }))
-          .slice(1, 4);
-
-        const forecastHtml = forecastDays
+        const forecastHtml = forecast
+          .slice(0, 3)
           .map((day) => {
-            const dInfo = describeWeatherCode(day.code);
-            const dateObj = new Date(`${day.dateStr}T12:00:00`);
-            const label = Number.isNaN(dateObj.getTime()) ? day.dateStr : dayFmt.format(dateObj);
-            const rainText = Number.isFinite(Number(day.rain))
-              ? `Niederschlag: ${Math.round(day.rain)} %`
+            const dInfo = describeWeatherCode(day.weatherCode);
+            const dateObj = new Date(`${day.date}T12:00:00`);
+            const label = Number.isNaN(dateObj.getTime()) ? String(day.date || "") : dayFmt.format(dateObj);
+            const rainText = Number.isFinite(Number(day.precipitationProbability))
+              ? `Niederschlag: ${Math.round(Number(day.precipitationProbability))} %`
               : "Niederschlag: –";
             return `
               <li class="weather-day">
@@ -1609,12 +1663,14 @@ function initWeatherWidgets() {
                   <span class="weather-day-icon">${renderWeatherIcon(dInfo.icon)}</span>
                 </div>
                 <span class="weather-day-desc">${escapeHtml(dInfo.label)}</span>
-                <span class="weather-day-temps">${escapeHtml(formatNumberDe(day.tmax, 0))}&nbsp;&deg;C <span>/ ${escapeHtml(formatNumberDe(day.tmin, 0))}&nbsp;&deg;C</span></span>
+                <span class="weather-day-temps">${escapeHtml(formatNumberDe(day.tempMax, 0))}&nbsp;&deg;C <span>/ ${escapeHtml(formatNumberDe(day.tempMin, 0))}&nbsp;&deg;C</span></span>
                 <span class="weather-day-rain">${escapeHtml(rainText)}</span>
               </li>
             `;
           })
           .join("");
+
+        const servicesHtml = isFullMode ? renderLiveServicesHtml(data.services) : "";
 
         widget.innerHTML = `
           <div class="weather-live">
@@ -1622,9 +1678,9 @@ function initWeatherWidgets() {
               <div class="weather-current-main">
                 <span class="weather-icon-badge" aria-hidden="true">${renderWeatherIcon(curInfo.icon)}</span>
                 <div>
-                  <div class="weather-temp">${escapeHtml(formatNumberDe(cur.temperature_2m, 1))}&nbsp;&deg;C</div>
+                  <div class="weather-temp">${escapeHtml(formatNumberDe(cur.temperature, 1))}&nbsp;&deg;C ${staleBadge}</div>
                   <div class="weather-summary">${escapeHtml(curInfo.label)} in Terfens</div>
-                  <div class="weather-details">Gefühlt ${escapeHtml(formatNumberDe(cur.apparent_temperature, 1))}&nbsp;&deg;C &middot; Wind ${escapeHtml(String(Math.round(cur.wind_speed_10m || 0)))}&nbsp;km/h</div>
+                  <div class="weather-details">Gefühlt ${escapeHtml(formatNumberDe(cur.apparentTemperature, 1))}&nbsp;&deg;C &middot; Wind ${escapeHtml(String(Math.round(cur.windSpeed || 0)))}&nbsp;km/h &middot; Sonne ${escapeHtml(sunriseStr)}&ndash;${escapeHtml(sunsetStr)}&nbsp;Uhr</div>
                 </div>
               </div>
               <div class="weather-current-meta">
@@ -1636,9 +1692,10 @@ function initWeatherWidgets() {
             <ul class="weather-forecast" aria-label="3-Tage-Wettervorschau für Terfens">
               ${forecastHtml}
             </ul>
+            ${servicesHtml}
             <p class="weather-source">
-              Wetterdaten für Terfens (591&nbsp;m&nbsp;ü.&nbsp;A.) via
-              <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.
+              First-Party-Abruf über <code>guessr-api.terfens.me</code> (Wetterdaten:
+              <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, serverseitig zwischengespeichert).
             </p>
           </div>
         `;
@@ -1647,6 +1704,11 @@ function initWeatherWidgets() {
         refreshBtn?.addEventListener("click", loadWeather);
         refreshBtn?.focus();
       } catch (_) {
+        const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+        const offlineMsg = isOffline
+          ? "Du bist aktuell offline. Sobald wieder eine Verbindung besteht, kannst du die Live-Daten erneut laden."
+          : "Die Live-Daten für Terfens konnten gerade nicht über guessr-api.terfens.me geladen werden. Bitte versuche es in einem Moment erneut.";
+
         const inlineErr = widget.querySelector(".weather-inline-error");
         if (hasLive && inlineErr) {
           if (loadBtn) {
@@ -1654,14 +1716,16 @@ function initWeatherWidgets() {
             loadBtn.removeAttribute("aria-busy");
             loadBtn.textContent = "Aktualisieren";
           }
-          inlineErr.textContent = "Aktualisierung fehlgeschlagen. Die zuletzt geladenen Wetterdaten bleiben sichtbar.";
+          inlineErr.textContent = isOffline
+            ? "Offline: Aktualisierung nicht möglich. Die zuletzt geladenen Daten bleiben sichtbar."
+            : "Aktualisierung fehlgeschlagen. Die zuletzt geladenen Daten bleiben sichtbar.";
           inlineErr.classList.remove("is-hidden");
           loadBtn?.focus();
         } else {
           widget.innerHTML = `
             <div class="weather-error" role="status" aria-live="polite">
-              <p>Die aktuellen Wetterdaten für Terfens konnten gerade nicht abgerufen werden. Bitte prüfe deine Verbindung.</p>
-              <button type="button" class="btn btn-secondary" data-weather-load>Erneut versuchen</button>
+              <p>${escapeHtml(offlineMsg)}</p>
+              <button type="button" class="btn btn-secondary" data-weather-load>${escapeHtml(defaultLabel ? "Erneut versuchen" : "Erneut versuchen")}</button>
             </div>
           `;
           const retryBtn = widget.querySelector("[data-weather-load]");

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101311">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://api.open-meteo.com; frame-src https://www.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://guessr-api.terfens.me; frame-src https://www.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Terfens in Tirol – Gemeinde, Natur &amp; Ausflugsziele | terfens.me</title>
   <meta name="description" content="Informationen, Eckdaten, Ausflugsziele und Impressionen rund um die Gemeinde Terfens im Tiroler Inntal (Bezirk Schwaz).">
   <link rel="canonical" href="https://terfens.me/">
@@ -391,7 +391,7 @@
         <a href="ausfluege.html" class="btn btn-secondary">Alle Touren &amp; Ausflüge ansehen &rarr;</a>
       </div>
 
-      <div id="wetter" class="weather-card weather-card--compact" data-weather-widget>
+      <div id="wetter" class="weather-card weather-card--compact" data-weather-widget data-live-mode="full">
         <div class="weather-consent">
           <div class="weather-consent-copy">
             <span class="weather-icon-badge" aria-hidden="true">
@@ -401,15 +401,17 @@
               </svg>
             </span>
             <div>
-              <h3>Aktuelles Wetter in Terfens</h3>
+              <h3>Terfens Live: Wetter &amp; Spiele-Status</h3>
               <p>
-                Wetterbericht und 3-Tage-Vorschau werden erst nach deinem Klick über
-                <strong>Open-Meteo</strong> geladen (<a href="datenschutz.html#wetter">Datenschutzhinweis</a>).
+                Aktuelles Wetter, 3-Tage-Vorschau, Sonnenauf-/-untergang sowie die Status-Ampel für
+                TerfensGuessr, BESI Super Run &amp; Odyssey&nbsp;9 werden erst nach deinem Klick über den
+                First-Party-Endpunkt <code>guessr-api.terfens.me</code> geladen &ndash; ohne Drittanbieter-Anfragen
+                im Browser (<a href="datenschutz.html#wetter">Datenschutzhinweis</a>).
               </p>
             </div>
           </div>
           <div class="weather-consent-actions">
-            <button type="button" class="btn btn-primary" data-weather-load>Aktuelles Wetter laden</button>
+            <button type="button" class="btn btn-primary" data-weather-load>Live-Wetter &amp; Status laden</button>
           </div>
         </div>
       </div>
