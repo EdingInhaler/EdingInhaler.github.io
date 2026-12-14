@@ -1114,6 +1114,111 @@ h2 {
   gap: 0.55rem;
 }
 
+.github-promo-card {
+  margin-top: 1.5rem;
+  padding: 1.5rem 1.75rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--accent-border);
+  background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-elevated) 100%);
+  box-shadow: var(--shadow-card);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.25rem 1.75rem;
+}
+
+.github-promo-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.1rem;
+  min-width: 0;
+}
+
+.github-promo-badge {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-text);
+}
+
+.github-promo-badge svg {
+  width: 26px;
+  height: 26px;
+}
+
+.github-promo-copy {
+  min-width: 0;
+}
+
+.github-promo-copy h3 {
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  color: var(--text-primary);
+  margin: 0.25rem 0 0.45rem;
+}
+
+.github-promo-copy p {
+  color: var(--text-secondary);
+  font-size: 0.94rem;
+  line-height: 1.58;
+  max-width: 62ch;
+}
+
+.github-promo-repos {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.github-repo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 32px;
+  padding: 0.2rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.github-repo-pill:hover {
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+}
+
+.github-promo-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+  min-width: 230px;
+}
+
+.github-promo-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.github-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
 /* Highlights (2x2 Desktop) & Gallery Grids */
 .grid-highlights {
   display: grid;
@@ -2834,6 +2939,33 @@ footer {
   line-height: 1.55;
 }
 
+.footer-github-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  margin-top: 0.9rem;
+  min-height: 40px;
+  padding: 0.42rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--control-border);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 550;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform 0.2s var(--ease-out);
+}
+
+.footer-github-link:hover {
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+  transform: translateY(-1px);
+}
+
+.footer-github-link strong {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
 .footer-heading {
   font-size: 0.73rem;
   text-transform: uppercase;
@@ -2961,6 +3093,17 @@ footer {
 @media (max-width: 860px) {
   .grid-3 {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .github-promo-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.25rem;
+  }
+
+  .github-promo-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    min-width: 0;
   }
 
   .admin-kpis {
@@ -3361,6 +3504,17 @@ footer {
   .grid-4 {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .github-promo-main {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .github-promo-actions .btn {
+    flex: 1 1 100%;
+    white-space: normal;
+    text-align: center;
+  }
 }
 
 @media (max-width: 480px) {
@@ -3513,6 +3667,7 @@ footer {
 
   .info-card,
   .tip-card,
+  .github-promo-card,
   .photo-card,
   .tour-card,
   .timeline-item,

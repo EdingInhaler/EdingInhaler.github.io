@@ -203,6 +203,9 @@ for (const file of HTML_FILES) {
         fail(`${file}: erwarteter Verweis "${reqRef}" fehlt`);
       }
     }
+    if (!html.includes('href="https://github.com/EdingInhaler"')) {
+      fail(`${file}: GitHub-Profil-Link (@EdingInhaler) fehlt im Footer`);
+    }
   }
 
   if (INDEXABLE_HTML.includes(file)) {
@@ -295,8 +298,8 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v9"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v9 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v10"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v10 aktualisiert sein");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
@@ -718,9 +721,12 @@ if (poiMatches.length < 8) {
 if (
   !indexHtml.includes('id="projekte"') ||
   !indexHtml.includes("https://besirunner.terfens.me") ||
-  !indexHtml.includes("https://odyssey9.terfens.me")
+  !indexHtml.includes("https://odyssey9.terfens.me") ||
+  !indexHtml.includes("https://github.com/EdingInhaler") ||
+  !indexHtml.includes("https://github.com/EdingInhaler/EdingInhaler.github.io") ||
+  !indexHtml.includes('class="github-promo-card"')
 ) {
-  fail("index.html: Spiele & Projekte-Sektion (#projekte) oder erwartete Projekt-Links fehlen");
+  fail("index.html: Spiele & Projekte-Sektion (#projekte), Projekt-Links oder GitHub-Showcase fehlen");
 }
 const ortsteileHtml = htmlByFile.get("ortsteile.html");
 const settlementMatches = Array.from(ortsteileHtml.matchAll(/class="photo-card"\s+data-category="/g));
