@@ -298,8 +298,8 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v10"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v10 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v11"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v11 aktualisiert sein");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
@@ -709,6 +709,73 @@ const unitOk = vm.runInContext(`(() => {
     throw new Error("buildGuessrDuelInviteUrl fehlerhaft");
   }
 
+  // Gewichtete Ortsteil-Ziehung & Ortsteil-Übungsmodus
+  const distPool = [
+    ...Array.from({ length: 20 }, (_, i) => ({
+      id: "nt-" + i,
+      panoId: "NeuTerfensPanoId" + String(i).padStart(4, "0"),
+      lat: 47.32 + i * 0.001,
+      lng: 11.65 + (i % 3) * 0.002,
+      district: "Neu-Terfens"
+    })),
+    ...Array.from({ length: 5 }, (_, i) => ({
+      id: "td-" + i,
+      panoId: "TerfensDorfPano" + String(i).padStart(4, "0"),
+      lat: 47.323 + i * 0.003,
+      lng: 11.643 + i * 0.003,
+      district: "Terfens Dorf"
+    })),
+    ...Array.from({ length: 5 }, (_, i) => ({
+      id: "um-" + i,
+      panoId: "UmlbergPanoId00" + String(i).padStart(4, "0"),
+      lat: 47.34 + i * 0.003,
+      lng: 11.63 + i * 0.003,
+      district: "Umlberg"
+    })),
+    ...Array.from({ length: 5 }, (_, i) => ({
+      id: "vb-" + i,
+      panoId: "VomperbachPano0" + String(i).padStart(4, "0"),
+      lat: 47.31 + i * 0.003,
+      lng: 11.66 + i * 0.003,
+      district: "Vomperbach"
+    })),
+    ...Array.from({ length: 5 }, (_, i) => ({
+      id: "wl-" + i,
+      panoId: "WeisslahnPano00" + String(i).padStart(4, "0"),
+      lat: 47.315 + i * 0.003,
+      lng: 11.64 + i * 0.003,
+      district: "Weißlahn & Mitterhart"
+    }))
+  ];
+  const balancedFree = pickRoundSpots(distPool, 5, null, {});
+  const pickedDistricts = new Set(balancedFree.map((r) => r.spot.district));
+  if (pickedDistricts.size < 4) {
+    throw new Error("pickRoundSpots sollte im Freien Spiel verschiedene Ortsteile gewichtet ziehen");
+  }
+  const dorfOnly = pickRoundSpots(distPool, 5, null, { district: "Terfens Dorf" });
+  if (dorfOnly.length !== 5 || !dorfOnly.every((r) => r.spot.district === "Terfens Dorf")) {
+    throw new Error("pickRoundSpots Ortsteil-Filter fehlerhaft");
+  }
+
+  // Streak & Bester Ortsteil
+  if (computeNextDailyStreak(0, "", "2026-12-14") !== 1) throw new Error("computeNextDailyStreak Start fehlerhaft");
+  if (computeNextDailyStreak(2, "2026-12-13", "2026-12-14") !== 3) throw new Error("computeNextDailyStreak Folge fehlerhaft");
+  if (computeNextDailyStreak(2, "2026-12-14", "2026-12-14") !== 2) throw new Error("computeNextDailyStreak gleicher Tag fehlerhaft");
+  if (computeNextDailyStreak(5, "2026-12-10", "2026-12-14") !== 1) throw new Error("computeNextDailyStreak Reset fehlerhaft");
+  if (getActiveDailyStreak({ dailyStreak: 4, lastDailyDate: "2026-12-13" }, "2026-12-14") !== 4) {
+    throw new Error("getActiveDailyStreak gestern fehlerhaft");
+  }
+  if (getActiveDailyStreak({ dailyStreak: 4, lastDailyDate: "2026-12-11" }, "2026-12-14") !== 0) {
+    throw new Error("getActiveDailyStreak abgelaufen fehlerhaft");
+  }
+  const bestDist = getBestDistrictStat({
+    "Terfens Dorf": { pointsSum: 9000, rounds: 2 },
+    "Neu-Terfens": { pointsSum: 12000, rounds: 3 }
+  });
+  if (!bestDist || bestDist.district !== "Terfens Dorf") {
+    throw new Error("getBestDistrictStat fehlerhaft");
+  }
+
   return true;
 })()`, ctx);
 
@@ -721,6 +788,7 @@ if (poiMatches.length < 8) {
 if (
   !indexHtml.includes('id="projekte"') ||
   !indexHtml.includes("https://besirunner.terfens.me") ||
+  !indexHtml.includes("https://github.com/EdingInhaler/besi-super-run-multiplayer") ||
   !indexHtml.includes("https://odyssey9.terfens.me") ||
   !indexHtml.includes("https://github.com/EdingInhaler") ||
   !indexHtml.includes("https://github.com/EdingInhaler/EdingInhaler.github.io") ||
