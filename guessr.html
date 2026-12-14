@@ -138,6 +138,18 @@
               <span class="stat-label">Aktiver Spot-Pool</span>
               <span id="lobby-stat-pool" class="stat-value">Ganz Terfens</span>
             </li>
+            <li class="stat-item">
+              <span class="stat-label">Tages-Streak</span>
+              <span id="lobby-stat-streak" class="stat-value">0 Tage</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-label">&Oslash; Abstand</span>
+              <span id="lobby-stat-avg-dist" class="stat-value">&ndash;</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-label">Bester Ortsteil</span>
+              <span id="lobby-stat-best-district" class="stat-value">&ndash;</span>
+            </li>
           </ul>
 
           <div id="lobby-daily-banner" class="guessr-daily-banner" hidden></div>
@@ -175,6 +187,19 @@
               </button>
             </div>
           </fieldset>
+
+          <div class="guessr-option-group" id="guessr-district-group">
+            <label for="guessr-district-select" class="guessr-option-legend">Ortsteil-Auswahl (Freies Spiel)</label>
+            <select id="guessr-district-select" class="guessr-select-input">
+              <option value="all">Ganz Terfens (alle 6 Ortsteile)</option>
+              <option value="Terfens Dorf">Terfens Dorf</option>
+              <option value="Umlberg">Umlberg</option>
+              <option value="Vomperbach">Vomperbach</option>
+              <option value="Weißlahn &amp; Mitterhart">Weißlahn &amp; Mitterhart</option>
+              <option value="Neu-Terfens">Neu-Terfens</option>
+              <option value="Eggen, Schlögelsbach &amp; Mairbach">Eggen, Schlögelsbach &amp; Mairbach</option>
+            </select>
+          </div>
 
           <div class="guessr-start-area">
             <button type="button" id="guessr-start-btn" class="btn btn-primary guessr-start-btn">
@@ -426,7 +451,7 @@
           </div>
 
           <div class="summary-actions">
-            <button type="button" id="summary-share-btn" class="btn btn-primary">Ergebnis teilen</button>
+            <button type="button" id="summary-share-btn" class="btn btn-primary">Ergebnis kopieren / teilen</button>
             <button type="button" id="duel-rematch-btn" class="btn btn-primary" hidden>Neue Duell-Runde</button>
             <button type="button" id="summary-replay-btn" class="btn btn-secondary">Nochmal spielen</button>
             <button type="button" id="summary-lobby-btn" class="btn btn-secondary">Zur Übersicht</button>

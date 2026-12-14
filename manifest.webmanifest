@@ -35,5 +35,28 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "TerfensGuessr",
+      "short_name": "Guessr",
+      "description": "Street-View-Ortsquiz für ganz Terfens starten",
+      "url": "/guessr.html",
+      "icons": [{ "src": "/assets/img/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Ausflüge & Tipps",
+      "short_name": "Ausflüge",
+      "description": "Ausflugsziele rund um Terfens entdecken",
+      "url": "/ausfluege.html",
+      "icons": [{ "src": "/assets/img/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Ortsteile",
+      "short_name": "Ortsteile",
+      "description": "Alle sechs Terfener Ortsteile im Überblick",
+      "url": "/ortsteile.html",
+      "icons": [{ "src": "/assets/img/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

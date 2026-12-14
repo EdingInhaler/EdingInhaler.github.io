@@ -157,8 +157,15 @@ function shuffleWithRng(list, rng) {
 
 function pickRoundSpots(spots, count = 5, seedStr = null, options = {}) {
   if (!Array.isArray(spots) || spots.length === 0) return [];
+  const districtFilter =
+    options && typeof options.district === "string" && options.district !== "all" ? options.district : "";
   const valid = spots.filter(
-    (s) => s && typeof s.panoId === "string" && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng))
+    (s) =>
+      s &&
+      typeof s.panoId === "string" &&
+      Number.isFinite(Number(s.lat)) &&
+      Number.isFinite(Number(s.lng)) &&
+      (!districtFilter || s.district === districtFilter)
   );
   const targetCount = Math.max(0, Math.min(Number(count) || 5, valid.length));
   if (targetCount === 0) return [];
@@ -176,43 +183,88 @@ function pickRoundSpots(spots, count = 5, seedStr = null, options = {}) {
   const filtered = recentSet.size > 0 ? valid.filter((s) => !recentSet.has(s.panoId)) : valid;
   const pool = filtered.length >= targetCount ? filtered : valid;
 
-  const orderedPool = seedStr
-    ? pool.slice().sort((a, b) => String(a.panoId).localeCompare(String(b.panoId)))
-    : pool.slice();
-
-  const cells = new Map();
-  for (const spot of orderedPool) {
-    const key = `${Math.floor(Number(spot.lat) / 0.0027)}:${Math.floor(Number(spot.lng) / 0.0038)}`;
-    if (!cells.has(key)) cells.set(key, []);
-    cells.get(key).push(spot);
-  }
-
-  const cellBuckets = Array.from(cells.entries())
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([, list]) => shuffleWithRng(list, rng));
-  const shuffledBuckets = shuffleWithRng(cellBuckets, rng);
-
   const chosen = [];
   const chosenIds = new Set();
   const passes = minDistOpt > 0 ? [minDistOpt, Math.round(minDistOpt / 2), 0] : [0];
 
-  for (const minDist of passes) {
-    if (chosen.length >= targetCount) break;
-    let progress = true;
-    while (chosen.length < targetCount && progress) {
-      progress = false;
-      for (const bucket of shuffledBuckets) {
-        if (chosen.length >= targetCount) break;
-        const candidateIdx = bucket.findIndex((cand) => {
-          if (chosenIds.has(cand.panoId)) return false;
-          if (minDist <= 0) return true;
-          return chosen.every((picked) => haversineMeters(cand.lat, cand.lng, picked.lat, picked.lng) >= minDist);
-        });
-        if (candidateIdx !== -1) {
-          const picked = bucket.splice(candidateIdx, 1)[0];
-          chosen.push(picked);
-          chosenIds.add(picked.panoId);
-          progress = true;
+  const buildCellBuckets = (items, deterministic) => {
+    const ordered = deterministic
+      ? items.slice().sort((a, b) => String(a.panoId).localeCompare(String(b.panoId)))
+      : items.slice();
+    const cells = new Map();
+    for (const spot of ordered) {
+      const key = `${Math.floor(Number(spot.lat) / 0.0027)}:${Math.floor(Number(spot.lng) / 0.0038)}`;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(spot);
+    }
+    const cellBuckets = Array.from(cells.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([, list]) => shuffleWithRng(list, rng));
+    return shuffleWithRng(cellBuckets, rng);
+  };
+
+  // Im Freien Spiel (ohne Seed & ohne Ortsteil-Filter) ausgewogen über alle Ortsteile ziehen
+  const byDistrict = new Map();
+  if (!seedStr && !districtFilter) {
+    for (const spot of pool) {
+      const distName = spot.district || "__default__";
+      if (!byDistrict.has(distName)) byDistrict.set(distName, []);
+      byDistrict.get(distName).push(spot);
+    }
+  }
+
+  if (!seedStr && !districtFilter && byDistrict.size > 1) {
+    const districtBuckets = shuffleWithRng(Array.from(byDistrict.keys()), rng).map((distName) =>
+      buildCellBuckets(byDistrict.get(distName), false)
+    );
+
+    for (const minDist of passes) {
+      if (chosen.length >= targetCount) break;
+      let progress = true;
+      while (chosen.length < targetCount && progress) {
+        progress = false;
+        for (const buckets of districtBuckets) {
+          if (chosen.length >= targetCount) break;
+          let pickedInDistrict = false;
+          for (const bucket of buckets) {
+            const candidateIdx = bucket.findIndex((cand) => {
+              if (chosenIds.has(cand.panoId)) return false;
+              if (minDist <= 0) return true;
+              return chosen.every((picked) => haversineMeters(cand.lat, cand.lng, picked.lat, picked.lng) >= minDist);
+            });
+            if (candidateIdx !== -1) {
+              const picked = bucket.splice(candidateIdx, 1)[0];
+              chosen.push(picked);
+              chosenIds.add(picked.panoId);
+              progress = true;
+              pickedInDistrict = true;
+              break;
+            }
+          }
+          if (pickedInDistrict) continue;
+        }
+      }
+    }
+  } else {
+    const shuffledBuckets = buildCellBuckets(pool, Boolean(seedStr));
+    for (const minDist of passes) {
+      if (chosen.length >= targetCount) break;
+      let progress = true;
+      while (chosen.length < targetCount && progress) {
+        progress = false;
+        for (const bucket of shuffledBuckets) {
+          if (chosen.length >= targetCount) break;
+          const candidateIdx = bucket.findIndex((cand) => {
+            if (chosenIds.has(cand.panoId)) return false;
+            if (minDist <= 0) return true;
+            return chosen.every((picked) => haversineMeters(cand.lat, cand.lng, picked.lat, picked.lng) >= minDist);
+          });
+          if (candidateIdx !== -1) {
+            const picked = bucket.splice(candidateIdx, 1)[0];
+            chosen.push(picked);
+            chosenIds.add(picked.panoId);
+            progress = true;
+          }
         }
       }
     }
@@ -274,8 +326,14 @@ function buildShareText(params = {}) {
   const diffMap = { normal: "Normal", pro: "Profi", nmpz: "Standbild" };
   const diffLabel = diffMap[params.difficulty] || "Normal";
   const dateLabel = params.dateKey ? ` ${formatDateKeyReadable(params.dateKey)}` : "";
+  const districtLabel =
+    mode === "free" && params.district && params.district !== "all" ? ` · ${params.district}` : "";
   const modeHeader =
-    mode === "daily" ? `Tages-Challenge${dateLabel}` : mode === "duel" ? "Freunde-Duell" : "Freies Spiel";
+    mode === "daily"
+      ? `Tages-Challenge${dateLabel}`
+      : mode === "duel"
+        ? "Freunde-Duell"
+        : `Freies Spiel${districtLabel}`;
   const totalScore = formatPointsDe(params.totalScore || 0);
   const maxScore = formatPointsDe(params.maxScore || GUESSR_CONFIG.ROUNDS_PER_GAME * GUESSR_CONFIG.MAX_ROUND_POINTS);
   const rank = getRankTitle(params.totalScore || 0);
@@ -291,6 +349,49 @@ function buildShareText(params = {}) {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+function diffDateKeysDays(prevKey, nextKey) {
+  const m1 = String(prevKey || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const m2 = String(nextKey || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m1 || !m2) return null;
+  const t1 = Date.UTC(Number(m1[1]), Number(m1[2]) - 1, Number(m1[3]));
+  const t2 = Date.UTC(Number(m2[1]), Number(m2[2]) - 1, Number(m2[3]));
+  return Math.round((t2 - t1) / 86400000);
+}
+
+function computeNextDailyStreak(prevStreak, prevDateKey, currentDateKey) {
+  const base = Math.max(0, Number(prevStreak) || 0);
+  if (!currentDateKey) return base;
+  const diff = diffDateKeysDays(prevDateKey, currentDateKey);
+  if (diff === 0) return Math.max(1, base);
+  if (diff === 1) return base + 1;
+  return 1;
+}
+
+function getActiveDailyStreak(stats, todayKey) {
+  if (!stats || !stats.lastDailyDate) return 0;
+  const diff = diffDateKeysDays(stats.lastDailyDate, todayKey);
+  if (diff === 0 || diff === 1) return Math.max(0, Number(stats.dailyStreak) || 0);
+  return 0;
+}
+
+function getBestDistrictStat(districtTotals) {
+  if (!districtTotals || typeof districtTotals !== "object") return null;
+  let best = null;
+  for (const [district, entry] of Object.entries(districtTotals)) {
+    if (!entry || !(Number(entry.rounds) > 0)) continue;
+    const rounds = Number(entry.rounds);
+    const avgPoints = (Number(entry.pointsSum) || 0) / rounds;
+    if (
+      !best ||
+      avgPoints > best.avgPoints ||
+      (avgPoints === best.avgPoints && rounds > best.rounds)
+    ) {
+      best = { district, avgPoints, rounds };
+    }
+  }
+  return best;
 }
 
 function normalizeGuessrRoomCode(raw) {
@@ -340,9 +441,13 @@ function initTerfensGuessr() {
   const lobbyBestEl = document.getElementById("lobby-stat-best");
   const lobbyGamesEl = document.getElementById("lobby-stat-games");
   const lobbyPoolEl = document.getElementById("lobby-stat-pool");
+  const lobbyStreakEl = document.getElementById("lobby-stat-streak");
+  const lobbyAvgDistEl = document.getElementById("lobby-stat-avg-dist");
+  const lobbyBestDistrictEl = document.getElementById("lobby-stat-best-district");
   const lobbyDailyBannerEl = document.getElementById("lobby-daily-banner");
   const modeBtns = Array.from(document.querySelectorAll("[data-mode]"));
   const diffBtns = Array.from(document.querySelectorAll("[data-difficulty]"));
+  const districtSelectEl = document.getElementById("guessr-district-select");
 
   const dailyBoardLoadBtn = document.getElementById("daily-board-load-btn");
   const dailyBoardStatusEl = document.getElementById("daily-board-status");
@@ -433,6 +538,7 @@ function initTerfensGuessr() {
 
   let selectedMode = "free";
   let selectedDifficulty = "normal";
+  let selectedDistrict = "all";
   let timerInterval = null;
   let timeRemaining = 0;
 
@@ -449,18 +555,39 @@ function initTerfensGuessr() {
 
   const diffLabels = { normal: "Normal", pro: "Profi", nmpz: "Standbild" };
 
+  function defaultStats() {
+    return {
+      gamesPlayed: 0,
+      bestScore: 0,
+      bestDailyScore: 0,
+      dailyStreak: 0,
+      lastDailyDate: "",
+      totalDistanceSum: 0,
+      totalDistanceRounds: 0,
+      districtTotals: {}
+    };
+  }
+
   function readStats() {
     try {
       const raw = localStorage.getItem(GUESSR_CONFIG.STATS_KEY);
-      if (!raw) return { gamesPlayed: 0, bestScore: 0, bestDailyScore: 0 };
+      if (!raw) return defaultStats();
       const parsed = JSON.parse(raw);
       return {
         gamesPlayed: Number(parsed.gamesPlayed) || 0,
         bestScore: Number(parsed.bestScore) || 0,
-        bestDailyScore: Number(parsed.bestDailyScore) || 0
+        bestDailyScore: Number(parsed.bestDailyScore) || 0,
+        dailyStreak: Number(parsed.dailyStreak) || 0,
+        lastDailyDate: typeof parsed.lastDailyDate === "string" ? parsed.lastDailyDate : "",
+        totalDistanceSum: Number(parsed.totalDistanceSum) || 0,
+        totalDistanceRounds: Number(parsed.totalDistanceRounds) || 0,
+        districtTotals:
+          parsed.districtTotals && typeof parsed.districtTotals === "object" && !Array.isArray(parsed.districtTotals)
+            ? parsed.districtTotals
+            : {}
       };
     } catch (_) {
-      return { gamesPlayed: 0, bestScore: 0, bestDailyScore: 0 };
+      return defaultStats();
     }
   }
 
@@ -565,6 +692,21 @@ function initTerfensGuessr() {
     }
   }
 
+  function updatePoolLabel() {
+    if (!lobbyPoolEl) return;
+    const activeDist = selectedMode === "free" && selectedDistrict !== "all" ? selectedDistrict : "";
+    if (Array.isArray(spotsCache) && spotsCache.length > 0) {
+      if (activeDist) {
+        const count = spotsCache.filter((s) => s && s.district === activeDist).length;
+        lobbyPoolEl.textContent = `${count} Orte · ${activeDist}`;
+      } else {
+        lobbyPoolEl.textContent = `${spotsCache.length} Orte · ganz Terfens`;
+      }
+    } else {
+      lobbyPoolEl.textContent = activeDist || "Ganz Terfens";
+    }
+  }
+
   function refreshLobbyStats() {
     const stats = readStats();
     if (lobbyBestEl) {
@@ -573,6 +715,27 @@ function initTerfensGuessr() {
     if (lobbyGamesEl) {
       lobbyGamesEl.textContent = String(stats.gamesPlayed);
     }
+    if (lobbyStreakEl) {
+      const streak = getActiveDailyStreak(stats, getLocalDateKeyDe());
+      lobbyStreakEl.textContent = streak === 1 ? "1 Tag" : `${streak} Tage`;
+    }
+    if (lobbyAvgDistEl) {
+      lobbyAvgDistEl.textContent =
+        stats.totalDistanceRounds > 0
+          ? formatDistanceDe(stats.totalDistanceSum / stats.totalDistanceRounds)
+          : "–";
+    }
+    if (lobbyBestDistrictEl) {
+      const bestDist = getBestDistrictStat(stats.districtTotals);
+      if (bestDist) {
+        lobbyBestDistrictEl.textContent = bestDist.district;
+        lobbyBestDistrictEl.title = `Ø ${formatPointsDe(bestDist.avgPoints)} Pkt. (${bestDist.rounds} Runden)`;
+      } else {
+        lobbyBestDistrictEl.textContent = "–";
+        lobbyBestDistrictEl.removeAttribute("title");
+      }
+    }
+    updatePoolLabel();
     const daily = readDailyResult();
     if (lobbyDailyBannerEl) {
       if (daily) {
@@ -606,9 +769,7 @@ function initTerfensGuessr() {
       .then(([spots, boundary]) => {
         spotsCache = Array.isArray(spots) ? spots : [];
         boundaryCache = Array.isArray(boundary) ? boundary : [];
-        if (lobbyPoolEl && spotsCache.length > 0) {
-          lobbyPoolEl.textContent = `${spotsCache.length} Orte · ganz Terfens`;
-        }
+        updatePoolLabel();
         return { spots: spotsCache, boundary: boundaryCache };
       })
       .catch((err) => {
@@ -1370,13 +1531,38 @@ function initTerfensGuessr() {
 
     const prevStats = readStats();
     const isNewBest = game.totalScore > prevStats.bestScore && game.totalScore > 0;
+    const nextDistrictTotals = Object.assign({}, prevStats.districtTotals || {});
+    let addedDistSum = 0;
+    let addedDistRounds = 0;
+    for (const r of game.results) {
+      if (r && r.guess && Number.isFinite(r.distance)) {
+        addedDistSum += r.distance;
+        addedDistRounds += 1;
+      }
+      const distName = r && r.spot && r.spot.district ? String(r.spot.district) : "";
+      if (distName) {
+        const cur = nextDistrictTotals[distName] || { pointsSum: 0, rounds: 0 };
+        nextDistrictTotals[distName] = {
+          pointsSum: (Number(cur.pointsSum) || 0) + (Number(r.points) || 0),
+          rounds: (Number(cur.rounds) || 0) + 1
+        };
+      }
+    }
     const nextStats = {
       gamesPlayed: prevStats.gamesPlayed + 1,
       bestScore: Math.max(prevStats.bestScore, game.totalScore),
       bestDailyScore:
         game.mode === "daily"
           ? Math.max(prevStats.bestDailyScore, game.totalScore)
-          : prevStats.bestDailyScore
+          : prevStats.bestDailyScore,
+      dailyStreak:
+        game.mode === "daily"
+          ? computeNextDailyStreak(prevStats.dailyStreak, prevStats.lastDailyDate, game.dateKey)
+          : prevStats.dailyStreak,
+      lastDailyDate: game.mode === "daily" ? game.dateKey : prevStats.lastDailyDate,
+      totalDistanceSum: prevStats.totalDistanceSum + addedDistSum,
+      totalDistanceRounds: prevStats.totalDistanceRounds + addedDistRounds,
+      districtTotals: nextDistrictTotals
     };
     writeStats(nextStats);
 
@@ -1400,16 +1586,18 @@ function initTerfensGuessr() {
       summaryHighscoreEl.hidden = !isNewBest;
     }
     if (summaryModePillEl) {
+      const freeLabel =
+        game.district && game.district !== "all" ? `Übung: ${game.district} · ` : "Freies Spiel · ";
       const prefix =
         game.mode === "daily"
           ? `Tages-Challenge ${formatDateKeyReadable(game.dateKey)} · `
           : game.mode === "duel"
             ? "Freunde-Duell · "
-            : "Freies Spiel · ";
+            : freeLabel;
       summaryModePillEl.textContent = `${prefix}${diffLabels[game.difficulty] || "Normal"}`;
     }
     if (summaryShareBtn) {
-      summaryShareBtn.textContent = "Ergebnis teilen";
+      summaryShareBtn.textContent = "Ergebnis kopieren / teilen";
     }
 
     if (dailySubmitBoxEl) {
@@ -1533,11 +1721,12 @@ function initTerfensGuessr() {
     try {
       const dateKey = getLocalDateKeyDe();
       const isDaily = selectedMode === "daily";
+      const activeDistrict = !isDaily ? selectedDistrict : "all";
       const recentSet = isDaily ? new Set() : readRecentPanoIds();
 
       const [{ spots }, liveRounds] = await Promise.all([
         ensureLocalData(),
-        isDaily ? Promise.resolve(null) : fetchLiveFreeRounds(recentSet)
+        isDaily || activeDistrict !== "all" ? Promise.resolve(null) : fetchLiveFreeRounds(recentSet)
       ]);
 
       let rounds = liveRounds;
@@ -1547,7 +1736,8 @@ function initTerfensGuessr() {
         }
         const seedStr = isDaily ? `terfens-daily-${dateKey}` : null;
         rounds = pickRoundSpots(spots, GUESSR_CONFIG.ROUNDS_PER_GAME, seedStr, {
-          recentPanoIds: isDaily ? null : recentSet
+          recentPanoIds: isDaily ? null : recentSet,
+          district: activeDistrict
         });
       }
 
@@ -1558,6 +1748,7 @@ function initTerfensGuessr() {
       game = {
         mode: selectedMode,
         difficulty: selectedDifficulty,
+        district: activeDistrict,
         dateKey,
         rounds,
         roundIndex: 0,
@@ -1601,7 +1792,16 @@ function initTerfensGuessr() {
     btn.addEventListener("click", () => {
       selectedMode = btn.dataset.mode === "daily" ? "daily" : "free";
       modeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      if (districtSelectEl) {
+        districtSelectEl.disabled = selectedMode === "daily";
+      }
+      updatePoolLabel();
     });
+  });
+
+  districtSelectEl?.addEventListener("change", () => {
+    selectedDistrict = districtSelectEl.value || "all";
+    updatePoolLabel();
   });
 
   diffBtns.forEach((btn) => {
@@ -1794,17 +1994,33 @@ function initTerfensGuessr() {
     const text = buildShareText({
       mode: game.mode,
       difficulty: game.difficulty,
+      district: game.district,
       dateKey: game.dateKey,
       totalScore: game.totalScore,
       maxScore: GUESSR_CONFIG.ROUNDS_PER_GAME * GUESSR_CONFIG.MAX_ROUND_POINTS,
       rounds: game.results
     });
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: "TerfensGuessr",
+          text
+        });
+        summaryShareBtn.textContent = "Geteilt ✓";
+        window.setTimeout(() => {
+          summaryShareBtn.textContent = "Ergebnis kopieren / teilen";
+        }, 2500);
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
         await navigator.clipboard.writeText(text);
         summaryShareBtn.textContent = "In Zwischenablage kopiert ✓";
         window.setTimeout(() => {
-          summaryShareBtn.textContent = "Ergebnis teilen";
+          summaryShareBtn.textContent = "Ergebnis kopieren / teilen";
         }, 2500);
         return;
       }
