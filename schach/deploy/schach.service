@@ -1,0 +1,21 @@
+[Unit]
+Description=Schach online chess platform
+After=network.target
+
+[Service]
+Type=simple
+User=schach
+Group=schach
+WorkingDirectory=/opt/schach
+EnvironmentFile=/opt/schach/.env
+ExecStart=/usr/bin/node /opt/schach/server/main.js
+Restart=on-failure
+RestartSec=5
+Nice=10
+CPUWeight=20
+MemoryMax=1G
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
