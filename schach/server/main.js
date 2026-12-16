@@ -1,14 +1,10 @@
 import 'dotenv/config';
 import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
-import { AnalysisQueue } from './analysis/job-queue.js';
-import { analyzePgn } from './analysis/analyze-pgn.js';
-import { analysisConfig } from './analysis/config.js';
 import { GameManager } from './game-manager.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,34 +30,28 @@ const io = new Server(httpServer, {
   pingTimeout: 20000
 });
 const games = new GameManager(io, { reconnectGraceMs });
-const analysisQueue = new AnalysisQueue({
-  concurrency: analysisConfig.workers,
-  maxQueue: analysisConfig.maxQueue
-});
 
 app.get('/api/health', (_request, response) => {
-  response.json({
-    status: 'ok',
-    analysis: {
-      configured: Boolean(analysisConfig.enginePath),
-      workers: analysisConfig.workers,
-      active: analysisQueue.active,
-      queued: analysisQueue.pending.length
+  response.json({ status: 'ok' });
+});
+
+app.use('/engine', express.static(resolve(builtClient, 'engine'), {
+  index: false,
+  maxAge: '1y',
+  immutable: true,
+  setHeaders(response, path) {
+    if (path.endsWith('.wasm')) {
+      response.type('application/wasm');
+      response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (path.endsWith('manifest.json')) {
+      response.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+    } else if (path.endsWith('.js')) {
+      response.type('application/javascript');
+      response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     }
-  });
-});
-
-app.post('/api/analyze', async (request, response, next) => {
-  try {
-    const result = await analysisQueue.enqueue(
-      (onProgress) => analyzePgn(request.body?.pgn, analysisConfig, onProgress)
-    );
-    response.json(result);
-  } catch (error) {
-    next(error);
   }
-});
-
+}));
+app.use('/engine', (_request, response) => response.status(404).json({ error: 'Stockfish assets are missing. Run npm run build.' }));
 app.use(express.static(clientDirectory, {
   index: 'index.html',
   maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0
@@ -73,38 +63,12 @@ if (process.env.NODE_ENV !== 'production') {
 }
 app.get('*', (_request, response) => response.sendFile(resolve(clientDirectory, 'index.html')));
 
-app.use((error, _request, response, _next) => {
-  const status = error.name === 'QueueFullError'
-    ? 429
-    : (/PGN|game to analyze/i.test(error.message) ? 400 : 503);
-  response.status(status).json({ error: error.message || 'The request could not be completed.' });
-});
-
 io.on('connection', (socket) => {
   games.attach(socket);
-  socket.on('analysis:start', (payload = {}) => {
-    const jobId = randomUUID();
-    socket.emit('analysis:queued', { jobId });
-    try {
-      analysisQueue.enqueue(
-        (onProgress) => analyzePgn(payload?.pgn, analysisConfig, (progress) => {
-          socket.emit('analysis:progress', { jobId, ...progress });
-          onProgress(progress);
-        })
-      ).then((result) => {
-        socket.emit('analysis:complete', { jobId, result });
-      }).catch((error) => {
-        socket.emit('analysis:error', { jobId, message: error.message });
-      });
-    } catch (error) {
-      socket.emit('analysis:error', { jobId, message: error.message });
-    }
-  });
 });
 
 httpServer.listen(port, host, () => {
   console.log(`Schach listening on http://${host}:${port}`);
-  if (!analysisConfig.enginePath) console.warn('Reckless analysis is not configured; set RECKLESS_PATH to enable it.');
 });
 
 const shutdown = () => {

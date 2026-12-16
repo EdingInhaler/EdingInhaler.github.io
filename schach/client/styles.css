@@ -164,6 +164,7 @@ h1, h2 { font-family: "Manrope", sans-serif; }
 .import-card textarea { display: block; width: 100%; min-height: 180px; resize: vertical; padding: 12px; border: 1px solid #39433d; border-radius: 7px; background: #131916; color: #dde4de; font: 12px/1.6 ui-monospace, monospace; }
 .import-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 13px; }
 .import-actions > span { color: #839087; font-size: 10px; }
+.analysis-buttons { display: flex; gap: 7px; }
 .analysis-tip { display: flex; gap: 10px; padding: 15px; }
 .analysis-tip > span { color: #a6d77c; }
 .analysis-tip strong { font-size: 11px; }
