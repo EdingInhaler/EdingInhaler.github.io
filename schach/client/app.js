@@ -1,4 +1,6 @@
 import { Chess } from '/vendor/chess.js';
+import { AnalysisCancelledError, StockfishWorkerController } from './stockfish-uci.js';
+import { analyzePgnLocally } from './stockfish-analysis.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -24,7 +26,8 @@ const state = {
   clockReceivedAt: Date.now(),
   review: null,
   reviewIndex: 0,
-  analysisJobId: null,
+  analysisController: null,
+  analysisRunId: 0,
   renderedMoves: '',
   toastTimer: null
 };
@@ -414,16 +417,53 @@ const showQueue = (visible) => {
 
 const beginAnalysis = (pgn) => {
   if (!pgn?.trim()) return showToast('Paste a PGN game to analyze.');
+  state.analysisController?.cancel();
+  const runId = ++state.analysisRunId;
+  const controller = new StockfishWorkerController();
+  state.analysisController = controller;
+  const depths = { fast: 8, balanced: 12, deep: 14 };
+  const depth = depths[$('#analysis-strength').value] || depths.balanced;
   $('#pgn-input').value = pgn;
   $('#analysis-empty').hidden = false;
   $('#analysis-results').hidden = true;
   $('#accuracy-cards').hidden = true;
-  $('#analysis-progress-label').textContent = 'Waiting for an engine worker…';
+  $('#analysis-progress-label').textContent = 'Starting Stockfish on your device…';
   $('#analysis-progress').style.width = '0%';
+  $('#cancel-analysis').hidden = false;
   state.review = null;
   setView('analysis');
-  if (!socket.connected) return showToast('Reconnect to the server before starting analysis.');
-  socket.emit('analysis:start', { pgn });
+  analyzePgnLocally(pgn, {
+    Chess,
+    controller,
+    depth,
+    onProgress({ ply, total, stage, depth: searchedDepth }) {
+      if (runId !== state.analysisRunId) return;
+      const fraction = stage === 'done' ? ply : ply - 1 + (stage === 'played' ? 0.75 : 0.35);
+      const percent = total ? Math.min(99, Math.floor((fraction / total) * 100)) : 0;
+      $('#analysis-progress').style.width = `${percent}%`;
+      $('#analysis-progress-label').textContent = `Local analysis · move ${ply} of ${total}${searchedDepth ? ` · depth ${searchedDepth}` : ''}`;
+    }
+  }).then((result) => {
+    if (runId === state.analysisRunId) completeAnalysis(result);
+  }).catch((error) => {
+    if (runId !== state.analysisRunId || error instanceof AnalysisCancelledError) return;
+    $('#analysis-progress-label').textContent = 'Analysis could not be completed.';
+    showToast(error.message);
+  }).finally(() => {
+    if (runId !== state.analysisRunId) return;
+    controller.terminate();
+    state.analysisController = null;
+    $('#cancel-analysis').hidden = true;
+  });
+};
+
+const cancelAnalysis = () => {
+  if (!state.analysisController) return;
+  state.analysisRunId += 1;
+  state.analysisController.cancel();
+  state.analysisController = null;
+  $('#cancel-analysis').hidden = true;
+  $('#analysis-progress-label').textContent = 'Analysis cancelled.';
 };
 
 const evaluationText = (evaluation) => {
@@ -563,7 +603,9 @@ $('#analyze-game').addEventListener('click', () => {
   else showToast('This game has no moves to analyze yet.');
 });
 $('#start-analysis').addEventListener('click', () => beginAnalysis($('#pgn-input').value));
+$('#cancel-analysis').addEventListener('click', cancelAnalysis);
 $('#new-analysis').addEventListener('click', () => {
+  cancelAnalysis();
   state.review = null;
   $('#analysis-results').hidden = true;
   $('#analysis-empty').hidden = false;
@@ -700,31 +742,14 @@ socket.on('rematch:started', ({ game }) => {
 socket.on('game:pgn', ({ pgn }) => {
   downloadPgn(pgn);
 });
-socket.on('analysis:queued', ({ jobId }) => {
-  state.analysisJobId = jobId;
-  $('#analysis-progress-label').textContent = 'Waiting for an engine worker…';
-});
-socket.on('analysis:progress', ({ jobId, ply, total, depth, done }) => {
-  if (jobId !== state.analysisJobId) return;
-  const percent = total ? Math.min(99, Math.round((ply / total) * 100)) : 0;
-  $('#analysis-progress').style.width = `${percent}%`;
-  $('#analysis-progress-label').textContent = done ? `Analyzing move ${ply} of ${total}…` : `Thinking · move ${ply} of ${total}${depth ? ` · depth ${depth}` : ''}`;
-});
-socket.on('analysis:complete', ({ jobId, result }) => {
-  if (jobId !== state.analysisJobId) return;
-  completeAnalysis(result);
-});
-socket.on('analysis:error', ({ jobId, message }) => {
-  if (jobId !== state.analysisJobId) return;
-  $('#analysis-progress-label').textContent = 'Analysis could not be completed.';
-  showToast(message);
-});
-
 setInterval(() => {
   if (state.game?.status === 'active') renderGameDetails(gameChess());
 }, 250);
 $('#board-theme').value = localStorage.getItem('schach-board-theme') || 'classic';
 setTheme($('#board-theme').value);
+const storedStrength = localStorage.getItem('schach-analysis-strength');
+$('#analysis-strength').value = ['fast', 'balanced', 'deep'].includes(storedStrength) ? storedStrength : 'balanced';
+$('#analysis-strength').addEventListener('change', (event) => localStorage.setItem('schach-analysis-strength', event.target.value));
 $('#sound-toggle').checked = localStorage.getItem('schach-sound') !== 'off';
 $('#sound-toggle').addEventListener('change', (event) => localStorage.setItem('schach-sound', event.target.checked ? 'on' : 'off'));
 setName(state.name);

@@ -132,7 +132,7 @@
                 <div class="import-icon">↗</div><h2>Import a game</h2>
                 <p>Paste a PGN to see evaluations, best-move arrows, accuracy, and move-by-move insights.</p>
                 <textarea id="pgn-input" rows="8" placeholder='[Event "Casual Game"]&#10;&#10;1. e4 e5 2. Nf3 Nc6 ...'></textarea>
-                <div class="import-actions"><span id="engine-status">Free engine analysis · queue protected</span><button class="button button-accent" id="start-analysis">Analyze game <span>↗</span></button></div>
+                <div class="import-actions"><span id="engine-status">Free local Stockfish analysis · runs on your device</span><div class="analysis-buttons"><button class="button button-muted" id="cancel-analysis" hidden>Cancel</button><button class="button button-accent" id="start-analysis">Analyze game <span>↗</span></button></div></div>
               </div>
               <div class="analysis-tip"><span>✦</span><div><strong>Just finished a game?</strong><p>Use “Analyze game” on the board to review it here.</p></div></div>
             </div>
@@ -166,6 +166,7 @@
             <p class="eyebrow">MAKE IT YOURS</p><h1>Settings</h1><p class="settings-lead">A board you love is a board you come back to.</p>
             <div class="settings-card">
               <div class="setting-row"><div><strong>Board theme</strong><p>Choose your board colors.</p></div><select id="board-theme"><option value="classic">Forest & cream</option><option value="ocean">Ocean & mist</option><option value="rose">Rose & ivory</option><option value="midnight">Midnight & silver</option></select></div>
+              <div class="setting-row"><div><strong>Analysis strength</strong><p>Choose the local engine depth for your device.</p></div><select id="analysis-strength"><option value="fast">Fast · depth 8</option><option value="balanced">Balanced · depth 12</option><option value="deep">Deep · depth 14</option></select></div>
               <div class="setting-row"><div><strong>Sound effects</strong><p>Move, capture, check, and game-over sounds.</p></div><label class="toggle"><input id="sound-toggle" type="checkbox" checked><span></span></label></div>
               <div class="setting-row"><div><strong>Display name</strong><p>Your name appears in the game.</p></div><input id="settings-name" maxlength="24" placeholder="Guest"></div>
               <div class="settings-preview" aria-label="Board theme preview"><span>♜</span><span>♞</span><span>♝</span><span>♛</span><span>♚</span><span>♝</span><span>♞</span><span>♜</span></div>

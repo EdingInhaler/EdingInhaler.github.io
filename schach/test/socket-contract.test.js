@@ -25,4 +25,6 @@ test('client socket events are registered and handled by the server', async () =
   assert.match(mainServer, /pingInterval:\s*20000/);
   assert.match(mainServer, /pingTimeout:\s*20000/);
   assert.match(client, /window\.io\(\{\s*autoConnect:\s*true\s*\}\)/);
+  assert.doesNotMatch(mainServer, /analysis:(?:start|progress|complete|error)|RECKLESS_PATH|child_process/);
+  assert.match(client, /new StockfishWorkerController/);
 });
