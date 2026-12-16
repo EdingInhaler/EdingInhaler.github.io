@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111614">
+    <meta name="description" content="Play online chess and review your games with engine analysis.">
+    <title>Schach — Online Chess</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="Schach home"><span class="brand-mark">♞</span><span>schach<span class="brand-dot">.</span></span></a>
+        <div class="sidebar-label">PLAY</div>
+        <nav class="primary-nav" aria-label="Main navigation">
+          <button class="nav-link active" data-view="play"><span class="nav-icon">♟</span>Play</button>
+          <button class="nav-link" data-view="analysis"><span class="nav-icon">⌕</span>Analysis</button>
+          <button class="nav-link" data-view="settings"><span class="nav-icon">⚙</span>Settings</button>
+        </nav>
+        <div class="sidebar-footer">
+          <span class="online-dot"></span><span id="connection-label">Connecting…</span>
+          <p>Every game is a new story.</p>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="mobile-brand"><span class="brand-mark">♞</span> schach<span class="brand-dot">.</span></div>
+          <div class="topbar-title" id="topbar-title">Play chess</div>
+          <div class="profile-chip"><span class="avatar" id="avatar">G</span><span id="profile-name">Guest</span></div>
+        </header>
+
+        <section class="view active" id="view-play" aria-label="Play">
+          <div class="lobby-layout" id="lobby-layout">
+            <section class="lobby-intro">
+              <p class="eyebrow">YOUR NEXT GAME STARTS HERE</p>
+              <h1>Make your<br><span>next move.</span></h1>
+              <p class="intro-copy">A good game is never just about the moves. Find an opponent and play.</p>
+              <div class="lobby-stats">
+                <div><strong>05</strong><span>time controls</span></div>
+                <div><strong>∞</strong><span>possibilities</span></div>
+                <div><strong>01</strong><span>next move</span></div>
+              </div>
+              <div class="name-field">
+                <label for="player-name">YOUR DISPLAY NAME</label>
+                <input id="player-name" maxlength="24" placeholder="Guest" autocomplete="nickname">
+              </div>
+              <div class="invite-row">
+                <button class="button button-outline" id="create-room">＋ Play a friend</button>
+                <div class="invite-input">
+                  <input id="invite-code" maxlength="10" placeholder="Invite code" aria-label="Invite code">
+                  <button class="button button-muted" id="join-room">Join</button>
+                </div>
+              </div>
+            </section>
+            <section class="quick-play-panel">
+              <div class="panel-heading">
+                <div><p class="eyebrow">QUICK PLAY</p><h2>Choose your pace</h2></div>
+                <span class="live-pill"><i></i> LIVE</span>
+              </div>
+              <div class="time-controls">
+                <button class="time-card bullet-card" data-control="1+0"><span class="time-icon">⚡</span><span><b>Bullet</b><small>1 minute · no increment</small></span><strong>1+0</strong><span class="card-arrow">↗</span></button>
+                <button class="time-card" data-control="3+0"><span class="time-icon">◷</span><span><b>Blitz</b><small>3 minutes · no increment</small></span><strong>3+0</strong><span class="card-arrow">↗</span></button>
+                <button class="time-card" data-control="3+2"><span class="time-icon">◷</span><span><b>Blitz</b><small>3 minutes · 2 sec increment</small></span><strong>3+2</strong><span class="card-arrow">↗</span></button>
+                <button class="time-card" data-control="10+0"><span class="time-icon">◴</span><span><b>Rapid</b><small>10 minutes · no increment</small></span><strong>10+0</strong><span class="card-arrow">↗</span></button>
+                <button class="time-card" data-control="15+10"><span class="time-icon">◴</span><span><b>Rapid</b><small>15 minutes · 10 sec increment</small></span><strong>15+10</strong><span class="card-arrow">↗</span></button>
+              </div>
+              <div class="queue-notice" id="queue-notice" hidden><span class="spinner"></span><span>Looking for an opponent…</span><button id="cancel-queue">Cancel</button></div>
+              <div class="lobby-note"><span>♙</span><span>Fair play, friendly competition, and room to improve.</span></div>
+            </section>
+          </div>
+
+          <section class="game-layout" id="game-layout" hidden>
+            <div class="board-column">
+              <div class="player-strip opponent-strip">
+                <span class="avatar opponent-avatar" id="opponent-avatar">?</span>
+                <div class="player-meta"><strong id="opponent-name">Opponent</strong><small id="opponent-material"></small></div>
+                <div class="clock" id="opponent-clock">03:00</div>
+              </div>
+              <div class="board-wrap">
+                <div class="eval-bar" id="live-eval-bar" aria-label="Evaluation"><span></span></div>
+                <div class="board" id="board" role="grid" aria-label="Chess board"></div>
+                <svg class="board-arrows" id="board-arrows" aria-hidden="true"></svg>
+              </div>
+              <div class="player-strip own-strip">
+                <span class="avatar own-avatar" id="own-avatar">G</span>
+                <div class="player-meta"><strong id="own-name">You</strong><small id="own-material"></small></div>
+                <div class="clock active-clock" id="own-clock">03:00</div>
+              </div>
+              <div class="board-toolbar">
+                <button id="flip-board" title="Flip board" aria-label="Flip board">↕ <span>Flip</span></button>
+                <button id="export-pgn" title="Export PGN">↓ <span>PGN</span></button>
+                <button id="analyze-game" class="button button-accent" hidden>Analyze game <span>↗</span></button>
+              </div>
+            </div>
+            <aside class="game-side-panel">
+              <div class="game-summary">
+                <p class="eyebrow" id="game-mode-label">LIVE GAME</p>
+                <h2 id="game-status">Your move</h2>
+                <p id="game-substatus">Make it count.</p>
+              </div>
+              <div class="move-list-wrap">
+                <div class="moves-heading"><span>MOVE</span><span>WHITE</span><span>BLACK</span></div>
+                <ol class="move-list" id="move-list" aria-label="Move list"></ol>
+              </div>
+              <div class="draw-notice" id="draw-notice" hidden><span>Draw offered</span><button id="accept-draw">Accept</button><button id="decline-draw">Decline</button></div>
+              <div class="game-actions" id="game-actions">
+                <button class="button button-muted" id="offer-draw">Offer draw</button>
+                <button class="button button-danger" id="resign">Resign</button>
+              </div>
+              <button class="button button-accent rematch-button" id="rematch" hidden>Play rematch ↻</button>
+              <button class="button button-outline rematch-button" id="back-lobby" hidden>Back to lobby</button>
+            </aside>
+          </section>
+        </section>
+
+        <section class="view" id="view-analysis" aria-label="Game analysis">
+          <div class="analysis-page">
+            <div class="analysis-header">
+              <div><p class="eyebrow">AFTER THE FINAL MOVE</p><h1>Game review</h1><p>Bring a PGN. Leave with a better next move.</p></div>
+              <div class="accuracy-cards" id="accuracy-cards" hidden>
+                <div><small>WHITE ACCURACY</small><strong id="white-accuracy">—</strong></div>
+                <div><small>BLACK ACCURACY</small><strong id="black-accuracy">—</strong></div>
+              </div>
+            </div>
+            <div class="analysis-empty" id="analysis-empty">
+              <div class="import-card">
+                <div class="import-icon">↗</div><h2>Import a game</h2>
+                <p>Paste a PGN to see evaluations, best-move arrows, accuracy, and move-by-move insights.</p>
+                <textarea id="pgn-input" rows="8" placeholder='[Event "Casual Game"]&#10;&#10;1. e4 e5 2. Nf3 Nc6 ...'></textarea>
+                <div class="import-actions"><span id="engine-status">Free engine analysis · queue protected</span><button class="button button-accent" id="start-analysis">Analyze game <span>↗</span></button></div>
+              </div>
+              <div class="analysis-tip"><span>✦</span><div><strong>Just finished a game?</strong><p>Use “Analyze game” on the board to review it here.</p></div></div>
+            </div>
+            <div class="analysis-results" id="analysis-results" hidden>
+              <div class="review-board-column">
+                <div class="review-board-wrap">
+                  <div class="eval-bar review-eval" id="review-eval-bar"><span></span><b id="review-eval-label">0.0</b></div>
+                  <div class="board review-board" id="review-board" role="grid" aria-label="Analysis chess board"></div>
+                  <svg class="board-arrows" id="review-arrows" aria-hidden="true"></svg>
+                </div>
+                <div class="review-controls">
+                  <button id="review-first" aria-label="First move">|◀</button><button id="review-prev" aria-label="Previous move">◀</button>
+                  <span id="review-position">Start</span>
+                  <button id="review-next" aria-label="Next move">▶</button><button id="review-last" aria-label="Last move">▶|</button>
+                </div>
+              </div>
+              <aside class="review-side">
+                <div class="review-title"><div><p class="eyebrow">ENGINE REVIEW</p><h2 id="review-game-title">Game analysis</h2></div><button id="new-analysis" class="icon-button" aria-label="Import another game">＋</button></div>
+                <p class="progress-label" id="analysis-progress-label">Preparing analysis…</p>
+                <div class="progress-track"><span id="analysis-progress"></span></div>
+                <div class="review-moves-head"><span>MOVE</span><span>PLAYED</span><span>REVIEW</span></div>
+                <ol class="review-move-list" id="review-move-list"></ol>
+                <div class="classification-legend"><span><i class="best-dot"></i>Best</span><span><i class="good-dot"></i>Good</span><span><i class="inaccuracy-dot"></i>Inaccuracy</span><span><i class="mistake-dot"></i>Mistake</span><span><i class="blunder-dot"></i>Blunder</span></div>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-settings" aria-label="Settings">
+          <div class="settings-page">
+            <p class="eyebrow">MAKE IT YOURS</p><h1>Settings</h1><p class="settings-lead">A board you love is a board you come back to.</p>
+            <div class="settings-card">
+              <div class="setting-row"><div><strong>Board theme</strong><p>Choose your board colors.</p></div><select id="board-theme"><option value="classic">Forest & cream</option><option value="ocean">Ocean & mist</option><option value="rose">Rose & ivory</option><option value="midnight">Midnight & silver</option></select></div>
+              <div class="setting-row"><div><strong>Sound effects</strong><p>Move, capture, check, and game-over sounds.</p></div><label class="toggle"><input id="sound-toggle" type="checkbox" checked><span></span></label></div>
+              <div class="setting-row"><div><strong>Display name</strong><p>Your name appears in the game.</p></div><input id="settings-name" maxlength="24" placeholder="Guest"></div>
+              <div class="settings-preview" aria-label="Board theme preview"><span>♜</span><span>♞</span><span>♝</span><span>♛</span><span>♚</span><span>♝</span><span>♞</span><span>♜</span></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="promotion-overlay" id="promotion-overlay" hidden>
+      <div class="promotion-dialog" role="dialog" aria-modal="true" aria-labelledby="promotion-title">
+        <p class="eyebrow">PAWN PROMOTION</p><h2 id="promotion-title">Choose your piece</h2>
+        <div id="promotion-options"></div>
+        <button class="text-button" id="cancel-promotion">Cancel</button>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
