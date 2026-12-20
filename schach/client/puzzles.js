@@ -85,12 +85,12 @@ export const PUZZLES = [
     "theme": "mate1",
     "titleDe": "Arabisches Matt",
     "titleEn": "Arabian Mate",
-    "fen": "7k/8/5N2/8/8/8/7R/6K1 w - - 0 1",
+    "fen": "7k/R7/5N2/8/8/8/8/6K1 w - - 0 1",
     "solution": [
-      "h2h7"
+      "a7h7"
     ],
-    "hintDe": "Der Springer deckt h7 und nimmt g8.",
-    "hintEn": "The knight supports h7 and covers g8."
+    "hintDe": "Der Springer auf f6 deckt h7 und nimmt g8 – setze mit dem Turm Matt.",
+    "hintEn": "The knight on f6 supports h7 and covers g8 — deliver mate with the rook."
   },
   {
     "id": "m1-08",
@@ -193,14 +193,14 @@ export const PUZZLES = [
     "theme": "mate2",
     "titleDe": "Turm-Zange",
     "titleEn": "Rook Opposition Mate",
-    "fen": "4k3/4R3/4K3/8/8/8/8/5R2 w - - 0 1",
+    "fen": "r3r1k1/5ppp/8/8/8/8/4RPPP/4R1K1 w - - 0 1",
     "solution": [
-      "e6d6",
-      "e8d8",
-      "f1f8"
+      "e2e8",
+      "a8e8",
+      "e1e8"
     ],
-    "hintDe": "Zieh deinen König nach d6 und drohe Matt.",
-    "hintEn": "Step the king to d6 to force mate."
+    "hintDe": "Schlage auf e8 mit Schach und brich auf der Grundreihe durch.",
+    "hintEn": "Capture on e8 with check to break through on the back rank."
   },
   {
     "id": "m2-04",
@@ -360,16 +360,16 @@ export const PUZZLES = [
     "theme": "mate3",
     "titleDe": "Schwarzes Turm-Matt in 3",
     "titleEn": "Black Rook Staircase in 3",
-    "fen": "6k1/8/8/8/8/8/1r6/r6K b - - 0 1",
+    "fen": "4r1k1/4rppp/4q3/8/8/8/5PPP/R1R3K1 b - - 0 1",
     "solution": [
-      "b2b5",
-      "h1g2",
-      "a1a2",
-      "g2f1",
-      "b5b1"
+      "e6e1",
+      "c1e1",
+      "e7e1",
+      "a1e1",
+      "e8e1"
     ],
-    "hintDe": "Treibe den König Stufe für Stufe in die Ecke.",
-    "hintEn": "Push the king back rank by rank."
+    "hintDe": "Opfere Dame und Turm auf e1 für das Grundreihenmatt in 3.",
+    "hintEn": "Sacrifice queen and rook on e1 for a forced back-rank mate in 3."
   },
   {
     "id": "m3-03",
@@ -549,12 +549,12 @@ export const PUZZLES = [
     "theme": "pin",
     "titleDe": "Gefesselter Springer",
     "titleEn": "Pinned Knight",
-    "fen": "4k3/4n3/8/1B6/8/8/8/4K3 w - - 0 1",
+    "fen": "4k3/8/2n5/8/2B5/8/8/4K3 w - - 0 1",
     "solution": [
-      "e1d2"
+      "c4b5"
     ],
-    "hintDe": "Der Springer darf nicht ziehen – aktiviere deinen König.",
-    "hintEn": "Keep the pin and activate your king."
+    "hintDe": "Fessle den Springer auf c6 mit deinem Läufer an den schwarzen König.",
+    "hintEn": "Pin the c6 knight to the black king with your bishop."
   },
   {
     "id": "pn-04",
@@ -614,12 +614,12 @@ export const PUZZLES = [
     "theme": "skewer",
     "titleDe": "König-Turm-Spieß",
     "titleEn": "King & Rook Skewer",
-    "fen": "4k2r/8/8/8/B7/8/8/6K1 w - - 0 1",
+    "fen": "2r5/8/8/5k2/8/8/8/5BK1 w - - 0 1",
     "solution": [
-      "a4c6"
+      "f1h3"
     ],
-    "hintDe": "Gib Schach entlang der Diagonalen.",
-    "hintEn": "Deliver a diagonal check."
+    "hintDe": "Spieße König und Turm mit Schach auf der Diagonalen h3–c8 auf.",
+    "hintEn": "Skewer the king and rook with check along the h3–c8 diagonal."
   },
   {
     "id": "sk-04",
@@ -627,12 +627,12 @@ export const PUZZLES = [
     "theme": "skewer",
     "titleDe": "Spieß mit der Dame",
     "titleEn": "Queen Skewer",
-    "fen": "k6r/8/8/8/8/8/Q7/6K1 w - - 0 1",
+    "fen": "3k3r/8/8/8/8/8/Q7/6K1 w - - 0 1",
     "solution": [
-      "a2g8"
+      "a2a8"
     ],
-    "hintDe": "Prüfe die lange Diagonale a2–h8!",
-    "hintEn": "Check the long diagonal from a2."
+    "hintDe": "Gib Schach auf der 8. Reihe (Da8+) und spieße den Turm auf h8 auf.",
+    "hintEn": "Check on the 8th rank (Qa8+) to skewer the rook on h8."
   }
 ];
 

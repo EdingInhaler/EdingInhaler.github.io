@@ -12,6 +12,15 @@ test('contains at least 40 unique tactical puzzles with legal FENs and solution 
     ids.add(puzzle.id);
 
     const chess = new Chess(puzzle.fen);
+    const turn = chess.turn();
+    const opp = turn === 'w' ? 'b' : 'w';
+    const oppKing = chess.board().flat().find((sq) => sq && sq.type === 'k' && sq.color === opp);
+    assert.ok(oppKing, `Missing opponent king in puzzle ${puzzle.id}`);
+    assert.equal(
+      chess.isAttacked(oppKing.square, turn),
+      false,
+      `Opponent king already in check at start of puzzle ${puzzle.id} (${puzzle.fen})`
+    );
     assert.ok(Array.isArray(puzzle.solution) && puzzle.solution.length > 0, `Empty solution for ${puzzle.id}`);
 
     for (const uci of puzzle.solution) {
