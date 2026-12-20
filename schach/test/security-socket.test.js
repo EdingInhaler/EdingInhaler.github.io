@@ -97,3 +97,38 @@ test('HTTP API endpoints enforce auth, persist games, and report dbOk in /api/he
     server.dispose();
   }
 });
+
+test('serves HTML with no-store and CSS/JS with no-cache in production mode', async () => {
+  const server = createServerApp({ dbPath: ':memory:', nodeEnv: 'production' });
+  await new Promise((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const { port } = server.httpServer.address();
+  const base = `http://127.0.0.1:${port}`;
+
+  try {
+    const htmlRes = await fetch(`${base}/`);
+    assert.equal(htmlRes.status, 200);
+    const htmlCc = htmlRes.headers.get('cache-control') || '';
+    assert.match(htmlCc, /no-store/);
+    assert.doesNotMatch(htmlCc, /max-age=3600/);
+
+    const cssRes = await fetch(`${base}/styles.css`);
+    assert.equal(cssRes.status, 200);
+    const cssCc = cssRes.headers.get('cache-control') || '';
+    assert.match(cssCc, /no-cache/);
+    assert.doesNotMatch(cssCc, /max-age=3600/);
+
+    const jsRes = await fetch(`${base}/app.js`);
+    assert.equal(jsRes.status, 200);
+    const jsCc = jsRes.headers.get('cache-control') || '';
+    assert.match(jsCc, /no-cache/);
+    assert.doesNotMatch(jsCc, /max-age=3600/);
+
+    const fallbackRes = await fetch(`${base}/some-spa-route`);
+    assert.equal(fallbackRes.status, 200);
+    const fallbackCc = fallbackRes.headers.get('cache-control') || '';
+    assert.match(fallbackCc, /no-store/);
+  } finally {
+    await new Promise((resolve) => server.io.close(() => server.httpServer.close(resolve)));
+    server.dispose();
+  }
+});

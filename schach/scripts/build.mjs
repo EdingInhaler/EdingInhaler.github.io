@@ -1,4 +1,5 @@
-import { cp, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -79,6 +80,34 @@ await mkdir(resolve(output, 'engine'), { recursive: true });
 await cp(resolve(root, 'client'), output, { recursive: true });
 await cp(chessModule, resolve(output, 'vendor/chess.js'));
 
+const clientDir = resolve(root, 'client');
+const clientFiles = (await readdir(clientDir, { withFileTypes: true }))
+  .filter((entry) => entry.isFile())
+  .map((entry) => entry.name)
+  .sort();
+const hasher = createHash('sha256');
+for (const name of clientFiles) {
+  hasher.update(name);
+  hasher.update(await readFile(resolve(clientDir, name)));
+}
+const buildHash = hasher.digest('hex').slice(0, 8);
+
+const indexPath = resolve(output, 'index.html');
+const indexHtml = (await readFile(indexPath, 'utf8'))
+  .replace('href="/styles.css"', `href="/styles.css?v=${buildHash}"`)
+  .replace('src="/app.js"', `src="/app.js?v=${buildHash}"`);
+await writeFile(indexPath, indexHtml, 'utf8');
+
+for (const name of clientFiles) {
+  if (!name.endsWith('.js')) continue;
+  const jsPath = resolve(output, name);
+  const src = await readFile(jsPath, 'utf8');
+  const rewritten = src.replace(/from '\.\/([a-z0-9-]+)\.js'/g, `from './$1.js?v=${buildHash}'`);
+  if (rewritten !== src) {
+    await writeFile(jsPath, rewritten, 'utf8');
+  }
+}
+
 for (const asset of [engineAssets.worker, ...engineAssets.wasmFiles]) {
   await cp(asset.path, resolve(output, 'engine', asset.name));
 }
@@ -93,4 +122,4 @@ await writeFile(
   `${JSON.stringify({ workerUrl: `/engine/${engineAssets.worker.name}` }, null, 2)}\n`
 );
 
-console.log(`Built client assets and ${engineAssets.worker.name} into server/public`);
+console.log(`Built client assets (v=${buildHash}) and ${engineAssets.worker.name} into server/public`);

@@ -256,7 +256,15 @@ export const createServerApp = ({
 
   app.use(express.static(clientDirectory, {
     index: 'index.html',
-    maxAge: nodeEnv === 'production' ? '1h' : 0
+    etag: true,
+    lastModified: true,
+    setHeaders(response, filePath) {
+      if (filePath.endsWith('.html')) {
+        response.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      } else if (filePath.endsWith('.css') || filePath.endsWith('.js')) {
+        response.setHeader('Cache-Control', 'no-cache, must-revalidate');
+      }
+    }
   }));
 
   if (nodeEnv !== 'production') {
@@ -265,7 +273,10 @@ export const createServerApp = ({
     });
   }
 
-  app.get('*', (_request, response) => response.sendFile(resolve(clientDirectory, 'index.html')));
+  app.get('*', (_request, response) => {
+    response.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    response.sendFile(resolve(clientDirectory, 'index.html'));
+  });
 
   io.on('connection', (socket) => {
     games.attach(socket);
