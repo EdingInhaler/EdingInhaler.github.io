@@ -165,6 +165,50 @@ const closeDrawer = () => {
   $('#hamburger-btn')?.setAttribute('aria-expanded', 'false');
 };
 
+const TC_META = {
+  '1+0': { label: '1 Min', group: 'Bullet', icon: 'bullet' },
+  '3+0': { label: '3 Min', group: 'Blitz', icon: 'blitz' },
+  '3+2': { label: '3 | 2', group: 'Blitz', icon: 'blitz' },
+  '5+0': { label: '5 Min', group: 'Blitz', icon: 'blitz' },
+  '10+0': { label: '10 Min', group: 'Rapid', icon: 'rapid' },
+  '15+10': { label: '15 | 10', group: 'Rapid', icon: 'rapid' }
+};
+
+const TC_ICON_SVG = {
+  bullet: '<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8Z"/></svg>',
+  blitz: '<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8Z"/></svg>',
+  rapid: '<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 11H7v-2h4V6h2Z"/></svg>'
+};
+
+const setClockDisplay = (clockEl, text) => {
+  if (!clockEl) return;
+  const span = clockEl.querySelector('.clock-time');
+  if (span) span.textContent = text;
+  else clockEl.textContent = text;
+};
+
+const closeTcDropdown = () => {
+  const menu = $('#tc-dropdown-menu');
+  const btn = $('#tc-dropdown-btn');
+  if (menu) menu.hidden = true;
+  if (btn) {
+    btn.classList.remove('open');
+    btn.setAttribute('aria-expanded', 'false');
+  }
+};
+
+const updateTcDropdownUI = () => {
+  const meta = TC_META[state.selectedTimeControl] || TC_META['3+2'];
+  const labelEl = $('#tc-dropdown-label');
+  const iconEl = $('#tc-dropdown-icon');
+  if (labelEl) labelEl.textContent = `${meta.label}  ${meta.group}`;
+  if (iconEl) {
+    iconEl.innerHTML = TC_ICON_SVG[meta.icon];
+    iconEl.dataset.group = meta.icon;
+  }
+  $$('.tc-option').forEach((opt) => opt.classList.toggle('active', opt.dataset.control === state.selectedTimeControl));
+};
+
 const applyI18n = () => {
   document.documentElement.lang = state.lang;
   $$('[data-i18n]').forEach((el) => {
@@ -184,6 +228,7 @@ const applyI18n = () => {
       if (preset) opt.textContent = state.lang === 'en' ? preset.labelEn : preset.labelDe;
     }
   }
+  updateTcDropdownUI();
   updateProfileChip();
   updatePremoveBar();
   renderBotsGrid();
@@ -388,7 +433,7 @@ const renderLiveBoard = () => {
     $('#opponent-elo').hidden = true;
     $('#opponent-delta').hidden = true;
     $('#opponent-material').replaceChildren();
-    $('#opponent-clock').textContent = formatClock(clocks.b);
+    setClockDisplay($('#opponent-clock'), formatClock(clocks.b));
     $('#opponent-clock').classList.remove('active-clock', 'low-time');
 
     const ownLabel = playerDisplayName();
@@ -398,8 +443,9 @@ const renderLiveBoard = () => {
     if (state.user) $('#own-elo').textContent = String(state.user.eloBlitz);
     $('#own-delta').hidden = true;
     $('#own-material').replaceChildren();
-    $('#own-clock').textContent = formatClock(clocks.w);
-    $('#own-clock').classList.remove('active-clock', 'low-time');
+    setClockDisplay($('#own-clock'), formatClock(clocks.w));
+    $('#own-clock').classList.add('active-clock');
+    $('#own-clock').classList.remove('low-time');
     $('#premove-bar').hidden = true;
     return;
   }
@@ -457,17 +503,17 @@ const renderLiveDetails = (history = state.game?.history || []) => {
 
   const clocks = currentClocks();
   if (game.noClock) {
-    $('#own-clock').textContent = '∞';
-    $('#opponent-clock').textContent = '∞';
+    setClockDisplay($('#own-clock'), '∞');
+    setClockDisplay($('#opponent-clock'), '∞');
     $('#own-clock').classList.remove('active-clock', 'low-time');
     $('#opponent-clock').classList.remove('active-clock', 'low-time');
   } else {
-    $('#own-clock').textContent = formatClock(clocks[ownColor]);
-    $('#opponent-clock').textContent = formatClock(clocks[oppColor]);
+    setClockDisplay($('#own-clock'), formatClock(clocks[ownColor]));
+    setClockDisplay($('#opponent-clock'), formatClock(clocks[oppColor]));
     $('#own-clock').classList.toggle('active-clock', game.status === 'active' && game.turn === ownColor);
     $('#opponent-clock').classList.toggle('active-clock', game.status === 'active' && game.turn === oppColor);
-    $('#own-clock').classList.toggle('low-time', game.status === 'active' && clocks[ownColor] < 10000 && clocks[ownColor] > 0);
-    $('#opponent-clock').classList.toggle('low-time', game.status === 'active' && clocks[oppColor] < 10000 && clocks[oppColor] > 0);
+    $('#own-clock').classList.toggle('low-time', game.status === 'active' && clocks[ownColor] < 20000 && clocks[ownColor] > 0);
+    $('#opponent-clock').classList.toggle('low-time', game.status === 'active' && clocks[oppColor] < 20000 && clocks[oppColor] > 0);
 
     if (game.status === 'active' && state.mode !== 'watch' && game.turn === ownColor && clocks[ownColor] < 10000) {
       const sec = Math.ceil(clocks[ownColor] / 1000);
@@ -1731,12 +1777,31 @@ $$('[data-play-tab]').forEach((btn) => btn.addEventListener('click', () => setPl
 $('#jump-bots-btn').addEventListener('click', () => setView('bots'));
 $('#jump-friend-tab-btn').addEventListener('click', () => setPlayTab('friend'));
 
-// Time control selector chips
-$$('.tc-chip').forEach((btn) => btn.addEventListener('click', () => {
+// Time control dropdown picker
+$('#tc-dropdown-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const menu = $('#tc-dropdown-menu');
+  const btn = $('#tc-dropdown-btn');
+  const willOpen = menu.hidden;
+  menu.hidden = !willOpen;
+  btn.classList.toggle('open', willOpen);
+  btn.setAttribute('aria-expanded', String(willOpen));
+});
+
+$$('.tc-option').forEach((btn) => btn.addEventListener('click', (e) => {
+  e.stopPropagation();
   state.selectedTimeControl = btn.dataset.control;
-  $$('.tc-chip').forEach((b) => b.classList.toggle('active', b === btn));
+  updateTcDropdownUI();
+  closeTcDropdown();
   if (!state.game) renderLiveBoard();
 }));
+
+document.addEventListener('click', (e) => {
+  const menu = $('#tc-dropdown-menu');
+  if (menu && !menu.hidden && !e.target.closest('.tc-picker')) {
+    closeTcDropdown();
+  }
+});
 
 $('#play-now-btn').addEventListener('click', () => {
   setName(playerDisplayName());
@@ -1924,6 +1989,10 @@ $$('[data-review-tab]').forEach((btn) => btn.addEventListener('click', () => {
 // Keyboard navigation & Escape cancels premoves / closes drawer
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if ($('#tc-dropdown-menu') && !$('#tc-dropdown-menu').hidden) {
+      closeTcDropdown();
+      return;
+    }
     if ($('#app-sidebar').classList.contains('drawer-open')) {
       closeDrawer();
       return;
