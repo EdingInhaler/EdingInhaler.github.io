@@ -1,14 +1,14 @@
 import { Chess } from '/vendor/chess.js';
 import { playSound, triggerHaptic, unlockAudio } from './audio.js';
 import { ChessBoard } from './board.js';
-import { BOTS, BotEngine, getBotById } from './bots.js';
+import { BOTS, BotEngine, botAvatarUri, getBotById } from './bots.js';
 import { generateChess960Fen } from './chess960.js';
 import { getLang, localizeSan, setLang, t } from './i18n.js';
 import { detectOpening } from './openings.js';
 import { pieceDataUri } from './pieces.js';
 import { PremoveQueue, getPremoveTargets as computePremoveTargets } from './premove.js';
 import { PuzzleRushSession, getDailyDateKey, getDailyPuzzle } from './puzzle-rush.js';
-import { PUZZLES, PUZZLE_THEMES, computePuzzleElo } from './puzzles.js';
+import { PUZZLES, PUZZLE_THEMES, computePuzzleElo, evaluatePuzzleMove } from './puzzles.js';
 import {
   CLASSIFICATION_ORDER,
   CLASSIFICATIONS,
@@ -104,6 +104,11 @@ const state = {
   puzzleChess: null,
   puzzleHintStage: 0,
   puzzleCompleted: false,
+  puzzlePlayedMoves: [],
+  puzzleBadge: null,
+  puzzleBadgeTimer: null,
+  puzzleLastDelta: null,
+  puzzleWrongState: false,
   puzzleElo: Number(localStorage.getItem('schach-puzzle-elo') || 1200),
   puzzleStreak: Number(localStorage.getItem('schach-puzzle-streak') || 0),
   puzzleBest: Number(localStorage.getItem('schach-puzzle-best') || 0),
@@ -423,6 +428,17 @@ const loadHomeGames = async () => {
   }
 };
 
+const setBotAvatarEl = (el, bot) => {
+  if (!el || !bot) return;
+  const img = document.createElement('img');
+  img.src = botAvatarUri(bot);
+  img.alt = bot.name || '';
+  img.className = 'bot-avatar-img';
+  img.draggable = false;
+  el.style.background = 'transparent';
+  el.replaceChildren(img);
+};
+
 const renderHomeHub = () => {
   const streak = Math.max(state.puzzleStreak || 0, state.dailyStreak || 0);
   const puzElo = state.puzzleElo || 1200;
@@ -442,10 +458,7 @@ const renderHomeHub = () => {
 
   const bot = getRecommendedBot();
   if (bot) {
-    if ($('#home-rec-avatar')) {
-      $('#home-rec-avatar').textContent = bot.avatar;
-      $('#home-rec-avatar').style.background = bot.color;
-    }
+    setBotAvatarEl($('#home-rec-avatar'), bot);
     if ($('#home-rec-name')) $('#home-rec-name').textContent = `${bot.name} · ${bot.elo} Elo`;
     if ($('#home-rec-play-btn')) $('#home-rec-play-btn').dataset.botId = bot.id;
   }
@@ -752,10 +765,12 @@ const renderLiveDetails = (history = state.game?.history || []) => {
   $('#own-name').textContent = own?.name || playerDisplayName();
   $('#opponent-name').textContent = opp?.name || (state.lang === 'en' ? 'Waiting…' : 'Warte auf Gegner …');
   $('#own-avatar').textContent = (own?.name || 'G').slice(0, 1).toUpperCase();
-  $('#opponent-avatar').textContent = state.mode === 'bot' && state.activeBot
-    ? state.activeBot.avatar
-    : (opp?.name || '?').slice(0, 1).toUpperCase();
-  $('#opponent-avatar').style.background = state.mode === 'bot' && state.activeBot ? state.activeBot.color : '';
+  if (state.mode === 'bot' && state.activeBot) {
+    setBotAvatarEl($('#opponent-avatar'), state.activeBot);
+  } else {
+    $('#opponent-avatar').style.background = '';
+    $('#opponent-avatar').textContent = (opp?.name || '?').slice(0, 1).toUpperCase();
+  }
 
   $('#own-elo').hidden = !own?.elo;
   if (own?.elo) $('#own-elo').textContent = String(own.elo);
@@ -988,10 +1003,13 @@ const openGameOverModal = (game) => {
     const elo = p?.elo;
     const delta = game.eloDelta?.[side];
     $(`#${prefix}-name`).textContent = name;
-    $(`#${prefix}-avatar`).textContent = side === ownColor
-      ? name.slice(0, 1).toUpperCase()
-      : (state.mode === 'bot' && state.activeBot ? state.activeBot.avatar : name.slice(0, 1).toUpperCase());
-    $(`#${prefix}-avatar`).style.background = side !== ownColor && state.mode === 'bot' && state.activeBot ? state.activeBot.color : '';
+    const avEl = $(`#${prefix}-avatar`);
+    if (side !== ownColor && state.mode === 'bot' && state.activeBot) {
+      setBotAvatarEl(avEl, state.activeBot);
+    } else {
+      avEl.style.background = '';
+      avEl.textContent = name.slice(0, 1).toUpperCase();
+    }
     const eloText = elo ? `${elo}${delta ? ` (${delta > 0 ? '+' : ''}${delta})` : ''}` : '—';
     $(`#${prefix}-elo`).textContent = eloText;
     const isWinner = (game.result === '1-0' && side === 'w') || (game.result === '0-1' && side === 'b');
@@ -1102,8 +1120,7 @@ const renderBotsGrid = () => {
     head.className = 'bot-card-head';
     const av = document.createElement('span');
     av.className = 'bot-avatar';
-    av.style.background = bot.color;
-    av.textContent = bot.avatar;
+    setBotAvatarEl(av, bot);
     const titleBox = document.createElement('div');
     const h3 = document.createElement('h3');
     h3.textContent = bot.name;
@@ -2193,6 +2210,9 @@ const loadRushLeaderboard = async () => {
 const loadCurrentRushPuzzle = () => {
   const p = state.rushSession?.currentPuzzle();
   if (!p) return;
+  clearPuzzleBadge();
+  state.puzzlePlayedMoves = [];
+  state.puzzleLastDelta = null;
   state.puzzleChess = new Chess(p.fen);
   state.puzzleStep = 0;
   state.puzzleHintStage = 0;
@@ -2257,6 +2277,36 @@ const setPuzzleMode = (mode) => {
   }
 };
 
+const clearPuzzleBadge = () => {
+  if (state.puzzleBadgeTimer) {
+    clearTimeout(state.puzzleBadgeTimer);
+    state.puzzleBadgeTimer = null;
+  }
+  state.puzzleBadge = null;
+  state.puzzleWrongState = false;
+};
+
+const triggerPuzzleShake = () => {
+  const wrap = $('#puzzle-board-wrap');
+  if (!wrap) return;
+  wrap.classList.remove('board-shake');
+  void wrap.offsetWidth;
+  wrap.classList.add('board-shake');
+  setTimeout(() => wrap.classList.remove('board-shake'), 360);
+};
+
+const updatePuzzleDeltaPill = (delta) => {
+  const el = $('#puzzle-elo-delta');
+  if (!el) return;
+  if (!delta) {
+    el.hidden = true;
+    return;
+  }
+  el.textContent = delta > 0 ? `+${delta}` : String(delta);
+  el.className = `pstat-delta ${delta > 0 ? 'pos' : 'neg'}`;
+  el.hidden = false;
+};
+
 const loadPuzzle = (idx) => {
   const pool = filteredPuzzles();
   if (pool.length === 0) return;
@@ -2266,6 +2316,9 @@ const loadPuzzle = (idx) => {
   if (state.puzzleMode !== 'daily') {
     state.puzzleIndex = ((idx % pool.length) + pool.length) % pool.length;
   }
+  clearPuzzleBadge();
+  state.puzzleLastDelta = null;
+  state.puzzlePlayedMoves = [];
   state.puzzleChess = new Chess(target.fen);
   state.puzzleStep = 0;
   state.puzzleHintStage = 0;
@@ -2281,14 +2334,15 @@ const renderPuzzle = () => {
   $('#puzzle-title').textContent = `${state.lang === 'en' ? p.titleEn : p.titleDe} (${p.rating})`;
   const themeMeta = PUZZLE_THEMES[p.theme] || { de: p.theme, en: p.theme };
   $('#puzzle-theme-badge').textContent = state.lang === 'en' ? themeMeta.en : themeMeta.de;
-  $('#puzzle-elo-val').textContent = String(state.puzzleElo);
-  $('#puzzle-streak-val').textContent = String(state.puzzleStreak);
-  $('#puzzle-best-val').textContent = String(state.puzzleBest);
+  if ($('#puzzle-elo-val')) $('#puzzle-elo-val').textContent = String(state.puzzleElo);
+  if ($('#puzzle-streak-val')) $('#puzzle-streak-val').textContent = String(state.puzzleStreak);
+  if ($('#puzzle-best-val')) $('#puzzle-best-val').textContent = String(state.puzzleBest);
+  updatePuzzleDeltaPill(state.puzzleLastDelta);
 
   const hintUci = p.solution[state.puzzleStep];
   const hintSquare = state.puzzleHintStage >= 1 && hintUci ? hintUci.slice(0, 2) : null;
   const arrows = state.puzzleHintStage >= 2 && hintUci
-    ? [{ from: hintUci.slice(0, 2), to: hintUci.slice(2, 4), color: '#1baca6' }]
+    ? [{ from: hintUci.slice(0, 2), to: hintUci.slice(2, 4), color: 'rgba(255, 170, 0, 0.88)', opacity: 0.94 }]
     : [];
 
   const history = state.puzzleChess.history({ verbose: true });
@@ -2297,6 +2351,7 @@ const renderPuzzle = () => {
     orientation: new Chess(p.fen).turn(),
     lastMove,
     hintSquare,
+    reviewBadge: state.puzzleBadge,
     engineArrows: arrows
   });
 
@@ -2305,8 +2360,13 @@ const renderPuzzle = () => {
     fb.classList.remove('solved', 'wrong');
     if (state.puzzleCompleted) {
       fb.classList.add('solved');
-      $('#puzzle-feedback-title').textContent = t('puzzle_solved');
-      $('#puzzle-feedback-body').textContent = state.lang === 'en' ? 'Great find! Move on to the next puzzle.' : 'Stark gefunden! Weiter zur nächsten Aufgabe.';
+      const deltaStr = state.puzzleLastDelta ? ` (${state.puzzleLastDelta > 0 ? '+' : ''}${state.puzzleLastDelta})` : '';
+      $('#puzzle-feedback-title').textContent = `${t('puzzle_solved')}${deltaStr}`;
+      $('#puzzle-feedback-body').textContent = state.lang === 'en' ? 'Tap Next for the next tactic.' : 'Tippe auf „Weiter“ für die nächste Aufgabe.';
+    } else if (state.puzzleWrongState) {
+      fb.classList.add('wrong');
+      $('#puzzle-feedback-title').textContent = t('puzzle_wrong');
+      $('#puzzle-feedback-body').textContent = state.lang === 'en' ? 'Try another move or tap Hint.' : 'Probiere einen anderen Zug oder nutze „Tipp“.';
     } else {
       $('#puzzle-feedback-title').textContent = state.puzzleChess.turn() === 'w' ? t('white_to_move') : t('black_to_move');
       $('#puzzle-feedback-body').textContent = state.puzzleHintStage > 0
@@ -2319,6 +2379,7 @@ const renderPuzzle = () => {
 const syncPuzzleStats = (solved, puzzleRating) => {
   const updated = computePuzzleElo(state.puzzleElo, puzzleRating, solved);
   state.puzzleElo = updated.rating;
+  state.puzzleLastDelta = updated.delta;
   if (solved) {
     state.puzzleStreak += 1;
     state.puzzleBest = Math.max(state.puzzleBest, state.puzzleStreak);
@@ -2340,6 +2401,7 @@ const syncPuzzleStats = (solved, puzzleRating) => {
     }).catch(() => {});
   }
   renderHomeHub();
+  return updated;
 };
 
 const markDailySolved = () => {
@@ -2375,16 +2437,32 @@ const markDailySolved = () => {
 const handlePuzzleMove = (from, to, promotion = 'q') => {
   const p = activePuzzleObj();
   if (!p || !state.puzzleChess || state.puzzleCompleted) return;
-  const expected = p.solution[state.puzzleStep];
-  const played = `${from}${to}${expected?.length === 5 ? promotion : ''}`;
 
-  if (played === expected) {
+  const evalRes = evaluatePuzzleMove(
+    state.puzzleChess,
+    p,
+    state.puzzleStep,
+    { from, to, promotion },
+    state.puzzlePlayedMoves
+  );
+  if (evalRes.status === 'illegal') return;
+
+  if (evalRes.status === 'solved' || evalRes.status === 'correct_step') {
+    clearPuzzleBadge();
     const m = state.puzzleChess.move({ from, to, promotion });
-    notifyMoveFeedback(soundForMove(state.puzzleChess, m));
+    state.puzzlePlayedMoves.push(evalRes.uci);
     state.puzzleStep += 1;
     state.puzzleHintStage = 0;
+    state.puzzleBadge = {
+      square: to,
+      symbol: '✓',
+      color: '#81b64c',
+      key: 'best',
+      title: state.lang === 'en' ? 'Correct!' : 'Richtig!'
+    };
+    notifyMoveFeedback(soundForMove(state.puzzleChess, m));
 
-    if (state.puzzleStep >= p.solution.length) {
+    if (evalRes.status === 'solved') {
       state.puzzleCompleted = true;
       notifyMoveFeedback('puzzleCorrect');
       if (state.puzzleMode === 'rush' && state.rushSession?.status === 'active') {
@@ -2393,7 +2471,7 @@ const handlePuzzleMove = (from, to, promotion = 'q') => {
         renderPuzzle();
         setTimeout(() => {
           if (state.rushSession?.status === 'active') loadCurrentRushPuzzle();
-        }, 280);
+        }, 320);
         return;
       }
       syncPuzzleStats(true, p.rating);
@@ -2402,41 +2480,61 @@ const handlePuzzleMove = (from, to, promotion = 'q') => {
       return;
     }
 
-    const reply = p.solution[state.puzzleStep];
+    const reply = evalRes.reply || p.solution[state.puzzleStep];
     renderPuzzle();
     setTimeout(() => {
-      if (!state.puzzleChess || state.puzzleCompleted) return;
+      if (!state.puzzleChess || state.puzzleCompleted || !reply) return;
+      state.puzzleBadge = null;
       state.puzzleChess.move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: reply[4] || 'q' });
+      state.puzzlePlayedMoves.push(reply);
       state.puzzleStep += 1;
       notifyMoveFeedback('move');
       renderPuzzle();
     }, state.puzzleMode === 'rush' ? 220 : 360);
-  } else {
-    notifyMoveFeedback('puzzleWrong');
-    if (state.puzzleMode === 'rush' && state.rushSession?.status === 'active') {
-      const snap = state.rushSession.recordStrike();
-      renderRushHud();
-      if (snap.status === 'finished') {
-        finishRushRun('strikes');
-      } else {
-        setTimeout(() => {
-          if (state.rushSession?.status === 'active') loadCurrentRushPuzzle();
-        }, 260);
-      }
-      return;
-    }
-    const fb = $('#puzzle-feedback-card');
-    fb.classList.add('wrong');
-    $('#puzzle-feedback-title').textContent = t('puzzle_wrong');
-    syncPuzzleStats(false, p.rating);
-    $('#puzzle-elo-val').textContent = String(state.puzzleElo);
-    $('#puzzle-streak-val').textContent = String(state.puzzleStreak);
+    return;
   }
+
+  // Wrong move: flash red ✕ badge on target square + gentle shake (piece stays on original square)
+  clearPuzzleBadge();
+  state.puzzleWrongState = true;
+  state.puzzleBadge = {
+    square: to,
+    symbol: '✕',
+    color: '#ca3431',
+    key: 'blunder',
+    title: state.lang === 'en' ? 'Wrong move' : 'Falscher Zug'
+  };
+  notifyMoveFeedback('puzzleWrong');
+  triggerPuzzleShake();
+
+  if (state.puzzleMode === 'rush' && state.rushSession?.status === 'active') {
+    const snap = state.rushSession.recordStrike();
+    renderRushHud();
+    renderPuzzle();
+    if (snap.status === 'finished') {
+      finishRushRun('strikes');
+    } else {
+      setTimeout(() => {
+        if (state.rushSession?.status === 'active') loadCurrentRushPuzzle();
+      }, 340);
+    }
+    return;
+  }
+
+  syncPuzzleStats(false, p.rating);
+  renderPuzzle();
+  state.puzzleBadgeTimer = setTimeout(() => {
+    state.puzzleBadge = null;
+    state.puzzleWrongState = false;
+    state.puzzleBadgeTimer = null;
+    if (!state.puzzleCompleted) renderPuzzle();
+  }, 950);
 };
 
 const showPuzzleSolution = () => {
   const p = activePuzzleObj();
   if (!p) return;
+  clearPuzzleBadge();
   state.puzzleChess = new Chess(p.fen);
   state.puzzleStep = 0;
   let idx = 0;
