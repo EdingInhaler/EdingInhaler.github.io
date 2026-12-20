@@ -695,17 +695,17 @@
           </section>
 
           <!-- ==================== VIEW: ANALYSIS / GAME REVIEW ==================== -->
-          <section class="view" id="view-analysis" aria-label="Game Review">
+          <section class="view" id="view-analysis" aria-label="Partien-Analyse">
             <div class="underline-tabs view-subtabs" id="analysis-subtabs">
-              <button type="button" class="utab-btn active" data-analysis-mode="review" data-i18n="analysis_tab_review">Game Review (PGN)</button>
-              <button type="button" class="utab-btn" data-analysis-mode="sandbox" data-i18n="analysis_tab_sandbox">Freies Analysebrett</button>
+              <button type="button" class="utab-btn active" data-analysis-mode="review" data-i18n="analysis_tab_review">Partien-Analyse</button>
+              <button type="button" class="utab-btn" data-analysis-mode="sandbox" data-i18n="analysis_tab_sandbox">Freies Brett</button>
             </div>
 
             <div class="analysis-empty" id="analysis-empty">
               <div class="page-head">
                 <div>
-                  <h2 data-i18n="analysis_title">Game Review</h2>
-                  <p class="lead" data-i18n="analysis_subtitle">PGN einfügen – Genauigkeit, Game Rating, Coach-Tipps &amp; alle 10 Bewertungen.</p>
+                  <h2 data-i18n="analysis_title">Partien-Analyse</h2>
+                  <p class="lead" data-i18n="analysis_subtitle">PGN einfügen – Genauigkeit, Spielstärke, Coach-Tipps &amp; alle 10 Bewertungen.</p>
                 </div>
                 <div class="engine-badge-pill">
                   <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8Z"/></svg>
@@ -730,7 +730,7 @@
                   </label>
                   <div class="import-btns">
                     <button type="button" class="btn btn-secondary" id="cancel-analysis" hidden data-i18n="cancel">Abbrechen</button>
-                    <button type="button" class="btn btn-primary" id="start-analysis" data-i18n="start_review">Game Review starten</button>
+                    <button type="button" class="btn btn-primary" id="start-analysis" data-i18n="start_review">Analyse starten</button>
                   </div>
                 </div>
                 <div class="analysis-progress-wrap" id="analysis-progress-wrap" hidden>
@@ -784,7 +784,10 @@
                     <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13" aria-hidden="true"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8Z"/></svg>
                     <span data-i18n="local_engine_badge">100 % gratis &amp; unbegrenzt · Stockfish WASM lokal</span>
                   </div>
-                  <button type="button" class="btn btn-secondary btn-sm" id="new-analysis" data-i18n="new_review">Neue Analyse</button>
+                  <div class="review-top-btns">
+                    <button type="button" class="btn btn-secondary btn-sm" id="review-copy-pgn" data-i18n="copy_pgn">PGN kopieren</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="new-analysis" data-i18n="new_review">Neue Analyse</button>
+                  </div>
                 </div>
 
                 <div class="coach-card" id="coach-card">
@@ -800,13 +803,22 @@
                         <strong id="coach-title">Bereit zur Analyse</strong>
                       </div>
                       <p id="coach-body">Klicke auf „Weiter“ oder auf einen Zug im Graph, um jede Entscheidung durchzugehen.</p>
+                      <p class="coach-threat-note" id="coach-threat-note" hidden></p>
                     </div>
                   </div>
                   <div class="coach-actions">
                     <button type="button" class="btn btn-secondary btn-sm" id="coach-show-line" hidden data-i18n="show_line">Folge zeigen</button>
                     <button type="button" class="btn btn-warning btn-sm" id="coach-retry" hidden data-i18n="retry">Nochmal versuchen</button>
                     <button type="button" class="btn btn-secondary btn-sm" id="coach-best-arrow" data-i18n="best_move">Bester Zug</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="coach-threat" data-i18n="show_threat">Bedrohung</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="coach-key-moments">
+                      <span data-i18n="key_moments">Schlüsselmomente</span>
+                      <span class="km-count" id="coach-km-count">0</span>
+                    </button>
                     <button type="button" class="btn btn-primary btn-sm" id="coach-next" data-i18n="next">Weiter</button>
+                  </div>
+                  <div class="coach-sub-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" id="review-play-bot" data-i18n="play_bot_here">Ab hier vs. Bot</button>
                   </div>
                 </div>
 
@@ -820,12 +832,12 @@
                     <div class="summary-player-box white-box">
                       <small id="sum-white-name">Weiß</small>
                       <strong id="white-accuracy">—</strong>
-                      <span class="rating-chip" id="white-game-rating">Rating —</span>
+                      <span class="rating-chip" id="white-game-rating">Spielstärke —</span>
                     </div>
                     <div class="summary-player-box black-box">
                       <small id="sum-black-name">Schwarz</small>
                       <strong id="black-accuracy">—</strong>
-                      <span class="rating-chip" id="black-game-rating">Rating —</span>
+                      <span class="rating-chip" id="black-game-rating">Spielstärke —</span>
                     </div>
                   </div>
 
@@ -864,6 +876,7 @@
                   <button type="button" class="tool-btn" id="sandbox-flip" title="Brett drehen" aria-label="Brett drehen">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
                   </button>
+                  <button type="button" class="tool-btn" id="sandbox-threat" data-i18n="show_threat">Bedrohung</button>
                   <button type="button" class="tool-btn active" id="sandbox-engine-toggle" data-i18n="sandbox_engine_on">Engine AN</button>
                 </div>
               </div>
