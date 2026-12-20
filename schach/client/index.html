@@ -1,188 +1,576 @@
 <!doctype html>
-<html lang="en">
+<html lang="de" data-board-theme="green">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#111614">
-    <meta name="description" content="Play online chess and review your games with engine analysis.">
-    <title>Schach — Online Chess</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#262421">
+    <meta name="description" content="Terfens Schach – Online-Multiplayer, lokale Stockfish-WASM Bots, Taktik-Aufgaben und 100 % kostenlose Game Review wie bei Chess.com.">
+    <title>Terfens Schach — Online-Schach &amp; kostenlose Stockfish Game Review</title>
     <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
     <div class="app-shell">
-      <aside class="sidebar">
-        <a class="brand" href="#" aria-label="Schach home"><span class="brand-mark">♞</span><span>schach<span class="brand-dot">.</span></span></a>
-        <div class="sidebar-label">PLAY</div>
-        <nav class="primary-nav" aria-label="Main navigation">
-          <button class="nav-link active" data-view="play"><span class="nav-icon">♟</span>Play</button>
-          <button class="nav-link" data-view="analysis"><span class="nav-icon">⌕</span>Analysis</button>
-          <button class="nav-link" data-view="settings"><span class="nav-icon">⚙</span>Settings</button>
+      <aside class="sidebar" aria-label="Hauptnavigation">
+        <a class="brand" href="#play" data-nav="play">
+          <span class="brand-mark" aria-hidden="true">♞</span>
+          <span class="brand-text">terfens<span class="brand-accent">schach</span></span>
+        </a>
+        <nav class="primary-nav">
+          <button type="button" class="nav-link active" data-view="play">
+            <span class="nav-icon" aria-hidden="true">♟</span>
+            <span data-i18n="nav_play">Spielen</span>
+          </button>
+          <button type="button" class="nav-link" data-view="bots">
+            <span class="nav-icon" aria-hidden="true">🤖</span>
+            <span data-i18n="nav_bots">Bots</span>
+          </button>
+          <button type="button" class="nav-link" data-view="analysis">
+            <span class="nav-icon" aria-hidden="true">📊</span>
+            <span data-i18n="nav_analysis">Analyse</span>
+          </button>
+          <button type="button" class="nav-link" data-view="puzzles">
+            <span class="nav-icon" aria-hidden="true">🧩</span>
+            <span data-i18n="nav_puzzles">Aufgaben</span>
+          </button>
+          <button type="button" class="nav-link" data-view="leaderboard">
+            <span class="nav-icon" aria-hidden="true">🏆</span>
+            <span data-i18n="nav_leaderboard">Rangliste</span>
+          </button>
+          <button type="button" class="nav-link" data-view="settings">
+            <span class="nav-icon" aria-hidden="true">⚙</span>
+            <span data-i18n="nav_settings">Einstellungen</span>
+          </button>
         </nav>
         <div class="sidebar-footer">
-          <span class="online-dot"></span><span id="connection-label">Connecting…</span>
-          <p>Every game is a new story.</p>
+          <div class="connection-row">
+            <span class="online-dot" id="online-dot"></span>
+            <span id="connection-label">Verbinde …</span>
+          </div>
+          <div class="lobby-live-stats" id="lobby-live-stats">0 Online · 0 Partien</div>
+          <button type="button" class="lang-chip" id="sidebar-lang-toggle">DE / EN</button>
         </div>
       </aside>
 
       <main class="main-content">
         <header class="topbar">
-          <div class="mobile-brand"><span class="brand-mark">♞</span> schach<span class="brand-dot">.</span></div>
-          <div class="topbar-title" id="topbar-title">Play chess</div>
-          <div class="profile-chip"><span class="avatar" id="avatar">G</span><span id="profile-name">Guest</span></div>
+          <div class="mobile-brand">
+            <span class="brand-mark" aria-hidden="true">♞</span>
+            <span>terfens<span class="brand-accent">schach</span></span>
+          </div>
+          <h1 class="topbar-title" id="topbar-title">Spielen</h1>
+          <div class="topbar-right">
+            <button type="button" class="btn-ghost-sm lang-mobile-btn" id="mobile-lang-toggle" aria-label="Sprache wechseln">DE</button>
+            <button type="button" class="profile-chip" id="profile-chip-btn">
+              <span class="avatar" id="avatar">G</span>
+              <span class="profile-chip-meta">
+                <strong id="profile-name">Gast</strong>
+                <small id="profile-elo">Gast-Modus</small>
+              </span>
+            </button>
+          </div>
         </header>
 
-        <section class="view active" id="view-play" aria-label="Play">
+        <!-- ==================== VIEW: PLAY ==================== -->
+        <section class="view active" id="view-play" aria-label="Spielen">
           <div class="lobby-layout" id="lobby-layout">
-            <section class="lobby-intro">
-              <p class="eyebrow">YOUR NEXT GAME STARTS HERE</p>
-              <h1>Make your<br><span>next move.</span></h1>
-              <p class="intro-copy">A good game is never just about the moves. Find an opponent and play.</p>
-              <div class="lobby-stats">
-                <div><strong>05</strong><span>time controls</span></div>
-                <div><strong>∞</strong><span>possibilities</span></div>
-                <div><strong>01</strong><span>next move</span></div>
+            <div class="lobby-hero">
+              <p class="eyebrow" data-i18n="lobby_eyebrow">ONLINE-SCHACH AUS TERFENS</p>
+              <h2 data-i18n="lobby_title">Dein nächster Zug.</h2>
+              <p class="lead" data-i18n="lobby_subtitle">
+                Spiele live gegen Freunde, teste Bots lokal mit Stockfish WASM oder analysiere jede Partie gratis wie bei Chess.com.
+              </p>
+              <div class="engine-badge">
+                <span aria-hidden="true">⚡</span>
+                <span data-i18n="local_engine_badge">100 % gratis &amp; unbegrenzt · Stockfish WASM läuft lokal auf deinem Gerät</span>
               </div>
-              <div class="name-field">
-                <label for="player-name">YOUR DISPLAY NAME</label>
-                <input id="player-name" maxlength="24" placeholder="Guest" autocomplete="nickname">
-              </div>
-              <div class="invite-row">
-                <button class="button button-outline" id="create-room">＋ Play a friend</button>
-                <div class="invite-input">
-                  <input id="invite-code" maxlength="10" placeholder="Invite code" aria-label="Invite code">
-                  <button class="button button-muted" id="join-room">Join</button>
+
+              <div class="lobby-card">
+                <div class="field-row">
+                  <label for="player-name" data-i18n="display_name">ANZEIGENAME</label>
+                  <input id="player-name" maxlength="24" placeholder="Gast" autocomplete="nickname">
+                </div>
+
+                <div class="friend-panel">
+                  <h3 data-i18n="play_friend">Mit Freund spielen</h3>
+                  <div class="friend-controls">
+                    <select id="room-tc" aria-label="Zeitkontrolle für Freundschaftsraum">
+                      <option value="1+0">Bullet 1+0</option>
+                      <option value="3+0">Blitz 3+0</option>
+                      <option value="3+2" selected>Blitz 3+2</option>
+                      <option value="5+0">Blitz 5+0</option>
+                      <option value="10+0">Rapid 10+0</option>
+                      <option value="15+10">Rapid 15+10</option>
+                    </select>
+                    <select id="room-color" aria-label="Farbwahl">
+                      <option value="random" data-i18n="color_random">Zufall</option>
+                      <option value="w" data-i18n="color_white">Weiß</option>
+                      <option value="b" data-i18n="color_black">Schwarz</option>
+                    </select>
+                    <button type="button" class="btn btn-primary" id="create-room" data-i18n="create_room">Raum erstellen</button>
+                  </div>
+                  <div class="join-row">
+                    <input id="invite-code" maxlength="10" placeholder="Einladungscode" aria-label="Einladungscode">
+                    <button type="button" class="btn btn-secondary" id="join-room" data-i18n="join">Beitreten</button>
+                    <button type="button" class="btn btn-ghost" id="watch-room" data-i18n="watch">Zuschauen</button>
+                  </div>
                 </div>
               </div>
-            </section>
-            <section class="quick-play-panel">
+            </div>
+
+            <div class="quick-play-panel">
               <div class="panel-heading">
-                <div><p class="eyebrow">QUICK PLAY</p><h2>Choose your pace</h2></div>
+                <div>
+                  <p class="eyebrow" data-i18n="quick_play">SCHNELLSTART</p>
+                  <h3 data-i18n="choose_pace">Wähle dein Tempo</h3>
+                </div>
                 <span class="live-pill"><i></i> LIVE</span>
               </div>
               <div class="time-controls">
-                <button class="time-card bullet-card" data-control="1+0"><span class="time-icon">⚡</span><span><b>Bullet</b><small>1 minute · no increment</small></span><strong>1+0</strong><span class="card-arrow">↗</span></button>
-                <button class="time-card" data-control="3+0"><span class="time-icon">◷</span><span><b>Blitz</b><small>3 minutes · no increment</small></span><strong>3+0</strong><span class="card-arrow">↗</span></button>
-                <button class="time-card" data-control="3+2"><span class="time-icon">◷</span><span><b>Blitz</b><small>3 minutes · 2 sec increment</small></span><strong>3+2</strong><span class="card-arrow">↗</span></button>
-                <button class="time-card" data-control="10+0"><span class="time-icon">◴</span><span><b>Rapid</b><small>10 minutes · no increment</small></span><strong>10+0</strong><span class="card-arrow">↗</span></button>
-                <button class="time-card" data-control="15+10"><span class="time-icon">◴</span><span><b>Rapid</b><small>15 minutes · 10 sec increment</small></span><strong>15+10</strong><span class="card-arrow">↗</span></button>
+                <button type="button" class="time-card" data-control="1+0">
+                  <span class="tc-icon bullet">⚡</span>
+                  <span class="tc-copy"><strong>Bullet 1+0</strong><small>1 Min. · kein Inkrement</small></span>
+                  <span class="tc-badge">1+0</span>
+                </button>
+                <button type="button" class="time-card" data-control="3+0">
+                  <span class="tc-icon blitz">🔥</span>
+                  <span class="tc-copy"><strong>Blitz 3+0</strong><small>3 Min. · kein Inkrement</small></span>
+                  <span class="tc-badge">3+0</span>
+                </button>
+                <button type="button" class="time-card" data-control="3+2">
+                  <span class="tc-icon blitz">🔥</span>
+                  <span class="tc-copy"><strong>Blitz 3+2</strong><small>3 Min. · +2 Sek./Zug</small></span>
+                  <span class="tc-badge">3+2</span>
+                </button>
+                <button type="button" class="time-card" data-control="5+0">
+                  <span class="tc-icon blitz">🔥</span>
+                  <span class="tc-copy"><strong>Blitz 5+0</strong><small>5 Min. · kein Inkrement</small></span>
+                  <span class="tc-badge">5+0</span>
+                </button>
+                <button type="button" class="time-card" data-control="10+0">
+                  <span class="tc-icon rapid">⏱</span>
+                  <span class="tc-copy"><strong>Rapid 10+0</strong><small>10 Min. · kein Inkrement</small></span>
+                  <span class="tc-badge">10+0</span>
+                </button>
+                <button type="button" class="time-card" data-control="15+10">
+                  <span class="tc-icon rapid">⏱</span>
+                  <span class="tc-copy"><strong>Rapid 15+10</strong><small>15 Min. · +10 Sek./Zug</small></span>
+                  <span class="tc-badge">15+10</span>
+                </button>
               </div>
-              <div class="queue-notice" id="queue-notice" hidden><span class="spinner"></span><span>Looking for an opponent…</span><button id="cancel-queue">Cancel</button></div>
-              <div class="lobby-note"><span>♙</span><span>Fair play, friendly competition, and room to improve.</span></div>
-            </section>
+              <div class="queue-notice" id="queue-notice" hidden>
+                <span class="spinner" aria-hidden="true"></span>
+                <span data-i18n="searching_opponent">Suche nach einem Gegner …</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="cancel-queue" data-i18n="cancel">Abbrechen</button>
+              </div>
+
+              <div class="quick-shortcuts">
+                <button type="button" class="shortcut-tile" data-jump="bots">
+                  <span>🤖</span>
+                  <div><strong>Gegen Bots</strong><small>8 Stufen (250–2350 Elo) lokal</small></div>
+                </button>
+                <button type="button" class="shortcut-tile" data-jump="analysis">
+                  <span>📊</span>
+                  <div><strong>Game Review</strong><small>Gratis Stockfish WASM Analyse</small></div>
+                </button>
+                <button type="button" class="shortcut-tile" data-jump="puzzles">
+                  <span>🧩</span>
+                  <div><strong>Aufgaben</strong><small>45 Taktik-Puzzles &amp; Serie</small></div>
+                </button>
+              </div>
+            </div>
           </div>
 
-          <section class="game-layout" id="game-layout" hidden>
+          <div class="game-layout" id="game-layout" hidden>
             <div class="board-column">
               <div class="player-strip opponent-strip">
                 <span class="avatar opponent-avatar" id="opponent-avatar">?</span>
-                <div class="player-meta"><strong id="opponent-name">Opponent</strong><small id="opponent-material"></small></div>
+                <div class="player-meta">
+                  <div class="player-name-line">
+                    <strong id="opponent-name">Gegner</strong>
+                    <span class="elo-pill" id="opponent-elo" hidden>1200</span>
+                    <span class="delta-pill" id="opponent-delta" hidden></span>
+                  </div>
+                  <div class="material-strip" id="opponent-material"></div>
+                </div>
                 <div class="clock" id="opponent-clock">03:00</div>
               </div>
-              <div class="board-wrap">
-                <div class="eval-bar" id="live-eval-bar" aria-label="Evaluation"><span></span></div>
-                <div class="board" id="board" role="grid" aria-label="Chess board"></div>
-                <svg class="board-arrows" id="board-arrows" aria-hidden="true"></svg>
+
+              <div class="board-stage">
+                <div class="board-wrap" id="live-board-wrap" aria-label="Schachbrett"></div>
               </div>
+
               <div class="player-strip own-strip">
                 <span class="avatar own-avatar" id="own-avatar">G</span>
-                <div class="player-meta"><strong id="own-name">You</strong><small id="own-material"></small></div>
-                <div class="clock active-clock" id="own-clock">03:00</div>
+                <div class="player-meta">
+                  <div class="player-name-line">
+                    <strong id="own-name">Du</strong>
+                    <span class="elo-pill" id="own-elo" hidden>1200</span>
+                    <span class="delta-pill" id="own-delta" hidden></span>
+                  </div>
+                  <div class="material-strip" id="own-material"></div>
+                </div>
+                <div class="clock" id="own-clock">03:00</div>
               </div>
+
               <div class="board-toolbar">
-                <button id="flip-board" title="Flip board" aria-label="Flip board">↕ <span>Flip</span></button>
-                <button id="export-pgn" title="Export PGN">↓ <span>PGN</span></button>
-                <button id="analyze-game" class="button button-accent" hidden>Analyze game <span>↗</span></button>
+                <button type="button" class="tool-btn" id="live-prev" title="Zug zurück" aria-label="Zug zurück">◀</button>
+                <button type="button" class="tool-btn" id="live-next" title="Zug vor" aria-label="Zug vor">▶</button>
+                <button type="button" class="tool-btn" id="flip-board" title="Brett drehen">↕ <span data-i18n="flip">Drehen</span></button>
+                <button type="button" class="tool-btn" id="copy-invite-btn" hidden>🔗 <span data-i18n="copy_invite">Einladung</span></button>
+                <button type="button" class="tool-btn" id="copy-watch-btn" hidden>👁 <span data-i18n="copy_watch">Zuschauer-Link</span></button>
+                <button type="button" class="tool-btn" id="export-pgn">↓ <span data-i18n="pgn">PGN</span></button>
+                <button type="button" class="btn btn-primary btn-sm" id="analyze-game" hidden>📊 <span data-i18n="analyze_game">Partie analysieren</span></button>
               </div>
             </div>
-            <aside class="game-side-panel">
-              <div class="game-summary">
-                <p class="eyebrow" id="game-mode-label">LIVE GAME</p>
-                <h2 id="game-status">Your move</h2>
-                <p id="game-substatus">Make it count.</p>
+
+            <aside class="side-panel">
+              <div class="game-status-card">
+                <div class="status-meta-row">
+                  <span class="eyebrow" id="game-mode-label">LIVE-PARTIE</span>
+                  <span class="spectator-pill" id="spectator-pill" hidden>👁 0</span>
+                </div>
+                <h2 id="game-status">Du bist am Zug</h2>
+                <p id="game-substatus"></p>
+                <div class="opening-pill" id="live-opening-pill" hidden></div>
+                <div class="bot-quip-bar" id="bot-quip-bar" hidden></div>
               </div>
-              <div class="move-list-wrap">
-                <div class="moves-heading"><span>MOVE</span><span>WHITE</span><span>BLACK</span></div>
-                <ol class="move-list" id="move-list" aria-label="Move list"></ol>
+
+              <div class="move-list-card">
+                <div class="moves-heading"><span>#</span><span data-i18n="white">Weiß</span><span data-i18n="black">Schwarz</span></div>
+                <ol class="move-list" id="move-list"></ol>
               </div>
-              <div class="draw-notice" id="draw-notice" hidden><span>Draw offered</span><button id="accept-draw">Accept</button><button id="decline-draw">Decline</button></div>
+
+              <div class="draw-notice" id="draw-notice" hidden>
+                <span data-i18n="draw_offered">Remis angeboten</span>
+                <div class="draw-notice-actions">
+                  <button type="button" class="btn btn-primary btn-sm" id="accept-draw" data-i18n="accept">Annehmen</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="decline-draw" data-i18n="decline">Ablehnen</button>
+                </div>
+              </div>
+
               <div class="game-actions" id="game-actions">
-                <button class="button button-muted" id="offer-draw">Offer draw</button>
-                <button class="button button-danger" id="resign">Resign</button>
+                <button type="button" class="btn btn-secondary" id="offer-draw" data-i18n="offer_draw">Remis anbieten</button>
+                <button type="button" class="btn btn-danger" id="resign" data-i18n="resign">Aufgeben</button>
               </div>
-              <button class="button button-accent rematch-button" id="rematch" hidden>Play rematch ↻</button>
-              <button class="button button-outline rematch-button" id="back-lobby" hidden>Back to lobby</button>
+              <div class="finished-actions" id="finished-actions" hidden>
+                <button type="button" class="btn btn-primary" id="rematch" data-i18n="rematch">Revanche</button>
+                <button type="button" class="btn btn-secondary" id="back-lobby" data-i18n="back_lobby">Zur Lobby</button>
+              </div>
+
+              <div class="chat-card" id="chat-card">
+                <div class="chat-messages" id="chat-messages" aria-live="polite"></div>
+                <form class="chat-form" id="chat-form">
+                  <input id="chat-input" maxlength="200" placeholder="Nachricht schreiben …" autocomplete="off">
+                  <button type="submit" class="btn btn-secondary btn-sm" data-i18n="send">Senden</button>
+                </form>
+              </div>
             </aside>
-          </section>
+          </div>
         </section>
 
-        <section class="view" id="view-analysis" aria-label="Game analysis">
-          <div class="analysis-page">
-            <div class="analysis-header">
-              <div><p class="eyebrow">AFTER THE FINAL MOVE</p><h1>Game review</h1><p>Bring a PGN. Leave with a better next move.</p></div>
-              <div class="accuracy-cards" id="accuracy-cards" hidden>
-                <div><small>WHITE ACCURACY</small><strong id="white-accuracy">—</strong></div>
-                <div><small>BLACK ACCURACY</small><strong id="black-accuracy">—</strong></div>
+        <!-- ==================== VIEW: BOTS ==================== -->
+        <section class="view" id="view-bots" aria-label="Bots">
+          <div class="page-head">
+            <div>
+              <h2 data-i18n="bots_title">Gegen Bots spielen</h2>
+              <p class="lead" data-i18n="bots_subtitle">Alle Bots laufen 100 % lokal auf deinem Gerät über Stockfish WASM – ohne Wartezeit und ohne Limit.</p>
+            </div>
+            <div class="bot-setup-bar">
+              <select id="bot-color" aria-label="Eigene Farbe gegen Bot">
+                <option value="w" data-i18n="color_white">Weiß</option>
+                <option value="b" data-i18n="color_black">Schwarz</option>
+                <option value="random" data-i18n="color_random">Zufall</option>
+              </select>
+              <select id="bot-tc" aria-label="Zeitkontrolle gegen Bot">
+                <option value="0+0">Ohne Zeitlimit</option>
+                <option value="3+2">Blitz 3+2</option>
+                <option value="10+0" selected>Rapid 10+0</option>
+                <option value="15+10">Rapid 15+10</option>
+              </select>
+            </div>
+          </div>
+          <div class="bots-grid" id="bots-grid"></div>
+        </section>
+
+        <!-- ==================== VIEW: ANALYSIS / GAME REVIEW ==================== -->
+        <section class="view" id="view-analysis" aria-label="Game Review">
+          <div class="analysis-empty" id="analysis-empty">
+            <div class="page-head">
+              <div>
+                <h2 data-i18n="analysis_title">Game Review</h2>
+                <p class="lead" data-i18n="analysis_subtitle">Füge ein PGN ein – erhalte Genauigkeit, Game Rating, Coach-Tipps &amp; alle 10 Zug-Bewertungen.</p>
               </div>
             </div>
-            <div class="analysis-empty" id="analysis-empty">
-              <div class="import-card">
-                <div class="import-icon">↗</div><h2>Import a game</h2>
-                <p>Paste a PGN to see evaluations, best-move arrows, accuracy, and move-by-move insights.</p>
-                <textarea id="pgn-input" rows="8" placeholder='[Event "Casual Game"]&#10;&#10;1. e4 e5 2. Nf3 Nc6 ...'></textarea>
-                <div class="import-actions"><span id="engine-status">Free local Stockfish analysis · runs on your device</span><div class="analysis-buttons"><button class="button button-muted" id="cancel-analysis" hidden>Cancel</button><button class="button button-accent" id="start-analysis">Analyze game <span>↗</span></button></div></div>
-              </div>
-              <div class="analysis-tip"><span>✦</span><div><strong>Just finished a game?</strong><p>Use “Analyze game” on the board to review it here.</p></div></div>
+            <div class="engine-badge">
+              <span aria-hidden="true">⚡</span>
+              <span data-i18n="local_engine_badge">100 % gratis &amp; unbegrenzt · Stockfish WASM läuft lokal auf deinem Gerät</span>
             </div>
-            <div class="analysis-results" id="analysis-results" hidden>
-              <div class="review-board-column">
-                <div class="review-board-wrap">
-                  <div class="eval-bar review-eval" id="review-eval-bar"><span></span><b id="review-eval-label">0.0</b></div>
-                  <div class="board review-board" id="review-board" role="grid" aria-label="Analysis chess board"></div>
-                  <svg class="board-arrows" id="review-arrows" aria-hidden="true"></svg>
-                </div>
-                <div class="review-controls">
-                  <button id="review-first" aria-label="First move">|◀</button><button id="review-prev" aria-label="Previous move">◀</button>
-                  <span id="review-position">Start</span>
-                  <button id="review-next" aria-label="Next move">▶</button><button id="review-last" aria-label="Last move">▶|</button>
+
+            <div class="import-card">
+              <div class="import-head">
+                <h3 data-i18n="import_pgn">PGN importieren</h3>
+                <button type="button" class="btn btn-ghost btn-sm" id="load-sample-pgn" data-i18n="sample_pgn">Beispiel laden</button>
+              </div>
+              <textarea id="pgn-input" rows="8" placeholder='[Event "Partie"]&#10;[White "Weiß"]&#10;[Black "Schwarz"]&#10;&#10;1. e4 e5 2. Nf3 Nc6 ...'></textarea>
+              <div class="import-footer">
+                <label class="depth-picker">
+                  <span data-i18n="depth_label">Analysetiefe</span>
+                  <select id="analysis-strength">
+                    <option value="mobile">Handy-Schnell (Tiefe 10)</option>
+                    <option value="balanced">Ausgewogen (Tiefe 12)</option>
+                    <option value="deep">Tief / Desktop (Tiefe 15)</option>
+                  </select>
+                </label>
+                <div class="import-btns">
+                  <button type="button" class="btn btn-secondary" id="cancel-analysis" hidden data-i18n="cancel">Abbrechen</button>
+                  <button type="button" class="btn btn-primary" id="start-analysis" data-i18n="start_review">Game Review starten</button>
                 </div>
               </div>
-              <aside class="review-side">
-                <div class="review-title"><div><p class="eyebrow">ENGINE REVIEW</p><h2 id="review-game-title">Game analysis</h2></div><button id="new-analysis" class="icon-button" aria-label="Import another game">＋</button></div>
-                <p class="progress-label" id="analysis-progress-label">Preparing analysis…</p>
+              <div class="analysis-progress-wrap" id="analysis-progress-wrap" hidden>
                 <div class="progress-track"><span id="analysis-progress"></span></div>
-                <div class="review-moves-head"><span>MOVE</span><span>PLAYED</span><span>REVIEW</span></div>
+                <p class="progress-label" id="analysis-progress-label">Starte Stockfish WASM …</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="review-layout" id="analysis-results" hidden>
+            <div class="board-column">
+              <div class="review-board-top">
+                <span class="opening-pill" id="review-opening-pill" hidden></span>
+                <span class="badge-subtle" id="review-engine-badge">Stockfish WASM · MultiPV=2</span>
+              </div>
+              <div class="review-board-stage">
+                <div class="eval-bar" id="review-eval-bar" aria-label="Stellungsbewertung">
+                  <div class="eval-fill" id="review-eval-fill"></div>
+                  <span class="eval-label" id="review-eval-label">0.0</span>
+                </div>
+                <div class="board-wrap" id="review-board-wrap" aria-label="Analyse-Schachbrett"></div>
+              </div>
+
+              <div class="review-controls">
+                <button type="button" class="tool-btn" id="review-first" aria-label="Erster Zug">|◀</button>
+                <button type="button" class="tool-btn" id="review-prev" aria-label="Vorheriger Zug">◀</button>
+                <span class="review-pos" id="review-position">Start</span>
+                <button type="button" class="tool-btn" id="review-next" aria-label="Nächster Zug">▶</button>
+                <button type="button" class="tool-btn" id="review-last" aria-label="Letzter Zug">▶|</button>
+                <button type="button" class="tool-btn" id="review-flip" title="Brett drehen">↕</button>
+                <button type="button" class="tool-btn" id="review-key-moments" title="Schlüsselmomente">⭐</button>
+              </div>
+
+              <div class="explore-bar" id="explore-bar" hidden>
+                <div class="explore-head">
+                  <strong data-i18n="free_explore">Freies Ausprobieren</strong>
+                  <span id="explore-depth">Live Stockfish WASM …</span>
+                  <button type="button" class="btn btn-secondary btn-sm" id="exit-explore" data-i18n="back_to_game">Zurück zur Partie</button>
+                </div>
+                <div class="explore-lines" id="explore-lines"></div>
+              </div>
+            </div>
+
+            <aside class="side-panel review-side">
+              <div class="review-top-actions">
+                <div class="engine-mini-badge">⚡ 100 % gratis · lokal</div>
+                <button type="button" class="btn btn-secondary btn-sm" id="new-analysis" data-i18n="new_review">Neue Analyse</button>
+              </div>
+
+              <div class="coach-card" id="coach-card">
+                <div class="coach-header">
+                  <div class="coach-avatar" aria-hidden="true">🎓</div>
+                  <div class="coach-bubble">
+                    <div class="coach-title-row">
+                      <span class="coach-move-badge" id="coach-badge">★</span>
+                      <strong id="coach-title">Bereit zur Analyse</strong>
+                    </div>
+                    <p id="coach-body">Klicke auf „Weiter“ oder auf einen Zug im Graph, um jede Entscheidung durchzugehen.</p>
+                  </div>
+                </div>
+                <div class="coach-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="coach-show-line" hidden data-i18n="show_line">Folge zeigen</button>
+                  <button type="button" class="btn btn-warning btn-sm" id="coach-retry" hidden data-i18n="retry">Nochmal versuchen</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="coach-best-arrow" data-i18n="best_move">Bester Zug</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="coach-next" data-i18n="next">Weiter →</button>
+                </div>
+              </div>
+
+              <div class="panel-tabs">
+                <button type="button" class="tab-btn active" data-review-tab="summary" data-i18n="tab_summary">Übersicht</button>
+                <button type="button" class="tab-btn" data-review-tab="moves" data-i18n="tab_moves">Züge</button>
+              </div>
+
+              <div class="review-tab-pane active" id="review-pane-summary">
+                <div class="summary-accuracy-grid">
+                  <div class="summary-player-box white-box">
+                    <small id="sum-white-name">Weiß</small>
+                    <strong id="white-accuracy">—</strong>
+                    <span class="rating-chip" id="white-game-rating">Rating —</span>
+                  </div>
+                  <div class="summary-player-box black-box">
+                    <small id="sum-black-name">Schwarz</small>
+                    <strong id="black-accuracy">—</strong>
+                    <span class="rating-chip" id="black-game-rating">Rating —</span>
+                  </div>
+                </div>
+
+                <div class="eval-graph-card">
+                  <svg id="eval-graph" viewBox="0 0 360 110" preserveAspectRatio="none" aria-label="Bewertungsgraph"></svg>
+                </div>
+
+                <div class="counts-table" id="review-counts-table"></div>
+                <div class="phases-grid" id="review-phases-grid"></div>
+              </div>
+
+              <div class="review-tab-pane" id="review-pane-moves">
+                <div class="review-moves-head"><span>#</span><span data-i18n="white">Weiß</span><span data-i18n="black">Schwarz</span></div>
                 <ol class="review-move-list" id="review-move-list"></ol>
-                <div class="classification-legend"><span><i class="best-dot"></i>Best</span><span><i class="good-dot"></i>Good</span><span><i class="inaccuracy-dot"></i>Inaccuracy</span><span><i class="mistake-dot"></i>Mistake</span><span><i class="blunder-dot"></i>Blunder</span></div>
-              </aside>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW: PUZZLES ==================== -->
+        <section class="view" id="view-puzzles" aria-label="Aufgaben">
+          <div class="puzzle-layout">
+            <div class="board-column">
+              <div class="puzzle-turn-bar" id="puzzle-turn-bar">
+                <strong id="puzzle-title">Aufgabe</strong>
+                <span class="badge-subtle" id="puzzle-theme-badge">Matt in 1</span>
+              </div>
+              <div class="board-stage">
+                <div class="board-wrap" id="puzzle-board-wrap" aria-label="Taktik-Aufgabenbrett"></div>
+              </div>
+            </div>
+            <aside class="side-panel">
+              <div class="puzzle-stats-grid">
+                <div class="stat-box"><small data-i18n="puzzle_elo">Aufgaben-Elo</small><strong id="puzzle-elo-val">1200</strong></div>
+                <div class="stat-box"><small data-i18n="streak">Serie</small><strong id="puzzle-streak-val">0</strong></div>
+                <div class="stat-box"><small data-i18n="best_streak">Beste Serie</small><strong id="puzzle-best-val">0</strong></div>
+              </div>
+              <div class="puzzle-feedback-card" id="puzzle-feedback-card">
+                <strong id="puzzle-feedback-title">Weiß am Zug</strong>
+                <p id="puzzle-feedback-body">Finde den besten taktischen Zug!</p>
+              </div>
+              <div class="puzzle-controls">
+                <button type="button" class="btn btn-secondary" id="puzzle-hint-btn">💡 <span data-i18n="hint">Tipp</span></button>
+                <button type="button" class="btn btn-secondary" id="puzzle-solution-btn">▶ <span data-i18n="show_solution">Lösung zeigen</span></button>
+                <button type="button" class="btn btn-primary" id="puzzle-next-btn" data-i18n="next_puzzle">Nächste Aufgabe</button>
+              </div>
+              <div class="puzzle-filter-row">
+                <select id="puzzle-theme-filter" aria-label="Aufgaben-Thema">
+                  <option value="all">Alle Themen (45)</option>
+                  <option value="mate1">Matt in 1 (12)</option>
+                  <option value="mate2">Matt in 2 (12)</option>
+                  <option value="mate3">Matt in 3 (6)</option>
+                  <option value="fork">Gabel (6)</option>
+                  <option value="pin">Fesselung (5)</option>
+                  <option value="skewer">Spieß (4)</option>
+                </select>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW: LEADERBOARD & ARCHIVE ==================== -->
+        <section class="view" id="view-leaderboard" aria-label="Rangliste">
+          <div class="page-head">
+            <div>
+              <h2 data-i18n="leaderboard_title">Rangliste &amp; Archiv</h2>
+              <p class="lead" data-i18n="leaderboard_subtitle">Top-20-Spieler nach Zeitklasse sowie gespeicherte Partien zum sofortigen Analysieren.</p>
+            </div>
+          </div>
+          <div class="leaderboard-grid">
+            <div class="card">
+              <div class="panel-tabs">
+                <button type="button" class="tab-btn" data-lb-cat="bullet">Bullet</button>
+                <button type="button" class="tab-btn active" data-lb-cat="blitz">Blitz</button>
+                <button type="button" class="tab-btn" data-lb-cat="rapid">Rapid</button>
+              </div>
+              <div class="lb-table-wrap" id="leaderboard-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="panel-tabs">
+                <button type="button" class="tab-btn active" data-arch-tab="recent" data-i18n="recent_games">Letzte Partien</button>
+                <button type="button" class="tab-btn" data-arch-tab="mine" data-i18n="my_games">Meine Partien</button>
+              </div>
+              <div class="archive-list" id="archive-list"></div>
             </div>
           </div>
         </section>
 
-        <section class="view" id="view-settings" aria-label="Settings">
-          <div class="settings-page">
-            <p class="eyebrow">MAKE IT YOURS</p><h1>Settings</h1><p class="settings-lead">A board you love is a board you come back to.</p>
-            <div class="settings-card">
-              <div class="setting-row"><div><strong>Board theme</strong><p>Choose your board colors.</p></div><select id="board-theme"><option value="classic">Forest & cream</option><option value="ocean">Ocean & mist</option><option value="rose">Rose & ivory</option><option value="midnight">Midnight & silver</option></select></div>
-              <div class="setting-row"><div><strong>Analysis strength</strong><p>Choose the local engine depth for your device.</p></div><select id="analysis-strength"><option value="fast">Fast · depth 8</option><option value="balanced">Balanced · depth 12</option><option value="deep">Deep · depth 14</option></select></div>
-              <div class="setting-row"><div><strong>Sound effects</strong><p>Move, capture, check, and game-over sounds.</p></div><label class="toggle"><input id="sound-toggle" type="checkbox" checked><span></span></label></div>
-              <div class="setting-row"><div><strong>Display name</strong><p>Your name appears in the game.</p></div><input id="settings-name" maxlength="24" placeholder="Guest"></div>
-              <div class="settings-preview" aria-label="Board theme preview"><span>♜</span><span>♞</span><span>♝</span><span>♛</span><span>♚</span><span>♝</span><span>♞</span><span>♜</span></div>
+        <!-- ==================== VIEW: SETTINGS & ACCOUNT ==================== -->
+        <section class="view" id="view-settings" aria-label="Einstellungen">
+          <div class="page-head">
+            <div>
+              <h2 data-i18n="settings_title">Einstellungen &amp; Konto</h2>
+              <p class="lead" data-i18n="settings_subtitle">Passe Brett-Design, Sprache, Sounds, Engine-Tiefe und dein Profil an.</p>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <div class="card">
+              <h3>Darstellung &amp; Audio</h3>
+              <div class="setting-row">
+                <div><strong data-i18n="board_theme">Brett-Theme</strong><p>Farbschema für alle Bretter.</p></div>
+                <select id="board-theme">
+                  <option value="green">Klassisch Grün</option>
+                  <option value="wood">Holz</option>
+                  <option value="slate">Schiefer</option>
+                  <option value="blue">Blau</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div><strong data-i18n="language">Sprache</strong><p>Standardmäßig Deutsch.</p></div>
+                <select id="lang-select">
+                  <option value="de">Deutsch</option>
+                  <option value="en">English</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div><strong data-i18n="sounds">Soundeffekte</strong><p data-i18n="sounds_desc">Zug, Schlagen, Schach, Rochade, Umwandlung, Partieende &amp; Zeitnot.</p></div>
+                <label class="toggle"><input id="sound-toggle" type="checkbox" checked><span></span></label>
+              </div>
+              <div class="setting-row">
+                <div><strong data-i18n="display_name">Anzeigename (Gast)</strong><p>Wird im Online-Match angezeigt.</p></div>
+                <input id="settings-name" maxlength="24" placeholder="Gast">
+              </div>
+              <div class="theme-preview-strip" aria-hidden="true">
+                <div class="sq-prev l"></div><div class="sq-prev d"></div><div class="sq-prev l"></div><div class="sq-prev d"></div>
+              </div>
+            </div>
+
+            <div class="card" id="account-card">
+              <h3 data-i18n="account_title">Spieler-Konto</h3>
+              <p class="muted-text" data-i18n="account_desc">Optional – du kannst jederzeit als Gast spielen. Mit Konto werden Elo, Archiv &amp; Aufgaben gespeichert.</p>
+
+              <div id="auth-logged-out">
+                <form id="auth-form" class="auth-form">
+                  <input id="auth-username" placeholder="Benutzername (3–20 Zeichen)" autocomplete="username" minlength="3" maxlength="20" required>
+                  <input id="auth-password" type="password" placeholder="Passwort (min. 6 Zeichen)" autocomplete="current-password" minlength="6" maxlength="128" required>
+                  <div class="auth-btns">
+                    <button type="submit" class="btn btn-primary" data-auth-mode="login" data-i18n="login">Anmelden</button>
+                    <button type="button" class="btn btn-secondary" id="auth-register-btn" data-i18n="register">Registrieren</button>
+                  </div>
+                </form>
+              </div>
+
+              <div id="auth-logged-in" hidden>
+                <div class="account-profile-summary">
+                  <strong id="acct-username">—</strong>
+                  <div class="acct-elos">
+                    <span>Bullet <b id="acct-elo-bullet">1200</b></span>
+                    <span>Blitz <b id="acct-elo-blitz">1200</b></span>
+                    <span>Rapid <b id="acct-elo-rapid">1200</b></span>
+                  </div>
+                  <div class="acct-record" id="acct-record">0 Partien</div>
+                </div>
+                <button type="button" class="btn btn-danger" id="auth-logout-btn" data-i18n="logout">Abmelden</button>
+              </div>
             </div>
           </div>
         </section>
       </main>
     </div>
 
-    <div class="promotion-overlay" id="promotion-overlay" hidden>
-      <div class="promotion-dialog" role="dialog" aria-modal="true" aria-labelledby="promotion-title">
-        <p class="eyebrow">PAWN PROMOTION</p><h2 id="promotion-title">Choose your piece</h2>
-        <div id="promotion-options"></div>
-        <button class="text-button" id="cancel-promotion">Cancel</button>
-      </div>
-    </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="/socket.io/socket.io.js"></script>
     <script type="module" src="/app.js"></script>

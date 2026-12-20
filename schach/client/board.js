@@ -1,0 +1,506 @@
+import { pieceDataUri, pieceNameDe, pieceNameEn } from './pieces.js';
+import { getLang } from './i18n.js';
+
+const FILES = 'abcdefgh';
+
+export class ChessBoard {
+  constructor(wrapper, {
+    orientation = 'w',
+    interactive = true,
+    onMove = () => {},
+    onPremove = () => {},
+    onCancelPremove = () => {},
+    canDragPiece = () => true,
+    isMyTurn = () => true,
+    getColor = () => 'w'
+  } = {}) {
+    this.wrapper = wrapper;
+    this.orientation = orientation === 'b' ? 'b' : 'w';
+    this.interactive = interactive;
+    this.onMove = onMove;
+    this.onPremove = onPremove;
+    this.onCancelPremove = onCancelPremove;
+    this.canDragPiece = canDragPiece;
+    this.isMyTurn = isMyTurn;
+    this.getColor = getColor;
+
+    this.boardEl = document.createElement('div');
+    this.boardEl.className = 'chess-board';
+    this.boardEl.setAttribute('role', 'grid');
+
+    this.svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.svgEl.setAttribute('class', 'board-arrows');
+    this.svgEl.setAttribute('viewBox', '0 0 100 100');
+    this.svgEl.setAttribute('aria-hidden', 'true');
+
+    this.promoEl = document.createElement('div');
+    this.promoEl.className = 'inline-promotion';
+    this.promoEl.hidden = true;
+
+    this.wrapper.replaceChildren(this.boardEl, this.svgEl, this.promoEl);
+
+    this.chess = null;
+    this.selected = null;
+    this.lastMove = null;
+    this.premove = null;
+    this.reviewBadge = null; // { square, symbol, color, title }
+    this.hintSquare = null;
+    this.engineArrows = []; // [{ from, to, color }]
+    this.userArrows = new Map(); // "e2-e4" -> { from, to }
+    this.userMarks = new Set(); // "e4"
+
+    this.dragState = null;
+    this.rightDragStart = null;
+    this.suppressNextClick = false;
+    this.ghostEl = null;
+
+    this.bindEvents();
+  }
+
+  bindEvents() {
+    this.boardEl.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+    });
+
+    this.boardEl.addEventListener('pointerdown', (event) => this.handlePointerDown(event));
+    window.addEventListener('pointermove', (event) => this.handlePointerMove(event));
+    window.addEventListener('pointerup', (event) => this.handlePointerUp(event));
+    this.boardEl.addEventListener('click', (event) => this.handleClick(event));
+  }
+
+  squareFromEvent(event) {
+    const el = document.elementFromPoint(event.clientX, event.clientY);
+    return el?.closest?.('.square')?.dataset?.square || null;
+  }
+
+  squareCoords(square) {
+    const file = FILES.indexOf(square[0]);
+    const rank = Number(square[1]) - 1;
+    const col = this.orientation === 'b' ? 7 - file : file;
+    const row = this.orientation === 'b' ? rank : 7 - rank;
+    return { x: (col + 0.5) * 12.5, y: (row + 0.5) * 12.5, col, row };
+  }
+
+  setOrientation(orientation) {
+    this.orientation = orientation === 'b' ? 'b' : 'w';
+    if (this.chess) this.render(this.chess, this.lastOptions || {});
+  }
+
+  flip() {
+    this.setOrientation(this.orientation === 'w' ? 'b' : 'w');
+  }
+
+  clearDrawings() {
+    this.userArrows.clear();
+    this.userMarks.clear();
+    this.drawArrows();
+    this.applyMarkClasses();
+  }
+
+  setEngineArrows(arrows) {
+    this.engineArrows = Array.isArray(arrows) ? arrows.filter((a) => a?.from && a?.to) : [];
+    this.drawArrows();
+  }
+
+  hidePromotion() {
+    this.promoEl.hidden = true;
+    this.promoEl.replaceChildren();
+  }
+
+  showInlinePromotion(from, to, color, isPremove = false) {
+    const { col } = this.squareCoords(to);
+    const isTop = (color === 'w' && this.orientation === 'w') || (color === 'b' && this.orientation === 'b');
+    this.promoEl.replaceChildren();
+    this.promoEl.style.left = `${col * 12.5}%`;
+    this.promoEl.style.top = isTop ? '0' : 'auto';
+    this.promoEl.style.bottom = isTop ? 'auto' : '0';
+
+    const order = isTop ? ['q', 'r', 'b', 'n'] : ['n', 'b', 'r', 'q'];
+    for (const type of order) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'inline-promo-btn';
+      btn.setAttribute('aria-label', getLang() === 'en' ? pieceNameEn(type) : pieceNameDe(type));
+      const img = document.createElement('img');
+      img.src = pieceDataUri(`${color}${type}`);
+      img.alt = btn.getAttribute('aria-label');
+      img.draggable = false;
+      btn.append(img);
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.hidePromotion();
+        if (isPremove) this.onPremove({ from, to, promotion: type });
+        else this.onMove({ from, to, promotion: type });
+      });
+      this.promoEl.append(btn);
+    }
+    this.promoEl.hidden = false;
+  }
+
+  handlePointerDown(event) {
+    if (!this.chess) return;
+    if (!this.promoEl.hidden && !event.target.closest('.inline-promotion')) {
+      this.hidePromotion();
+    }
+
+    const square = event.target.closest('.square')?.dataset?.square;
+    if (!square) return;
+
+    // Right click: start arrow or red square mark; also cancels active premove
+    if (event.button === 2) {
+      this.rightDragStart = square;
+      return;
+    }
+
+    if (event.button !== 0) return;
+
+    // Clear drawings on left-click
+    if (this.userArrows.size > 0 || this.userMarks.size > 0) {
+      this.clearDrawings();
+    }
+
+    if (!this.interactive) return;
+
+    const piece = this.chess.get(square);
+    if (!piece || !this.canDragPiece(piece, square)) return;
+
+    this.dragState = {
+      from: square,
+      piece,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+      pointerId: event.pointerId
+    };
+  }
+
+  handlePointerMove(event) {
+    if (!this.dragState) return;
+    const dx = event.clientX - this.dragState.startX;
+    const dy = event.clientY - this.dragState.startY;
+    if (!this.dragState.moved && Math.hypot(dx, dy) < 6) return;
+
+    if (!this.dragState.moved) {
+      this.dragState.moved = true;
+      this.selected = this.dragState.from;
+      this.render(this.chess, this.lastOptions || {});
+      const sourceSquare = this.boardEl.querySelector(`[data-square="${this.dragState.from}"] .piece-img`);
+      if (sourceSquare) sourceSquare.classList.add('dragging-origin');
+
+      this.ghostEl = document.createElement('img');
+      this.ghostEl.className = 'drag-ghost';
+      this.ghostEl.src = pieceDataUri(`${this.dragState.piece.color}${this.dragState.piece.type}`);
+      const sqRect = this.boardEl.getBoundingClientRect();
+      const sqSize = sqRect.width / 8;
+      this.ghostEl.style.width = `${sqSize * 1.12}px`;
+      this.ghostEl.style.height = `${sqSize * 1.12}px`;
+      document.body.append(this.ghostEl);
+    }
+
+    if (this.ghostEl) {
+      this.ghostEl.style.left = `${event.clientX}px`;
+      this.ghostEl.style.top = `${event.clientY}px`;
+    }
+  }
+
+  handlePointerUp(event) {
+    // Handle right-click release (arrow or square mark)
+    if (this.rightDragStart) {
+      const start = this.rightDragStart;
+      this.rightDragStart = null;
+      const end = this.squareFromEvent(event) || start;
+      if (start === end) {
+        if (this.premove && !this.userMarks.has(end)) {
+          this.onCancelPremove();
+        }
+        if (this.userMarks.has(end)) this.userMarks.delete(end);
+        else this.userMarks.add(end);
+        this.applyMarkClasses();
+      } else {
+        const key = `${start}-${end}`;
+        if (this.userArrows.has(key)) this.userArrows.delete(key);
+        else this.userArrows.set(key, { from: start, to: end, color: '#f59e0b' });
+        this.drawArrows();
+      }
+      return;
+    }
+
+    if (!this.dragState) return;
+    const { from, moved } = this.dragState;
+    this.dragState = null;
+
+    if (this.ghostEl) {
+      this.ghostEl.remove();
+      this.ghostEl = null;
+    }
+
+    if (!moved) return;
+    this.suppressNextClick = true;
+    setTimeout(() => { this.suppressNextClick = false; }, 0);
+
+    const target = this.squareFromEvent(event);
+    if (!target || target === from) {
+      this.render(this.chess, this.lastOptions || {});
+      return;
+    }
+    this.attemptMove(from, target);
+  }
+
+  handleClick(event) {
+    if (this.suppressNextClick) return;
+    if (!this.interactive || !this.chess) return;
+    if (!this.promoEl.hidden) return;
+    const square = event.target.closest('.square')?.dataset?.square;
+    if (!square) return;
+
+    const piece = this.chess.get(square);
+
+    if (!this.selected) {
+      if (piece && this.canDragPiece(piece, square)) {
+        this.selected = square;
+        this.render(this.chess, this.lastOptions || {});
+      }
+      return;
+    }
+
+    if (square === this.selected) {
+      this.selected = null;
+      this.render(this.chess, this.lastOptions || {});
+      return;
+    }
+
+    if (piece && this.canDragPiece(piece, square)) {
+      this.selected = square;
+      this.render(this.chess, this.lastOptions || {});
+      return;
+    }
+
+    const from = this.selected;
+    this.attemptMove(from, square);
+  }
+
+  attemptMove(from, to) {
+    if (!this.chess) return;
+    const turnNow = this.isMyTurn();
+    const fromPiece = this.chess.get(from);
+    if (!fromPiece) {
+      this.selected = null;
+      this.render(this.chess, this.lastOptions || {});
+      return;
+    }
+
+    if (!turnNow) {
+      const reachesBackRank = fromPiece.type === 'p' && (to[1] === '1' || to[1] === '8');
+      this.selected = null;
+      if (reachesBackRank) {
+        this.showInlinePromotion(from, to, this.getColor(), true);
+        return;
+      }
+      this.onPremove({ from, to, promotion: 'q' });
+      return;
+    }
+
+    const legal = this.chess.moves({ square: from, verbose: true }).filter((m) => m.to === to);
+    if (legal.length === 0) {
+      this.selected = null;
+      this.render(this.chess, this.lastOptions || {});
+      return;
+    }
+
+    this.selected = null;
+    if (legal.some((m) => m.promotion)) {
+      this.showInlinePromotion(from, to, fromPiece.color, false);
+      return;
+    }
+    this.onMove({ from, to, promotion: 'q' });
+  }
+
+  applyMarkClasses() {
+    this.boardEl.querySelectorAll('.square').forEach((sqEl) => {
+      sqEl.classList.toggle('mark-red', this.userMarks.has(sqEl.dataset.square));
+    });
+  }
+
+  drawArrows() {
+    this.svgEl.replaceChildren();
+    const allArrows = [
+      ...this.engineArrows.map((a) => ({ from: a.from, to: a.to, color: a.color || '#81b64c', opacity: 0.85 })),
+      ...[...this.userArrows.values()].map((a) => ({ from: a.from, to: a.to, color: a.color || '#f59e0b', opacity: 0.82 }))
+    ];
+    if (allArrows.length === 0) return;
+
+    const addArrow = (from, to, color, opacity) => {
+      const s = this.squareCoords(from);
+      const e = this.squareCoords(to);
+      const dx = e.x - s.x;
+      const dy = e.y - s.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) return;
+
+      const isKnight = (Math.abs(e.col - s.col) === 1 && Math.abs(e.row - s.row) === 2)
+        || (Math.abs(e.col - s.col) === 2 && Math.abs(e.row - s.row) === 1);
+
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('opacity', String(opacity));
+
+      const headLen = 3.8;
+      const headHalf = 2.6;
+      const strokeW = 2.0;
+
+      if (isKnight) {
+        const elbow = Math.abs(e.col - s.col) === 2
+          ? { x: e.x, y: s.y }
+          : { x: s.x, y: e.y };
+        const ldx = e.x - elbow.x;
+        const ldy = e.y - elbow.y;
+        const llen = Math.hypot(ldx, ldy) || 1;
+        const ux = ldx / llen;
+        const uy = ldy / llen;
+        const ex = e.x - ux * (headLen - 0.5);
+        const ey = e.y - uy * (headLen - 0.5);
+
+        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        poly.setAttribute('points', `${s.x},${s.y} ${elbow.x},${elbow.y} ${ex},${ey}`);
+        poly.setAttribute('fill', 'none');
+        poly.setAttribute('stroke', color);
+        poly.setAttribute('stroke-width', String(strokeW));
+        poly.setAttribute('stroke-linecap', 'round');
+        poly.setAttribute('stroke-linejoin', 'round');
+        g.append(poly);
+
+        const px = -uy * headHalf;
+        const py = ux * headHalf;
+        const tip = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        tip.setAttribute('points', `${e.x},${e.y} ${ex + px},${ey + py} ${ex - px},${ey - py}`);
+        tip.setAttribute('fill', color);
+        g.append(tip);
+      } else {
+        const ux = dx / len;
+        const uy = dy / len;
+        const sx = s.x + ux * 1.4;
+        const sy = s.y + uy * 1.4;
+        const ex = e.x - ux * (headLen - 0.4);
+        const ey = e.y - uy * (headLen - 0.4);
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', String(sx));
+        line.setAttribute('y1', String(sy));
+        line.setAttribute('x2', String(ex));
+        line.setAttribute('y2', String(ey));
+        line.setAttribute('stroke', color);
+        line.setAttribute('stroke-width', String(strokeW));
+        line.setAttribute('stroke-linecap', 'round');
+        g.append(line);
+
+        const px = -uy * headHalf;
+        const py = ux * headHalf;
+        const tip = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        tip.setAttribute('points', `${e.x},${e.y} ${ex + px},${ey + py} ${ex - px},${ey - py}`);
+        tip.setAttribute('fill', color);
+        g.append(tip);
+      }
+
+      this.svgEl.append(g);
+    };
+
+    for (const arrow of allArrows) {
+      addArrow(arrow.from, arrow.to, arrow.color, arrow.opacity);
+    }
+  }
+
+  render(chess, options = {}) {
+    this.chess = chess;
+    this.lastOptions = options;
+    if ('orientation' in options && options.orientation) {
+      this.orientation = options.orientation === 'b' ? 'b' : 'w';
+    }
+    this.lastMove = options.lastMove ?? null;
+    this.premove = options.premove ?? null;
+    this.reviewBadge = options.reviewBadge ?? null;
+    this.hintSquare = options.hintSquare ?? null;
+    if ('engineArrows' in options) {
+      this.engineArrows = Array.isArray(options.engineArrows) ? options.engineArrows : [];
+    }
+
+    const board = chess.board();
+    const inCheck = chess.isCheck();
+    const checkedTurn = chess.turn();
+    const legalTargets = this.selected && this.isMyTurn()
+      ? chess.moves({ square: this.selected, verbose: true }).map((m) => m.to)
+      : [];
+
+    const rows = this.orientation === 'b' ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+    const cols = this.orientation === 'b' ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+    const lang = getLang();
+
+    const fragment = document.createDocumentFragment();
+    for (let rIdx = 0; rIdx < 8; rIdx += 1) {
+      const row = rows[rIdx];
+      for (let cIdx = 0; cIdx < 8; cIdx += 1) {
+        const col = cols[cIdx];
+        const sqName = `${FILES[col]}${8 - row}`;
+        const piece = board[row][col];
+
+        const sq = document.createElement('div');
+        sq.className = `square ${(row + col) % 2 ? 'dark' : 'light'}`;
+        sq.dataset.square = sqName;
+        sq.setAttribute('role', 'gridcell');
+        const pieceDesc = piece
+          ? ` ${piece.color === 'w' ? (lang === 'en' ? 'white' : 'weiß') : (lang === 'en' ? 'black' : 'schwarz')} ${lang === 'en' ? pieceNameEn(piece.type) : pieceNameDe(piece.type)}`
+          : '';
+        sq.setAttribute('aria-label', `${sqName}${pieceDesc}`);
+
+        if (this.lastMove && (this.lastMove[0] === sqName || this.lastMove[1] === sqName)) {
+          sq.classList.add('last-move');
+        }
+        if (this.selected === sqName) sq.classList.add('selected');
+        if (legalTargets.includes(sqName)) sq.classList.add('legal');
+        if (piece) sq.classList.add('has-piece');
+        if (inCheck && piece?.type === 'k' && piece.color === checkedTurn) {
+          sq.classList.add('in-check');
+        }
+        if (this.premove && (this.premove.from === sqName || this.premove.to === sqName)) {
+          sq.classList.add('premove-square');
+        }
+        if (this.userMarks.has(sqName)) sq.classList.add('mark-red');
+        if (this.hintSquare === sqName) sq.classList.add('hint-square');
+
+        if (cIdx === 0) {
+          const rankLabel = document.createElement('span');
+          rankLabel.className = 'coord coord-rank';
+          rankLabel.textContent = sqName[1];
+          sq.append(rankLabel);
+        }
+        if (rIdx === 7) {
+          const fileLabel = document.createElement('span');
+          fileLabel.className = 'coord coord-file';
+          fileLabel.textContent = sqName[0];
+          sq.append(fileLabel);
+        }
+
+        if (piece) {
+          const img = document.createElement('img');
+          img.className = 'piece-img';
+          img.src = pieceDataUri(`${piece.color}${piece.type}`);
+          img.alt = '';
+          img.draggable = false;
+          sq.append(img);
+        }
+
+        if (this.reviewBadge && this.reviewBadge.square === sqName) {
+          const badge = document.createElement('span');
+          badge.className = `review-sq-badge badge-${this.reviewBadge.key || 'best'}`;
+          badge.style.backgroundColor = this.reviewBadge.color;
+          badge.textContent = this.reviewBadge.symbol;
+          if (this.reviewBadge.title) badge.title = this.reviewBadge.title;
+          sq.append(badge);
+        }
+
+        fragment.append(sq);
+      }
+    }
+
+    this.boardEl.replaceChildren(fragment);
+    this.drawArrows();
+  }
+}

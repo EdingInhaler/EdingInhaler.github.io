@@ -1,0 +1,33 @@
+services:
+  schach:
+    build: .
+    container_name: schach
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3050:3050"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3050
+      DATA_DIR: /app/data
+      MAX_ROOMS: 100
+      RECONNECT_GRACE_MS: 60000
+      ALLOWED_ORIGINS: https://schach.terfens.me
+    volumes:
+      - schach_data:/app/data
+    mem_limit: 512m
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3050/api/health').then(async r => { const d = await r.json(); process.exit(r.ok && d.dbOk === true ? 0 : 1); }).catch(() => process.exit(1))"
+        ]
+      interval: 30s
+      timeout: 4s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  schach_data:
