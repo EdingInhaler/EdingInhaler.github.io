@@ -13,7 +13,9 @@ import {
   CLASSIFICATION_ORDER,
   CLASSIFICATIONS,
   PIECE_VALUES,
-  formatEvalScore
+  evalToBarMetrics,
+  formatEvalScore,
+  generateCoachComment
 } from './scoring.js';
 import { analyzePgnLocally } from './stockfish-analysis.js';
 import {
@@ -90,11 +92,22 @@ const state = {
   exploreChess: null,
   exploreController: null,
   exploreRunId: 0,
+  threatActive: false,
+  threatArrow: null,
+  threatSan: '',
+  threatController: null,
+  threatRunId: 0,
   sandboxChess: new Chess(),
   sandboxFlipped: false,
   sandboxEngineOn: true,
   sandboxController: null,
   sandboxRunId: 0,
+  sandboxLastLines: [],
+  sandboxPreviewArrow: null,
+  sandboxThreatActive: false,
+  sandboxThreatArrow: null,
+  sandboxThreatController: null,
+  sandboxThreatRunId: 0,
 
   // Puzzles (Classic / Rush / Daily)
   puzzleMode: 'classic', // 'classic' | 'rush' | 'daily'
@@ -276,7 +289,19 @@ const applyI18n = () => {
   renderLiveBoard();
   renderHomeHub();
   renderChallengesList();
-  if (state.review) renderReview();
+  if (state.review) {
+    state.review.moves.forEach((m) => {
+      m.coach = generateCoachComment(m, state.lang);
+    });
+    if ($('#white-game-rating')) $('#white-game-rating').textContent = `${t('game_rating')} ~${state.review.gameRating.white}`;
+    if ($('#black-game-rating')) $('#black-game-rating').textContent = `${t('game_rating')} ~${state.review.gameRating.black}`;
+    if ($('#review-engine-badge')) {
+      $('#review-engine-badge').textContent = `Stockfish WASM · ${t('depth_word')} ${state.review.depth} · MultiPV=2`;
+    }
+    renderCountsTable(state.review.counts);
+    renderPhasesGrid(state.review.phases);
+    renderReview();
+  }
   if (state.puzzleChess) renderPuzzle();
   if (state.analysisMode === 'sandbox') renderSandbox();
 };
@@ -496,6 +521,8 @@ const setView = (name) => {
 
   if (name !== 'analysis') {
     stopSandboxEngine();
+    stopThreatEngine();
+    stopSandboxThreatEngine();
   }
   if (name === 'home') {
     renderHomeHub();
@@ -1398,11 +1425,89 @@ const triggerBotTurn = async () => {
 };
 
 // -------------------- Game Review / Analysis --------------------
+const makeBookIconSvg = () => {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '11');
+  svg.setAttribute('height', '11');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.5');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M2 5.5A2.5 2.5 0 0 1 4.5 3H12v18H4.5A2.5 2.5 0 0 1 2 18.5v-13ZM22 5.5A2.5 2.5 0 0 0 19.5 3H12v18h7.5a2.5 2.5 0 0 0 2.5-2.5v-13Z');
+  svg.append(path);
+  return svg;
+};
+
+const fillClassDot = (dot, meta) => {
+  dot.style.background = meta.color;
+  if (meta.key === 'book') {
+    dot.replaceChildren(makeBookIconSvg());
+  } else {
+    dot.textContent = meta.symbol;
+  }
+};
+
+const flipFenTurn = (fen) => {
+  if (!fen) return null;
+  const parts = String(fen).trim().split(/\s+/);
+  if (parts.length < 4) return null;
+  parts[1] = parts[1] === 'w' ? 'b' : 'w';
+  parts[3] = '-';
+  const candidate = parts.join(' ');
+  try {
+    const check = new Chess(candidate);
+    if (check.isCheck()) return null;
+    return check.fen();
+  } catch {
+    return null;
+  }
+};
+
+const formatPvSan = (fen, pvUcis, lang = state.lang, maxPlies = 6) => {
+  if (!fen || !Array.isArray(pvUcis) || pvUcis.length === 0) return '';
+  let temp;
+  try {
+    temp = new Chess(fen);
+  } catch {
+    return pvUcis.slice(0, maxPlies).join(' ');
+  }
+  const tokens = [];
+  const startTurn = temp.turn();
+  const baseMoveNum = Number(fen.split(/\s+/)[5]) || 1;
+  let plyOffset = 0;
+
+  for (const uci of pvUcis.slice(0, maxPlies)) {
+    if (!uci || uci.length < 4) break;
+    const isWhite = temp.turn() === 'w';
+    try {
+      const m = temp.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
+      if (!m) break;
+      const moveNum = baseMoveNum + Math.floor((plyOffset + (startTurn === 'b' ? 1 : 0)) / 2);
+      const san = localizeSan(m.san, lang);
+      if (isWhite) {
+        tokens.push(`${moveNum}. ${san}`);
+      } else if (plyOffset === 0) {
+        tokens.push(`${moveNum}... ${san}`);
+      } else {
+        tokens.push(san);
+      }
+      plyOffset += 1;
+    } catch {
+      break;
+    }
+  }
+  return tokens.join(' ');
+};
+
 const stopLinePlayback = () => {
   if (state.linePlaybackTimer) {
     clearInterval(state.linePlaybackTimer);
     state.linePlaybackTimer = null;
-    $('#coach-show-line').textContent = t('show_line');
+    if ($('#coach-show-line')) $('#coach-show-line').textContent = t('show_line');
   }
 };
 
@@ -1410,6 +1515,35 @@ const stopExploreEngine = () => {
   state.exploreRunId += 1;
   state.exploreController?.terminate();
   state.exploreController = null;
+};
+
+const stopThreatEngine = () => {
+  state.threatRunId += 1;
+  state.threatController?.terminate();
+  state.threatController = null;
+  state.threatActive = false;
+  state.threatArrow = null;
+  state.threatSan = '';
+  if ($('#coach-threat')) {
+    $('#coach-threat').classList.remove('active');
+    $('#coach-threat').textContent = t('show_threat');
+  }
+  if ($('#coach-threat-note')) {
+    $('#coach-threat-note').hidden = true;
+    $('#coach-threat-note').textContent = '';
+  }
+};
+
+const stopSandboxThreatEngine = () => {
+  state.sandboxThreatRunId += 1;
+  state.sandboxThreatController?.terminate();
+  state.sandboxThreatController = null;
+  state.sandboxThreatActive = false;
+  state.sandboxThreatArrow = null;
+  if ($('#sandbox-threat')) {
+    $('#sandbox-threat').classList.remove('active');
+    $('#sandbox-threat').textContent = t('show_threat');
+  }
 };
 
 const activeReviewChess = () => {
@@ -1428,12 +1562,14 @@ const activeReviewChess = () => {
 
 const beginAnalysis = (pgn) => {
   if (!pgn?.trim()) {
-    showToast(state.lang === 'en' ? 'Paste a PGN first.' : 'Bitte zuerst ein PGN einfügen.');
+    showToast(t('paste_pgn_first'));
     return;
   }
   stopLinePlayback();
   stopExploreEngine();
+  stopThreatEngine();
   stopSandboxEngine();
+  stopSandboxThreatEngine();
   state.analysisMode = 'review';
   $$('[data-analysis-mode]').forEach((b) => b.classList.toggle('active', b.dataset.analysisMode === 'review'));
   if ($('#analysis-sandbox')) $('#analysis-sandbox').hidden = true;
@@ -1450,7 +1586,9 @@ const beginAnalysis = (pgn) => {
   $('#analysis-results').hidden = true;
   $('#analysis-progress-wrap').hidden = false;
   $('#analysis-progress').style.width = '4%';
-  $('#analysis-progress-label').textContent = `Starte Stockfish WASM (${deviceProfile.hashMb} MB Hash · MultiPV=2) …`;
+  $('#analysis-progress-label').textContent = state.lang === 'en'
+    ? `Starting Stockfish WASM (${deviceProfile.hashMb} MB hash · MultiPV=2)…`
+    : `Starte Stockfish WASM (${deviceProfile.hashMb} MB Speicher · MultiPV=2) …`;
   $('#cancel-analysis').hidden = false;
   state.review = null;
   setView('analysis');
@@ -1474,14 +1612,21 @@ const beginAnalysis = (pgn) => {
     completeAnalysis(result);
   }).catch((error) => {
     if (runId !== state.analysisRunId || error instanceof AnalysisCancelledError) return;
-    $('#analysis-progress-label').textContent = error.message || 'Analyse fehlgeschlagen.';
-    showToast(error.message || 'Analyse fehlgeschlagen.');
+    $('#analysis-progress-label').textContent = error.message || t('analysis_failed');
+    showToast(error.message || t('analysis_failed'));
   }).finally(() => {
     if (runId !== state.analysisRunId) return;
     controller.terminate();
     state.analysisController = null;
     $('#cancel-analysis').hidden = true;
   });
+};
+
+const syncKeyMomentsUI = () => {
+  const count = state.review?.keyMoments?.length || 0;
+  if ($('#coach-km-count')) $('#coach-km-count').textContent = String(count);
+  $('#review-key-moments')?.classList.toggle('active', state.keyMomentsOnly);
+  $('#coach-key-moments')?.classList.toggle('active', state.keyMomentsOnly);
 };
 
 const completeAnalysis = (result) => {
@@ -1491,7 +1636,8 @@ const completeAnalysis = (result) => {
   state.exploreChess = null;
   state.showBestArrow = true;
   state.keyMomentsOnly = false;
-  $('#review-key-moments').classList.remove('active');
+  stopThreatEngine();
+  syncKeyMomentsUI();
 
   $('#analysis-empty').hidden = true;
   $('#analysis-results').hidden = false;
@@ -1501,9 +1647,9 @@ const completeAnalysis = (result) => {
   $('#sum-black-name').textContent = result.headers?.Black || t('black');
   $('#white-accuracy').textContent = `${result.accuracy.white}%`;
   $('#black-accuracy').textContent = `${result.accuracy.black}%`;
-  $('#white-game-rating').textContent = `Rating ~${result.gameRating.white}`;
-  $('#black-game-rating').textContent = `Rating ~${result.gameRating.black}`;
-  $('#review-engine-badge').textContent = `Stockfish WASM · T${result.depth} · MultiPV=2`;
+  $('#white-game-rating').textContent = `${t('game_rating')} ~${result.gameRating.white}`;
+  $('#black-game-rating').textContent = `${t('game_rating')} ~${result.gameRating.black}`;
+  $('#review-engine-badge').textContent = `Stockfish WASM · ${t('depth_word')} ${result.depth} · MultiPV=2`;
 
   const opEl = $('#review-opening-pill');
   if (result.opening) {
@@ -1520,17 +1666,25 @@ const completeAnalysis = (result) => {
   renderReview();
 };
 
+const applyEvalBarMetrics = (bar, fill, label, evalObj, flipped) => {
+  const m = evalToBarMetrics(evalObj);
+  if (fill) fill.style.height = `${m.whiteShare}%`;
+  if (bar) {
+    bar.classList.toggle('flipped', Boolean(flipped));
+    bar.classList.toggle('black-winning', m.isBlackWinning);
+    bar.classList.toggle('is-checkmate', m.isCheckmate);
+  }
+  if (label) label.textContent = m.label;
+};
+
 const updateEvalBar = (evalObj) => {
-  const cp = evalObj?.mate !== null && evalObj?.mate !== undefined
-    ? (evalObj.mate > 0 ? 1500 : -1500)
-    : (evalObj?.cp || 0);
-  const whiteShare = Math.max(4, Math.min(96, 50 + 46 * Math.tanh(cp / 420)));
-  const fill = $('#review-eval-fill');
-  const bar = $('#review-eval-bar');
-  fill.style.height = `${whiteShare}%`;
-  bar.classList.toggle('flipped', state.reviewFlipped);
-  bar.classList.toggle('black-winning', whiteShare < 48);
-  $('#review-eval-label').textContent = formatEvalScore(evalObj);
+  applyEvalBarMetrics(
+    $('#review-eval-bar'),
+    $('#review-eval-fill'),
+    $('#review-eval-label'),
+    evalObj,
+    state.reviewFlipped
+  );
 };
 
 const renderCountsTable = (counts) => {
@@ -1546,8 +1700,7 @@ const renderCountsTable = (counts) => {
     label.className = 'count-label';
     const dot = document.createElement('span');
     dot.className = 'class-dot';
-    dot.style.background = meta.color;
-    dot.textContent = meta.symbol;
+    fillClassDot(dot, meta);
     const txt = document.createElement('span');
     txt.textContent = state.lang === 'en' ? meta.labelEn : meta.labelDe;
     label.append(dot, txt);
@@ -1570,6 +1723,8 @@ const renderPhasesGrid = (phases) => {
     ['middlegame', t('phase_middlegame')],
     ['endgame', t('phase_endgame')]
   ];
+  const wAbbr = state.lang === 'en' ? 'W' : 'W';
+  const bAbbr = state.lang === 'en' ? 'B' : 'S';
   const frag = document.createDocumentFragment();
   for (const [k, label] of defs) {
     const box = document.createElement('div');
@@ -1578,9 +1733,9 @@ const renderPhasesGrid = (phases) => {
     st.textContent = label;
     const p = phases?.[k];
     const wTxt = document.createElement('span');
-    wTxt.textContent = `W: ${p?.w ? `${p.w.accuracy}%` : '—'}`;
+    wTxt.textContent = `${wAbbr}: ${p?.w ? `${p.w.accuracy}%` : '—'}`;
     const bTxt = document.createElement('span');
-    bTxt.textContent = `S: ${p?.b ? `${p.b.accuracy}%` : '—'}`;
+    bTxt.textContent = `${bAbbr}: ${p?.b ? `${p.b.accuracy}%` : '—'}`;
     box.append(st, wTxt, bTxt);
     frag.append(box);
   }
@@ -1597,10 +1752,7 @@ const renderEvalGraph = () => {
   const n = Math.max(1, evals.length - 1);
   const toX = (i) => (i / n) * W;
   const toY = (ev) => {
-    const cp = ev?.mate !== null && ev?.mate !== undefined
-      ? (ev.mate > 0 ? 1200 : -1200)
-      : (ev?.cp || 0);
-    const share = 0.5 + 0.46 * Math.tanh(cp / 450);
+    const share = evalToBarMetrics(ev).whiteShare / 100;
     return H - share * H;
   };
 
@@ -1624,8 +1776,8 @@ const renderEvalGraph = () => {
     const meta = CLASSIFICATIONS[m.classification];
     svg.append(make('circle', {
       cx: toX(m.ply).toFixed(1),
-      cy: toY(evals[m.ply]).toFixed(1),
-      r: 3.4,
+      cy: Math.max(4, Math.min(H - 4, toY(evals[m.ply]))).toFixed(1),
+      r: 3.6,
       fill: meta.color,
       stroke: '#fff',
       'stroke-width': 1
@@ -1653,8 +1805,7 @@ const renderReviewMoveList = () => {
         const meta = CLASSIFICATIONS[m.classification] || CLASSIFICATIONS.good;
         const dot = document.createElement('span');
         dot.className = 'class-dot';
-        dot.style.background = meta.color;
-        dot.textContent = meta.symbol;
+        fillClassDot(dot, meta);
         const txt = document.createElement('span');
         txt.textContent = localizeSan(m.san, state.lang);
         btn.append(dot, txt);
@@ -1671,11 +1822,76 @@ const renderReviewMoveList = () => {
 const jumpToReviewPly = (ply) => {
   stopLinePlayback();
   stopExploreEngine();
+  stopThreatEngine();
   state.exploreChess = null;
   state.retryActive = false;
   $('#explore-bar').hidden = true;
   state.reviewIndex = Math.max(0, Math.min(state.review?.moves.length || 0, ply));
   renderReview();
+};
+
+const toggleReviewThreat = async () => {
+  if (!state.review) return;
+  if (state.threatActive) {
+    stopThreatEngine();
+    renderReview();
+    return;
+  }
+  const chess = activeReviewChess();
+  const flippedFen = flipFenTurn(chess.fen());
+  if (!flippedFen) {
+    showToast(t('threat_unavailable'));
+    return;
+  }
+  state.threatActive = true;
+  state.threatArrow = null;
+  state.threatSan = '';
+  const runId = ++state.threatRunId;
+  if ($('#coach-threat')) {
+    $('#coach-threat').classList.add('active');
+    $('#coach-threat').textContent = t('hide_threat');
+  }
+  if ($('#coach-threat-note')) {
+    $('#coach-threat-note').hidden = false;
+    $('#coach-threat-note').textContent = t('calculating_threat');
+  }
+  const ctrl = new StockfishWorkerController();
+  state.threatController = ctrl;
+  try {
+    await ctrl.initialize({ hashMb: 16, multiPv: 1 });
+    const res = await ctrl.search(flippedFen, { depth: 10, multiPv: 1 });
+    if (runId !== state.threatRunId) return;
+    const best = res?.bestMove || res?.pv?.[0];
+    if (!best || best.length < 4) {
+      if ($('#coach-threat-note')) $('#coach-threat-note').textContent = t('no_threat');
+      return;
+    }
+    let san = best;
+    try {
+      const tmp = new Chess(flippedFen);
+      const mv = tmp.move({ from: best.slice(0, 2), to: best.slice(2, 4), promotion: best[4] || 'q' });
+      if (mv) san = localizeSan(mv.san, state.lang);
+    } catch {
+      // Keep UCI fallback
+    }
+    state.threatArrow = { from: best.slice(0, 2), to: best.slice(2, 4), color: '#ca3431' };
+    state.threatSan = san;
+    if ($('#coach-threat-note')) {
+      $('#coach-threat-note').textContent = `${t('threat_prefix')}: ${san}`;
+    }
+    renderReview();
+  } catch (err) {
+    if (runId === state.threatRunId && !(err instanceof AnalysisCancelledError)) {
+      stopThreatEngine();
+      showToast(err.message || t('engine_error'));
+      renderReview();
+    }
+  } finally {
+    if (runId === state.threatRunId) {
+      ctrl.terminate();
+      state.threatController = null;
+    }
+  }
 };
 
 const renderReview = () => {
@@ -1690,6 +1906,9 @@ const renderReview = () => {
     arrows.push({ from: move.bestMove.slice(0, 2), to: move.bestMove.slice(2, 4), color: '#81b64c' });
   } else if (!state.exploreChess && !state.retryActive && state.showBestArrow && count === 0 && moves[0]?.bestMove) {
     arrows.push({ from: moves[0].bestMove.slice(0, 2), to: moves[0].bestMove.slice(2, 4), color: '#81b64c' });
+  }
+  if (state.threatActive && state.threatArrow) {
+    arrows.push(state.threatArrow);
   }
 
   let badge = null;
@@ -1718,21 +1937,24 @@ const renderReview = () => {
     engineArrows: arrows
   });
 
-  updateEvalBar(evaluations[count] || evaluations.at(-1));
-  $('#review-position').textContent = count === 0 ? 'Start' : `${Math.ceil(count / 2)}.${count % 2 ? ' Weiß' : ' Schwarz'}`;
+  if (!state.exploreChess) {
+    updateEvalBar(evaluations[count] || evaluations.at(-1));
+  }
+  $('#review-position').textContent = count === 0
+    ? t('review_start_label')
+    : `${Math.ceil(count / 2)}. ${count % 2 ? t('white') : t('black')}`;
 
+  const coachBadge = $('#coach-badge');
   if (state.exploreChess) {
-    $('#coach-badge').textContent = 'PV';
-    $('#coach-badge').style.background = '#1baca6';
+    coachBadge.textContent = 'PV';
+    coachBadge.style.background = '#1baca6';
     $('#coach-title').textContent = t('free_explore');
-    $('#coach-body').textContent = state.lang === 'en'
-      ? 'Trying custom moves with live Stockfish WASM evaluation.'
-      : 'Eigene Varianten mit Live-Stockfish-WASM.';
+    $('#coach-body').textContent = t('free_explore_hint');
     $('#coach-show-line').hidden = true;
     $('#coach-retry').hidden = true;
   } else if (state.retryActive && move) {
-    $('#coach-badge').textContent = '?';
-    $('#coach-badge').style.background = '#e6912c';
+    coachBadge.textContent = '?';
+    coachBadge.style.background = '#e6912c';
     $('#coach-title').textContent = t('retry_prompt');
     $('#coach-body').textContent = state.lang === 'en'
       ? 'Play a stronger move directly on the board.'
@@ -1740,17 +1962,19 @@ const renderReview = () => {
     $('#coach-show-line').hidden = true;
     $('#coach-retry').hidden = true;
   } else if (move) {
-    const c = move.coach || { badge: '★', color: '#81b64c', title: move.san, body: '' };
-    $('#coach-badge').textContent = c.badge;
-    $('#coach-badge').style.background = c.color;
+    const c = move.coach || generateCoachComment(move, state.lang);
+    const meta = CLASSIFICATIONS[move.classification] || CLASSIFICATIONS.good;
+    coachBadge.style.background = c.color || meta.color;
+    if (move.classification === 'book') coachBadge.replaceChildren(makeBookIconSvg());
+    else coachBadge.textContent = c.badge;
     $('#coach-title').textContent = c.title;
     $('#coach-body').textContent = c.body;
     $('#coach-show-line').hidden = !(move.bestLine && move.bestLine.length > 0 && move.bestMove !== move.uci);
     $('#coach-retry').hidden = !['inaccuracy', 'mistake', 'miss', 'blunder'].includes(move.classification);
   } else {
-    $('#coach-badge').textContent = '★';
-    $('#coach-badge').style.background = '#81b64c';
-    $('#coach-title').textContent = state.lang === 'en' ? 'Game Review ready!' : 'Game Review fertig!';
+    coachBadge.textContent = '★';
+    coachBadge.style.background = '#81b64c';
+    $('#coach-title').textContent = t('review_ready');
     $('#coach-body').textContent = state.lang === 'en'
       ? `White ${state.review.accuracy.white}% vs Black ${state.review.accuracy.black}%. Click Next to review every move.`
       : `Weiß ${state.review.accuracy.white} % vs. Schwarz ${state.review.accuracy.black} %. Klicke auf „Weiter“ für jeden Zug.`;
@@ -1760,6 +1984,7 @@ const renderReview = () => {
 
   renderEvalGraph();
   renderReviewMoveList();
+  syncKeyMomentsUI();
   $('#coach-best-arrow').classList.toggle('active', state.showBestArrow);
 };
 
@@ -1782,6 +2007,7 @@ const handleReviewMove = (from, to, promotion = 'q') => {
     return;
   }
 
+  stopThreatEngine();
   if (!state.exploreChess) {
     state.exploreChess = activeReviewChess();
   }
@@ -1797,41 +2023,82 @@ const handleReviewMove = (from, to, promotion = 'q') => {
   }
 };
 
+const renderExploreLines = (fen, lines, toWhiteScore) => {
+  const wrap = $('#explore-lines');
+  if (!wrap) return;
+  const frag = document.createDocumentFragment();
+  (lines || []).slice(0, 3).forEach((ln, idx) => {
+    const sc = ln.score ? toWhiteScore(ln.score) : { cp: 0, mate: null };
+    const first = ln.pv?.[0];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `explore-line-row line-${idx + 1}`;
+    const scoreEl = document.createElement('span');
+    scoreEl.className = 'line-score';
+    scoreEl.textContent = formatEvalScore(sc);
+    const pvEl = document.createElement('span');
+    pvEl.className = 'line-pv';
+    pvEl.textContent = formatPvSan(fen, ln.pv || [], state.lang, 6);
+    btn.append(scoreEl, pvEl);
+    if (first && first.length >= 4) {
+      btn.addEventListener('click', () => handleReviewMove(first.slice(0, 2), first.slice(2, 4), first[4] || 'q'));
+    }
+    frag.append(btn);
+  });
+  wrap.replaceChildren(frag);
+};
+
 const runLiveExplore = async (fen) => {
   stopExploreEngine();
   const runId = state.exploreRunId;
-  $('#explore-depth').textContent = 'Stockfish WASM …';
+  const posChess = new Chess(fen);
+  const turn = posChess.turn();
+  const toWhiteScore = (sc) => ({
+    cp: turn === 'w' ? sc.cp : -sc.cp,
+    mate: sc.mate === null || sc.mate === undefined ? null : (sc.mate === 0 ? 0 : (turn === 'w' ? sc.mate : -sc.mate)),
+    winner: sc.winner || null
+  });
+
+  if (posChess.isCheckmate()) {
+    const winner = turn === 'w' ? 'b' : 'w';
+    updateEvalBar({ cp: winner === 'w' ? 30000 : -30000, mate: 0, winner });
+    $('#explore-depth').textContent = t('mate_word');
+    $('#explore-lines').replaceChildren();
+    return;
+  }
+  if (posChess.isDraw() || posChess.isStalemate()) {
+    updateEvalBar({ cp: 0, mate: null, winner: 'draw' });
+    $('#explore-depth').textContent = t('draw_word');
+    $('#explore-lines').replaceChildren();
+    return;
+  }
+
+  $('#explore-depth').textContent = t('starting_short');
   $('#explore-lines').replaceChildren();
   const ctrl = new StockfishWorkerController();
   state.exploreController = ctrl;
-  const turn = new Chess(fen).turn();
-  const toWhiteScore = (sc) => ({
-    cp: turn === 'w' ? sc.cp : -sc.cp,
-    mate: sc.mate === null || sc.mate === undefined ? null : (turn === 'w' ? sc.mate : -sc.mate)
-  });
+  const liveLines = new Map();
   try {
-    await ctrl.initialize({ hashMb: 16, multiPv: 2 });
+    await ctrl.initialize({ hashMb: 16, multiPv: 3 });
     const res = await ctrl.search(fen, {
       depth: 12,
-      multiPv: 2,
-      onInfo({ depth, multipv, score }) {
+      multiPv: 3,
+      onInfo({ depth, multipv, score, pv }) {
         if (runId !== state.exploreRunId) return;
-        $('#explore-depth').textContent = `Live Stockfish WASM · T${depth}`;
-        if ((multipv || 1) === 1 && score) updateEvalBar(toWhiteScore(score));
+        const idx = Math.max(1, Number(multipv) || 1);
+        liveLines.set(idx, { multipv: idx, score, pv });
+        $('#explore-depth').textContent = `${t('live_engine')} · ${t('depth_word')} ${depth}`;
+        if (idx === 1 && score) updateEvalBar(toWhiteScore(score));
+        const ordered = [1, 2, 3].map((k) => liveLines.get(k)).filter(Boolean);
+        renderExploreLines(fen, ordered, toWhiteScore);
       }
     });
     if (runId !== state.exploreRunId) return;
     if (res.lines?.[0]?.score) updateEvalBar(toWhiteScore(res.lines[0].score));
-    const linesFrag = document.createDocumentFragment();
-    for (const ln of res.lines || []) {
-      const div = document.createElement('div');
-      div.textContent = `${formatEvalScore(toWhiteScore(ln.score))}  ${ln.pv.slice(0, 6).join(' ')}`;
-      linesFrag.append(div);
-    }
-    $('#explore-lines').replaceChildren(linesFrag);
+    if (res.lines?.length) renderExploreLines(fen, res.lines, toWhiteScore);
   } catch (err) {
     if (runId === state.exploreRunId && !(err instanceof AnalysisCancelledError)) {
-      $('#explore-depth').textContent = err.message;
+      $('#explore-depth').textContent = err.message || t('engine_error');
     }
   } finally {
     if (runId === state.exploreRunId) {
@@ -1897,6 +2164,7 @@ const setAnalysisMode = (mode) => {
   if (isSandbox) {
     stopLinePlayback();
     stopExploreEngine();
+    stopThreatEngine();
     state.analysisRunId += 1;
     state.analysisController?.cancel();
     state.analysisController = null;
@@ -1906,6 +2174,7 @@ const setAnalysisMode = (mode) => {
     if (state.sandboxEngineOn) runSandboxEngine();
   } else {
     stopSandboxEngine();
+    stopSandboxThreatEngine();
     if (state.review) {
       if ($('#analysis-empty')) $('#analysis-empty').hidden = true;
       if ($('#analysis-results')) $('#analysis-results').hidden = false;
@@ -1918,29 +2187,42 @@ const setAnalysisMode = (mode) => {
 };
 
 const updateSandboxEvalBar = (evalObj) => {
-  const cp = evalObj?.mate !== null && evalObj?.mate !== undefined
-    ? (evalObj.mate > 0 ? 1500 : -1500)
-    : (evalObj?.cp || 0);
-  const whiteShare = Math.max(4, Math.min(96, 50 + 46 * Math.tanh(cp / 420)));
-  const fill = $('#sandbox-eval-fill');
-  const bar = $('#sandbox-eval-bar');
-  const lbl = $('#sandbox-eval-label');
-  if (fill) fill.style.height = `${whiteShare}%`;
-  if (bar) {
-    bar.classList.toggle('flipped', state.sandboxFlipped);
-    bar.classList.toggle('black-winning', whiteShare < 48);
-  }
-  if (lbl) lbl.textContent = formatEvalScore(evalObj);
+  applyEvalBarMetrics(
+    $('#sandbox-eval-bar'),
+    $('#sandbox-eval-fill'),
+    $('#sandbox-eval-label'),
+    evalObj,
+    state.sandboxFlipped
+  );
 };
 
-const renderSandbox = (arrows = []) => {
+const getSandboxArrows = (baseArrows = []) => {
+  const arrows = [...baseArrows];
+  if (state.sandboxPreviewArrow) arrows.push(state.sandboxPreviewArrow);
+  if (state.sandboxThreatActive && state.sandboxThreatArrow) arrows.push(state.sandboxThreatArrow);
+  return arrows;
+};
+
+const renderSandbox = (arrows = null) => {
   if (!$('#sandbox-board-wrap')) return;
   const hist = state.sandboxChess.history({ verbose: true });
   const lastMove = hist.length ? [hist.at(-1).from, hist.at(-1).to] : null;
+  const lineArrows = arrows !== null
+    ? arrows
+    : state.sandboxLastLines
+      .slice(0, 3)
+      .map((ln, idx) => {
+        const first = ln.pv?.[0];
+        return first && first.length >= 4
+          ? { from: first.slice(0, 2), to: first.slice(2, 4), color: SANDBOX_LINE_COLORS[idx] || '#81b64c' }
+          : null;
+      })
+      .filter(Boolean);
+
   sandboxBoard.render(state.sandboxChess, {
     orientation: state.sandboxFlipped ? 'b' : 'w',
     lastMove,
-    engineArrows: arrows
+    engineArrows: getSandboxArrows(lineArrows)
   });
   const fenEl = $('#sandbox-fen-input');
   if (fenEl && document.activeElement !== fenEl) fenEl.value = state.sandboxChess.fen();
@@ -1953,41 +2235,116 @@ const renderSandbox = (arrows = []) => {
   }
 };
 
-const renderSandboxLines = (lines, turn) => {
+const renderSandboxLines = (lines, turn, fen = state.sandboxChess.fen()) => {
   const wrap = $('#sandbox-lines');
   if (!wrap) return;
+  state.sandboxLastLines = (lines || []).slice(0, 3);
   const toWhite = (sc) => ({
     cp: turn === 'w' ? sc.cp : -sc.cp,
-    mate: sc.mate === null || sc.mate === undefined ? null : (turn === 'w' ? sc.mate : -sc.mate)
+    mate: sc.mate === null || sc.mate === undefined ? null : (sc.mate === 0 ? 0 : (turn === 'w' ? sc.mate : -sc.mate)),
+    winner: sc.winner || null
   });
   const frag = document.createDocumentFragment();
   const arrows = [];
-  (lines || []).slice(0, 3).forEach((ln, idx) => {
+  state.sandboxLastLines.forEach((ln, idx) => {
     const sc = ln.score ? toWhite(ln.score) : { cp: 0, mate: null };
     if (idx === 0) updateSandboxEvalBar(sc);
     const first = ln.pv?.[0];
+    const lineColor = SANDBOX_LINE_COLORS[idx] || '#81b64c';
     if (first && first.length >= 4) {
-      arrows.push({ from: first.slice(0, 2), to: first.slice(2, 4), color: SANDBOX_LINE_COLORS[idx] || '#81b64c' });
+      arrows.push({ from: first.slice(0, 2), to: first.slice(2, 4), color: lineColor });
     }
-    const row = document.createElement('div');
+    const row = document.createElement('button');
+    row.type = 'button';
     row.className = `sandbox-line-row line-${idx + 1}`;
     const scoreEl = document.createElement('span');
     scoreEl.className = 'line-score';
     scoreEl.textContent = formatEvalScore(sc);
     const pvEl = document.createElement('span');
     pvEl.className = 'line-pv';
-    pvEl.textContent = (ln.pv || []).slice(0, 7).join(' ');
+    pvEl.textContent = formatPvSan(fen, ln.pv || [], state.lang, 7);
     row.append(scoreEl, pvEl);
+    if (first && first.length >= 4) {
+      const preview = { from: first.slice(0, 2), to: first.slice(2, 4), color: lineColor };
+      row.addEventListener('mouseenter', () => {
+        state.sandboxPreviewArrow = preview;
+        renderSandbox([preview]);
+      });
+      row.addEventListener('mouseleave', () => {
+        state.sandboxPreviewArrow = null;
+        renderSandbox();
+      });
+      row.addEventListener('click', () => {
+        state.sandboxPreviewArrow = null;
+        handleSandboxMove(first.slice(0, 2), first.slice(2, 4), first[4] || 'q');
+      });
+    }
     frag.append(row);
   });
   wrap.replaceChildren(frag);
   renderSandbox(arrows);
 };
 
+const toggleSandboxThreat = async () => {
+  if (state.sandboxThreatActive) {
+    stopSandboxThreatEngine();
+    renderSandbox();
+    return;
+  }
+  const flippedFen = flipFenTurn(state.sandboxChess.fen());
+  if (!flippedFen) {
+    showToast(t('threat_unavailable'));
+    return;
+  }
+  state.sandboxThreatActive = true;
+  state.sandboxThreatArrow = null;
+  const runId = ++state.sandboxThreatRunId;
+  if ($('#sandbox-threat')) {
+    $('#sandbox-threat').classList.add('active');
+    $('#sandbox-threat').textContent = t('hide_threat');
+  }
+  const ctrl = new StockfishWorkerController();
+  state.sandboxThreatController = ctrl;
+  try {
+    await ctrl.initialize({ hashMb: 16, multiPv: 1 });
+    const res = await ctrl.search(flippedFen, { depth: 10, multiPv: 1 });
+    if (runId !== state.sandboxThreatRunId) return;
+    const best = res?.bestMove || res?.pv?.[0];
+    if (!best || best.length < 4) {
+      showToast(t('no_threat'));
+      return;
+    }
+    let san = best;
+    try {
+      const tmp = new Chess(flippedFen);
+      const mv = tmp.move({ from: best.slice(0, 2), to: best.slice(2, 4), promotion: best[4] || 'q' });
+      if (mv) san = localizeSan(mv.san, state.lang);
+    } catch {
+      // Keep UCI fallback
+    }
+    state.sandboxThreatArrow = { from: best.slice(0, 2), to: best.slice(2, 4), color: '#ca3431' };
+    showToast(`${t('threat_prefix')}: ${san}`);
+    renderSandbox();
+  } catch (err) {
+    if (runId === state.sandboxThreatRunId && !(err instanceof AnalysisCancelledError)) {
+      stopSandboxThreatEngine();
+      showToast(err.message || t('engine_error'));
+      renderSandbox();
+    }
+  } finally {
+    if (runId === state.sandboxThreatRunId) {
+      ctrl.terminate();
+      state.sandboxThreatController = null;
+    }
+  }
+};
+
 const runSandboxEngine = async () => {
   stopSandboxEngine();
+  state.sandboxPreviewArrow = null;
   if (!state.sandboxEngineOn || state.analysisMode !== 'sandbox') {
-    $('#sandbox-depth-pill').textContent = state.sandboxEngineOn ? 'Tiefe —' : 'AUS';
+    if ($('#sandbox-depth-pill')) $('#sandbox-depth-pill').textContent = state.sandboxEngineOn ? `${t('depth_word')} —` : t('off_word');
+    state.sandboxLastLines = [];
     renderSandbox([]);
     return;
   }
@@ -1996,8 +2353,19 @@ const runSandboxEngine = async () => {
   const turn = state.sandboxChess.turn();
   const statusEl = $('#sandbox-engine-status');
   const depthEl = $('#sandbox-depth-pill');
-  if (state.sandboxChess.isGameOver()) {
-    if (depthEl) depthEl.textContent = state.sandboxChess.isCheckmate() ? 'Matt' : 'Remis';
+  if (state.sandboxChess.isCheckmate()) {
+    const winner = turn === 'w' ? 'b' : 'w';
+    updateSandboxEvalBar({ cp: winner === 'w' ? 30000 : -30000, mate: 0, winner });
+    if (depthEl) depthEl.textContent = t('mate_word');
+    state.sandboxLastLines = [];
+    $('#sandbox-lines').replaceChildren();
+    renderSandbox([]);
+    return;
+  }
+  if (state.sandboxChess.isDraw() || state.sandboxChess.isStalemate()) {
+    updateSandboxEvalBar({ cp: 0, mate: null, winner: 'draw' });
+    if (depthEl) depthEl.textContent = t('draw_word');
+    state.sandboxLastLines = [];
     $('#sandbox-lines').replaceChildren();
     renderSandbox([]);
     return;
@@ -2006,7 +2374,7 @@ const runSandboxEngine = async () => {
   const ctrl = new StockfishWorkerController();
   state.sandboxController = ctrl;
   const liveLines = new Map();
-  if (depthEl) depthEl.textContent = 'Starte …';
+  if (depthEl) depthEl.textContent = t('starting_short');
   if (statusEl) statusEl.textContent = 'Stockfish WASM · MultiPV=3';
 
   try {
@@ -2018,16 +2386,16 @@ const runSandboxEngine = async () => {
         if (runId !== state.sandboxRunId) return;
         const idx = Math.max(1, Number(multipv) || 1);
         liveLines.set(idx, { multipv: idx, score, pv });
-        if (depthEl) depthEl.textContent = `Tiefe ${depth}`;
+        if (depthEl) depthEl.textContent = `${t('depth_word')} ${depth}`;
         const ordered = [1, 2, 3].map((k) => liveLines.get(k)).filter(Boolean);
-        renderSandboxLines(ordered, turn);
+        renderSandboxLines(ordered, turn, fen);
       }
     });
     if (runId !== state.sandboxRunId) return;
-    if (res.lines?.length) renderSandboxLines(res.lines, turn);
+    if (res.lines?.length) renderSandboxLines(res.lines, turn, fen);
   } catch (err) {
     if (runId === state.sandboxRunId && !(err instanceof AnalysisCancelledError)) {
-      if (statusEl) statusEl.textContent = err.message || 'Engine-Fehler';
+      if (statusEl) statusEl.textContent = err.message || t('engine_error');
     }
   } finally {
     if (runId === state.sandboxRunId) {
@@ -2041,6 +2409,9 @@ const handleSandboxMove = (from, to, promotion = 'q') => {
   try {
     const m = state.sandboxChess.move({ from, to, promotion });
     if (!m) return;
+    stopSandboxThreatEngine();
+    state.sandboxPreviewArrow = null;
+    state.sandboxLastLines = [];
     notifyMoveFeedback(soundForMove(state.sandboxChess, m));
     renderSandbox([]);
     if (state.sandboxEngineOn) runSandboxEngine();
@@ -3219,8 +3590,10 @@ $('#sandbox-play-bot-btn')?.addEventListener('click', () => {
   const fen = state.sandboxChess.fen();
   const bot = getRecommendedBot();
   stopSandboxEngine();
+  stopSandboxThreatEngine();
   startBotGame(bot.id, { customStartFen: fen, variant: 'standard' });
 });
+$('#sandbox-threat')?.addEventListener('click', toggleSandboxThreat);
 
 $('#load-sample-pgn').addEventListener('click', () => { $('#pgn-input').value = SAMPLE_PGN; });
 $('#start-analysis').addEventListener('click', () => beginAnalysis($('#pgn-input').value));
@@ -3229,18 +3602,48 @@ $('#cancel-analysis').addEventListener('click', () => {
   state.analysisController?.cancel();
   state.analysisController = null;
   $('#cancel-analysis').hidden = true;
-  $('#analysis-progress-label').textContent = 'Analyse abgebrochen.';
+  $('#analysis-progress-label').textContent = t('analysis_cancelled');
 });
 $('#new-analysis').addEventListener('click', () => {
   stopLinePlayback();
   stopExploreEngine();
+  stopThreatEngine();
   state.review = null;
   state.exploreChess = null;
   $('#analysis-results').hidden = true;
   $('#analysis-empty').hidden = false;
 });
+$('#review-copy-pgn')?.addEventListener('click', async () => {
+  if (!state.review?.pgn) return;
+  try {
+    await navigator.clipboard.writeText(state.review.pgn);
+    showToast(t('pgn_copied'));
+  } catch {
+    showToast(t('pgn_copied'));
+  }
+});
+$('#review-play-bot')?.addEventListener('click', () => {
+  if (!state.review) return;
+  const chess = activeReviewChess();
+  if (chess.isGameOver()) {
+    showToast(state.lang === 'en' ? 'Position is already over.' : 'Diese Partie ist bereits beendet.');
+    return;
+  }
+  const bot = getRecommendedBot();
+  stopLinePlayback();
+  stopExploreEngine();
+  stopThreatEngine();
+  startBotGame(bot.id, { customStartFen: chess.fen(), variant: 'standard' });
+});
 $('#review-first').addEventListener('click', () => jumpToReviewPly(0));
-$('#review-prev').addEventListener('click', () => jumpToReviewPly(state.reviewIndex - 1));
+$('#review-prev').addEventListener('click', () => {
+  if (!state.review) return;
+  if (state.keyMomentsOnly && state.review.keyMoments.length) {
+    const prevKm = [...state.review.keyMoments].reverse().find((p) => p < state.reviewIndex);
+    if (prevKm !== undefined) return jumpToReviewPly(prevKm);
+  }
+  jumpToReviewPly(state.reviewIndex - 1);
+});
 $('#review-next').addEventListener('click', () => {
   if (!state.review) return;
   if (state.keyMomentsOnly && state.review.keyMoments.length) {
@@ -3252,20 +3655,29 @@ $('#review-next').addEventListener('click', () => {
 $('#coach-next').addEventListener('click', () => $('#review-next').click());
 $('#review-last').addEventListener('click', () => jumpToReviewPly(state.review?.moves.length || 0));
 $('#review-flip').addEventListener('click', () => { state.reviewFlipped = !state.reviewFlipped; renderReview(); });
-$('#review-key-moments').addEventListener('click', () => {
+const toggleKeyMoments = () => {
   state.keyMomentsOnly = !state.keyMomentsOnly;
-  $('#review-key-moments').classList.toggle('active', state.keyMomentsOnly);
-  showToast(state.keyMomentsOnly ? 'Schlüsselmomente-Modus aktiv' : 'Alle Züge');
-});
+  syncKeyMomentsUI();
+  showToast(state.keyMomentsOnly ? t('key_moments_on') : t('all_moves'));
+  if (state.keyMomentsOnly && state.review?.keyMoments?.length) {
+    const nextKm = state.review.keyMoments.find((p) => p > state.reviewIndex) ?? state.review.keyMoments[0];
+    if (nextKm !== undefined) jumpToReviewPly(nextKm);
+  }
+};
+$('#review-key-moments').addEventListener('click', toggleKeyMoments);
+$('#coach-key-moments')?.addEventListener('click', toggleKeyMoments);
+$('#coach-threat')?.addEventListener('click', toggleReviewThreat);
 $('#coach-best-arrow').addEventListener('click', () => { state.showBestArrow = !state.showBestArrow; renderReview(); });
 $('#coach-show-line').addEventListener('click', playBestLineAnimation);
 $('#coach-retry').addEventListener('click', () => {
   if (!state.review || state.reviewIndex === 0) return;
+  stopThreatEngine();
   state.retryActive = true;
   renderReview();
 });
 $('#exit-explore').addEventListener('click', () => {
   stopExploreEngine();
+  stopThreatEngine();
   state.exploreChess = null;
   $('#explore-bar').hidden = true;
   renderReview();

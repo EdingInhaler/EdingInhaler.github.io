@@ -602,7 +602,24 @@ export class ChessBoard {
           const badge = document.createElement('span');
           badge.className = `review-sq-badge badge-${this.reviewBadge.key || 'best'}`;
           badge.style.backgroundColor = this.reviewBadge.color;
-          badge.textContent = this.reviewBadge.symbol;
+          if (this.reviewBadge.key === 'book') {
+            const ns = 'http://www.w3.org/2000/svg';
+            const svg = document.createElementNS(ns, 'svg');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('width', '13');
+            svg.setAttribute('height', '13');
+            svg.setAttribute('fill', 'none');
+            svg.setAttribute('stroke', 'currentColor');
+            svg.setAttribute('stroke-width', '2.4');
+            svg.setAttribute('stroke-linecap', 'round');
+            svg.setAttribute('stroke-linejoin', 'round');
+            const p = document.createElementNS(ns, 'path');
+            p.setAttribute('d', 'M2 5.5A2.5 2.5 0 0 1 4.5 3H12v18H4.5A2.5 2.5 0 0 1 2 18.5v-13ZM22 5.5A2.5 2.5 0 0 0 19.5 3H12v18h7.5a2.5 2.5 0 0 0 2.5-2.5v-13Z');
+            svg.append(p);
+            badge.append(svg);
+          } else {
+            badge.textContent = this.reviewBadge.symbol;
+          }
           if (this.reviewBadge.title) badge.title = this.reviewBadge.title;
           sq.append(badge);
         }

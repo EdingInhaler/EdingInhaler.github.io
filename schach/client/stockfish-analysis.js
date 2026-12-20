@@ -1,23 +1,27 @@
 import { detectOpening, isBookMove } from './openings.js';
 import {
   accuracyFor,
+  analyzeSacrifice,
   classifyMove,
   computePhaseRatings,
   countClassifications,
   cpToWinProb,
-  detectPieceSacrifice,
   estimateGameRating,
+  findHangingPiece,
   generateCoachComment,
   moveAccuracy,
   scoreFromMoverPerspective
 } from './scoring.js';
 
 const whitePerspective = (score, turn) => {
-  if (!score) return { cp: 0, mate: null };
+  if (!score) return { cp: 0, mate: null, winner: null };
   const sign = turn === 'w' ? 1 : -1;
   return {
     cp: sign * (Number(score.cp) || 0),
-    mate: score.mate === null || score.mate === undefined ? null : sign * score.mate
+    mate: score.mate === null || score.mate === undefined
+      ? null
+      : (score.mate === 0 ? 0 : sign * score.mate),
+    winner: score.winner || null
   };
 };
 
@@ -34,9 +38,10 @@ const uciToSan = (Chess, fen, uci) => {
 
 const evaluatePosition = async (chess, controller, depth, onInfo) => {
   if (chess.isCheckmate()) {
+    const winner = chess.turn() === 'w' ? 'b' : 'w';
     return {
       bestMove: null,
-      score: { cp: -30000, mate: 0 },
+      score: { cp: -30000, mate: 0, winner },
       pv: [],
       lines: []
     };
@@ -44,7 +49,7 @@ const evaluatePosition = async (chess, controller, depth, onInfo) => {
   if (chess.isDraw() || chess.isStalemate()) {
     return {
       bestMove: null,
-      score: { cp: 0, mate: null },
+      score: { cp: 0, mate: null, winner: 'draw' },
       pv: [],
       lines: []
     };
@@ -113,6 +118,7 @@ export const analyzePgnLocally = async (
     const fenAfter = replay.fen();
     const afterClone = new Chess(fenAfter);
     const uci = `${move.from}${move.to}${move.promotion || ''}`;
+    const sacrificeInfo = analyzeSacrifice(beforeClone, applied, afterClone);
     moveSnapshots.push({
       ply: index + 1,
       color: applied.color,
@@ -127,7 +133,8 @@ export const analyzePgnLocally = async (
       fenAfter,
       legalMovesCount,
       isCheckmate: replay.isCheckmate(),
-      isSacrifice: detectPieceSacrifice(beforeClone, applied, afterClone)
+      isSacrifice: sacrificeInfo.isSacrifice,
+      sacrificeInfo
     });
     positions.push({ fen: fenAfter, search: null });
   }
@@ -207,6 +214,8 @@ export const analyzePgnLocally = async (
     const hadForcedMate = beforeMover.mate !== null && beforeMover.mate > 0;
     const isMateDelivered = snap.isCheckmate;
     const isMateAllowed = afterMover.mate !== null && afterMover.mate < 0 && !(beforeMover.mate !== null && beforeMover.mate < 0);
+    const missedMateIn = (hadForcedMate && !isMateDelivered) ? Math.abs(beforeMover.mate) : null;
+    const allowedMateIn = isMateAllowed ? Math.abs(afterMover.mate) : null;
 
     const classification = classifyMove({
       uci: snap.uci,
@@ -223,6 +232,10 @@ export const analyzePgnLocally = async (
       isMateDelivered,
       isMateAllowed
     });
+
+    const hangingPiece = ['mistake', 'blunder'].includes(classification)
+      ? findHangingPiece(new Chess(snap.fenBefore), new Chess(snap.fenAfter), snap.color)
+      : null;
 
     const bestSan = bestMove ? uciToSan(Chess, snap.fenBefore, bestMove) : null;
     const acc = Math.round(moveAccuracy(wpBefore * 100, wpAfter * 100) * 10) / 10;
@@ -254,6 +267,11 @@ export const analyzePgnLocally = async (
       accuracy: acc,
       isBook,
       isSacrifice: snap.isSacrifice,
+      sacrificeInfo: snap.sacrificeInfo,
+      hangingPiece,
+      hadForcedMate,
+      missedMateIn,
+      allowedMateIn,
       isMateDelivered,
       isMateAllowed,
       openingName: opening?.name || lastOpening?.name || '',
