@@ -5,6 +5,7 @@ import { BOTS, BotEngine, getBotById } from './bots.js';
 import { getLang, localizeSan, setLang, t } from './i18n.js';
 import { detectOpening } from './openings.js';
 import { pieceDataUri } from './pieces.js';
+import { PremoveQueue, getPremoveTargets as computePremoveTargets } from './premove.js';
 import { PUZZLES, PUZZLE_THEMES, computePuzzleElo } from './puzzles.js';
 import {
   CLASSIFICATION_ORDER,
@@ -35,24 +36,28 @@ const SAMPLE_PGN = `[Event "Terfens Schach Beispiel"]
 
 const deviceProfile = detectDeviceProfile();
 const botEngine = new BotEngine();
+const premoveQueue = new PremoveQueue({ maxLength: 10 });
 
 const state = {
   user: null,
   token: localStorage.getItem('schach-session'),
   name: localStorage.getItem('schach-name') || '',
   soundEnabled: localStorage.getItem('schach-sound') !== 'off',
+  premovesEnabled: localStorage.getItem('schach-premoves') !== 'off',
+  premoveAutoQueen: localStorage.getItem('schach-premove-autoqueen') !== 'off',
   theme: localStorage.getItem('schach-board-theme') || 'green',
   lang: getLang(),
+  selectedTimeControl: '3+2',
+  playTab: 'play',
 
   // Active game (online, watch, or bot)
-  mode: null, // 'online' | 'watch' | 'bot'
+  mode: null, // 'online' | 'watch' | 'bot' | null
   game: null,
   botChess: null,
   activeBot: null,
   botThinking: false,
   color: 'w',
   flipped: false,
-  premove: null,
   browsePly: null,
   lastPly: 0,
   lastLowTickSec: null,
@@ -60,7 +65,6 @@ const state = {
   renderedMovesSig: '',
   queueing: false,
   pendingRoom: null,
-  pendingWatch: null,
   autoJoinedRoom: false,
   autoWatchedRoom: false,
 
@@ -102,7 +106,7 @@ const showToast = (msg) => {
   el.textContent = msg;
   el.classList.add('visible');
   clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => el.classList.remove('visible'), 3400);
+  state.toastTimer = setTimeout(() => el.classList.remove('visible'), 3200);
 };
 
 const formatClock = (ms) => {
@@ -117,6 +121,20 @@ const playerDisplayName = () => {
   return $('#player-name')?.value?.trim() || state.name || t('guest');
 };
 
+const updateProfileChip = () => {
+  const name = state.user?.username || state.name || t('guest');
+  const initial = name.slice(0, 1).toUpperCase();
+  const eloText = state.user ? `Blitz ${state.user.eloBlitz}` : (state.lang === 'en' ? 'Guest mode' : 'Gast-Modus');
+
+  $('#profile-name').textContent = name;
+  $('#avatar').textContent = initial;
+  $('#profile-elo').textContent = eloText;
+
+  if ($('#sidebar-profile-name')) $('#sidebar-profile-name').textContent = name;
+  if ($('#sidebar-avatar')) $('#sidebar-avatar').textContent = initial;
+  if ($('#sidebar-profile-elo')) $('#sidebar-profile-elo').textContent = eloText;
+};
+
 const setName = (value) => {
   const clean = String(value || '').trim().slice(0, 24);
   state.name = clean;
@@ -124,17 +142,6 @@ const setName = (value) => {
   if ($('#player-name')) $('#player-name').value = clean;
   if ($('#settings-name')) $('#settings-name').value = clean;
   updateProfileChip();
-};
-
-const updateProfileChip = () => {
-  const name = state.user?.username || state.name || t('guest');
-  $('#profile-name').textContent = name;
-  $('#avatar').textContent = name.slice(0, 1).toUpperCase();
-  if (state.user) {
-    $('#profile-elo').textContent = `Blitz ${state.user.eloBlitz}`;
-  } else {
-    $('#profile-elo').textContent = state.lang === 'en' ? 'Guest mode' : 'Gast-Modus';
-  }
 };
 
 const applyTheme = (theme) => {
@@ -145,27 +152,31 @@ const applyTheme = (theme) => {
   if ($('#board-theme')) $('#board-theme').value = valid;
 };
 
+// -------------------- Mobile Drawer --------------------
+const openDrawer = () => {
+  $('#app-sidebar')?.classList.add('drawer-open');
+  if ($('#drawer-backdrop')) $('#drawer-backdrop').hidden = false;
+  $('#hamburger-btn')?.setAttribute('aria-expanded', 'true');
+};
+
+const closeDrawer = () => {
+  $('#app-sidebar')?.classList.remove('drawer-open');
+  if ($('#drawer-backdrop')) $('#drawer-backdrop').hidden = true;
+  $('#hamburger-btn')?.setAttribute('aria-expanded', 'false');
+};
+
 const applyI18n = () => {
   document.documentElement.lang = state.lang;
   $$('[data-i18n]').forEach((el) => {
     el.textContent = t(el.dataset.i18n);
   });
-  $('#mobile-lang-toggle').textContent = state.lang.toUpperCase();
-  $('#sidebar-lang-toggle').textContent = state.lang === 'de' ? 'Deutsch · Switch EN' : 'English · Zu DE';
+  if ($('#sidebar-lang-toggle')) {
+    $('#sidebar-lang-toggle').textContent = state.lang === 'de' ? 'DE / English' : 'EN / Deutsch';
+  }
   if ($('#lang-select')) $('#lang-select').value = state.lang;
   if ($('#chat-input')) $('#chat-input').placeholder = t('chat_placeholder');
   if ($('#invite-code')) $('#invite-code').placeholder = t('join_code');
-  const activeView = $('.view.active')?.id?.replace('view-', '') || 'play';
-  $('#topbar-title').textContent = ({
-    play: t('nav_play'),
-    bots: t('nav_bots'),
-    analysis: t('nav_analysis'),
-    puzzles: t('nav_puzzles'),
-    leaderboard: t('nav_leaderboard'),
-    settings: t('nav_settings')
-  })[activeView] || t('nav_play');
 
-  // Update depth labels
   const depthSel = $('#analysis-strength');
   if (depthSel) {
     for (const opt of depthSel.options) {
@@ -174,24 +185,28 @@ const applyI18n = () => {
     }
   }
   updateProfileChip();
+  updatePremoveBar();
   renderBotsGrid();
-  if (state.game) renderLiveBoard();
+  renderLiveBoard();
   if (state.review) renderReview();
   if (state.puzzleChess) renderPuzzle();
 };
 
+const setPlayTab = (tab) => {
+  state.playTab = tab;
+  $$('[data-play-tab]').forEach((btn) => btn.classList.toggle('active', btn.dataset.playTab === tab));
+  $('#play-pane-play').classList.toggle('active', tab === 'play');
+  $('#play-pane-friend').classList.toggle('active', tab === 'friend');
+  $('#play-pane-archive').classList.toggle('active', tab === 'archive');
+  if (tab === 'archive') loadPlayArchive();
+};
+
 const setView = (name) => {
+  closeDrawer();
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   $$('.nav-link').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
-  $('#topbar-title').textContent = ({
-    play: t('nav_play'),
-    bots: t('nav_bots'),
-    analysis: t('nav_analysis'),
-    puzzles: t('nav_puzzles'),
-    leaderboard: t('nav_leaderboard'),
-    settings: t('nav_settings')
-  })[name] || name;
 
+  if (name === 'play') renderLiveBoard();
   if (name === 'analysis' && state.review) renderReview();
   if (name === 'puzzles' && !state.puzzleChess) loadPuzzle(0);
   if (name === 'leaderboard') {
@@ -247,9 +262,42 @@ const renderMaterialStrip = (el, history, capturedBy) => {
   el.replaceChildren(frag);
 };
 
+// -------------------- Premove Helpers --------------------
+const updatePremoveBar = () => {
+  const bar = $('#premove-bar');
+  const label = $('#clear-premoves-label');
+  if (!bar || !label) return;
+  const count = premoveQueue.length;
+  bar.hidden = count === 0;
+  label.textContent = `${t('clear_premoves')} (${count})`;
+};
+
+const clearAllPremoves = ({ silent = false } = {}) => {
+  if (premoveQueue.isEmpty()) return;
+  premoveQueue.clear();
+  updatePremoveBar();
+  renderLiveBoard();
+  if (!silent) {
+    showToast(state.lang === 'en' ? 'Premoves cleared.' : 'Premoves gelöscht.');
+  }
+};
+
+const liveRealChess = () => {
+  if (!state.game) return new Chess();
+  return new Chess(state.game.fen);
+};
+
 // -------------------- Boards --------------------
 const liveBoard = new ChessBoard($('#live-board-wrap'), {
   interactive: true,
+  premovesEnabled: () => state.premovesEnabled && state.mode !== 'watch' && Boolean(state.game && state.game.status === 'active'),
+  autoQueenPremove: () => state.premoveAutoQueen,
+  hasPremoves: () => !premoveQueue.isEmpty(),
+  getPremoveTargets: (fromSq) => {
+    if (!state.game || state.game.status !== 'active' || !state.premovesEnabled) return [];
+    const projected = premoveQueue.projectBoard(liveRealChess(), state.color || 'w');
+    return computePremoveTargets(projected, fromSq, state.color || 'w');
+  },
   canDragPiece: (piece) => {
     if (!state.game || state.game.status !== 'active' || state.mode === 'watch') return false;
     if (state.browsePly !== null) return false;
@@ -263,25 +311,25 @@ const liveBoard = new ChessBoard($('#live-board-wrap'), {
   getColor: () => state.color || 'w',
   onMove: ({ from, to, promotion }) => submitMove(from, to, promotion),
   onPremove: ({ from, to, promotion }) => {
-    state.premove = { from, to, promotion };
-    renderLiveBoard();
-    showToast(state.lang === 'en' ? 'Premove queued (right-click to cancel).' : 'Premove vorgemerkt (Rechtsklick zum Löschen).');
-  },
-  onCancelPremove: () => {
-    if (state.premove) {
-      state.premove = null;
+    if (!state.premovesEnabled || !state.game || state.game.status !== 'active') return;
+    const res = premoveQueue.enqueue(liveRealChess(), state.color || 'w', { from, to, promotion });
+    if (res.ok) {
+      updatePremoveBar();
       renderLiveBoard();
+    } else if (res.reason === 'max_length') {
+      showToast(state.lang === 'en' ? 'Premove queue is full.' : 'Maximale Anzahl Premoves erreicht.');
     }
-  }
+  },
+  onCancelPremove: () => clearAllPremoves({ silent: true })
 });
 
 const reviewBoard = new ChessBoard($('#review-board-wrap'), {
   interactive: true,
+  premovesEnabled: () => false,
   canDragPiece: (piece) => {
     if (!state.review) return false;
     if (state.linePlaybackTimer) return false;
-    const chess = activeReviewChess();
-    return piece.color === chess.turn();
+    return piece.color === activeReviewChess().turn();
   },
   isMyTurn: () => Boolean(state.review && !state.linePlaybackTimer),
   getColor: () => activeReviewChess().turn(),
@@ -290,15 +338,20 @@ const reviewBoard = new ChessBoard($('#review-board-wrap'), {
 
 const puzzleBoard = new ChessBoard($('#puzzle-board-wrap'), {
   interactive: true,
+  premovesEnabled: () => false,
   canDragPiece: (piece) => Boolean(state.puzzleChess && !state.puzzleCompleted && piece.color === state.puzzleChess.turn()),
   isMyTurn: () => Boolean(state.puzzleChess && !state.puzzleCompleted),
   getColor: () => state.puzzleChess?.turn() || 'w',
   onMove: ({ from, to, promotion }) => handlePuzzleMove(from, to, promotion)
 });
 
-// -------------------- Live Game / Online / Bot --------------------
+// -------------------- Live Game / Idle Board-First Screen --------------------
 const currentClocks = () => {
-  if (!state.game) return { w: 0, b: 0 };
+  if (!state.game) {
+    const [baseMin] = state.selectedTimeControl.split('+').map(Number);
+    const ms = (baseMin || 3) * 60 * 1000;
+    return { w: ms, b: ms };
+  }
   const clocks = { ...state.game.clocks };
   if (state.game.status === 'active' && state.game.turn && !state.game.noClock) {
     clocks[state.game.turn] = Math.max(0, clocks[state.game.turn] - (Date.now() - state.clockReceivedAt));
@@ -317,19 +370,55 @@ const chessAtHistoryPly = (history, ply) => {
 };
 
 const renderLiveBoard = () => {
-  if (!state.game) return;
+  const inGame = Boolean(state.game);
+  $('#play-panel').hidden = inGame;
+  $('#active-game-panel').hidden = !inGame;
+
+  if (!inGame) {
+    const startChess = new Chess();
+    liveBoard.render(startChess, {
+      orientation: 'w',
+      lastMove: null,
+      premoveQueue: [],
+      projectedBoard: null
+    });
+    const clocks = currentClocks();
+    $('#opponent-name').textContent = state.lang === 'en' ? 'Opponent' : 'Gegner';
+    $('#opponent-avatar').textContent = '?';
+    $('#opponent-elo').hidden = true;
+    $('#opponent-delta').hidden = true;
+    $('#opponent-material').replaceChildren();
+    $('#opponent-clock').textContent = formatClock(clocks.b);
+    $('#opponent-clock').classList.remove('active-clock', 'low-time');
+
+    const ownLabel = playerDisplayName();
+    $('#own-name').textContent = ownLabel;
+    $('#own-avatar').textContent = ownLabel.slice(0, 1).toUpperCase();
+    $('#own-elo').hidden = !state.user;
+    if (state.user) $('#own-elo').textContent = String(state.user.eloBlitz);
+    $('#own-delta').hidden = true;
+    $('#own-material').replaceChildren();
+    $('#own-clock').textContent = formatClock(clocks.w);
+    $('#own-clock').classList.remove('active-clock', 'low-time');
+    $('#premove-bar').hidden = true;
+    return;
+  }
+
   const history = state.game.history || [];
   const viewPly = state.browsePly === null ? history.length : state.browsePly;
   const chess = state.browsePly === null ? new Chess(state.game.fen) : chessAtHistoryPly(history, viewPly);
   const lastMove = viewPly > 0 ? [history[viewPly - 1].from, history[viewPly - 1].to] : null;
   const baseOrientation = state.mode === 'watch' ? 'w' : (state.color || 'w');
   const orientation = state.flipped ? (baseOrientation === 'w' ? 'b' : 'w') : baseOrientation;
+  const showPremoves = state.browsePly === null && state.game.status === 'active' && !premoveQueue.isEmpty();
 
   liveBoard.render(chess, {
     orientation,
     lastMove,
-    premove: state.browsePly === null ? state.premove : null
+    premoveQueue: showPremoves ? premoveQueue.items : [],
+    projectedBoard: showPremoves ? premoveQueue.projectBoard(chess, state.color || 'w') : null
   });
+  updatePremoveBar();
   renderLiveDetails(history);
 };
 
@@ -347,6 +436,7 @@ const renderLiveDetails = (history = state.game?.history || []) => {
   $('#opponent-avatar').textContent = state.mode === 'bot' && state.activeBot
     ? state.activeBot.avatar
     : (opp?.name || '?').slice(0, 1).toUpperCase();
+  $('#opponent-avatar').style.background = state.mode === 'bot' && state.activeBot ? state.activeBot.color : '';
 
   $('#own-elo').hidden = !own?.elo;
   if (own?.elo) $('#own-elo').textContent = String(own.elo);
@@ -422,7 +512,7 @@ const renderLiveDetails = (history = state.game?.history || []) => {
     subEl.textContent = t('in_check_sub');
   } else {
     statusEl.textContent = game.turn === ownColor ? t('your_move') : t('opponent_move');
-    subEl.textContent = state.browsePly !== null ? (state.lang === 'en' ? 'Viewing history — click ▶ to return' : 'Verlauf – klicke ▶ für aktuelle Stellung') : '';
+    subEl.textContent = state.browsePly !== null ? (state.lang === 'en' ? 'Viewing history' : 'Verlauf') : '';
   }
 
   $('#game-mode-label').textContent = state.mode === 'bot'
@@ -430,7 +520,7 @@ const renderLiveDetails = (history = state.game?.history || []) => {
     : (game.timeControl?.label || 'LIVE');
   const specCount = game.spectatorCount || 0;
   $('#spectator-pill').hidden = state.mode === 'bot' || specCount === 0;
-  $('#spectator-pill').textContent = `👁 ${specCount}`;
+  $('#spectator-pill').textContent = `${specCount} ${t('spectators')}`;
 
   $('#copy-invite-btn').hidden = state.mode !== 'online' || game.status !== 'waiting';
   $('#copy-watch-btn').hidden = state.mode === 'bot';
@@ -498,10 +588,7 @@ const renderChat = (messages = []) => {
 };
 
 const showGamePanel = () => {
-  $('#lobby-layout').hidden = true;
-  $('#game-layout').hidden = false;
   setView('play');
-  renderLiveBoard();
 };
 
 const soundForMove = (chess, moveObj) => {
@@ -513,11 +600,26 @@ const soundForMove = (chess, moveObj) => {
   return 'move';
 };
 
+const executeQueuedPremoveIfReady = (realChess, submitFn) => {
+  if (premoveQueue.isEmpty()) return false;
+  const step = premoveQueue.dequeueForExecution(realChess);
+  updatePremoveBar();
+  if (step.status === 'execute') {
+    submitFn(step.move.from, step.move.to, step.move.promotion, true);
+    return true;
+  }
+  if (step.status === 'cleared') {
+    showToast(state.lang === 'en' ? 'Premove cleared (illegal).' : 'Premoves gelöscht (nicht legal).');
+    renderLiveBoard();
+  }
+  return false;
+};
+
 const loadOnlineGame = (game, color, mode = 'online') => {
   if (!game) return;
   const prev = state.game;
   if (prev && prev.id !== game.id) {
-    state.premove = null;
+    premoveQueue.clear();
     state.browsePly = null;
     state.lastLowTickSec = null;
     liveBoard.clearDrawings();
@@ -540,10 +642,9 @@ const loadOnlineGame = (game, color, mode = 'online') => {
   renderChat(game.chat || []);
   showGamePanel();
 
-  if (mode === 'online' && state.premove && prevTurn && prevTurn !== state.color && game.turn === state.color && game.status === 'active') {
-    const pm = state.premove;
-    state.premove = null;
-    setTimeout(() => submitMove(pm.from, pm.to, pm.promotion, true), 0);
+  // Execute next queued premove immediately (0 ms delay) when our turn begins
+  if (mode === 'online' && prevTurn && prevTurn !== state.color && game.turn === state.color && game.status === 'active') {
+    executeQueuedPremoveIfReady(new Chess(game.fen), submitMove);
   }
 };
 
@@ -557,7 +658,10 @@ const submitMove = (from, to, promotion = 'q', fromPremove = false) => {
 
   const chess = new Chess(state.game.fen);
   if (chess.turn() !== state.color) {
-    if (!fromPremove) state.premove = { from, to, promotion };
+    if (!fromPremove && state.premovesEnabled) {
+      premoveQueue.enqueue(chess, state.color, { from, to, promotion });
+      updatePremoveBar();
+    }
     renderLiveBoard();
     return;
   }
@@ -566,12 +670,15 @@ const submitMove = (from, to, promotion = 'q', fromPremove = false) => {
     if (!m) throw new Error('Illegal');
     socket.emit('game:move', { gameId: state.game.id, from, to, promotion });
     state.browsePly = null;
-    liveBoard.render(chess, {
-      orientation: state.flipped ? (state.color === 'w' ? 'b' : 'w') : state.color,
-      lastMove: [from, to]
-    });
+    state.game.fen = chess.fen();
+    state.game.turn = chess.turn();
+    renderLiveBoard();
   } catch {
-    if (fromPremove) showToast(state.lang === 'en' ? 'Premove was no longer legal.' : 'Premove war nicht mehr regelkonform.');
+    if (fromPremove) {
+      premoveQueue.clear();
+      updatePremoveBar();
+      showToast(state.lang === 'en' ? 'Premove was no longer legal.' : 'Premove war nicht mehr regelkonform.');
+    }
     renderLiveBoard();
   }
 };
@@ -588,8 +695,7 @@ const renderBotsGrid = () => {
     head.className = 'bot-card-head';
     const av = document.createElement('span');
     av.className = 'bot-avatar';
-    av.style.background = `${bot.color}33`;
-    av.style.border = `1px solid ${bot.color}`;
+    av.style.background = bot.color;
     av.textContent = bot.avatar;
     const titleBox = document.createElement('div');
     const h3 = document.createElement('h3');
@@ -663,7 +769,7 @@ const showBotQuip = () => {
   const text = list[Math.floor(Math.random() * list.length)];
   const el = $('#bot-quip-bar');
   el.hidden = false;
-  el.textContent = `${bot.avatar} ${bot.name}: „${text}“`;
+  el.textContent = `${bot.name}: „${text}“`;
 };
 
 const startBotGame = (botId) => {
@@ -675,11 +781,11 @@ const startBotGame = (botId) => {
   const [baseMin, incSec] = tcVal.split('+').map(Number);
   const baseMs = noClock ? 0 : (baseMin || 10) * 60 * 1000;
 
+  premoveQueue.clear();
   state.mode = 'bot';
   state.activeBot = bot;
   state.color = color;
   state.flipped = false;
-  state.premove = null;
   state.browsePly = null;
   state.botThinking = false;
   state.botChess = new Chess();
@@ -701,7 +807,7 @@ const startBotGame = (botId) => {
     clocks: { w: baseMs, b: baseMs },
     players: {
       [color]: { name: pName, elo: state.user?.eloRapid || null, connected: true },
-      [oppColor]: { name: `${bot.name}`, elo: bot.elo, connected: true }
+      [oppColor]: { name: bot.name, elo: bot.elo, connected: true }
     },
     result: null,
     reason: null,
@@ -716,6 +822,8 @@ const startBotGame = (botId) => {
 
 const finishBotGame = (result, reason) => {
   if (!state.game || state.game.status === 'finished') return;
+  premoveQueue.clear();
+  updatePremoveBar();
   state.game.status = 'finished';
   state.game.result = result;
   state.game.reason = reason;
@@ -748,7 +856,10 @@ const finishBotGame = (result, reason) => {
 const submitBotPlayerMove = (from, to, promotion = 'q', fromPremove = false) => {
   if (!state.botChess || state.game?.status !== 'active') return;
   if (state.botChess.turn() !== state.color) {
-    if (!fromPremove) state.premove = { from, to, promotion };
+    if (!fromPremove && state.premovesEnabled) {
+      premoveQueue.enqueue(state.botChess, state.color, { from, to, promotion });
+      updatePremoveBar();
+    }
     renderLiveBoard();
     return;
   }
@@ -769,7 +880,11 @@ const submitBotPlayerMove = (from, to, promotion = 'q', fromPremove = false) => 
     if (state.botChess.isDraw()) return finishBotGame('1/2-1/2', state.botChess.isStalemate() ? 'stalemate' : 'draw');
     triggerBotTurn();
   } catch {
-    if (fromPremove) showToast(state.lang === 'en' ? 'Premove was no longer legal.' : 'Premove war nicht mehr regelkonform.');
+    if (fromPremove) {
+      premoveQueue.clear();
+      updatePremoveBar();
+      showToast(state.lang === 'en' ? 'Premove was no longer legal.' : 'Premove war nicht mehr regelkonform.');
+    }
     renderLiveBoard();
   }
 };
@@ -804,11 +919,8 @@ const triggerBotTurn = async () => {
     if (state.botChess.isCheckmate()) return finishBotGame(botColor === 'w' ? '1-0' : '0-1', 'checkmate');
     if (state.botChess.isDraw()) return finishBotGame('1/2-1/2', state.botChess.isStalemate() ? 'stalemate' : 'draw');
 
-    if (state.premove) {
-      const pm = state.premove;
-      state.premove = null;
-      setTimeout(() => submitBotPlayerMove(pm.from, pm.to, pm.promotion, true), 40);
-    }
+    // Execute queued premove immediately (0 ms delay)
+    executeQueuedPremoveIfReady(state.botChess, submitBotPlayerMove);
   } catch (err) {
     state.botThinking = false;
     renderLiveDetails();
@@ -1029,27 +1141,22 @@ const renderEvalGraph = () => {
 
   svg.append(make('rect', { x: 0, y: 0, width: W, height: H, fill: '#2c2926' }));
   const pts = evals.map((ev, i) => `${toX(i).toFixed(1)},${toY(ev).toFixed(1)}`);
-  const areaD = `M0,${H} L${pts.join(' L')} L${W},${H} Z`;
-  svg.append(make('path', { d: areaD, fill: '#e8e6e1' }));
+  svg.append(make('path', { d: `M0,${H} L${pts.join(' L')} L${W},${H} Z`, fill: '#e8e6e1' }));
   svg.append(make('line', { x1: 0, y1: H / 2, x2: W, y2: H / 2, stroke: 'rgba(128,128,128,0.5)', 'stroke-dasharray': '3,3', 'stroke-width': 1 }));
-
-  // Current ply cursor
   const cx = toX(state.reviewIndex);
   svg.append(make('line', { x1: cx, y1: 0, x2: cx, y2: H, stroke: '#81b64c', 'stroke-width': 2 }));
 
-  // Colored markers for brilliant / great / mistake / miss / blunder
   for (const m of moves) {
     if (!['brilliant', 'great', 'miss', 'mistake', 'blunder'].includes(m.classification)) continue;
     const meta = CLASSIFICATIONS[m.classification];
-    const dot = make('circle', {
+    svg.append(make('circle', {
       cx: toX(m.ply).toFixed(1),
       cy: toY(evals[m.ply]).toFixed(1),
       r: 3.4,
       fill: meta.color,
       stroke: '#fff',
       'stroke-width': 1
-    });
-    svg.append(dot);
+    }));
   }
 };
 
@@ -1141,14 +1248,13 @@ const renderReview = () => {
   updateEvalBar(evaluations[count] || evaluations.at(-1));
   $('#review-position').textContent = count === 0 ? 'Start' : `${Math.ceil(count / 2)}.${count % 2 ? ' Weiß' : ' Schwarz'}`;
 
-  // Coach Speech Bubble
   if (state.exploreChess) {
-    $('#coach-badge').textContent = '🔍';
+    $('#coach-badge').textContent = 'PV';
     $('#coach-badge').style.background = '#1baca6';
     $('#coach-title').textContent = t('free_explore');
     $('#coach-body').textContent = state.lang === 'en'
       ? 'Trying custom moves with live Stockfish WASM evaluation.'
-      : 'Du probierst eigene Varianten mit Live-Stockfish-WASM aus.';
+      : 'Eigene Varianten mit Live-Stockfish-WASM.';
     $('#coach-show-line').hidden = true;
     $('#coach-retry').hidden = true;
   } else if (state.retryActive && move) {
@@ -1187,12 +1293,10 @@ const renderReview = () => {
 const handleReviewMove = (from, to, promotion = 'q') => {
   if (!state.review) return;
 
-  // Retry Mode check
   if (state.retryActive && state.reviewIndex > 0) {
     const move = state.review.moves[state.reviewIndex - 1];
     const uci = `${from}${to}${promotion === 'q' && move.bestMove?.length === 4 ? '' : (promotion || '')}`;
-    const targetBest = move.bestMove || '';
-    if (uci.slice(0, 4) === targetBest.slice(0, 4)) {
+    if (uci.slice(0, 4) === (move.bestMove || '').slice(0, 4)) {
       state.retryActive = false;
       playSound('puzzleCorrect', state.soundEnabled);
       showToast(t('retry_success'));
@@ -1205,7 +1309,6 @@ const handleReviewMove = (from, to, promotion = 'q') => {
     return;
   }
 
-  // Free exploration mode with live Stockfish WASM
   if (!state.exploreChess) {
     state.exploreChess = activeReviewChess();
   }
@@ -1248,9 +1351,8 @@ const runLiveExplore = async (fen) => {
     if (res.lines?.[0]?.score) updateEvalBar(toWhiteScore(res.lines[0].score));
     const linesFrag = document.createDocumentFragment();
     for (const ln of res.lines || []) {
-      const whiteScore = toWhiteScore(ln.score);
       const div = document.createElement('div');
-      div.textContent = `${formatEvalScore(whiteScore)}  ${ln.pv.slice(0, 6).join(' ')}`;
+      div.textContent = `${formatEvalScore(toWhiteScore(ln.score))}  ${ln.pv.slice(0, 6).join(' ')}`;
       linesFrag.append(div);
     }
     $('#explore-lines').replaceChildren(linesFrag);
@@ -1274,18 +1376,14 @@ const playBestLineAnimation = () => {
   }
   const move = state.review?.moves[state.reviewIndex - 1];
   if (!move?.bestLine?.length) return;
-  const startFen = move.fenBefore;
+  const animChess = new Chess(move.fenBefore);
   const line = move.bestLine.slice(0, 6);
-  const animChess = new Chess(startFen);
   let step = 0;
   $('#coach-show-line').textContent = t('stop_line');
 
   const tick = () => {
     if (step >= line.length) {
-      setTimeout(() => {
-        stopLinePlayback();
-        renderReview();
-      }, 900);
+      setTimeout(() => { stopLinePlayback(); renderReview(); }, 900);
       return;
     }
     const uci = line[step];
@@ -1310,10 +1408,7 @@ const playBestLineAnimation = () => {
 };
 
 // -------------------- Puzzles --------------------
-const filteredPuzzles = () => {
-  if (state.puzzleFilter === 'all') return PUZZLES;
-  return PUZZLES.filter((p) => p.theme === state.puzzleFilter);
-};
+const filteredPuzzles = () => state.puzzleFilter === 'all' ? PUZZLES : PUZZLES.filter((p) => p.theme === state.puzzleFilter);
 
 const loadPuzzle = (idx) => {
   const pool = filteredPuzzles();
@@ -1348,10 +1443,8 @@ const renderPuzzle = () => {
 
   const history = state.puzzleChess.history({ verbose: true });
   const lastMove = history.length ? [history.at(-1).from, history.at(-1).to] : null;
-  const startTurn = new Chess(p.fen).turn();
-
   puzzleBoard.render(state.puzzleChess, {
-    orientation: startTurn,
+    orientation: new Chess(p.fen).turn(),
     lastMove,
     hintSquare,
     engineArrows: arrows
@@ -1417,7 +1510,6 @@ const handlePuzzleMove = (from, to, promotion = 'q') => {
       return;
     }
 
-    // Play opponent's forced reply automatically
     const reply = p.solution[state.puzzleStep];
     renderPuzzle();
     setTimeout(() => {
@@ -1457,15 +1549,61 @@ const showPuzzleSolution = () => {
     idx += 1;
     renderPuzzle();
     if (idx < p.solution.length) setTimeout(step, 620);
-    else {
-      state.puzzleCompleted = true;
-      renderPuzzle();
-    }
+    else { state.puzzleCompleted = true; renderPuzzle(); }
   };
   step();
 };
 
 // -------------------- Leaderboard & Archive --------------------
+const renderArchiveInto = (el, items) => {
+  if (!el) return;
+  if (items.length === 0) {
+    el.textContent = t('no_games_yet');
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  for (const g of items) {
+    const row = document.createElement('div');
+    row.className = 'archive-item';
+    const meta = document.createElement('div');
+    meta.className = 'archive-meta';
+    const title = document.createElement('strong');
+    title.textContent = `${g.whiteName} vs. ${g.blackName} · ${g.result}`;
+    const sub = document.createElement('small');
+    sub.textContent = `${g.timeControl} · ${g.movesCount} Halbzüge · ${g.mode === 'bot' ? 'Bot' : 'Online'}`;
+    meta.append(title, sub);
+    const actions = document.createElement('div');
+    actions.className = 'archive-actions';
+    const revBtn = document.createElement('button');
+    revBtn.type = 'button';
+    revBtn.className = 'btn btn-primary btn-sm';
+    revBtn.textContent = t('open_review');
+    revBtn.addEventListener('click', () => beginAnalysis(g.pgn));
+    const pgnBtn = document.createElement('button');
+    pgnBtn.type = 'button';
+    pgnBtn.className = 'btn btn-secondary btn-sm';
+    pgnBtn.textContent = 'PGN';
+    pgnBtn.addEventListener('click', () => downloadPgn(g.pgn, `${g.id}.pgn`));
+    actions.append(revBtn, pgnBtn);
+    row.append(meta, actions);
+    frag.append(row);
+  }
+  el.replaceChildren(frag);
+};
+
+const loadPlayArchive = async () => {
+  const el = $('#play-archive-list');
+  if (!el) return;
+  el.textContent = '…';
+  try {
+    const res = await fetch('/api/games');
+    const data = await res.json();
+    renderArchiveInto(el, data.items || []);
+  } catch {
+    el.textContent = 'Fehler beim Laden.';
+  }
+};
+
 const loadLeaderboard = async () => {
   const el = $('#leaderboard-list');
   el.textContent = '…';
@@ -1512,39 +1650,7 @@ const loadArchive = async () => {
       el.textContent = t('login_for_my_games');
       return;
     }
-    const items = data.items || [];
-    if (items.length === 0) {
-      el.textContent = t('no_games_yet');
-      return;
-    }
-    const frag = document.createDocumentFragment();
-    for (const g of items) {
-      const row = document.createElement('div');
-      row.className = 'archive-item';
-      const meta = document.createElement('div');
-      meta.className = 'archive-meta';
-      const title = document.createElement('strong');
-      title.textContent = `${g.whiteName} vs. ${g.blackName} · ${g.result}`;
-      const sub = document.createElement('small');
-      sub.textContent = `${g.timeControl} · ${g.movesCount} Halbzüge · ${g.mode === 'bot' ? 'Bot' : 'Online'}`;
-      meta.append(title, sub);
-      const actions = document.createElement('div');
-      actions.className = 'archive-actions';
-      const revBtn = document.createElement('button');
-      revBtn.type = 'button';
-      revBtn.className = 'btn btn-primary btn-sm';
-      revBtn.textContent = t('open_review');
-      revBtn.addEventListener('click', () => beginAnalysis(g.pgn));
-      const pgnBtn = document.createElement('button');
-      pgnBtn.type = 'button';
-      pgnBtn.className = 'btn btn-secondary btn-sm';
-      pgnBtn.textContent = 'PGN';
-      pgnBtn.addEventListener('click', () => downloadPgn(g.pgn, `${g.id}.pgn`));
-      actions.append(revBtn, pgnBtn);
-      row.append(meta, actions);
-      frag.append(row);
-    }
-    el.replaceChildren(frag);
+    renderArchiveInto(el, data.items || []);
   } catch {
     el.textContent = 'Fehler beim Laden.';
   }
@@ -1576,7 +1682,7 @@ const fetchMe = async () => {
     state.user = data.user || null;
     renderAccountState();
   } catch {
-    // Offline/retry silently.
+    // Silent retry next time.
   }
 };
 
@@ -1608,15 +1714,49 @@ const submitAuth = async (mode) => {
 // -------------------- Event Bindings --------------------
 $$('.nav-link').forEach((btn) => btn.addEventListener('click', () => setView(btn.dataset.view)));
 $$('[data-nav]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); setView(el.dataset.nav); }));
-$$('[data-jump]').forEach((btn) => btn.addEventListener('click', () => setView(btn.dataset.jump)));
 $('#profile-chip-btn').addEventListener('click', () => setView('settings'));
+$('#sidebar-account-btn').addEventListener('click', () => setView('settings'));
+
+// Mobile drawer
+$('#hamburger-btn').addEventListener('click', () => {
+  const isOpen = $('#app-sidebar').classList.contains('drawer-open');
+  if (isOpen) closeDrawer();
+  else openDrawer();
+});
+$('#drawer-close-btn').addEventListener('click', closeDrawer);
+$('#drawer-backdrop').addEventListener('click', closeDrawer);
+
+// Play panel tabs
+$$('[data-play-tab]').forEach((btn) => btn.addEventListener('click', () => setPlayTab(btn.dataset.playTab)));
+$('#jump-bots-btn').addEventListener('click', () => setView('bots'));
+$('#jump-friend-tab-btn').addEventListener('click', () => setPlayTab('friend'));
+
+// Time control selector chips
+$$('.tc-chip').forEach((btn) => btn.addEventListener('click', () => {
+  state.selectedTimeControl = btn.dataset.control;
+  $$('.tc-chip').forEach((b) => b.classList.toggle('active', b === btn));
+  if (!state.game) renderLiveBoard();
+}));
+
+$('#play-now-btn').addEventListener('click', () => {
+  setName(playerDisplayName());
+  state.queueing = true;
+  $('#queue-notice').hidden = false;
+  socket.emit('game:queue', { timeControl: state.selectedTimeControl, name: playerDisplayName() });
+});
+$('#cancel-queue').addEventListener('click', () => {
+  socket.emit('game:queue:leave');
+  state.queueing = false;
+  $('#queue-notice').hidden = true;
+});
+
+$('#clear-premoves-btn').addEventListener('click', () => clearAllPremoves());
 
 const toggleLang = () => {
   state.lang = setLang(state.lang === 'de' ? 'en' : 'de');
   applyI18n();
 };
 $('#sidebar-lang-toggle').addEventListener('click', toggleLang);
-$('#mobile-lang-toggle').addEventListener('click', toggleLang);
 $('#lang-select').addEventListener('change', (e) => {
   state.lang = setLang(e.target.value);
   applyI18n();
@@ -1627,21 +1767,19 @@ $('#sound-toggle').addEventListener('change', (e) => {
   state.soundEnabled = e.target.checked;
   localStorage.setItem('schach-sound', state.soundEnabled ? 'on' : 'off');
 });
+$('#premoves-toggle').addEventListener('change', (e) => {
+  state.premovesEnabled = e.target.checked;
+  localStorage.setItem('schach-premoves', state.premovesEnabled ? 'on' : 'off');
+  if (!state.premovesEnabled) clearAllPremoves({ silent: true });
+});
+$('#premove-autoqueen-toggle').addEventListener('change', (e) => {
+  state.premoveAutoQueen = e.target.checked;
+  localStorage.setItem('schach-premove-autoqueen', state.premoveAutoQueen ? 'on' : 'off');
+});
 $('#player-name').addEventListener('change', (e) => setName(e.target.value));
 $('#settings-name').addEventListener('change', (e) => setName(e.target.value));
 
-// Quick play & rooms
-$$('.time-card').forEach((btn) => btn.addEventListener('click', () => {
-  setName(playerDisplayName());
-  state.queueing = true;
-  $('#queue-notice').hidden = false;
-  socket.emit('game:queue', { timeControl: btn.dataset.control, name: playerDisplayName() });
-}));
-$('#cancel-queue').addEventListener('click', () => {
-  socket.emit('game:queue:leave');
-  state.queueing = false;
-  $('#queue-notice').hidden = true;
-});
+// Friend rooms
 $('#create-room').addEventListener('click', () => {
   setName(playerDisplayName());
   socket.emit('room:create', {
@@ -1662,7 +1800,7 @@ $('#watch-room').addEventListener('click', () => {
   socket.emit('room:watch', { gameId: code });
 });
 
-// Live board toolbar & actions
+// Live board controls & actions
 $('#flip-board').addEventListener('click', () => { state.flipped = !state.flipped; renderLiveBoard(); });
 $('#live-prev').addEventListener('click', () => {
   if (!state.game?.history?.length) return;
@@ -1702,12 +1840,13 @@ $('#rematch').addEventListener('click', () => {
   else socket.emit('game:rematch');
 });
 $('#back-lobby').addEventListener('click', () => {
-  $('#game-layout').hidden = true;
-  $('#lobby-layout').hidden = false;
+  premoveQueue.clear();
   state.game = null;
   state.mode = null;
-  state.premove = null;
   state.browsePly = null;
+  state.flipped = false;
+  updatePremoveBar();
+  renderLiveBoard();
 });
 
 $('#chat-form').addEventListener('submit', (e) => {
@@ -1772,8 +1911,7 @@ $('#eval-graph').addEventListener('click', (event) => {
   if (!state.review) return;
   const rect = event.currentTarget.getBoundingClientRect();
   const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-  const targetPly = Math.round(ratio * state.review.moves.length);
-  jumpToReviewPly(targetPly);
+  jumpToReviewPly(Math.round(ratio * state.review.moves.length));
 });
 
 $$('[data-review-tab]').forEach((btn) => btn.addEventListener('click', () => {
@@ -1783,8 +1921,18 @@ $$('[data-review-tab]').forEach((btn) => btn.addEventListener('click', () => {
   $('#review-pane-moves').classList.toggle('active', tab === 'moves');
 }));
 
-// Keyboard navigation
+// Keyboard navigation & Escape cancels premoves / closes drawer
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if ($('#app-sidebar').classList.contains('drawer-open')) {
+      closeDrawer();
+      return;
+    }
+    if (!premoveQueue.isEmpty()) {
+      clearAllPremoves();
+      return;
+    }
+  }
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
   const view = $('.view.active')?.id;
   if (view === 'view-analysis' && state.review) {
@@ -1897,8 +2045,7 @@ socket.on('match:found', ({ game }) => {
 socket.on('room:created', ({ gameId, inviteUrl, color }) => {
   state.mode = 'online';
   state.color = color || 'w';
-  const shareUrl = new URL(inviteUrl, location.origin).href;
-  copyText(shareUrl, `Raum ${gameId} bereit – Link kopiert!`);
+  copyText(new URL(inviteUrl, location.origin).href, `Raum ${gameId} bereit – Link kopiert!`);
 });
 socket.on('watch:joined', ({ game }) => {
   loadOnlineGame(game, 'w', 'watch');
@@ -1910,6 +2057,8 @@ socket.on('game:update', ({ game }) => {
 });
 socket.on('game:over', ({ result, game }) => {
   if (state.mode === 'bot') return;
+  premoveQueue.clear();
+  updatePremoveBar();
   if (game) state.game = game;
   playSound('gameover', state.soundEnabled);
   if (state.game) renderLiveBoard();
@@ -1939,6 +2088,7 @@ socket.on('rematch:offered', ({ color }) => {
   showToast(color === state.color ? 'Revanche angefragt …' : 'Dein Gegner möchte eine Revanche!');
 });
 socket.on('rematch:started', ({ game }) => {
+  premoveQueue.clear();
   state.color = state.color === 'w' ? 'b' : 'w';
   loadOnlineGame(game, state.color, 'online');
   showToast('Revanche gestartet!');
@@ -1961,6 +2111,8 @@ setInterval(() => {
 // -------------------- Initialization --------------------
 applyTheme(state.theme);
 $('#sound-toggle').checked = state.soundEnabled;
+$('#premoves-toggle').checked = state.premovesEnabled;
+$('#premove-autoqueen-toggle').checked = state.premoveAutoQueen;
 const storedPreset = localStorage.getItem('schach-analysis-strength');
 $('#analysis-strength').value = ['mobile', 'balanced', 'deep'].includes(storedPreset) ? storedPreset : deviceProfile.defaultPreset;
 $('#analysis-strength').addEventListener('change', (e) => localStorage.setItem('schach-analysis-strength', e.target.value));
@@ -1970,5 +2122,11 @@ applyI18n();
 fetchMe();
 
 const urlParams = new URLSearchParams(location.search);
-if (urlParams.get('room')) $('#invite-code').value = urlParams.get('room');
-if (urlParams.get('watch')) $('#invite-code').value = urlParams.get('watch');
+if (urlParams.get('room')) {
+  $('#invite-code').value = urlParams.get('room');
+  setPlayTab('friend');
+}
+if (urlParams.get('watch')) {
+  $('#invite-code').value = urlParams.get('watch');
+  setPlayTab('friend');
+}

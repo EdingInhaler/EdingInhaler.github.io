@@ -12,7 +12,11 @@ export class ChessBoard {
     onCancelPremove = () => {},
     canDragPiece = () => true,
     isMyTurn = () => true,
-    getColor = () => 'w'
+    getColor = () => 'w',
+    premovesEnabled = () => true,
+    autoQueenPremove = () => true,
+    getPremoveTargets = () => [],
+    hasPremoves = () => false
   } = {}) {
     this.wrapper = wrapper;
     this.orientation = orientation === 'b' ? 'b' : 'w';
@@ -23,6 +27,10 @@ export class ChessBoard {
     this.canDragPiece = canDragPiece;
     this.isMyTurn = isMyTurn;
     this.getColor = getColor;
+    this.premovesEnabled = premovesEnabled;
+    this.autoQueenPremove = autoQueenPremove;
+    this.getPremoveTargets = getPremoveTargets;
+    this.hasPremoves = hasPremoves;
 
     this.boardEl = document.createElement('div');
     this.boardEl.className = 'chess-board';
@@ -40,6 +48,8 @@ export class ChessBoard {
     this.wrapper.replaceChildren(this.boardEl, this.svgEl, this.promoEl);
 
     this.chess = null;
+    this.projectedBoard = null;
+    this.premoveQueue = [];
     this.selected = null;
     this.lastMove = null;
     this.premove = null;
@@ -55,6 +65,14 @@ export class ChessBoard {
     this.ghostEl = null;
 
     this.bindEvents();
+  }
+
+  pieceAt(square) {
+    if (!square) return null;
+    if (this.projectedBoard) {
+      return this.projectedBoard.get(square) || null;
+    }
+    return this.chess ? (this.chess.get(square) || null) : null;
   }
 
   bindEvents() {
@@ -137,6 +155,18 @@ export class ChessBoard {
     this.promoEl.hidden = false;
   }
 
+  isOwnCastlingRookClick(from, to) {
+    const myColor = this.getColor();
+    const fromPiece = this.pieceAt(from);
+    const toPiece = this.pieceAt(to);
+    if (!fromPiece || !toPiece) return false;
+    if (fromPiece.color !== myColor || fromPiece.type !== 'k') return false;
+    if (toPiece.color !== myColor || toPiece.type !== 'r') return false;
+    if (myColor === 'w' && from === 'e1' && (to === 'h1' || to === 'a1')) return true;
+    if (myColor === 'b' && from === 'e8' && (to === 'h8' || to === 'a8')) return true;
+    return false;
+  }
+
   handlePointerDown(event) {
     if (!this.chess) return;
     if (!this.promoEl.hidden && !event.target.closest('.inline-promotion')) {
@@ -146,7 +176,7 @@ export class ChessBoard {
     const square = event.target.closest('.square')?.dataset?.square;
     if (!square) return;
 
-    // Right click: start arrow or red square mark; also cancels active premove
+    // Right click: cancels active premove queue immediately, or starts arrow/red mark
     if (event.button === 2) {
       this.rightDragStart = square;
       return;
@@ -161,8 +191,9 @@ export class ChessBoard {
 
     if (!this.interactive) return;
 
-    const piece = this.chess.get(square);
+    const piece = this.pieceAt(square);
     if (!piece || !this.canDragPiece(piece, square)) return;
+    if (!this.isMyTurn() && !this.premovesEnabled()) return;
 
     this.dragState = {
       from: square,
@@ -204,14 +235,16 @@ export class ChessBoard {
   }
 
   handlePointerUp(event) {
-    // Handle right-click release (arrow or square mark)
+    // Handle right-click release (instant premove cancel or arrow/mark)
     if (this.rightDragStart) {
       const start = this.rightDragStart;
       this.rightDragStart = null;
       const end = this.squareFromEvent(event) || start;
       if (start === end) {
-        if (this.premove && !this.userMarks.has(end)) {
+        if (this.hasPremoves() || this.premoveQueue.length > 0 || this.premove) {
+          this.selected = null;
           this.onCancelPremove();
+          return;
         }
         if (this.userMarks.has(end)) this.userMarks.delete(end);
         else this.userMarks.add(end);
@@ -253,12 +286,19 @@ export class ChessBoard {
     const square = event.target.closest('.square')?.dataset?.square;
     if (!square) return;
 
-    const piece = this.chess.get(square);
+    const piece = this.pieceAt(square);
+    const turnNow = this.isMyTurn();
 
     if (!this.selected) {
-      if (piece && this.canDragPiece(piece, square)) {
+      if (piece && this.canDragPiece(piece, square) && (turnNow || this.premovesEnabled())) {
         this.selected = square;
         this.render(this.chess, this.lastOptions || {});
+        return;
+      }
+      // Tap on empty/opponent square when premoves exist cancels the whole queue
+      if (!turnNow && this.hasPremoves()) {
+        this.selected = null;
+        this.onCancelPremove();
       }
       return;
     }
@@ -266,6 +306,13 @@ export class ChessBoard {
     if (square === this.selected) {
       this.selected = null;
       this.render(this.chess, this.lastOptions || {});
+      return;
+    }
+
+    // Castling premove by clicking own rook while king is selected
+    if (!turnNow && this.premovesEnabled() && this.isOwnCastlingRookClick(this.selected, square)) {
+      const from = this.selected;
+      this.attemptMove(from, square);
       return;
     }
 
@@ -282,7 +329,7 @@ export class ChessBoard {
   attemptMove(from, to) {
     if (!this.chess) return;
     const turnNow = this.isMyTurn();
-    const fromPiece = this.chess.get(from);
+    const fromPiece = this.pieceAt(from);
     if (!fromPiece) {
       this.selected = null;
       this.render(this.chess, this.lastOptions || {});
@@ -290,9 +337,24 @@ export class ChessBoard {
     }
 
     if (!turnNow) {
-      const reachesBackRank = fromPiece.type === 'p' && (to[1] === '1' || to[1] === '8');
+      if (!this.premovesEnabled()) {
+        this.selected = null;
+        this.render(this.chess, this.lastOptions || {});
+        return;
+      }
+      const allowedTargets = this.getPremoveTargets(from) || [];
       this.selected = null;
-      if (reachesBackRank) {
+      if (!allowedTargets.includes(to)) {
+        // Clicking/dropping on an unreachable empty square clears existing premoves
+        if (!this.pieceAt(to) && this.hasPremoves()) {
+          this.onCancelPremove();
+        } else {
+          this.render(this.chess, this.lastOptions || {});
+        }
+        return;
+      }
+      const reachesBackRank = fromPiece.type === 'p' && (to[1] === '1' || to[1] === '8');
+      if (reachesBackRank && !this.autoQueenPremove()) {
         this.showInlinePromotion(from, to, this.getColor(), true);
         return;
       }
@@ -416,18 +478,30 @@ export class ChessBoard {
     }
     this.lastMove = options.lastMove ?? null;
     this.premove = options.premove ?? null;
+    this.premoveQueue = Array.isArray(options.premoveQueue) ? options.premoveQueue : (this.premove ? [this.premove] : []);
+    this.projectedBoard = options.projectedBoard instanceof Map ? options.projectedBoard : null;
     this.reviewBadge = options.reviewBadge ?? null;
     this.hintSquare = options.hintSquare ?? null;
     if ('engineArrows' in options) {
       this.engineArrows = Array.isArray(options.engineArrows) ? options.engineArrows : [];
     }
 
-    const board = chess.board();
     const inCheck = chess.isCheck();
     const checkedTurn = chess.turn();
-    const legalTargets = this.selected && this.isMyTurn()
+    const turnNow = this.isMyTurn();
+
+    const legalTargets = this.selected && turnNow
       ? chess.moves({ square: this.selected, verbose: true }).map((m) => m.to)
       : [];
+    const premoveTargets = this.selected && !turnNow && this.premovesEnabled()
+      ? (this.getPremoveTargets(this.selected) || [])
+      : [];
+
+    const premoveCounts = new Map();
+    for (const pm of this.premoveQueue) {
+      if (pm?.from) premoveCounts.set(pm.from, (premoveCounts.get(pm.from) || 0) + 1);
+      if (pm?.to) premoveCounts.set(pm.to, (premoveCounts.get(pm.to) || 0) + 1);
+    }
 
     const rows = this.orientation === 'b' ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
     const cols = this.orientation === 'b' ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
@@ -439,7 +513,13 @@ export class ChessBoard {
       for (let cIdx = 0; cIdx < 8; cIdx += 1) {
         const col = cols[cIdx];
         const sqName = `${FILES[col]}${8 - row}`;
-        const piece = board[row][col];
+        const realPiece = chess.get(sqName) || null;
+        const piece = this.projectedBoard ? (this.projectedBoard.get(sqName) || null) : realPiece;
+        const isProjectedMoved = Boolean(
+          this.projectedBoard &&
+          piece &&
+          (!realPiece || realPiece.color !== piece.color || realPiece.type !== piece.type)
+        );
 
         const sq = document.createElement('div');
         sq.className = `square ${(row + col) % 2 ? 'dark' : 'light'}`;
@@ -455,12 +535,15 @@ export class ChessBoard {
         }
         if (this.selected === sqName) sq.classList.add('selected');
         if (legalTargets.includes(sqName)) sq.classList.add('legal');
+        if (premoveTargets.includes(sqName)) sq.classList.add('premove-target');
         if (piece) sq.classList.add('has-piece');
-        if (inCheck && piece?.type === 'k' && piece.color === checkedTurn) {
+        if (inCheck && realPiece?.type === 'k' && realPiece.color === checkedTurn) {
           sq.classList.add('in-check');
         }
-        if (this.premove && (this.premove.from === sqName || this.premove.to === sqName)) {
+        const pmCount = premoveCounts.get(sqName) || 0;
+        if (pmCount > 0) {
           sq.classList.add('premove-square');
+          if (pmCount > 1) sq.classList.add('premove-stacked');
         }
         if (this.userMarks.has(sqName)) sq.classList.add('mark-red');
         if (this.hintSquare === sqName) sq.classList.add('hint-square');
@@ -480,7 +563,7 @@ export class ChessBoard {
 
         if (piece) {
           const img = document.createElement('img');
-          img.className = 'piece-img';
+          img.className = isProjectedMoved ? 'piece-img premove-piece' : 'piece-img';
           img.src = pieceDataUri(`${piece.color}${piece.type}`);
           img.alt = '';
           img.draggable = false;
