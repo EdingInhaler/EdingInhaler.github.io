@@ -1736,3 +1736,82 @@ export const computePuzzleElo = (playerElo, puzzleRating, solved) => {
   const next = Math.max(100, Math.min(3500, p + delta));
   return { rating: next, delta: next - Math.round(p) };
 };
+
+const matchesUciMove = (candidateUci, played) => {
+  if (!candidateUci || !played) return false;
+  const target = String(candidateUci).toLowerCase();
+  const base = `${played.from}${played.to}`.toLowerCase();
+  if (target.length === 4) return base === target;
+  return `${base}${String(played.promotion || '').toLowerCase()}` === target;
+};
+
+/**
+ * Validates a player move in a tactical puzzle.
+ * - Any legal move delivering immediate checkmate is ALWAYS accepted as solved.
+ * - Supports primary puzzle.solution, optional puzzle.altMoves[stepIndex],
+ *   and optional puzzle.altSolutions (array of alternative UCI lines).
+ */
+export const evaluatePuzzleMove = (chess, puzzle, stepIndex, moveInput, playedMoves = []) => {
+  if (!chess || !puzzle || !moveInput?.from || !moveInput?.to) {
+    return { status: 'illegal' };
+  }
+  const promotion = moveInput.promotion || 'q';
+  const ChessCtor = chess.constructor;
+  const probe = new ChessCtor(chess.fen());
+  let moved = null;
+  try {
+    moved = probe.move({ from: moveInput.from, to: moveInput.to, promotion });
+  } catch {
+    return { status: 'illegal' };
+  }
+  if (!moved) return { status: 'illegal' };
+
+  const played = { from: moved.from, to: moved.to, promotion: moved.promotion || '' };
+  const playedUci = `${moved.from}${moved.to}${moved.promotion || ''}`;
+
+  // Chess.com & Lichess rule: ANY immediate checkmate always solves the puzzle!
+  if (probe.isCheckmate()) {
+    return { status: 'solved', move: moved, uci: playedUci, reason: 'checkmate' };
+  }
+
+  // Check primary solution line
+  const primary = puzzle.solution || [];
+  if (matchesUciMove(primary[stepIndex], played)) {
+    if (stepIndex + 1 >= primary.length) {
+      return { status: 'solved', move: moved, uci: playedUci, reason: 'solution' };
+    }
+    return { status: 'correct_step', move: moved, uci: playedUci, reply: primary[stepIndex + 1] };
+  }
+
+  // Check per-step altMoves override (e.g. puzzle.altMoves = { 2: ['f7f8', 'f7g8'] })
+  const stepAlts = puzzle.altMoves?.[stepIndex];
+  if (Array.isArray(stepAlts) && stepAlts.some((uci) => matchesUciMove(uci, played))) {
+    if (stepIndex + 1 >= primary.length) {
+      return { status: 'solved', move: moved, uci: playedUci, reason: 'altMove' };
+    }
+    return { status: 'correct_step', move: moved, uci: playedUci, reply: primary[stepIndex + 1] };
+  }
+
+  // Check full alternative solution lines
+  if (Array.isArray(puzzle.altSolutions)) {
+    for (const line of puzzle.altSolutions) {
+      if (!Array.isArray(line) || line.length <= stepIndex) continue;
+      let prefixOk = true;
+      for (let i = 0; i < stepIndex; i += 1) {
+        if (playedMoves[i] && String(playedMoves[i]).slice(0, 4) !== String(line[i]).slice(0, 4)) {
+          prefixOk = false;
+          break;
+        }
+      }
+      if (prefixOk && matchesUciMove(line[stepIndex], played)) {
+        if (stepIndex + 1 >= line.length) {
+          return { status: 'solved', move: moved, uci: playedUci, reason: 'altSolution' };
+        }
+        return { status: 'correct_step', move: moved, uci: playedUci, reply: line[stepIndex + 1] };
+      }
+    }
+  }
+
+  return { status: 'wrong', move: moved, uci: playedUci };
+};
+

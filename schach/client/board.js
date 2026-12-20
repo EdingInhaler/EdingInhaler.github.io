@@ -391,10 +391,28 @@ export class ChessBoard {
   drawArrows() {
     this.svgEl.replaceChildren();
     const allArrows = [
-      ...this.engineArrows.map((a) => ({ from: a.from, to: a.to, color: a.color || '#81b64c', opacity: 0.85 })),
-      ...[...this.userArrows.values()].map((a) => ({ from: a.from, to: a.to, color: a.color || '#f59e0b', opacity: 0.82 }))
+      ...this.engineArrows.map((a) => ({ from: a.from, to: a.to, color: a.color || '#81b64c', opacity: a.opacity ?? 0.88 })),
+      ...[...this.userArrows.values()].map((a) => ({ from: a.from, to: a.to, color: a.color || '#ffaa00', opacity: 0.85 }))
     ];
     if (allArrows.length === 0) return;
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const defs = document.createElementNS(ns, 'defs');
+    const filter = document.createElementNS(ns, 'filter');
+    filter.setAttribute('id', 'arrow-shadow');
+    filter.setAttribute('x', '-15%');
+    filter.setAttribute('y', '-15%');
+    filter.setAttribute('width', '130%');
+    filter.setAttribute('height', '130%');
+    const drop = document.createElementNS(ns, 'feDropShadow');
+    drop.setAttribute('dx', '0');
+    drop.setAttribute('dy', '0.6');
+    drop.setAttribute('stdDeviation', '0.6');
+    drop.setAttribute('flood-color', '#000');
+    drop.setAttribute('flood-opacity', '0.35');
+    filter.append(drop);
+    defs.append(filter);
+    this.svgEl.append(defs);
 
     const addArrow = (from, to, color, opacity) => {
       const s = this.squareCoords(from);
@@ -407,12 +425,13 @@ export class ChessBoard {
       const isKnight = (Math.abs(e.col - s.col) === 1 && Math.abs(e.row - s.row) === 2)
         || (Math.abs(e.col - s.col) === 2 && Math.abs(e.row - s.row) === 1);
 
-      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      const g = document.createElementNS(ns, 'g');
       g.setAttribute('opacity', String(opacity));
+      g.setAttribute('filter', 'url(#arrow-shadow)');
 
-      const headLen = 3.8;
-      const headHalf = 2.6;
-      const strokeW = 2.0;
+      const headLen = 4.0;
+      const headHalf = 2.8;
+      const strokeW = 2.2;
 
       if (isKnight) {
         const elbow = Math.abs(e.col - s.col) === 2
