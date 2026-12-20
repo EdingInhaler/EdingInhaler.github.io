@@ -15,7 +15,7 @@ import {
   generateCoachComment,
   moveAccuracy
 } from '../client/scoring.js';
-import { analyzePgnLocally } from '../client/stockfish-analysis.js';
+import { analyzePgnLocally, normalizePgn } from '../client/stockfish-analysis.js';
 import { detectOpening, isBookMove } from '../client/openings.js';
 
 test('defines all 10 Chess.com classifications with symbols and colors', () => {
@@ -177,3 +177,23 @@ test('runs full analyzePgnLocally pipeline with MultiPV=2 fake controller', asyn
   assert.ok(review.gameRating.white >= 100);
   assert.ok(review.counts.w.book >= 1);
 });
+
+test('normalizes duplicate trailing PGN result tokens like "* 1-0"', async () => {
+  const broken = '[Event "Bot"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# * 1-0';
+  assert.equal(normalizePgn(broken), '[Event "Bot"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0');
+  assert.equal(normalizePgn('1. e4 e5 * *'), '1. e4 e5 *');
+  assert.equal(normalizePgn('1. e4 e5 1/2-1/2 *'), '1. e4 e5 1/2-1/2');
+
+  const fakeCtrl = {
+    async initialize() {},
+    async search() {
+      return { bestMove: 'e2e4', score: { cp: 20, mate: null }, pv: ['e2e4'], lines: [] };
+    },
+    terminate() {}
+  };
+
+  const review = await analyzePgnLocally(broken, { Chess, controller: fakeCtrl, depth: 8, lang: 'de' });
+  assert.equal(review.result, '1-0');
+  assert.equal(review.moves.length, 7);
+});
+

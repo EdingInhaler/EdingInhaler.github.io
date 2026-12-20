@@ -522,9 +522,13 @@ export class GameManager {
     if (game.players.w?.elo) headers.push(`[WhiteElo "${game.players.w.elo}"]`);
     if (game.players.b?.elo) headers.push(`[BlackElo "${game.players.b.elo}"]`);
     const moves = game.chess.pgn({ maxWidth: 0 });
-    const cleanMoves = moves.replace(/^\[[^\]]+\]\s*/gm, '').trim();
+    const strippedMoves = moves
+      .replace(/^\[[^\]]+\]\s*/gm, '')
+      .replace(/(?:\s+(?:1-0|0-1|1\/2-1\/2|\*))+$/g, '')
+      .trim();
+    const cleanMoves = /^(?:1-0|0-1|1\/2-1\/2|\*)$/.test(strippedMoves) ? '' : strippedMoves;
     const res = game.result || '*';
-    const body = cleanMoves ? (cleanMoves.endsWith(res) ? cleanMoves : `${cleanMoves} ${res}`) : res;
+    const body = cleanMoves ? `${cleanMoves} ${res}` : res;
     return `${headers.join('\n')}\n\n${body}`;
   }
 

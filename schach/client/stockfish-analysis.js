@@ -64,6 +64,19 @@ const parsePgnHeaders = (pgn) => {
   return headers;
 };
 
+export const normalizePgn = (rawPgn) => {
+  const text = String(rawPgn || '')
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .trim();
+  if (!text) return '';
+  return text.replace(/((?:\s+(?:1-0|0-1|1\/2-1\/2|\*))+)\s*$/, (match) => {
+    const tokens = match.trim().split(/\s+/);
+    const lastDecisive = [...tokens].reverse().find((tok) => tok !== '*');
+    return ` ${lastDecisive || tokens[tokens.length - 1]}`;
+  });
+};
+
 export const analyzePgnLocally = async (
   pgn,
   { Chess, controller, depth = 12, hashMb, lang = 'de', onProgress = () => {} }
@@ -75,17 +88,18 @@ export const analyzePgnLocally = async (
     throw new Error('Das PGN ist zu groß (maximal 200 KB).');
   }
 
+  const normalizedPgn = normalizePgn(pgn);
   const imported = new Chess();
   try {
-    imported.loadPgn(pgn, { strict: false });
+    imported.loadPgn(normalizedPgn, { strict: false });
   } catch (error) {
     throw new Error(`Ungültiges PGN: ${error.message}`);
   }
   const moves = imported.history({ verbose: true });
   if (moves.length === 0) throw new Error('Das PGN enthält keine Züge.');
-  if (moves.length > 240) throw new Error('Das PGN überschreitet das Limit von 240 Halbzügen.');
+  if (moves.length > 400) throw new Error('Das PGN überschreitet das Limit von 400 Halbzügen.');
 
-  const headers = parsePgnHeaders(pgn);
+  const headers = parsePgnHeaders(normalizedPgn);
   const replay = new Chess();
   const positions = [{ fen: replay.fen(), search: null }];
   const moveSnapshots = [];

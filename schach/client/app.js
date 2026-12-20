@@ -628,8 +628,12 @@ const buildBotPgn = () => {
   ];
   if (state.color === 'w' && bot?.elo) headers.push(`[BlackElo "${bot.elo}"]`);
   if (state.color === 'b' && bot?.elo) headers.push(`[WhiteElo "${bot.elo}"]`);
-  const movesText = chess.pgn({ maxWidth: 0 }).replace(/^\[[^\]]+\]\s*/gm, '').trim();
-  return `${headers.join('\n')}\n\n${movesText ? `${movesText} ` : ''}${res}`;
+  const movesText = chess.pgn({ maxWidth: 0 })
+    .replace(/^\[[^\]]+\]\s*/gm, '')
+    .replace(/(?:\s+(?:1-0|0-1|1\/2-1\/2|\*))+$/g, '')
+    .trim();
+  const cleanMoves = /^(?:1-0|0-1|1\/2-1\/2|\*)$/.test(movesText) ? '' : movesText;
+  return `${headers.join('\n')}\n\n${cleanMoves ? `${cleanMoves} ` : ''}${res}`;
 };
 
 const syncBotGameState = () => {
