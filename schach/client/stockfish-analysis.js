@@ -1,92 +1,286 @@
-import { accuracyFor, classifyLoss } from './scoring.js';
+import { detectOpening, isBookMove } from './openings.js';
+import {
+  accuracyFor,
+  classifyMove,
+  computePhaseRatings,
+  countClassifications,
+  cpToWinProb,
+  detectPieceSacrifice,
+  estimateGameRating,
+  generateCoachComment,
+  moveAccuracy,
+  scoreFromMoverPerspective
+} from './scoring.js';
 
-const whitePerspective = (score, turn) => ({
-  ...score,
-  cp: turn === 'w' ? score.cp : -score.cp,
-  mate: score.mate === null ? null : (turn === 'w' ? score.mate : -score.mate)
-});
+const whitePerspective = (score, turn) => {
+  if (!score) return { cp: 0, mate: null };
+  const sign = turn === 'w' ? 1 : -1;
+  return {
+    cp: sign * (Number(score.cp) || 0),
+    mate: score.mate === null || score.mate === undefined ? null : sign * score.mate
+  };
+};
 
-export const analyzePgnLocally = async (pgn, { Chess, controller, depth = 12, onProgress = () => {} }) => {
-  if (typeof pgn !== 'string' || pgn.trim().length === 0) throw new Error('Paste a PGN game to analyze.');
-  if (pgn.length > 200000) throw new Error('PGN is too large to analyze (maximum 200 KB).');
+const uciToSan = (Chess, fen, uci) => {
+  if (!uci || uci.length < 4) return null;
+  try {
+    const temp = new Chess(fen);
+    const m = temp.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
+    return m?.san || null;
+  } catch {
+    return null;
+  }
+};
+
+const evaluatePosition = async (chess, controller, depth, onInfo) => {
+  if (chess.isCheckmate()) {
+    return {
+      bestMove: null,
+      score: { cp: -30000, mate: 0 },
+      pv: [],
+      lines: []
+    };
+  }
+  if (chess.isDraw() || chess.isStalemate()) {
+    return {
+      bestMove: null,
+      score: { cp: 0, mate: null },
+      pv: [],
+      lines: []
+    };
+  }
+  const result = await controller.search(chess.fen(), { depth, multiPv: 2, onInfo });
+  if (!result?.score) {
+    throw new Error('Stockfish hat keine Bewertung für diese Stellung zurückgegeben.');
+  }
+  return result;
+};
+
+const parsePgnHeaders = (pgn) => {
+  const headers = {};
+  for (const match of String(pgn || '').matchAll(/^\[([A-Za-z0-9_]+)\s+"([^"]*)"\]/gm)) {
+    headers[match[1]] = match[2];
+  }
+  return headers;
+};
+
+export const analyzePgnLocally = async (
+  pgn,
+  { Chess, controller, depth = 12, hashMb, lang = 'de', onProgress = () => {} }
+) => {
+  if (typeof pgn !== 'string' || pgn.trim().length === 0) {
+    throw new Error('Bitte füge eine PGN-Partie zur Analyse ein.');
+  }
+  if (pgn.length > 200000) {
+    throw new Error('Das PGN ist zu groß (maximal 200 KB).');
+  }
 
   const imported = new Chess();
   try {
     imported.loadPgn(pgn, { strict: false });
   } catch (error) {
-    throw new Error(`Invalid PGN: ${error.message}`);
+    throw new Error(`Ungültiges PGN: ${error.message}`);
   }
   const moves = imported.history({ verbose: true });
-  if (moves.length === 0) throw new Error('The PGN contains no moves.');
-  if (moves.length > 200) throw new Error('PGN exceeds the 200-ply analysis limit.');
+  if (moves.length === 0) throw new Error('Das PGN enthält keine Züge.');
+  if (moves.length > 240) throw new Error('Das PGN überschreitet das Limit von 240 Halbzügen.');
 
+  const headers = parsePgnHeaders(pgn);
   const replay = new Chess();
-  const resultMoves = [];
-  const evaluations = [];
-  let currentPly = 0;
+  const positions = [{ fen: replay.fen(), search: null }];
+  const moveSnapshots = [];
+
+  for (let index = 0; index < moves.length; index += 1) {
+    const move = moves[index];
+    const fenBefore = replay.fen();
+    const legalMovesCount = replay.moves().length;
+    const beforeClone = new Chess(fenBefore);
+    const applied = replay.move({ from: move.from, to: move.to, promotion: move.promotion });
+    const fenAfter = replay.fen();
+    const afterClone = new Chess(fenAfter);
+    const uci = `${move.from}${move.to}${move.promotion || ''}`;
+    moveSnapshots.push({
+      ply: index + 1,
+      color: applied.color,
+      san: applied.san,
+      piece: applied.piece,
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion || null,
+      captured: applied.captured || null,
+      uci,
+      fenBefore,
+      fenAfter,
+      legalMovesCount,
+      isCheckmate: replay.isCheckmate(),
+      isSacrifice: detectPieceSacrifice(beforeClone, applied, afterClone)
+    });
+    positions.push({ fen: fenAfter, search: null });
+  }
+
+  const totalPositions = positions.length;
 
   try {
-    await controller.initialize();
-    const initialScore = (await controller.search(replay.fen(), { depth })).score;
-    if (!initialScore) throw new Error('Stockfish did not report an evaluation for the initial position.');
-    evaluations.push(whitePerspective(initialScore, replay.turn()));
+    await controller.initialize({ hashMb, multiPv: 2 });
 
-    for (let index = 0; index < moves.length; index += 1) {
-      currentPly = index + 1;
-      const move = moves[index];
-      const turn = replay.turn();
-      const beforeSearch = await controller.search(replay.fen(), {
+    for (let i = 0; i < totalPositions; i += 1) {
+      const posChess = new Chess(positions[i].fen);
+      positions[i].search = await evaluatePosition(
+        posChess,
+        controller,
         depth,
-        onInfo: ({ depth: searchedDepth }) => onProgress({
-          ply: currentPly,
+        ({ depth: searchedDepth }) => onProgress({
+          ply: i,
           total: moves.length,
-          stage: 'best',
+          positionsDone: i,
+          totalPositions,
+          stage: i === 0 ? 'initial' : 'evaluating',
           depth: searchedDepth
         })
+      );
+      onProgress({
+        ply: i,
+        total: moves.length,
+        positionsDone: i + 1,
+        totalPositions,
+        stage: i === moves.length ? 'done' : 'step',
+        depth
       });
-      const before = beforeSearch.score;
-      if (!before) throw new Error('Stockfish did not report a position evaluation.');
-
-      const applied = replay.move({ from: move.from, to: move.to, promotion: move.promotion });
-      const uci = `${move.from}${move.to}${move.promotion || ''}`;
-      const after = await controller.search(replay.fen(), {
-        depth,
-        onInfo: ({ depth: searchedDepth }) => onProgress({
-          ply: currentPly,
-          total: moves.length,
-          stage: 'played',
-          depth: searchedDepth
-        })
-      });
-      if (!after.score) throw new Error('Stockfish did not report the played-position evaluation.');
-      const whiteBefore = whitePerspective(before, turn);
-      const whiteAfter = whitePerspective(after.score, replay.turn());
-      const moverBestCp = turn === 'w' ? whiteBefore.cp : -whiteBefore.cp;
-      const moverPlayedCp = turn === 'w' ? whiteAfter.cp : -whiteAfter.cp;
-      const lossCp = Math.max(0, Math.round(moverBestCp - moverPlayedCp));
-
-      resultMoves.push({
-        ply: currentPly,
-        color: turn,
-        san: applied.san,
-        uci,
-        bestMove: beforeSearch.bestMove,
-        evalBefore: whiteBefore,
-        evalAfter: whiteAfter,
-        lossCp,
-        classification: classifyLoss(lossCp)
-      });
-      evaluations.push(whiteAfter);
-      onProgress({ ply: currentPly, total: moves.length, stage: 'done' });
     }
   } finally {
     controller.terminate();
   }
 
+  const evaluations = positions.map((pos, idx) => {
+    const turn = idx === 0 ? 'w' : (moveSnapshots[idx - 1].color === 'w' ? 'b' : 'w');
+    return whitePerspective(pos.search.score, turn);
+  });
+
+  const uciSoFar = [];
+  const resultMoves = [];
+  let prevClassification = null;
+  let lastOpening = null;
+
+  for (let i = 0; i < moveSnapshots.length; i += 1) {
+    const snap = moveSnapshots[i];
+    uciSoFar.push(snap.uci);
+    const opening = detectOpening(uciSoFar, lang);
+    if (opening) lastOpening = opening;
+    const isBook = isBookMove(uciSoFar);
+
+    const beforeEvalWhite = evaluations[i];
+    const afterEvalWhite = evaluations[i + 1];
+    const beforeMover = scoreFromMoverPerspective(beforeEvalWhite, snap.color);
+    const afterMover = scoreFromMoverPerspective(afterEvalWhite, snap.color);
+
+    const wpBefore = cpToWinProb(beforeMover) / 100;
+    const wpAfter = cpToWinProb(afterMover) / 100;
+    const winProbLoss = Math.max(0, wpBefore - wpAfter);
+    const moverBestCp = beforeMover.cp;
+    const moverPlayedCp = afterMover.cp;
+    const lossCp = Math.max(0, Math.round(moverBestCp - moverPlayedCp));
+
+    const beforeLines = positions[i].search.lines || [];
+    const pv1 = beforeLines[0] || null;
+    const pv2 = beforeLines[1] || null;
+    const bestMove = positions[i].search.bestMove || pv1?.move || null;
+    const bestLine = pv1?.pv?.length ? pv1.pv : (bestMove ? [bestMove] : []);
+    const secondBestMove = pv2?.move || null;
+    const secondBestScore = pv2?.score || null;
+    const wpSecond = pv2?.score ? cpToWinProb(pv2.score) / 100 : null;
+    const pvGap = wpSecond !== null ? Math.max(0, wpBefore - wpSecond) : 0;
+
+    const hadForcedMate = beforeMover.mate !== null && beforeMover.mate > 0;
+    const isMateDelivered = snap.isCheckmate;
+    const isMateAllowed = afterMover.mate !== null && afterMover.mate < 0 && !(beforeMover.mate !== null && beforeMover.mate < 0);
+
+    const classification = classifyMove({
+      uci: snap.uci,
+      bestMove,
+      winProbBefore: wpBefore,
+      winProbAfter: wpAfter,
+      winProbLoss,
+      pvGap,
+      isBook,
+      isSacrifice: snap.isSacrifice,
+      legalMovesCount: snap.legalMovesCount,
+      prevClassification,
+      hadForcedMate,
+      isMateDelivered,
+      isMateAllowed
+    });
+
+    const bestSan = bestMove ? uciToSan(Chess, snap.fenBefore, bestMove) : null;
+    const acc = Math.round(moveAccuracy(wpBefore * 100, wpAfter * 100) * 10) / 10;
+
+    const moveRecord = {
+      ply: snap.ply,
+      color: snap.color,
+      san: snap.san,
+      piece: snap.piece,
+      from: snap.from,
+      to: snap.to,
+      promotion: snap.promotion,
+      captured: snap.captured,
+      uci: snap.uci,
+      fenBefore: snap.fenBefore,
+      fenAfter: snap.fenAfter,
+      bestMove,
+      bestSan,
+      bestLine,
+      secondBestMove,
+      secondBestScore,
+      evalBefore: beforeEvalWhite,
+      evalAfter: afterEvalWhite,
+      winProbBefore: wpBefore,
+      winProbAfter: wpAfter,
+      winProbLoss,
+      pvGap,
+      lossCp,
+      accuracy: acc,
+      isBook,
+      isSacrifice: snap.isSacrifice,
+      isMateDelivered,
+      isMateAllowed,
+      openingName: opening?.name || lastOpening?.name || '',
+      classification
+    };
+    moveRecord.coach = generateCoachComment(moveRecord, lang);
+    resultMoves.push(moveRecord);
+    prevClassification = classification;
+  }
+
+  let result = '*';
+  if (imported.isCheckmate()) result = imported.turn() === 'w' ? '0-1' : '1-0';
+  else if (imported.isDraw()) result = '1/2-1/2';
+  else if (['1-0', '0-1', '1/2-1/2'].includes(headers.Result)) result = headers.Result;
+
+  const whiteAcc = accuracyFor(resultMoves, 'w');
+  const blackAcc = accuracyFor(resultMoves, 'b');
+  const wScore = result === '1-0' ? 1 : (result === '0-1' ? 0 : 0.5);
+  const bScore = 1 - wScore;
+  const whiteBaseElo = Number(headers.WhiteElo) || 1500;
+  const blackBaseElo = Number(headers.BlackElo) || 1500;
+
+  const keyMoments = resultMoves
+    .filter((m) => ['brilliant', 'great', 'miss', 'blunder', 'mistake'].includes(m.classification))
+    .map((m) => m.ply);
+
   return {
-    result: imported.isCheckmate() ? (imported.turn() === 'w' ? '0-1' : '1-0') : (imported.isDraw() ? '1/2-1/2' : '*'),
+    headers,
+    pgn,
+    result,
+    opening: lastOpening,
+    depth,
     moves: resultMoves,
     evaluations,
-    accuracy: { white: accuracyFor(resultMoves, 'w'), black: accuracyFor(resultMoves, 'b') }
+    accuracy: { white: whiteAcc, black: blackAcc },
+    gameRating: {
+      white: estimateGameRating(whiteAcc, blackBaseElo, wScore),
+      black: estimateGameRating(blackAcc, whiteBaseElo, bScore)
+    },
+    counts: countClassifications(resultMoves),
+    phases: computePhaseRatings(resultMoves),
+    keyMoments
   };
 };

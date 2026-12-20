@@ -298,8 +298,8 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v12"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v12 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v13"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v13 aktualisiert sein");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
@@ -808,6 +808,8 @@ if (
   !indexHtml.includes('id="projekte"') ||
   !indexHtml.includes("https://besirunner.terfens.me") ||
   !indexHtml.includes("https://github.com/EdingInhaler/besi-super-run-multiplayer") ||
+  !indexHtml.includes("https://schach.terfens.me") ||
+  !indexHtml.includes("https://github.com/EdingInhaler/EdingInhaler.github.io/tree/main/schach") ||
   !indexHtml.includes("https://odyssey9.terfens.me") ||
   !indexHtml.includes("https://github.com/EdingInhaler") ||
   !indexHtml.includes("https://github.com/EdingInhaler/EdingInhaler.github.io") ||

@@ -1,81 +1,317 @@
 import 'dotenv/config';
 import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
+import { SchachDatabase, defaultDbPath } from './db.js';
+import { VALID_CATEGORIES } from './elo.js';
 import { GameManager } from './game-manager.js';
+import {
+  SESSION_COOKIE_NAME,
+  buildSessionCookie,
+  clearSessionCookie,
+  createRateLimiter,
+  isAllowedOrigin,
+  parseCookies,
+  parseExtraOrigins,
+  sanitizeText
+} from './security.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const builtClient = resolve(root, 'server/public');
-const clientDirectory = process.env.NODE_ENV === 'production' && existsSync(builtClient)
-  ? builtClient
-  : resolve(root, 'client');
-const host = process.env.HOST || '127.0.0.1';
-const port = Number.parseInt(process.env.PORT || '3050', 10);
-const configuredGrace = Number.parseInt(process.env.RECONNECT_GRACE_MS || '60000', 10);
-const reconnectGraceMs = Number.isInteger(configuredGrace) ? Math.min(300000, Math.max(10000, configuredGrace)) : 60000;
 
-if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer between 1 and 65535.');
-
-const app = express();
-app.set('trust proxy', 1);
-app.disable('x-powered-by');
-app.use(express.json({ limit: '220kb' }));
-
-const httpServer = createServer(app);
-const io = new Server(httpServer, {
-  pingInterval: 20000,
-  pingTimeout: 20000
-});
-const games = new GameManager(io, { reconnectGraceMs });
-
-app.get('/api/health', (_request, response) => {
-  response.json({ status: 'ok' });
-});
-
-app.use('/engine', express.static(resolve(builtClient, 'engine'), {
-  index: false,
-  maxAge: '1y',
-  immutable: true,
-  setHeaders(response, path) {
-    if (path.endsWith('.wasm')) {
-      response.type('application/wasm');
-      response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    } else if (path.endsWith('manifest.json')) {
-      response.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
-    } else if (path.endsWith('.js')) {
-      response.type('application/javascript');
-      response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    }
-  }
-}));
-app.use('/engine', (_request, response) => response.status(404).json({ error: 'Stockfish assets are missing. Run npm run build.' }));
-app.use(express.static(clientDirectory, {
-  index: 'index.html',
-  maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0
-}));
-if (process.env.NODE_ENV !== 'production') {
-  app.get('/vendor/chess.js', (_request, response) => {
-    response.sendFile(resolve(root, 'node_modules/chess.js/dist/esm/chess.js'));
-  });
-}
-app.get('*', (_request, response) => response.sendFile(resolve(clientDirectory, 'index.html')));
-
-io.on('connection', (socket) => {
-  games.attach(socket);
-});
-
-httpServer.listen(port, host, () => {
-  console.log(`Schach listening on http://${host}:${port}`);
-});
-
-const shutdown = () => {
-  io.close(() => httpServer.close(() => process.exit(0)));
-  setTimeout(() => process.exit(1), 5000).unref();
+const isSecureRequest = (request) => {
+  if (request.secure) return true;
+  const proto = String(request.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  return proto === 'https';
 };
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+
+export const createServerApp = ({
+  dbPath = defaultDbPath(),
+  reconnectGraceMs,
+  maxRooms,
+  allowedOrigins = parseExtraOrigins(process.env.ALLOWED_ORIGINS),
+  nodeEnv = process.env.NODE_ENV || 'development'
+} = {}) => {
+  const configuredGrace = Number.parseInt(String(reconnectGraceMs ?? process.env.RECONNECT_GRACE_MS ?? '60000'), 10);
+  const safeGraceMs = Number.isInteger(configuredGrace) ? Math.min(300000, Math.max(10000, configuredGrace)) : 60000;
+  const configuredRooms = Number.parseInt(String(maxRooms ?? process.env.MAX_ROOMS ?? '100'), 10);
+  const safeMaxRooms = Number.isInteger(configuredRooms) ? Math.min(1000, Math.max(1, configuredRooms)) : 100;
+
+  const clientDirectory = nodeEnv === 'production' && existsSync(builtClient)
+    ? builtClient
+    : resolve(root, 'client');
+
+  const db = new SchachDatabase(dbPath);
+  const app = express();
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '250kb' }));
+
+  app.use((_request, response, next) => {
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('X-Frame-Options', 'DENY');
+    response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  const authLimiter = createRateLimiter({ windowMs: 60000, max: 20 });
+  const apiLimiter = createRateLimiter({ windowMs: 60000, max: 120 });
+
+  const requireRateLimit = (limiter) => (request, response, next) => {
+    const key = request.ip || request.socket.remoteAddress || 'unknown';
+    const check = limiter.check(key);
+    if (!check.allowed) {
+      response.setHeader('Retry-After', String(check.retryAfterSec));
+      response.status(429).json({ error: 'Zu viele Anfragen. Bitte warte kurz.' });
+      return;
+    }
+    next();
+  };
+
+  const sessionUserFromRequest = (request) => {
+    const cookies = parseCookies(request.headers.cookie);
+    const token = cookies[SESSION_COOKIE_NAME];
+    if (!token) return { token: null, user: null };
+    return { token, user: db.getUserBySessionToken(token) };
+  };
+
+  const httpServer = createServer(app);
+  const io = new Server(httpServer, {
+    pingInterval: 20000,
+    pingTimeout: 20000,
+    cors: {
+      origin(origin, callback) {
+        callback(null, isAllowedOrigin(origin, allowedOrigins));
+      },
+      credentials: true
+    },
+    allowRequest(request, callback) {
+      const origin = request.headers.origin;
+      if (!isAllowedOrigin(origin, allowedOrigins)) {
+        callback('Origin not allowed', false);
+        return;
+      }
+      callback(null, true);
+    }
+  });
+
+  io.use((socket, next) => {
+    const cookies = parseCookies(socket.handshake.headers?.cookie);
+    const token = cookies[SESSION_COOKIE_NAME];
+    socket.data.user = token ? db.getUserBySessionToken(token) : null;
+    next();
+  });
+
+  const games = new GameManager(io, {
+    reconnectGraceMs: safeGraceMs,
+    maxRooms: safeMaxRooms,
+    db
+  });
+
+  app.get('/api/health', (_request, response) => {
+    const dbOk = db.healthCheck();
+    const status = dbOk ? 200 : 503;
+    response.status(status).json({
+      status: dbOk ? 'ok' : 'degraded',
+      dbOk,
+      activeRooms: games.activeRoomCount(),
+      uptimeSec: Math.floor(process.uptime())
+    });
+  });
+
+  app.get('/api/auth/me', requireRateLimit(apiLimiter), (request, response) => {
+    const { user } = sessionUserFromRequest(request);
+    response.json({ user: user || null });
+  });
+
+  app.post('/api/auth/register', requireRateLimit(authLimiter), (request, response) => {
+    try {
+      const { username, password } = request.body || {};
+      const user = db.registerUser(username, password);
+      const session = db.createSession(user.id);
+      response.setHeader('Set-Cookie', buildSessionCookie(session.token, { secure: isSecureRequest(request) }));
+      response.status(201).json({ user });
+    } catch (error) {
+      response.status(error.status || 400).json({ error: error.message || 'Registrierung fehlgeschlagen.' });
+    }
+  });
+
+  app.post('/api/auth/login', requireRateLimit(authLimiter), (request, response) => {
+    const { username, password } = request.body || {};
+    const user = db.authenticateUser(username, password);
+    if (!user) {
+      response.status(401).json({ error: 'Benutzername oder Passwort ist falsch.' });
+      return;
+    }
+    const session = db.createSession(user.id);
+    response.setHeader('Set-Cookie', buildSessionCookie(session.token, { secure: isSecureRequest(request) }));
+    response.json({ user });
+  });
+
+  app.post('/api/auth/logout', requireRateLimit(authLimiter), (request, response) => {
+    const { token } = sessionUserFromRequest(request);
+    if (token) db.deleteSession(token);
+    response.setHeader('Set-Cookie', clearSessionCookie({ secure: isSecureRequest(request) }));
+    response.json({ ok: true });
+  });
+
+  app.get('/api/leaderboard', requireRateLimit(apiLimiter), (request, response) => {
+    const rawCat = String(request.query.category || 'blitz').toLowerCase();
+    const category = VALID_CATEGORIES.includes(rawCat) ? rawCat : 'blitz';
+    const items = db.getLeaderboard(category, 20);
+    response.json({ category, items });
+  });
+
+  app.get('/api/games', requireRateLimit(apiLimiter), (request, response) => {
+    const mine = request.query.mine === '1' || request.query.mine === 'true';
+    const { user } = sessionUserFromRequest(request);
+    if (mine) {
+      if (!user) {
+        response.json({ items: [], requiresAuth: true });
+        return;
+      }
+      response.json({ items: db.getGamesForUser(user.id, 50) });
+      return;
+    }
+    response.json({ items: db.getRecentGames(30) });
+  });
+
+  app.get('/api/games/:id', requireRateLimit(apiLimiter), (request, response) => {
+    const game = db.getGameById(request.params.id);
+    if (!game) {
+      response.status(404).json({ error: 'Partie nicht gefunden.' });
+      return;
+    }
+    response.json({ game });
+  });
+
+  app.post('/api/games/bot', requireRateLimit(apiLimiter), (request, response) => {
+    const { user } = sessionUserFromRequest(request);
+    if (!user) {
+      response.status(401).json({ error: 'Bitte melde dich an, um Bot-Partien zu archivieren.' });
+      return;
+    }
+    const body = request.body || {};
+    const playerColor = body.playerColor === 'b' ? 'b' : 'w';
+    const botName = sanitizeText(body.botName || 'Bot', 32) || 'Bot';
+    const botElo = Number.isFinite(Number(body.botElo)) ? Math.max(100, Math.min(3000, Math.round(Number(body.botElo)))) : null;
+    const pgn = String(body.pgn || '').slice(0, 200000);
+    if (!pgn.trim()) {
+      response.status(400).json({ error: 'PGN fehlt.' });
+      return;
+    }
+    const result = ['1-0', '0-1', '1/2-1/2'].includes(body.result) ? body.result : '1/2-1/2';
+    const saved = db.recordGame({
+      id: `BOT-${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
+      whiteUserId: playerColor === 'w' ? user.id : null,
+      blackUserId: playerColor === 'b' ? user.id : null,
+      whiteName: playerColor === 'w' ? user.username : botName,
+      blackName: playerColor === 'b' ? user.username : botName,
+      whiteElo: playerColor === 'w' ? user.eloRapid : botElo,
+      blackElo: playerColor === 'b' ? user.eloRapid : botElo,
+      timeControl: sanitizeText(body.timeControl || '10+0', 12) || '10+0',
+      category: 'rapid',
+      result,
+      reason: sanitizeText(body.reason || 'finished', 24) || 'finished',
+      pgn,
+      opening: sanitizeText(body.opening || '', 120),
+      movesCount: Number(body.movesCount) || 0,
+      mode: 'bot'
+    });
+    response.status(201).json({ game: saved });
+  });
+
+  app.post('/api/puzzles/stats', requireRateLimit(apiLimiter), (request, response) => {
+    const { user } = sessionUserFromRequest(request);
+    if (!user) {
+      response.status(401).json({ error: 'Nicht angemeldet.' });
+      return;
+    }
+    const { puzzleElo, puzzleStreak, puzzleBestStreak } = request.body || {};
+    const updated = db.updatePuzzleStats(user.id, { puzzleElo, puzzleStreak, puzzleBestStreak });
+    response.json({ user: updated });
+  });
+
+  app.use('/engine', express.static(resolve(builtClient, 'engine'), {
+    index: false,
+    maxAge: '1y',
+    immutable: true,
+    setHeaders(response, filePath) {
+      if (filePath.endsWith('.wasm')) {
+        response.type('application/wasm');
+        response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      } else if (filePath.endsWith('manifest.json')) {
+        response.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+      } else if (filePath.endsWith('.js')) {
+        response.type('application/javascript');
+        response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    }
+  }));
+  app.use('/engine', (_request, response) => response.status(404).json({ error: 'Stockfish assets are missing. Run npm run build.' }));
+
+  app.use(express.static(clientDirectory, {
+    index: 'index.html',
+    maxAge: nodeEnv === 'production' ? '1h' : 0
+  }));
+
+  if (nodeEnv !== 'production') {
+    app.get('/vendor/chess.js', (_request, response) => {
+      response.sendFile(resolve(root, 'node_modules/chess.js/dist/esm/chess.js'));
+    });
+  }
+
+  app.get('*', (_request, response) => response.sendFile(resolve(clientDirectory, 'index.html')));
+
+  io.on('connection', (socket) => {
+    games.attach(socket);
+  });
+
+  const dispose = () => {
+    games.dispose();
+    authLimiter.dispose();
+    apiLimiter.dispose();
+    db.close();
+  };
+
+  return { app, io, httpServer, db, games, dispose };
+};
+
+let app;
+let io;
+let httpServer;
+
+if (process.env.SCHACH_NO_LISTEN !== '1') {
+  const host = process.env.HOST || '127.0.0.1';
+  const port = Number.parseInt(process.env.PORT || '3050', 10);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('PORT must be an integer between 1 and 65535.');
+  }
+
+  const instance = createServerApp();
+  app = instance.app;
+  io = instance.io;
+  httpServer = instance.httpServer;
+
+  httpServer.listen(port, host, () => {
+    console.log(`Schach listening on http://${host}:${port}`);
+  });
+
+  const shutdown = () => {
+    io.close(() => {
+      httpServer.close(() => {
+        instance.dispose();
+        process.exit(0);
+      });
+    });
+    setTimeout(() => process.exit(1), 5000).unref();
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
 
 export { app, io, httpServer };

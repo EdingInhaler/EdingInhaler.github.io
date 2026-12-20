@@ -1,4 +1,7 @@
 node_modules/
 .env
 server/public/
+data/
+*.sqlite*
 *.log
+*.tar.gz

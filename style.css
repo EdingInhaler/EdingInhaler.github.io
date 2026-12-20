@@ -539,27 +539,33 @@ h2 {
 
   html.js-ready .reveal:not(.is-visible) .grid-4 > *,
   html.js-ready .reveal:not(.is-visible) .grid-highlights > *,
-  html.js-ready .reveal:not(.is-visible) .grid-3 > * {
+  html.js-ready .reveal:not(.is-visible) .grid-3 > *,
+  html.js-ready .reveal:not(.is-visible) .projects-grid > * {
     opacity: 0;
   }
 
   html.js-ready .reveal.is-visible .grid-4 > *,
   html.js-ready .reveal.is-visible .grid-highlights > *,
-  html.js-ready .reveal.is-visible .grid-3 > * {
+  html.js-ready .reveal.is-visible .grid-3 > *,
+  html.js-ready .reveal.is-visible .projects-grid > * {
     animation: cardFadeUp 0.52s var(--ease-out) backwards;
   }
 
   html.js-ready .reveal.is-visible .grid-4 > :nth-child(1),
   html.js-ready .reveal.is-visible .grid-highlights > :nth-child(1),
-  html.js-ready .reveal.is-visible .grid-3 > :nth-child(1) { animation-delay: 40ms; }
+  html.js-ready .reveal.is-visible .grid-3 > :nth-child(1),
+  html.js-ready .reveal.is-visible .projects-grid > :nth-child(1) { animation-delay: 40ms; }
   html.js-ready .reveal.is-visible .grid-4 > :nth-child(2),
   html.js-ready .reveal.is-visible .grid-highlights > :nth-child(2),
-  html.js-ready .reveal.is-visible .grid-3 > :nth-child(2) { animation-delay: 110ms; }
+  html.js-ready .reveal.is-visible .grid-3 > :nth-child(2),
+  html.js-ready .reveal.is-visible .projects-grid > :nth-child(2) { animation-delay: 110ms; }
   html.js-ready .reveal.is-visible .grid-4 > :nth-child(3),
   html.js-ready .reveal.is-visible .grid-highlights > :nth-child(3),
-  html.js-ready .reveal.is-visible .grid-3 > :nth-child(3) { animation-delay: 180ms; }
+  html.js-ready .reveal.is-visible .grid-3 > :nth-child(3),
+  html.js-ready .reveal.is-visible .projects-grid > :nth-child(3) { animation-delay: 180ms; }
   html.js-ready .reveal.is-visible .grid-4 > :nth-child(4),
-  html.js-ready .reveal.is-visible .grid-highlights > :nth-child(4) { animation-delay: 230ms; }
+  html.js-ready .reveal.is-visible .grid-highlights > :nth-child(4),
+  html.js-ready .reveal.is-visible .projects-grid > :nth-child(4) { animation-delay: 230ms; }
 
   .photo-card.is-entering,
   .tour-card.is-entering {
@@ -968,6 +974,12 @@ h2 {
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.35rem;
+}
+
+.projects-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.35rem;
 }
 
@@ -3196,6 +3208,10 @@ footer {
 
 @media (max-width: 860px) {
   .grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .projects-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
