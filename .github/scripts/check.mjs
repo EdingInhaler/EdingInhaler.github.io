@@ -298,8 +298,8 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v13"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v13 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v14"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v14 aktualisiert sein");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
