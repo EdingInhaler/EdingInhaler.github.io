@@ -25,6 +25,10 @@ const toPublicUser = (row) => {
     puzzleElo: row.puzzle_elo,
     puzzleStreak: row.puzzle_streak,
     puzzleBestStreak: row.puzzle_best_streak,
+    puzzleRushBest3m: row.puzzle_rush_best_3m ?? 0,
+    puzzleRushBestSurvival: row.puzzle_rush_best_survival ?? 0,
+    dailyStreak: row.daily_streak ?? 0,
+    dailyLastDate: row.daily_last_date ?? '',
     createdAt: row.created_at
   };
 };
@@ -127,7 +131,43 @@ export class SchachDatabase {
       CREATE INDEX IF NOT EXISTS idx_games_created_at ON games(created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_games_white_user ON games(white_user_id);
       CREATE INDEX IF NOT EXISTS idx_games_black_user ON games(black_user_id);
+
+      CREATE TABLE IF NOT EXISTS rating_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        category TEXT NOT NULL,
+        elo INTEGER NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_rating_history_user_cat ON rating_history(user_id, category, id DESC);
+
+      CREATE TABLE IF NOT EXISTS puzzle_rush_scores (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        player_name TEXT NOT NULL,
+        mode TEXT NOT NULL,
+        score INTEGER NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_puzzle_rush_mode_score ON puzzle_rush_scores(mode, score DESC, created_at ASC);
     `);
+
+    // Idempotent column migrations for pre-existing databases
+    this.addColumnIfMissing('users', 'puzzle_rush_best_3m', 'INTEGER NOT NULL DEFAULT 0');
+    this.addColumnIfMissing('users', 'puzzle_rush_best_survival', 'INTEGER NOT NULL DEFAULT 0');
+    this.addColumnIfMissing('users', 'daily_streak', 'INTEGER NOT NULL DEFAULT 0');
+    this.addColumnIfMissing('users', 'daily_last_date', "TEXT NOT NULL DEFAULT ''");
+  }
+
+  addColumnIfMissing(table, column, definition) {
+    const safeTable = String(table).replace(/[^a-z0-9_]/gi, '');
+    const safeColumn = String(column).replace(/[^a-z0-9_]/gi, '');
+    const cols = this.db.prepare(`PRAGMA table_info(${safeTable})`).all();
+    if (!cols.some((c) => c.name === safeColumn)) {
+      this.db.exec(`ALTER TABLE ${safeTable} ADD COLUMN ${safeColumn} ${definition};`);
+    }
   }
 
   healthCheck() {
@@ -158,7 +198,12 @@ export class SchachDatabase {
     const result = this.db.prepare(
       'INSERT INTO users (username, username_lower, password_hash, password_salt) VALUES (?, ?, ?, ?)'
     ).run(cleanName, lower, hash, salt);
-    return this.getUserPublicById(Number(result.lastInsertRowid));
+    const newId = Number(result.lastInsertRowid);
+    const insHist = this.db.prepare('INSERT INTO rating_history (user_id, category, elo) VALUES (?, ?, ?)');
+    for (const cat of VALID_CATEGORIES) {
+      insHist.run(newId, cat, 1200);
+    }
+    return this.getUserPublicById(newId);
   }
 
   authenticateUser(username, password) {
@@ -276,6 +321,10 @@ export class SchachDatabase {
                wins = wins + ?, losses = losses + ?, draws = draws + ?
            WHERE id = ?`
         ).run(updated.blackNew, wLoss, wWin, wDraw, blackRow.id);
+
+        const insHist = this.db.prepare('INSERT INTO rating_history (user_id, category, elo) VALUES (?, ?, ?)');
+        insHist.run(whiteRow.id, category, updated.whiteNew);
+        insHist.run(blackRow.id, category, updated.blackNew);
       } else if (mode === 'online') {
         if (whiteRow) {
           this.db.prepare(
@@ -391,6 +440,99 @@ export class SchachDatabase {
       'UPDATE users SET puzzle_elo = ?, puzzle_streak = ?, puzzle_best_streak = MAX(puzzle_best_streak, ?) WHERE id = ?'
     ).run(elo, streak, best, userId);
     return this.getUserPublicById(userId);
+  }
+
+  recordPuzzleRush({ userId = null, playerName = 'Gast', mode = '3min', score = 0 }) {
+    const safeMode = mode === 'survival' ? 'survival' : '3min';
+    const safeScore = Math.max(0, Math.min(500, Math.floor(Number(score) || 0)));
+    const safeName = String(playerName || 'Gast').trim().slice(0, 24) || 'Gast';
+
+    this.db.prepare(
+      'INSERT INTO puzzle_rush_scores (user_id, player_name, mode, score) VALUES (?, ?, ?, ?)'
+    ).run(Number.isInteger(userId) ? userId : null, safeName, safeMode, safeScore);
+
+    let user = null;
+    if (Number.isInteger(userId)) {
+      const col = safeMode === 'survival' ? 'puzzle_rush_best_survival' : 'puzzle_rush_best_3m';
+      this.db.prepare(`UPDATE users SET ${col} = MAX(${col}, ?) WHERE id = ?`).run(safeScore, userId);
+      user = this.getUserPublicById(userId);
+    }
+    return {
+      mode: safeMode,
+      score: safeScore,
+      playerName: safeName,
+      user
+    };
+  }
+
+  getPuzzleRushLeaderboard(mode = '3min', limit = 20) {
+    const safeMode = mode === 'survival' ? 'survival' : '3min';
+    const safeLimit = Math.max(1, Math.min(100, Math.floor(Number(limit) || 20)));
+    const rows = this.db.prepare(`
+      SELECT player_name, MAX(score) AS best_score, MIN(created_at) AS achieved_at, user_id
+      FROM puzzle_rush_scores
+      WHERE mode = ?
+      GROUP BY LOWER(player_name), COALESCE(user_id, 0)
+      ORDER BY best_score DESC, achieved_at ASC
+      LIMIT ?
+    `).all(safeMode, safeLimit);
+
+    return rows.map((row, idx) => ({
+      rank: idx + 1,
+      username: row.player_name,
+      score: row.best_score,
+      mode: safeMode,
+      userId: row.user_id,
+      achievedAt: row.achieved_at
+    }));
+  }
+
+  recordDailyPuzzleSolve(userId, dateStr) {
+    const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))
+      ? String(dateStr)
+      : new Date().toISOString().slice(0, 10);
+    const row = this.db.prepare('SELECT id, daily_streak, daily_last_date FROM users WHERE id = ?').get(userId);
+    if (!row) return null;
+    if (row.daily_last_date === cleanDate) {
+      return this.getUserPublicById(userId);
+    }
+    const prevDate = new Date(`${cleanDate}T00:00:00Z`);
+    prevDate.setUTCDate(prevDate.getUTCDate() - 1);
+    const yesterday = prevDate.toISOString().slice(0, 10);
+    const nextStreak = row.daily_last_date === yesterday ? (row.daily_streak || 0) + 1 : 1;
+    this.db.prepare(
+      'UPDATE users SET daily_streak = ?, daily_last_date = ? WHERE id = ?'
+    ).run(nextStreak, cleanDate, userId);
+    return this.getUserPublicById(userId);
+  }
+
+  getPlayerProfile(identifier) {
+    const raw = String(identifier || '').trim();
+    if (!raw) return null;
+    const isId = /^\d+$/.test(raw);
+    const row = isId
+      ? this.db.prepare('SELECT * FROM users WHERE id = ?').get(Number(raw))
+      : this.db.prepare('SELECT * FROM users WHERE username_lower = ?').get(raw.toLowerCase());
+    if (!row) return null;
+    const user = toPublicUser(row);
+
+    const ratingHistory = { bullet: [], blitz: [], rapid: [] };
+    for (const cat of VALID_CATEGORIES) {
+      const pts = this.db.prepare(`
+        SELECT elo, created_at FROM rating_history
+        WHERE user_id = ? AND category = ?
+        ORDER BY id DESC
+        LIMIT 30
+      `).all(user.id, cat).reverse();
+      if (pts.length === 0) {
+        ratingHistory[cat] = [{ elo: this.eloForCategory(user, cat), createdAt: user.createdAt }];
+      } else {
+        ratingHistory[cat] = pts.map((p) => ({ elo: p.elo, createdAt: p.created_at }));
+      }
+    }
+
+    const recentGames = this.getGamesForUser(user.id, 10);
+    return { user, ratingHistory, recentGames };
   }
 
   close() {

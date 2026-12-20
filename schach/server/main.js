@@ -236,6 +236,51 @@ export const createServerApp = ({
     response.json({ user: updated });
   });
 
+  app.post('/api/puzzles/daily-complete', requireRateLimit(apiLimiter), (request, response) => {
+    const { user } = sessionUserFromRequest(request);
+    if (!user) {
+      response.status(401).json({ error: 'Nicht angemeldet.' });
+      return;
+    }
+    const dateStr = String(request.body?.date || new Date().toISOString().slice(0, 10));
+    const updated = db.recordDailyPuzzleSolve(user.id, dateStr);
+    response.json({ user: updated });
+  });
+
+  app.get('/api/puzzle-rush/leaderboard', requireRateLimit(apiLimiter), (request, response) => {
+    const mode = request.query.mode === 'survival' ? 'survival' : '3min';
+    const items = db.getPuzzleRushLeaderboard(mode, 20);
+    response.json({ mode, items });
+  });
+
+  app.post('/api/puzzle-rush/score', requireRateLimit(authLimiter), (request, response) => {
+    const { user } = sessionUserFromRequest(request);
+    const mode = request.body?.mode === 'survival' ? 'survival' : '3min';
+    const score = Number(request.body?.score);
+    if (!Number.isFinite(score) || score < 0 || score > 500) {
+      response.status(400).json({ error: 'Ungültiger Score.' });
+      return;
+    }
+    const playerName = user?.username || sanitizeText(request.body?.playerName || 'Gast', 24) || 'Gast';
+    const saved = db.recordPuzzleRush({
+      userId: user?.id ?? null,
+      playerName,
+      mode,
+      score: Math.floor(score)
+    });
+    const leaderboard = db.getPuzzleRushLeaderboard(mode, 20);
+    response.status(201).json({ ...saved, leaderboard });
+  });
+
+  app.get('/api/profile/:username', requireRateLimit(apiLimiter), (request, response) => {
+    const profile = db.getPlayerProfile(request.params.username);
+    if (!profile) {
+      response.status(404).json({ error: 'Spieler nicht gefunden.' });
+      return;
+    }
+    response.json(profile);
+  });
+
   app.use('/engine', express.static(resolve(builtClient, 'engine'), {
     index: false,
     maxAge: '1y',
@@ -261,6 +306,8 @@ export const createServerApp = ({
     setHeaders(response, filePath) {
       if (filePath.endsWith('.html')) {
         response.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      } else if (filePath.endsWith('sw.js') || filePath.endsWith('.webmanifest')) {
+        response.setHeader('Cache-Control', 'no-cache, must-revalidate');
       } else if (filePath.endsWith('.css') || filePath.endsWith('.js')) {
         response.setHeader('Cache-Control', 'no-cache, must-revalidate');
       }

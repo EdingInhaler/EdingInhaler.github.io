@@ -1,10 +1,18 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Chess } from 'chess.js';
+import { generateChess960Fen } from './chess960.js';
 import { TIME_CONTROLS, categoryForTimeControl } from './elo.js';
 import { createRateLimiter, sanitizeText } from './security.js';
 
 const FINISHED_ROOM_TTL_MS = 30 * 60 * 1000;
 const WAITING_ROOM_TTL_MS = 2 * 60 * 60 * 1000;
+const MAX_OPEN_CHALLENGES = 25;
+const QUICK_EMOTES = Object.freeze({
+  gl: 'Viel Glück!',
+  nice: 'Guter Zug!',
+  thanks: 'Danke!',
+  rematch: 'Revanche?'
+});
 
 const cleanName = (name) => sanitizeText(name, 24) || 'Gast';
 const createToken = () => randomBytes(32).toString('base64url');
@@ -21,6 +29,7 @@ export class GameManager {
     this.socketTokens = new Map();
     this.socketWatchRooms = new Map();
     this.queues = new Map();
+    this.openChallenges = new Map();
     this.disconnectTimers = new Map();
     this.eventLimiter = createRateLimiter({ windowMs: 5000, max: 35 });
     this.chatLimiter = createRateLimiter({ windowMs: 10000, max: 5 });
@@ -54,15 +63,24 @@ export class GameManager {
     socket.on('room:create', this.guardSocket(socket, (payload = {}) => this.createRoom(socket, payload)));
     socket.on('room:join', this.guardSocket(socket, (payload = {}) => this.joinRoom(socket, payload)));
     socket.on('room:watch', this.guardSocket(socket, (payload = {}) => this.watchRoom(socket, payload)));
+    socket.on('challenge:create', this.guardSocket(socket, (payload = {}) => this.createChallenge(socket, payload)));
+    socket.on('challenge:cancel', this.guardSocket(socket, () => this.cancelChallenge(socket)));
+    socket.on('challenge:accept', this.guardSocket(socket, (payload = {}) => this.acceptChallenge(socket, payload)));
+    socket.on('lobby:challenges:request', this.guardSocket(socket, () => this.sendChallenges(socket)));
     socket.on('game:move', this.guardSocket(socket, (payload = {}) => this.move(socket, payload)));
     socket.on('game:resign', this.guardSocket(socket, () => this.resign(socket)));
     socket.on('game:draw:offer', this.guardSocket(socket, () => this.offerDraw(socket)));
     socket.on('game:draw:respond', this.guardSocket(socket, (payload = {}) => this.respondDraw(socket, payload?.accept === true)));
+    socket.on('game:takeback:offer', this.guardSocket(socket, () => this.offerTakeback(socket)));
+    socket.on('game:takeback:respond', this.guardSocket(socket, (payload = {}) => this.respondTakeback(socket, payload?.accept === true)));
+    socket.on('game:emote', this.guardSocket(socket, (payload = {}) => this.sendEmote(socket, payload)));
     socket.on('game:rematch', this.guardSocket(socket, () => this.offerRematch(socket)));
     socket.on('game:pgn:request', this.guardSocket(socket, () => this.sendPgn(socket)));
     socket.on('chat:send', this.guardSocket(socket, (payload = {}) => this.sendChat(socket, payload)));
     socket.on('lobby:stats:request', this.guardSocket(socket, () => this.sendLobbyStats(socket)));
     socket.on('disconnect', () => this.disconnect(socket));
+    this.broadcastLobbyStats();
+    this.sendChallenges(socket);
   }
 
   emitError(socket, message) {
@@ -90,13 +108,21 @@ export class GameManager {
     return count;
   }
 
-  sendLobbyStats(socket) {
+  lobbyStatsPayload() {
     const onlinePlayers = this.io?.engine?.clientsCount ?? this.io?.sockets?.sockets?.size ?? 0;
     let activeGames = 0;
     for (const game of this.games.values()) {
       if (game.status === 'active') activeGames += 1;
     }
-    socket.emit('lobby:stats', { onlinePlayers, activeGames });
+    return { onlinePlayers, activeGames };
+  }
+
+  sendLobbyStats(socket) {
+    socket.emit('lobby:stats', this.lobbyStatsPayload());
+  }
+
+  broadcastLobbyStats() {
+    this.io?.emit('lobby:stats', this.lobbyStatsPayload());
   }
 
   newSession(socket, name, extra = {}) {
@@ -211,7 +237,9 @@ export class GameManager {
       return this.emitError(socket, 'Maximale Raumzahl erreicht. Bitte versuche es später erneut.');
     }
     this.leaveQueue(socket);
+    this.cancelChallenge(socket, true);
 
+    const variant = payload.variant === 'chess960' ? 'chess960' : 'standard';
     const pref = payload.colorPreference;
     let hostColor = 'w';
     if (pref === 'b') hostColor = 'b';
@@ -219,7 +247,7 @@ export class GameManager {
 
     const session = this.newSession(socket, this.resolveName(socket, payload.name));
     const id = gameId();
-    const game = this.makeGame(id, timeControlId, timeControl);
+    const game = this.makeGame(id, timeControlId, timeControl, { variant });
     session.gameId = id;
     session.color = hostColor;
     game.players[hostColor] = this.playerFromSession(session, game.baseTimeMs, game.category);
@@ -229,6 +257,99 @@ export class GameManager {
     socket.emit('session:ready', { token: session.token, color: hostColor, game: this.serialize(game) });
     socket.emit('room:created', { gameId: id, inviteUrl: `/?room=${id}`, watchUrl: `/?watch=${id}`, color: hostColor });
     this.sendState(game);
+  }
+
+  challengesPayload() {
+    const items = [];
+    for (const c of this.openChallenges.values()) {
+      items.push({
+        id: c.id,
+        creatorName: c.creatorName,
+        creatorElo: c.creatorElo,
+        timeControl: c.timeControl,
+        variant: c.variant,
+        createdAt: c.createdAt
+      });
+    }
+    return { items: items.sort((a, b) => b.createdAt - a.createdAt) };
+  }
+
+  sendChallenges(socket) {
+    socket.emit('lobby:challenges', this.challengesPayload());
+  }
+
+  broadcastChallenges() {
+    this.io?.emit('lobby:challenges', this.challengesPayload());
+  }
+
+  createChallenge(socket, payload) {
+    payload = payload && typeof payload === 'object' ? payload : {};
+    const timeControlId = payload.timeControl && TIME_CONTROLS[payload.timeControl] ? payload.timeControl : '3+2';
+    if (!TIME_CONTROLS[timeControlId]) return this.emitError(socket, 'Bitte wähle eine gültige Zeitkontrolle.');
+    if (this.gameForSocket(socket)?.status === 'active') {
+      return this.emitError(socket, 'Beende erst deine aktuelle Partie.');
+    }
+    if (this.openChallenges.size >= MAX_OPEN_CHALLENGES && !this.openChallenges.has(socket.id)) {
+      return this.emitError(socket, 'Zu viele offene Herausforderungen. Bitte nimm eine bestehende an.');
+    }
+    this.leaveQueue(socket);
+    const user = this.userForSocket(socket);
+    const variant = payload.variant === 'chess960' ? 'chess960' : 'standard';
+    const category = categoryForTimeControl(timeControlId);
+    const name = this.resolveName(socket, payload.name);
+    const elo = user && this.db ? this.db.eloForCategory(user, category) : null;
+    const challenge = {
+      id: gameId().slice(0, 8),
+      socketId: socket.id,
+      userId: user?.id ?? null,
+      creatorName: name,
+      creatorElo: elo,
+      timeControl: timeControlId,
+      variant,
+      createdAt: Date.now()
+    };
+    this.openChallenges.set(socket.id, challenge);
+    this.broadcastChallenges();
+  }
+
+  cancelChallenge(socket, silent = false) {
+    if (!this.openChallenges.has(socket.id)) return;
+    this.openChallenges.delete(socket.id);
+    if (!silent) this.broadcastChallenges();
+    else this.broadcastChallenges();
+  }
+
+  acceptChallenge(socket, payload) {
+    payload = payload && typeof payload === 'object' ? payload : {};
+    const id = String(payload.id || '').toUpperCase().slice(0, 12);
+    let target = null;
+    for (const c of this.openChallenges.values()) {
+      if (c.id === id) { target = c; break; }
+    }
+    if (!target) return this.emitError(socket, 'Diese Herausforderung ist nicht mehr verfügbar.');
+    if (target.socketId === socket.id) return this.emitError(socket, 'Du kannst deine eigene Herausforderung nicht annehmen.');
+    const creatorSocket = this.io.sockets.sockets.get(target.socketId);
+    if (!creatorSocket) {
+      this.openChallenges.delete(target.socketId);
+      this.broadcastChallenges();
+      return this.emitError(socket, 'Der Herausforderer ist nicht mehr online.');
+    }
+    if (this.gameForSocket(socket)?.status === 'active') {
+      return this.emitError(socket, 'Beende erst deine aktuelle Partie.');
+    }
+    if (this.activeRoomCount() >= this.maxRooms) {
+      return this.emitError(socket, 'Der Server ist gerade voll.');
+    }
+
+    this.openChallenges.delete(target.socketId);
+    this.openChallenges.delete(socket.id);
+    this.leaveQueue(socket);
+    this.leaveQueue(creatorSocket);
+    this.broadcastChallenges();
+
+    const s1 = this.newSession(creatorSocket, target.creatorName);
+    const s2 = this.newSession(socket, this.resolveName(socket, payload.name));
+    this.createMatch(s1, s2, target.timeControl, TIME_CONTROLS[target.timeControl], { variant: target.variant });
   }
 
   joinRoom(socket, payload) {
@@ -298,17 +419,22 @@ export class GameManager {
     };
   }
 
-  makeGame(id, timeControlId, timeControl) {
+  makeGame(id, timeControlId, timeControl, { variant = 'standard', startFen = null } = {}) {
     const baseTimeMs = timeControl.baseSeconds * 1000;
     const category = timeControl.category || categoryForTimeControl(timeControlId);
+    const is960 = variant === 'chess960';
+    const generated = is960 ? (startFen ? { fen: startFen, index: null } : generateChess960Fen()) : null;
+    const chess = is960 ? new Chess(generated.fen) : new Chess();
     return {
       id,
+      variant: is960 ? 'chess960' : 'standard',
+      startFen: is960 ? generated.fen : null,
       timeControlId,
       category,
       timeControl: { ...timeControl, category },
       baseTimeMs,
       incrementMs: timeControl.incrementSeconds * 1000,
-      chess: new Chess(),
+      chess,
       players: { w: null, b: null },
       spectators: new Set(),
       chat: [],
@@ -317,6 +443,7 @@ export class GameManager {
       finishedAt: null,
       turnStartedAt: null,
       drawOffer: null,
+      takebackOffer: null,
       rematchOffers: new Set(),
       lastClockSecond: null,
       result: null,
@@ -325,7 +452,7 @@ export class GameManager {
     };
   }
 
-  createMatch(white, black, timeControlId, timeControl) {
+  createMatch(white, black, timeControlId, timeControl, options = {}) {
     if (this.activeRoomCount() >= this.maxRooms) {
       this.emitError(this.io.sockets.sockets.get(white.socketId) || { emit: () => {} }, 'Server ist voll.');
       this.emitError(this.io.sockets.sockets.get(black.socketId) || { emit: () => {} }, 'Server ist voll.');
@@ -338,7 +465,7 @@ export class GameManager {
     const bSession = swap ? white : black;
 
     const id = gameId();
-    const game = this.makeGame(id, timeControlId, timeControl);
+    const game = this.makeGame(id, timeControlId, timeControl, options);
     wSession.gameId = id;
     wSession.color = 'w';
     bSession.gameId = id;
@@ -400,6 +527,7 @@ export class GameManager {
     game.turnStartedAt = Date.now();
     game.lastClockSecond = null;
     game.drawOffer = null;
+    game.takebackOffer = null;
     if (game.chess.isCheckmate()) this.finish(game, session.color === 'w' ? '1-0' : '0-1', 'checkmate');
     else if (game.chess.isDraw()) this.finish(game, '1/2-1/2', game.chess.isStalemate() ? 'stalemate' : 'draw');
     else this.sendState(game);
@@ -411,6 +539,54 @@ export class GameManager {
     const session = this.sessionFor(socket, game);
     if (!session) return;
     this.finish(game, session.color === 'w' ? '0-1' : '1-0', 'resignation');
+  }
+
+  offerTakeback(socket) {
+    const game = this.gameForSocket(socket);
+    if (!game || game.status !== 'active') return this.emitError(socket, 'Es gibt keine aktive Partie.');
+    const session = this.sessionFor(socket, game);
+    if (!session) return;
+    if (game.chess.history().length === 0) return this.emitError(socket, 'Es gibt noch keinen Zug zum Zurücknehmen.');
+    game.takebackOffer = session.color;
+    this.io.to(game.id).emit('takeback:offered', { color: session.color });
+    this.sendState(game);
+  }
+
+  respondTakeback(socket, accept) {
+    const game = this.gameForSocket(socket);
+    if (!game || game.status !== 'active' || !game.takebackOffer) return;
+    const session = this.sessionFor(socket, game);
+    if (!session || session.color === game.takebackOffer) return;
+    const offerBy = game.takebackOffer;
+    game.takebackOffer = null;
+    if (accept) {
+      game.chess.undo();
+      game.turnStartedAt = Date.now();
+      game.lastClockSecond = null;
+      this.io.to(game.id).emit('takeback:accepted', { by: offerBy });
+    } else {
+      this.io.to(game.id).emit('takeback:declined', { by: offerBy });
+    }
+    this.sendState(game);
+  }
+
+  sendEmote(socket, payload) {
+    const game = this.gameForSocket(socket);
+    if (!game) return;
+    const session = this.sessionFor(socket, game);
+    if (!session) return;
+    const key = String(payload?.emote || '');
+    const text = QUICK_EMOTES[key];
+    if (!text) return;
+    if (!this.chatLimiter.check(socket.id).allowed) {
+      return this.emitError(socket, 'Bitte warte kurz vor dem nächsten Emote.');
+    }
+    this.io.to(game.id).emit('game:emote', {
+      color: session.color,
+      name: session.name,
+      emote: key,
+      text
+    });
   }
 
   offerDraw(socket) {
@@ -632,6 +808,8 @@ export class GameManager {
     }));
     return {
       id: game.id,
+      variant: game.variant || 'standard',
+      startFen: game.startFen || null,
       status: game.status,
       fen: game.chess.fen(),
       pgn: this.pgnFor(game),
@@ -649,6 +827,7 @@ export class GameManager {
       spectatorCount: game.spectators.size,
       chat: game.chat,
       drawOffer: game.drawOffer,
+      takebackOffer: game.takebackOffer,
       result: game.result,
       reason: game.reason,
       eloDelta: game.eloDelta
@@ -660,6 +839,11 @@ export class GameManager {
   }
 
   disconnect(socket) {
+    if (this.openChallenges.delete(socket.id)) {
+      this.broadcastChallenges();
+    }
+    this.broadcastLobbyStats();
+
     const watchedId = this.socketWatchRooms.get(socket.id);
     if (watchedId) {
       this.socketWatchRooms.delete(socket.id);

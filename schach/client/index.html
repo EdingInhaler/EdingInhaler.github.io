@@ -6,6 +6,11 @@
     <meta name="theme-color" content="#262421">
     <meta name="description" content="Terfens Schach – Online-Schach, lokale Stockfish-WASM Bots, Taktik-Aufgaben und kostenlose Game Review.">
     <title>Terfens Schach — Online-Schach &amp; Game Review</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="stylesheet" href="/styles.css">
   </head>
   <body data-active-view="home">
@@ -321,9 +326,10 @@
                   <span class="avatar opponent-avatar" id="opponent-avatar">G</span>
                   <div class="player-meta">
                     <div class="player-name-line">
-                      <strong id="opponent-name">Gegner</strong>
+                      <button type="button" class="player-name-btn" id="opponent-name">Gegner</button>
                       <span class="elo-pill" id="opponent-elo" hidden>1200</span>
                       <span class="delta-pill" id="opponent-delta" hidden></span>
+                      <span class="emote-bubble" id="opponent-emote-bubble" hidden></span>
                     </div>
                     <div class="material-strip" id="opponent-material"></div>
                   </div>
@@ -344,9 +350,10 @@
                   <span class="avatar own-avatar" id="own-avatar">G</span>
                   <div class="player-meta">
                     <div class="player-name-line">
-                      <strong id="own-name">Du</strong>
+                      <button type="button" class="player-name-btn" id="own-name">Du</button>
                       <span class="elo-pill" id="own-elo" hidden>1200</span>
                       <span class="delta-pill" id="own-delta" hidden></span>
+                      <span class="emote-bubble" id="own-emote-bubble" hidden></span>
                     </div>
                     <div class="material-strip" id="own-material"></div>
                   </div>
@@ -414,6 +421,8 @@
                           <span class="tc-group-label">Bullet</span>
                           <div class="tc-group-grid">
                             <button type="button" class="tc-option" data-control="1+0">1 Min</button>
+                            <button type="button" class="tc-option" data-control="1+1">1 | 1</button>
+                            <button type="button" class="tc-option" data-control="2+1">2 | 1</button>
                           </div>
                         </div>
                         <div class="tc-group">
@@ -422,6 +431,7 @@
                             <button type="button" class="tc-option" data-control="3+0">3 Min</button>
                             <button type="button" class="tc-option active" data-control="3+2">3 | 2</button>
                             <button type="button" class="tc-option" data-control="5+0">5 Min</button>
+                            <button type="button" class="tc-option" data-control="5+3">5 | 3</button>
                           </div>
                         </div>
                         <div class="tc-group">
@@ -429,6 +439,7 @@
                           <div class="tc-group-grid">
                             <button type="button" class="tc-option" data-control="10+0">10 Min</button>
                             <button type="button" class="tc-option" data-control="15+10">15 | 10</button>
+                            <button type="button" class="tc-option" data-control="30+0">30 Min</button>
                           </div>
                         </div>
                       </div>
@@ -455,6 +466,18 @@
                       </svg>
                       <span data-i18n="play_with_friend">Gegen einen Freund spielen</span>
                     </button>
+
+                    <div class="lobby-challenges-section" id="lobby-challenges-section">
+                      <div class="lobby-challenges-head">
+                        <div class="lobby-challenges-title">
+                          <span class="online-dot"></span>
+                          <span id="play-online-pill">0 online</span>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-sm" id="create-challenge-btn" data-i18n="create_challenge">Herausforderung stellen</button>
+                        <button type="button" class="btn btn-danger btn-sm" id="cancel-challenge-btn" hidden data-i18n="cancel_challenge">Zurückziehen</button>
+                      </div>
+                      <div class="lobby-challenges-list" id="lobby-challenges-list"></div>
+                    </div>
                   </div>
 
                   <!-- Tab 2: Freund -->
@@ -466,16 +489,27 @@
                     <div class="friend-controls">
                       <select id="room-tc" aria-label="Zeitkontrolle für Freundschaftsraum">
                         <option value="1+0">Bullet 1+0</option>
+                        <option value="1+1">Bullet 1+1</option>
+                        <option value="2+1">Bullet 2+1</option>
                         <option value="3+0">Blitz 3+0</option>
                         <option value="3+2" selected>Blitz 3+2</option>
                         <option value="5+0">Blitz 5+0</option>
+                        <option value="5+3">Blitz 5+3</option>
                         <option value="10+0">Rapid 10+0</option>
                         <option value="15+10">Rapid 15+10</option>
+                        <option value="30+0">Rapid 30+0</option>
                       </select>
                       <select id="room-color" aria-label="Farbwahl">
                         <option value="random" data-i18n="color_random">Zufall</option>
                         <option value="w" data-i18n="color_white">Weiß</option>
                         <option value="b" data-i18n="color_black">Schwarz</option>
+                      </select>
+                    </div>
+                    <div class="field-row">
+                      <label for="room-variant" data-i18n="variant_label">Variante</label>
+                      <select id="room-variant" aria-label="Schachvariante">
+                        <option value="standard" data-i18n="variant_standard">Standard</option>
+                        <option value="chess960" data-i18n="variant_chess960">Chess960</option>
                       </select>
                     </div>
                     <button type="button" class="btn btn-primary btn-full" id="create-room" data-i18n="create_room">Raum erstellen</button>
@@ -549,15 +583,31 @@
                     </div>
                   </div>
 
+                  <div class="draw-notice takeback-notice" id="takeback-notice" hidden>
+                    <span data-i18n="takeback_offered">Rücknahme angefragt</span>
+                    <div class="draw-notice-actions">
+                      <button type="button" class="btn btn-primary btn-sm" id="accept-takeback" data-i18n="accept">Annehmen</button>
+                      <button type="button" class="btn btn-secondary btn-sm" id="decline-takeback" data-i18n="decline">Ablehnen</button>
+                    </div>
+                  </div>
+
                   <div class="game-actions" id="game-actions">
-                    <button type="button" class="btn btn-secondary" id="offer-draw" data-i18n="offer_draw">Remis</button>
-                    <button type="button" class="btn btn-danger" id="resign" data-i18n="resign">Aufgeben</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="takeback-btn" data-i18n="takeback">Zurücknehmen</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="offer-draw" data-i18n="offer_draw">Remis</button>
+                    <button type="button" class="btn btn-danger btn-sm" id="resign" data-i18n="resign">Aufgeben</button>
                   </div>
 
                   <div class="finished-actions" id="finished-actions" hidden>
                     <button type="button" class="btn btn-primary btn-full" id="analyze-game" hidden data-i18n="analyze_game">Partie analysieren</button>
                     <button type="button" class="btn btn-secondary" id="rematch" data-i18n="rematch">Revanche</button>
                     <button type="button" class="btn btn-secondary" id="back-lobby" data-i18n="back_lobby">Neue Partie</button>
+                  </div>
+
+                  <div class="emote-bar" id="emote-bar" role="group" aria-label="Quick-Emotes">
+                    <button type="button" class="emote-btn" data-emote="gl" data-i18n="emote_gl">Viel Glück!</button>
+                    <button type="button" class="emote-btn" data-emote="nice" data-i18n="emote_nice">Guter Zug!</button>
+                    <button type="button" class="emote-btn" data-emote="thanks" data-i18n="emote_thanks">Danke!</button>
+                    <button type="button" class="emote-btn" data-emote="rematch" data-i18n="emote_rematch">Revanche?</button>
                   </div>
 
                   <div class="chat-card" id="chat-card">
@@ -587,9 +637,20 @@
                 </select>
                 <select id="bot-tc" aria-label="Zeitkontrolle gegen Bot">
                   <option value="0+0">Ohne Zeitlimit</option>
+                  <option value="1+0">Bullet 1+0</option>
+                  <option value="1+1">Bullet 1+1</option>
+                  <option value="2+1">Bullet 2+1</option>
+                  <option value="3+0">Blitz 3+0</option>
                   <option value="3+2">Blitz 3+2</option>
+                  <option value="5+0">Blitz 5+0</option>
+                  <option value="5+3">Blitz 5+3</option>
                   <option value="10+0" selected>Rapid 10+0</option>
                   <option value="15+10">Rapid 15+10</option>
+                  <option value="30+0">Rapid 30+0</option>
+                </select>
+                <select id="bot-variant" aria-label="Schachvariante gegen Bot">
+                  <option value="standard" data-i18n="variant_standard">Standard</option>
+                  <option value="chess960" data-i18n="variant_chess960">Chess960</option>
                 </select>
               </div>
             </div>
@@ -598,6 +659,11 @@
 
           <!-- ==================== VIEW: ANALYSIS / GAME REVIEW ==================== -->
           <section class="view" id="view-analysis" aria-label="Game Review">
+            <div class="panel-tabs view-subtabs" id="analysis-subtabs">
+              <button type="button" class="tab-btn active" data-analysis-mode="review" data-i18n="analysis_tab_review">Game Review (PGN)</button>
+              <button type="button" class="tab-btn" data-analysis-mode="sandbox" data-i18n="analysis_tab_sandbox">Freies Analysebrett</button>
+            </div>
+
             <div class="analysis-empty" id="analysis-empty">
               <div class="page-head">
                 <div>
@@ -740,10 +806,69 @@
                 </div>
               </aside>
             </div>
+
+            <!-- Free Analysis Sandbox (Live Stockfish WASM MultiPV=3) -->
+            <div class="review-layout" id="analysis-sandbox" hidden>
+              <div class="board-column">
+                <div class="review-board-top">
+                  <span class="opening-pill" id="sandbox-opening-pill" hidden></span>
+                  <span class="badge-subtle" id="sandbox-engine-status">Stockfish WASM · MultiPV=3</span>
+                </div>
+                <div class="review-board-stage">
+                  <div class="eval-bar" id="sandbox-eval-bar" aria-label="Live-Bewertung">
+                    <div class="eval-fill" id="sandbox-eval-fill"></div>
+                    <span class="eval-label" id="sandbox-eval-label">0.0</span>
+                  </div>
+                  <div class="board-wrap" id="sandbox-board-wrap" aria-label="Freies Analysebrett"></div>
+                </div>
+                <div class="review-controls">
+                  <button type="button" class="tool-btn" id="sandbox-undo" title="Zug zurück" aria-label="Zug zurück">◀</button>
+                  <button type="button" class="tool-btn" id="sandbox-reset" data-i18n="sandbox_reset">Startstellung</button>
+                  <button type="button" class="tool-btn" id="sandbox-flip" title="Brett drehen" aria-label="Brett drehen">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+                  </button>
+                  <button type="button" class="tool-btn active" id="sandbox-engine-toggle" data-i18n="sandbox_engine_on">Engine AN</button>
+                </div>
+              </div>
+
+              <aside class="side-panel review-side">
+                <div class="engine-badge-pill engine-mini-badge">
+                  <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13" aria-hidden="true"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8Z"/></svg>
+                  <span data-i18n="local_engine_badge">100 % gratis &amp; unbegrenzt · Stockfish WASM lokal</span>
+                </div>
+
+                <div class="sandbox-lines-card">
+                  <div class="sandbox-lines-head">
+                    <strong data-i18n="sandbox_lines">Top-3-Linien (Stockfish WASM)</strong>
+                    <span class="sandbox-depth-pill" id="sandbox-depth-pill">Tiefe —</span>
+                  </div>
+                  <div class="sandbox-lines" id="sandbox-lines"></div>
+                </div>
+
+                <button type="button" class="btn btn-primary btn-full" id="sandbox-play-bot-btn" data-i18n="sandbox_play_bot">Ab hier gegen Bot spielen</button>
+
+                <div class="sandbox-loader-card">
+                  <label for="sandbox-fen-input">FEN</label>
+                  <div class="sandbox-input-row">
+                    <input id="sandbox-fen-input" placeholder="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1">
+                    <button type="button" class="btn btn-secondary btn-sm" id="sandbox-load-fen-btn" data-i18n="sandbox_load_fen">FEN laden</button>
+                  </div>
+                  <label for="sandbox-pgn-input">PGN</label>
+                  <textarea id="sandbox-pgn-input" rows="4" placeholder="1. e4 e5 2. Nf3 Nc6 ..."></textarea>
+                  <button type="button" class="btn btn-secondary btn-sm btn-full" id="sandbox-load-pgn-btn" data-i18n="sandbox_load_pgn">PGN laden</button>
+                </div>
+              </aside>
+            </div>
           </section>
 
           <!-- ==================== VIEW: PUZZLES ==================== -->
           <section class="view" id="view-puzzles" aria-label="Aufgaben">
+            <div class="panel-tabs view-subtabs" id="puzzle-subtabs">
+              <button type="button" class="tab-btn active" data-puzzle-mode="classic" data-i18n="puzzles_tab_classic">Klassisch</button>
+              <button type="button" class="tab-btn" data-puzzle-mode="rush" data-i18n="puzzles_tab_rush">Aufgaben-Rausch</button>
+              <button type="button" class="tab-btn" data-puzzle-mode="daily" data-i18n="puzzles_tab_daily">Tages-Aufgabe</button>
+            </div>
+
             <div class="puzzle-layout">
               <div class="board-column">
                 <div class="puzzle-turn-bar" id="puzzle-turn-bar">
@@ -755,36 +880,91 @@
                 </div>
               </div>
               <aside class="side-panel">
-                <div class="puzzle-stats-grid">
-                  <div class="stat-box"><small data-i18n="puzzle_elo">Aufgaben-Elo</small><strong id="puzzle-elo-val">1200</strong></div>
-                  <div class="stat-box"><small data-i18n="streak">Serie</small><strong id="puzzle-streak-val">0</strong></div>
-                  <div class="stat-box"><small data-i18n="best_streak">Beste Serie</small><strong id="puzzle-best-val">0</strong></div>
+                <!-- Classic Stats -->
+                <div id="puzzle-classic-panel" class="puzzle-mode-pane">
+                  <div class="puzzle-stats-grid">
+                    <div class="stat-box"><small data-i18n="puzzle_elo">Aufgaben-Elo</small><strong id="puzzle-elo-val">1200</strong></div>
+                    <div class="stat-box"><small data-i18n="streak">Serie</small><strong id="puzzle-streak-val">0</strong></div>
+                    <div class="stat-box"><small data-i18n="best_streak">Beste Serie</small><strong id="puzzle-best-val">0</strong></div>
+                  </div>
+                  <div class="puzzle-feedback-card" id="puzzle-feedback-card">
+                    <strong id="puzzle-feedback-title">Weiß am Zug</strong>
+                    <p id="puzzle-feedback-body">Finde den besten taktischen Zug!</p>
+                  </div>
+                  <div class="puzzle-controls">
+                    <button type="button" class="btn btn-secondary" id="puzzle-hint-btn">
+                      <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M9 21h6v-1H9v1Zm3-19a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Z"/></svg>
+                      <span data-i18n="hint">Tipp</span>
+                    </button>
+                    <button type="button" class="btn btn-secondary" id="puzzle-solution-btn">
+                      <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>
+                      <span data-i18n="show_solution">Lösung zeigen</span>
+                    </button>
+                    <button type="button" class="btn btn-primary" id="puzzle-next-btn" data-i18n="next_puzzle">Nächste Aufgabe</button>
+                  </div>
+                  <div class="puzzle-filter-row" id="puzzle-filter-row">
+                    <select id="puzzle-theme-filter" aria-label="Aufgaben-Thema">
+                      <option value="all">Alle Themen</option>
+                    </select>
+                  </div>
                 </div>
-                <div class="puzzle-feedback-card" id="puzzle-feedback-card">
-                  <strong id="puzzle-feedback-title">Weiß am Zug</strong>
-                  <p id="puzzle-feedback-body">Finde den besten taktischen Zug!</p>
+
+                <!-- Daily Puzzle Info -->
+                <div class="daily-puzzle-banner" id="daily-puzzle-banner" hidden>
+                  <div class="daily-banner-row">
+                    <strong id="daily-date-label">Heute</strong>
+                    <span class="badge-subtle" id="daily-solved-badge" hidden data-i18n="daily_solved_today">Heute gelöst!</span>
+                  </div>
+                  <div class="daily-streak-line">
+                    <svg viewBox="0 0 24 24" fill="#f28c28" width="16" height="16" aria-hidden="true">
+                      <path d="M13.5 2c.4 3-1.2 4.8-2.5 6.4-.8 1-1.5 1.9-1.5 3.1 0 1.4 1.1 2.5 2.5 2.5 1.7 0 2.8-1.5 2.3-3.5 2.4 1.4 3.7 4 3.7 6.5 0 3.3-2.7 5-6 5s-6-2.2-6-5.5c0-3.1 1.7-5.6 3.5-7.6C11.3 6.8 12.9 5 13.5 2Z"/>
+                    </svg>
+                    <span data-i18n="daily_streak_label">Tages-Serie</span>: <strong id="daily-streak-val">0</strong>
+                  </div>
                 </div>
-                <div class="puzzle-controls">
-                  <button type="button" class="btn btn-secondary" id="puzzle-hint-btn">
-                    <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M9 21h6v-1H9v1Zm3-19a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Z"/></svg>
-                    <span data-i18n="hint">Tipp</span>
-                  </button>
-                  <button type="button" class="btn btn-secondary" id="puzzle-solution-btn">
-                    <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>
-                    <span data-i18n="show_solution">Lösung zeigen</span>
-                  </button>
-                  <button type="button" class="btn btn-primary" id="puzzle-next-btn" data-i18n="next_puzzle">Nächste Aufgabe</button>
-                </div>
-                <div class="puzzle-filter-row">
-                  <select id="puzzle-theme-filter" aria-label="Aufgaben-Thema">
-                    <option value="all">Alle Themen (45)</option>
-                    <option value="mate1">Matt in 1 (12)</option>
-                    <option value="mate2">Matt in 2 (12)</option>
-                    <option value="mate3">Matt in 3 (6)</option>
-                    <option value="fork">Gabel (6)</option>
-                    <option value="pin">Fesselung (5)</option>
-                    <option value="skewer">Spieß (4)</option>
-                  </select>
+
+                <!-- Puzzle Rush Panel -->
+                <div id="puzzle-rush-panel" class="puzzle-mode-pane" hidden>
+                  <div class="rush-mode-tabs">
+                    <button type="button" class="tab-btn active" data-rush-mode="3min" data-i18n="rush_3min">3 Min</button>
+                    <button type="button" class="tab-btn" data-rush-mode="survival" data-i18n="rush_survival">Überleben</button>
+                  </div>
+
+                  <div class="rush-hud">
+                    <div class="rush-stat">
+                      <small>Zeit</small>
+                      <strong id="rush-timer">03:00</strong>
+                    </div>
+                    <div class="rush-stat">
+                      <small data-i18n="rush_score">Punkte</small>
+                      <strong id="rush-score">0</strong>
+                    </div>
+                    <div class="rush-stat">
+                      <small data-i18n="rush_best">Bestwert</small>
+                      <strong id="rush-best">0</strong>
+                    </div>
+                  </div>
+
+                  <div class="rush-strikes" id="rush-strikes" aria-label="Fehler">
+                    <span class="strike-box" data-strike="0">×</span>
+                    <span class="strike-box" data-strike="1">×</span>
+                    <span class="strike-box" data-strike="2">×</span>
+                  </div>
+
+                  <div class="rush-summary" id="rush-summary" hidden>
+                    <strong data-i18n="rush_finished">Lauf beendet!</strong>
+                    <p id="rush-summary-text"></p>
+                  </div>
+
+                  <div class="rush-actions">
+                    <button type="button" class="btn btn-primary btn-full" id="rush-start-btn" data-i18n="rush_start">Rausch starten</button>
+                    <button type="button" class="btn btn-danger btn-full" id="rush-stop-btn" hidden data-i18n="rush_stop">Beenden</button>
+                  </div>
+
+                  <div class="rush-lb-card">
+                    <h4 data-i18n="rush_leaderboard">Top-20 Aufgaben-Rausch</h4>
+                    <div class="lb-table-wrap" id="rush-leaderboard-list"></div>
+                  </div>
                 </div>
               </aside>
             </div>
@@ -857,6 +1037,10 @@
                 <div class="setting-row">
                   <div><strong data-i18n="sounds">Soundeffekte</strong><p data-i18n="sounds_desc">Zug, Schlagen, Schach, Rochade, Umwandlung, Partieende &amp; Zeitnot.</p></div>
                   <label class="toggle"><input id="sound-toggle" type="checkbox" checked><span></span></label>
+                </div>
+                <div class="setting-row">
+                  <div><strong data-i18n="haptics">Haptisches Feedback</strong><p data-i18n="haptics_desc">Subtile Vibration bei Zug, Schach, Partieende &amp; Aufgaben (Handy).</p></div>
+                  <label class="toggle"><input id="haptics-toggle" type="checkbox" checked><span></span></label>
                 </div>
                 <div class="setting-row">
                   <div><strong data-i18n="display_name">Anzeigename</strong><p>Wird im Online-Match angezeigt.</p></div>
@@ -940,6 +1124,82 @@
         <span data-i18n="nav_more">Mehr</span>
       </button>
     </nav>
+
+    <!-- Chess.com-style Game-Over Modal -->
+    <div class="modal-backdrop" id="gameover-modal" hidden role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+      <div class="modal-card gameover-card">
+        <button type="button" class="modal-close-btn" id="gameover-close-btn" aria-label="Schließen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" width="18" height="18"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+        <div class="gameover-header" id="gameover-header">
+          <span class="gameover-crown" id="gameover-crown" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="32" height="32"><path d="M3 18h18v2H3v-2Zm2-2L3 7l5.5 4L12 5l3.5 6L21 7l-2 9H5Z"/></svg>
+          </span>
+          <h2 id="gameover-title">Partie beendet</h2>
+          <p id="gameover-reason"></p>
+        </div>
+        <div class="gameover-players">
+          <div class="go-player" id="go-white-box">
+            <span class="avatar go-avatar" id="go-white-avatar">W</span>
+            <strong id="go-white-name">Weiß</strong>
+            <span class="go-elo" id="go-white-elo">—</span>
+          </div>
+          <span class="go-vs">vs</span>
+          <div class="go-player" id="go-black-box">
+            <span class="avatar go-avatar" id="go-black-avatar">S</span>
+            <strong id="go-black-name">Schwarz</strong>
+            <span class="go-elo" id="go-black-elo">—</span>
+          </div>
+        </div>
+        <div class="gameover-actions">
+          <button type="button" class="btn btn-primary btn-full gameover-analyze-btn" id="gameover-analyze-btn" data-i18n="gameover_free_analysis">Gratis Analyse</button>
+          <div class="two-col-btns">
+            <button type="button" class="btn btn-secondary" id="gameover-rematch-btn" data-i18n="gameover_rematch">Revanche</button>
+            <button type="button" class="btn btn-secondary" id="gameover-new-btn" data-i18n="gameover_new_game">Neues Spiel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clickable Player Profile Modal -->
+    <div class="modal-backdrop" id="profile-modal" hidden role="dialog" aria-modal="true" aria-labelledby="profile-modal-name">
+      <div class="modal-card profile-card">
+        <button type="button" class="modal-close-btn" id="profile-close-btn" aria-label="Schließen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" width="18" height="18"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+        <div class="profile-head">
+          <span class="avatar profile-avatar" id="profile-modal-avatar">P</span>
+          <div>
+            <h2 id="profile-modal-name">Spieler</h2>
+            <p class="muted-text" id="profile-modal-sub">0 Partien</p>
+          </div>
+        </div>
+
+        <div class="profile-ratings-grid" id="profile-ratings-grid"></div>
+
+        <div class="profile-wdl-wrap">
+          <div class="profile-wdl-bar" id="profile-wdl-bar"></div>
+          <div class="profile-wdl-legend" id="profile-wdl-legend"></div>
+        </div>
+
+        <div class="profile-chart-card">
+          <div class="profile-chart-head">
+            <strong data-i18n="profile_elo_history">Elo-Verlauf</strong>
+            <div class="profile-chart-tabs" id="profile-chart-tabs">
+              <button type="button" class="tab-btn active" data-prof-cat="blitz">Blitz</button>
+              <button type="button" class="tab-btn" data-prof-cat="bullet">Bullet</button>
+              <button type="button" class="tab-btn" data-prof-cat="rapid">Rapid</button>
+            </div>
+          </div>
+          <svg id="profile-elo-svg" viewBox="0 0 360 120" aria-label="Elo-Verlaufsgraph"></svg>
+        </div>
+
+        <div class="profile-games-section">
+          <h4 data-i18n="profile_recent_games">Letzte 10 Partien</h4>
+          <div class="archive-list profile-games-list" id="profile-games-list"></div>
+        </div>
+      </div>
+    </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="/socket.io/socket.io.js"></script>

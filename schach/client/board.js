@@ -63,6 +63,9 @@ export class ChessBoard {
     this.rightDragStart = null;
     this.suppressNextClick = false;
     this.ghostEl = null;
+    this.prevPieceMap = null;
+    this.prevOrientation = this.orientation;
+    this.skipNextAnimation = false;
 
     this.bindEvents();
   }
@@ -273,9 +276,11 @@ export class ChessBoard {
 
     const target = this.squareFromEvent(event);
     if (!target || target === from) {
+      this.skipNextAnimation = true;
       this.render(this.chess, this.lastOptions || {});
       return;
     }
+    this.skipNextAnimation = true;
     this.attemptMove(from, target);
   }
 
@@ -507,6 +512,7 @@ export class ChessBoard {
     const cols = this.orientation === 'b' ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
     const lang = getLang();
 
+    const nextPieceMap = new Map();
     const fragment = document.createDocumentFragment();
     for (let rIdx = 0; rIdx < 8; rIdx += 1) {
       const row = rows[rIdx];
@@ -515,6 +521,9 @@ export class ChessBoard {
         const sqName = `${FILES[col]}${8 - row}`;
         const realPiece = chess.get(sqName) || null;
         const piece = this.projectedBoard ? (this.projectedBoard.get(sqName) || null) : realPiece;
+        if (piece) {
+          nextPieceMap.set(sqName, `${piece.color}${piece.type}`);
+        }
         const isProjectedMoved = Boolean(
           this.projectedBoard &&
           piece &&
@@ -583,7 +592,106 @@ export class ChessBoard {
       }
     }
 
+    const prevMap = this.prevPieceMap;
+    const orientationChanged = this.prevOrientation !== this.orientation;
+    const shouldAnimate = Boolean(
+      prevMap &&
+      !orientationChanged &&
+      !this.skipNextAnimation &&
+      !options.skipAnimation &&
+      !this.projectedBoard &&
+      this.premoveQueue.length === 0 &&
+      !this.dragState?.moved
+    );
+
     this.boardEl.replaceChildren(fragment);
     this.drawArrows();
+
+    if (shouldAnimate) {
+      this.animateDiff(prevMap, nextPieceMap);
+    }
+
+    this.prevPieceMap = nextPieceMap;
+    this.prevOrientation = this.orientation;
+    this.skipNextAnimation = false;
+  }
+
+  animateDiff(prevMap, nextMap) {
+    // Compute disappeared and appeared/replaced squares
+    const disappearedByCode = new Map();
+    const appeared = [];
+
+    for (const [sq, code] of prevMap.entries()) {
+      if (nextMap.get(sq) !== code) {
+        if (!disappearedByCode.has(code)) disappearedByCode.set(code, []);
+        disappearedByCode.get(code).push(sq);
+      }
+    }
+    for (const [sq, code] of nextMap.entries()) {
+      if (prevMap.get(sq) !== code) {
+        appeared.push({ sq, code });
+      }
+    }
+
+    // Only animate normal moves, captures, en passant, promotions, and castling (<= 2 moving pieces)
+    if (appeared.length === 0 || appeared.length > 2) return;
+
+    const boardRect = this.boardEl.getBoundingClientRect();
+    const sqSize = boardRect.width / 8;
+    if (!sqSize || !Number.isFinite(sqSize)) return;
+
+    const movesToAnimate = [];
+    const usedFrom = new Set();
+
+    for (const { sq: toSq, code } of appeared) {
+      const candidates = (disappearedByCode.get(code) || []).filter((s) => !usedFrom.has(s));
+      if (candidates.length === 1) {
+        usedFrom.add(candidates[0]);
+        movesToAnimate.push({ fromSq: candidates[0], toSq });
+      } else if (candidates.length > 1) {
+        // Pick nearest matching piece (handles ambiguous rook/knight moves cleanly)
+        const toCoord = this.squareCoords(toSq);
+        candidates.sort((a, b) => {
+          const ac = this.squareCoords(a);
+          const bc = this.squareCoords(b);
+          return Math.hypot(ac.col - toCoord.col, ac.row - toCoord.row) - Math.hypot(bc.col - toCoord.col, bc.row - toCoord.row);
+        });
+        usedFrom.add(candidates[0]);
+        movesToAnimate.push({ fromSq: candidates[0], toSq });
+      } else if (code[1] !== 'p') {
+        // Possible pawn promotion: match nearest pawn of same color that disappeared
+        const pawnCode = `${code[0]}p`;
+        const pawnCands = (disappearedByCode.get(pawnCode) || []).filter((s) => !usedFrom.has(s));
+        if (pawnCands.length > 0) {
+          usedFrom.add(pawnCands[0]);
+          movesToAnimate.push({ fromSq: pawnCands[0], toSq });
+        }
+      }
+    }
+
+    if (movesToAnimate.length === 0) return;
+
+    for (const { fromSq, toSq } of movesToAnimate) {
+      const fromCoord = this.squareCoords(fromSq);
+      const toCoord = this.squareCoords(toSq);
+      const dx = (fromCoord.col - toCoord.col) * sqSize;
+      const dy = (fromCoord.row - toCoord.row) * sqSize;
+      const img = this.boardEl.querySelector(`[data-square="${toSq}"] .piece-img`);
+      if (!img) continue;
+      img.classList.add('piece-animating');
+      img.style.transition = 'none';
+      img.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      // Force layout once so the browser transitions smoothly back to origin
+      void img.getBoundingClientRect();
+      img.style.transition = 'transform 140ms cubic-bezier(0.22, 0.85, 0.36, 1)';
+      img.style.transform = 'translate3d(0, 0, 0)';
+      const cleanup = () => {
+        img.classList.remove('piece-animating');
+        img.style.transition = '';
+        img.style.transform = '';
+      };
+      img.addEventListener('transitionend', cleanup, { once: true });
+      setTimeout(cleanup, 190);
+    }
   }
 }
