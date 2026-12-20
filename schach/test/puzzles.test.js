@@ -3,13 +3,17 @@ import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 import { PUZZLES, computePuzzleElo } from '../client/puzzles.js';
 
-test('contains at least 40 unique tactical puzzles with legal FENs and solution sequences', () => {
-  assert.ok(PUZZLES.length >= 40, `Expected >= 40 puzzles, got ${PUZZLES.length}`);
+test('contains at least 120 unique tactical puzzles with legal FENs and solution sequences', () => {
+  assert.ok(PUZZLES.length >= 120, `Expected >= 120 puzzles, got ${PUZZLES.length}`);
   const ids = new Set();
+  const fens = new Set();
 
   for (const puzzle of PUZZLES) {
     assert.ok(!ids.has(puzzle.id), `Duplicate puzzle ID: ${puzzle.id}`);
     ids.add(puzzle.id);
+    const normFen = puzzle.fen.split(/\s+/).slice(0, 4).join(' ');
+    assert.ok(!fens.has(normFen), `Duplicate puzzle FEN in ${puzzle.id}: ${normFen}`);
+    fens.add(normFen);
 
     const chess = new Chess(puzzle.fen);
     const turn = chess.turn();

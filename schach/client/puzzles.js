@@ -1,4 +1,5 @@
-// 45 curated, chess.js-verified tactical puzzles (Matt in 1/2/3, Gabel, Fesselung, Spieß)
+// 126 curated, chess.js-verified tactical puzzles
+// Themes: mate1, mate2, mate3, fork, pin, skewer, discovered, backrank, sacrifice, endgame
 
 export const PUZZLES = [
   {
@@ -372,23 +373,6 @@ export const PUZZLES = [
     "hintEn": "Sacrifice queen and rook on e1 for a forced back-rank mate in 3."
   },
   {
-    "id": "m3-03",
-    "rating": 1420,
-    "theme": "mate3",
-    "titleDe": "Zwei Türme zum Rand",
-    "titleEn": "Rook Staircase in 3",
-    "fen": "7k/8/8/8/8/8/1R6/R5K1 w - - 0 1",
-    "solution": [
-      "b2b6",
-      "h8g7",
-      "a1a7",
-      "g7f8",
-      "b6b8"
-    ],
-    "hintDe": "Treibe den König Stufe für Stufe auf die 8. Reihe.",
-    "hintEn": "Drive the king to the back rank."
-  },
-  {
     "id": "m3-04",
     "rating": 1460,
     "theme": "mate3",
@@ -404,23 +388,6 @@ export const PUZZLES = [
     ],
     "hintDe": "Schneide die 7. Reihe ab und bereite Tb8# vor.",
     "hintEn": "Cut off the 7th rank, then Rb8#."
-  },
-  {
-    "id": "m3-05",
-    "rating": 1500,
-    "theme": "mate3",
-    "titleDe": "Doppelturm-Netz (Weiß)",
-    "titleEn": "Double Rook Trap in 3",
-    "fen": "6k1/8/6K1/8/8/8/8/1R5R w - - 0 1",
-    "solution": [
-      "b1b2",
-      "g8f8",
-      "h1h7",
-      "f8e8",
-      "b2b8"
-    ],
-    "hintDe": "Warte auf der 2. Reihe und setze dann auf der 8. Reihe Matt.",
-    "hintEn": "Use Rb2, cut off with Rh7, and mate on b8."
   },
   {
     "id": "m3-06",
@@ -633,6 +600,1117 @@ export const PUZZLES = [
     ],
     "hintDe": "Gib Schach auf der 8. Reihe (Da8+) und spieße den Turm auf h8 auf.",
     "hintEn": "Check on the 8th rank (Qa8+) to skewer the rook on h8."
+  },
+  {
+    "id": "br-02",
+    "rating": 730,
+    "theme": "backrank",
+    "titleDe": "Grundreihenmatt C8",
+    "titleEn": "Back-Rank Mate C8",
+    "fen": "2k5/1ppp4/8/8/8/8/5PPP/R5K1 w - - 0 1",
+    "solution": [
+      "a1a8"
+    ],
+    "hintDe": "Der schwarze König hat kein Luftloch – spiel A8#!",
+    "hintEn": "No escape square for Black – play A8#!"
+  },
+  {
+    "id": "br-03",
+    "rating": 755,
+    "theme": "backrank",
+    "titleDe": "Grundreihenmatt D8",
+    "titleEn": "Back-Rank Mate D8",
+    "fen": "3k4/2ppp3/8/8/8/8/5PPP/R5K1 w - - 0 1",
+    "solution": [
+      "a1a8"
+    ],
+    "hintDe": "Der schwarze König hat kein Luftloch – spiel A8#!",
+    "hintEn": "No escape square for Black – play A8#!"
+  },
+  {
+    "id": "br-04",
+    "rating": 780,
+    "theme": "backrank",
+    "titleDe": "Grundreihenmatt E8",
+    "titleEn": "Back-Rank Mate E8",
+    "fen": "4k3/3ppp2/8/8/8/8/5PPP/R5K1 w - - 0 1",
+    "solution": [
+      "a1a8"
+    ],
+    "hintDe": "Der schwarze König hat kein Luftloch – spiel A8#!",
+    "hintEn": "No escape square for Black – play A8#!"
+  },
+  {
+    "id": "br-05",
+    "rating": 805,
+    "theme": "backrank",
+    "titleDe": "Grundreihenmatt F8",
+    "titleEn": "Back-Rank Mate F8",
+    "fen": "5k2/4ppp1/8/8/8/8/5PPP/R5K1 w - - 0 1",
+    "solution": [
+      "a1a8"
+    ],
+    "hintDe": "Der schwarze König hat kein Luftloch – spiel A8#!",
+    "hintEn": "No escape square for Black – play A8#!"
+  },
+  {
+    "id": "br-06",
+    "rating": 830,
+    "theme": "backrank",
+    "titleDe": "Grundreihenmatt G8",
+    "titleEn": "Back-Rank Mate G8",
+    "fen": "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1",
+    "solution": [
+      "a1a8"
+    ],
+    "hintDe": "Der schwarze König hat kein Luftloch – spiel A8#!",
+    "hintEn": "No escape square for Black – play A8#!"
+  },
+  {
+    "id": "br-10",
+    "rating": 840,
+    "theme": "backrank",
+    "titleDe": "Schwarze Grundreihe E1",
+    "titleEn": "Black Back-Rank E1",
+    "fen": "r5k1/5ppp/8/8/8/8/3PPP2/4K3 b - - 0 1",
+    "solution": [
+      "a8a1"
+    ],
+    "hintDe": "Nutze die schwache weiße Grundreihe.",
+    "hintEn": "Exploit White’s weak back rank."
+  },
+  {
+    "id": "br-11",
+    "rating": 865,
+    "theme": "backrank",
+    "titleDe": "Schwarze Grundreihe F1",
+    "titleEn": "Black Back-Rank F1",
+    "fen": "r5k1/5ppp/8/8/8/8/4PPP1/5K2 b - - 0 1",
+    "solution": [
+      "a8a1"
+    ],
+    "hintDe": "Nutze die schwache weiße Grundreihe.",
+    "hintEn": "Exploit White’s weak back rank."
+  },
+  {
+    "id": "br-12",
+    "rating": 890,
+    "theme": "backrank",
+    "titleDe": "Schwarze Grundreihe G1",
+    "titleEn": "Black Back-Rank G1",
+    "fen": "r5k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1",
+    "solution": [
+      "a8a1"
+    ],
+    "hintDe": "Nutze die schwache weiße Grundreihe.",
+    "hintEn": "Exploit White’s weak back rank."
+  },
+  {
+    "id": "m1-qbr-1",
+    "rating": 640,
+    "theme": "mate1",
+    "titleDe": "Damen-Grundreihe B8",
+    "titleEn": "Queen Back Rank B8",
+    "fen": "1k6/ppp5/8/8/8/8/7Q/6K1 w - - 0 1",
+    "solution": [
+      "h2h8"
+    ],
+    "hintDe": "Schlage mit der Dame auf der 8. Reihe Matt!",
+    "hintEn": "Deliver queen mate on the 8th rank!"
+  },
+  {
+    "id": "m1-qbr-2",
+    "rating": 660,
+    "theme": "mate1",
+    "titleDe": "Damen-Grundreihe C8",
+    "titleEn": "Queen Back Rank C8",
+    "fen": "2k5/1ppp4/8/8/8/8/7Q/6K1 w - - 0 1",
+    "solution": [
+      "h2h8"
+    ],
+    "hintDe": "Schlage mit der Dame auf der 8. Reihe Matt!",
+    "hintEn": "Deliver queen mate on the 8th rank!"
+  },
+  {
+    "id": "m1-qbr-3",
+    "rating": 680,
+    "theme": "mate1",
+    "titleDe": "Damen-Grundreihe D8",
+    "titleEn": "Queen Back Rank D8",
+    "fen": "3k4/2ppp3/8/8/8/8/Q7/6K1 w - - 0 1",
+    "solution": [
+      "a2a8"
+    ],
+    "hintDe": "Schlage mit der Dame auf der 8. Reihe Matt!",
+    "hintEn": "Deliver queen mate on the 8th rank!"
+  },
+  {
+    "id": "m1-qbr-4",
+    "rating": 700,
+    "theme": "mate1",
+    "titleDe": "Damen-Grundreihe E8",
+    "titleEn": "Queen Back Rank E8",
+    "fen": "4k3/3ppp2/8/8/8/8/Q7/6K1 w - - 0 1",
+    "solution": [
+      "a2a8"
+    ],
+    "hintDe": "Schlage mit der Dame auf der 8. Reihe Matt!",
+    "hintEn": "Deliver queen mate on the 8th rank!"
+  },
+  {
+    "id": "m1-qbr-5",
+    "rating": 720,
+    "theme": "mate1",
+    "titleDe": "Damen-Grundreihe F8",
+    "titleEn": "Queen Back Rank F8",
+    "fen": "5k2/4ppp1/8/8/8/8/Q7/6K1 w - - 0 1",
+    "solution": [
+      "a2a8"
+    ],
+    "hintDe": "Schlage mit der Dame auf der 8. Reihe Matt!",
+    "hintEn": "Deliver queen mate on the 8th rank!"
+  },
+  {
+    "id": "m1-qbr-6",
+    "rating": 740,
+    "theme": "mate1",
+    "titleDe": "Damen-Grundreihe G8",
+    "titleEn": "Queen Back Rank G8",
+    "fen": "6k1/5ppp/8/8/8/8/Q7/6K1 w - - 0 1",
+    "solution": [
+      "a2a8"
+    ],
+    "hintDe": "Schlage mit der Dame auf der 8. Reihe Matt!",
+    "hintEn": "Deliver queen mate on the 8th rank!"
+  },
+  {
+    "id": "m1-kkq-1",
+    "rating": 735,
+    "theme": "mate1",
+    "titleDe": "Damenkuss B7",
+    "titleEn": "Queen Kiss B7",
+    "fen": "1k6/6Q1/1K6/8/8/8/8/8 w - - 0 1",
+    "solution": [
+      "g7b7"
+    ],
+    "hintDe": "Dein König deckt das Mattfeld direkt vor dem Gegner.",
+    "hintEn": "Your king protects the mating square directly."
+  },
+  {
+    "id": "m1-kkq-2",
+    "rating": 760,
+    "theme": "mate1",
+    "titleDe": "Damenkuss C7",
+    "titleEn": "Queen Kiss C7",
+    "fen": "2k5/Q7/2K5/8/8/8/8/8 w - - 0 1",
+    "solution": [
+      "a7c7"
+    ],
+    "hintDe": "Dein König deckt das Mattfeld direkt vor dem Gegner.",
+    "hintEn": "Your king protects the mating square directly."
+  },
+  {
+    "id": "m1-kkq-3",
+    "rating": 785,
+    "theme": "mate1",
+    "titleDe": "Damenkuss D7",
+    "titleEn": "Queen Kiss D7",
+    "fen": "3k4/Q7/3K4/8/8/8/8/8 w - - 0 1",
+    "solution": [
+      "a7d7"
+    ],
+    "hintDe": "Dein König deckt das Mattfeld direkt vor dem Gegner.",
+    "hintEn": "Your king protects the mating square directly."
+  },
+  {
+    "id": "m1-kkq-4",
+    "rating": 810,
+    "theme": "mate1",
+    "titleDe": "Damenkuss E7",
+    "titleEn": "Queen Kiss E7",
+    "fen": "4k3/Q7/4K3/8/8/8/8/8 w - - 0 1",
+    "solution": [
+      "a7e7"
+    ],
+    "hintDe": "Dein König deckt das Mattfeld direkt vor dem Gegner.",
+    "hintEn": "Your king protects the mating square directly."
+  },
+  {
+    "id": "m1-kkq-5",
+    "rating": 835,
+    "theme": "mate1",
+    "titleDe": "Damenkuss F7",
+    "titleEn": "Queen Kiss F7",
+    "fen": "5k2/Q7/5K2/8/8/8/8/8 w - - 0 1",
+    "solution": [
+      "a7f7"
+    ],
+    "hintDe": "Dein König deckt das Mattfeld direkt vor dem Gegner.",
+    "hintEn": "Your king protects the mating square directly."
+  },
+  {
+    "id": "m1-kkq-6",
+    "rating": 860,
+    "theme": "mate1",
+    "titleDe": "Damenkuss G7",
+    "titleEn": "Queen Kiss G7",
+    "fen": "6k1/Q7/6K1/8/8/8/8/8 w - - 0 1",
+    "solution": [
+      "a7g7"
+    ],
+    "hintDe": "Dein König deckt das Mattfeld direkt vor dem Gegner.",
+    "hintEn": "Your king protects the mating square directly."
+  },
+  {
+    "id": "m1-kr-1",
+    "rating": 780,
+    "theme": "mate1",
+    "titleDe": "König & Turm Matt B8",
+    "titleEn": "King & Rook Mate B8",
+    "fen": "1k6/8/1K6/8/8/8/8/7R w - - 0 1",
+    "solution": [
+      "h1h8"
+    ],
+    "hintDe": "Die Opposition der Könige sperrt den Fluchtweg ab.",
+    "hintEn": "King opposition cuts off every escape."
+  },
+  {
+    "id": "m1-kr-2",
+    "rating": 800,
+    "theme": "mate1",
+    "titleDe": "König & Turm Matt C8",
+    "titleEn": "King & Rook Mate C8",
+    "fen": "2k5/8/2K5/8/8/8/8/7R w - - 0 1",
+    "solution": [
+      "h1h8"
+    ],
+    "hintDe": "Die Opposition der Könige sperrt den Fluchtweg ab.",
+    "hintEn": "King opposition cuts off every escape."
+  },
+  {
+    "id": "m1-kr-3",
+    "rating": 820,
+    "theme": "mate1",
+    "titleDe": "König & Turm Matt D8",
+    "titleEn": "King & Rook Mate D8",
+    "fen": "3k4/8/3K4/8/8/8/8/7R w - - 0 1",
+    "solution": [
+      "h1h8"
+    ],
+    "hintDe": "Die Opposition der Könige sperrt den Fluchtweg ab.",
+    "hintEn": "King opposition cuts off every escape."
+  },
+  {
+    "id": "m1-kr-5",
+    "rating": 860,
+    "theme": "mate1",
+    "titleDe": "König & Turm Matt F8",
+    "titleEn": "King & Rook Mate F8",
+    "fen": "5k2/8/5K2/8/8/8/8/R7 w - - 0 1",
+    "solution": [
+      "a1a8"
+    ],
+    "hintDe": "Die Opposition der Könige sperrt den Fluchtweg ab.",
+    "hintEn": "King opposition cuts off every escape."
+  },
+  {
+    "id": "m1-kr-6",
+    "rating": 880,
+    "theme": "mate1",
+    "titleDe": "König & Turm Matt G8",
+    "titleEn": "King & Rook Mate G8",
+    "fen": "6k1/8/6K1/8/8/8/8/R7 w - - 0 1",
+    "solution": [
+      "a1a8"
+    ],
+    "hintDe": "Die Opposition der Könige sperrt den Fluchtweg ab.",
+    "hintEn": "King opposition cuts off every escape."
+  },
+  {
+    "id": "m2-ex-1",
+    "rating": 1180,
+    "theme": "mate2",
+    "titleDe": "Damenopfer C8",
+    "titleEn": "Queen Sac C8",
+    "fen": "4r1k1/5ppp/8/8/8/8/2Q2PPP/2R3K1 w - - 0 1",
+    "solution": [
+      "c2c8",
+      "e8c8",
+      "c1c8"
+    ],
+    "hintDe": "Opfere die Dame auf c8, dann setzt der Turm Matt.",
+    "hintEn": "Sacrifice the queen on c8, then mate with the rook."
+  },
+  {
+    "id": "m2-ex-2",
+    "rating": 1220,
+    "theme": "mate2",
+    "titleDe": "Damenopfer D8",
+    "titleEn": "Queen Sac D8",
+    "fen": "5r1k/6pp/8/8/8/8/3Q1PPP/3R2K1 w - - 0 1",
+    "solution": [
+      "d2d8",
+      "f8d8",
+      "d1d8"
+    ],
+    "hintDe": "Opfere die Dame auf d8, dann setzt der Turm Matt.",
+    "hintEn": "Sacrifice the queen on d8, then mate with the rook."
+  },
+  {
+    "id": "m3-bt-1",
+    "rating": 1420,
+    "theme": "mate3",
+    "titleDe": "Dreifach-Batterie E8",
+    "titleEn": "Triple Battery E8",
+    "fen": "rr4k1/5ppp/8/8/8/4Q3/4RPPP/4R1K1 w - - 0 1",
+    "solution": [
+      "e3e8",
+      "b8e8",
+      "e2e8",
+      "a8e8",
+      "e1e8"
+    ],
+    "hintDe": "Opfere Dame und Turm nacheinander auf e8.",
+    "hintEn": "Sacrifice queen then rook on e8."
+  },
+  {
+    "id": "m3-bt-2",
+    "rating": 1460,
+    "theme": "mate3",
+    "titleDe": "Dreifach-Batterie E8",
+    "titleEn": "Triple Battery E8",
+    "fen": "1rr4k/6pp/8/8/8/4Q3/4RPPP/4R1K1 w - - 0 1",
+    "solution": [
+      "e3e8",
+      "c8e8",
+      "e2e8",
+      "b8e8",
+      "e1e8"
+    ],
+    "hintDe": "Opfere Dame und Turm nacheinander auf e8.",
+    "hintEn": "Sacrifice queen then rook on e8."
+  },
+  {
+    "id": "m3-bt-3",
+    "rating": 1540,
+    "theme": "mate3",
+    "titleDe": "Dreifach-Batterie D8",
+    "titleEn": "Triple Battery D8",
+    "fen": "1k4rr/ppp5/8/8/8/3Q4/3R1PPP/3R2K1 w - - 0 1",
+    "solution": [
+      "d3d8",
+      "g8d8",
+      "d2d8",
+      "h8d8",
+      "d1d8"
+    ],
+    "hintDe": "Opfere Dame und Turm nacheinander auf d8.",
+    "hintEn": "Sacrifice queen then rook on d8."
+  },
+  {
+    "id": "m3-bt-4",
+    "rating": 1580,
+    "theme": "mate3",
+    "titleDe": "Dreifach-Batterie C8",
+    "titleEn": "Triple Battery C8",
+    "fen": "k4rr1/pp6/8/8/8/2Q5/2R2PPP/2R3K1 w - - 0 1",
+    "solution": [
+      "c3c8",
+      "f8c8",
+      "c2c8",
+      "g8c8",
+      "c1c8"
+    ],
+    "hintDe": "Opfere Dame und Turm nacheinander auf c8.",
+    "hintEn": "Sacrifice queen then rook on c8."
+  },
+  {
+    "id": "m3-bt-5",
+    "rating": 1620,
+    "theme": "mate3",
+    "titleDe": "Dreifach-Batterie E8",
+    "titleEn": "Triple Battery E8",
+    "fen": "2k3rr/1ppp4/8/8/8/4Q3/4RPPP/4R1K1 w - - 0 1",
+    "solution": [
+      "e3e8",
+      "g8e8",
+      "e2e8",
+      "h8e8",
+      "e1e8"
+    ],
+    "hintDe": "Opfere Dame und Turm nacheinander auf e8.",
+    "hintEn": "Sacrifice queen then rook on e8."
+  },
+  {
+    "id": "m3-bt-6",
+    "rating": 1660,
+    "theme": "mate3",
+    "titleDe": "Dreifach-Batterie D8",
+    "titleEn": "Triple Battery D8",
+    "fen": "rr3k2/4ppp1/8/8/8/3Q4/3R1PPP/3R2K1 w - - 0 1",
+    "solution": [
+      "d3d8",
+      "b8d8",
+      "d2d8",
+      "a8d8",
+      "d1d8"
+    ],
+    "hintDe": "Opfere Dame und Turm nacheinander auf d8.",
+    "hintEn": "Sacrifice queen then rook on d8."
+  },
+  {
+    "id": "m3-bt-7",
+    "rating": 1700,
+    "theme": "mate3",
+    "titleDe": "Dreifach-Batterie D8",
+    "titleEn": "Triple Battery D8",
+    "fen": "rr5k/6pp/8/8/8/3Q4/3R1PPP/3R2K1 w - - 0 1",
+    "solution": [
+      "d3d8",
+      "b8d8",
+      "d2d8",
+      "a8d8",
+      "d1d8"
+    ],
+    "hintDe": "Opfere Dame und Turm nacheinander auf d8.",
+    "hintEn": "Sacrifice queen then rook on d8."
+  },
+  {
+    "id": "fk-07",
+    "rating": 880,
+    "theme": "fork",
+    "titleDe": "Springer-Gabel g7",
+    "titleEn": "Knight Fork g7",
+    "fen": "4k2r/8/8/5N2/8/8/8/6K1 w - - 0 1",
+    "solution": [
+      "f5g7"
+    ],
+    "hintDe": "Greife zwei wertvolle Figuren gleichzeitig an!",
+    "hintEn": "Attack two valuable pieces simultaneously!"
+  },
+  {
+    "id": "fk-08",
+    "rating": 910,
+    "theme": "fork",
+    "titleDe": "Gabel f7",
+    "titleEn": "Fork f7",
+    "fen": "4k3/2q5/8/6N1/8/8/8/6K1 w - - 0 1",
+    "solution": [
+      "g5f7"
+    ],
+    "hintDe": "Greife zwei wertvolle Figuren gleichzeitig an!",
+    "hintEn": "Attack two valuable pieces simultaneously!"
+  },
+  {
+    "id": "fk-09",
+    "rating": 940,
+    "theme": "fork",
+    "titleDe": "Springer-Gabel f6",
+    "titleEn": "Knight Fork f6",
+    "fen": "4k2r/8/8/8/4N3/8/8/6K1 w - - 0 1",
+    "solution": [
+      "e4f6"
+    ],
+    "hintDe": "Greife zwei wertvolle Figuren gleichzeitig an!",
+    "hintEn": "Attack two valuable pieces simultaneously!"
+  },
+  {
+    "id": "fk-10",
+    "rating": 970,
+    "theme": "fork",
+    "titleDe": "Gabel c5",
+    "titleEn": "Fork c5",
+    "fen": "4k3/r7/8/8/4N3/8/8/6K1 w - - 0 1",
+    "solution": [
+      "e4c5"
+    ],
+    "hintDe": "Greife zwei wertvolle Figuren gleichzeitig an!",
+    "hintEn": "Attack two valuable pieces simultaneously!"
+  },
+  {
+    "id": "fk-11",
+    "rating": 1000,
+    "theme": "fork",
+    "titleDe": "König-Turm-Gabel",
+    "titleEn": "Royal Rook Fork",
+    "fen": "4r1k1/8/8/3N4/8/8/8/6K1 w - - 0 1",
+    "solution": [
+      "d5f6"
+    ],
+    "hintDe": "Greife zwei wertvolle Figuren gleichzeitig an!",
+    "hintEn": "Attack two valuable pieces simultaneously!"
+  },
+  {
+    "id": "fk-12",
+    "rating": 1030,
+    "theme": "fork",
+    "titleDe": "Gabel b6",
+    "titleEn": "Fork b6",
+    "fen": "r1k5/8/8/3N4/8/8/8/6K1 w - - 0 1",
+    "solution": [
+      "d5b6"
+    ],
+    "hintDe": "Greife zwei wertvolle Figuren gleichzeitig an!",
+    "hintEn": "Attack two valuable pieces simultaneously!"
+  },
+  {
+    "id": "fk-13",
+    "rating": 1060,
+    "theme": "fork",
+    "titleDe": "Dame-Gabel e5",
+    "titleEn": "Queen Fork e5",
+    "fen": "6k1/3q4/8/8/2N5/8/8/6K1 w - - 0 1",
+    "solution": [
+      "c4e5"
+    ],
+    "hintDe": "Greife zwei wertvolle Figuren gleichzeitig an!",
+    "hintEn": "Attack two valuable pieces simultaneously!"
+  },
+  {
+    "id": "fk-14",
+    "rating": 1090,
+    "theme": "fork",
+    "titleDe": "Bauern-Gabel e5",
+    "titleEn": "Pawn Fork e5",
+    "fen": "4k3/8/3n1b2/8/4P3/8/8/6K1 w - - 0 1",
+    "solution": [
+      "e4e5"
+    ],
+    "hintDe": "Greife zwei wertvolle Figuren gleichzeitig an!",
+    "hintEn": "Attack two valuable pieces simultaneously!"
+  },
+  {
+    "id": "fk-15",
+    "rating": 1120,
+    "theme": "fork",
+    "titleDe": "Bauern-Gabel c5",
+    "titleEn": "Pawn Fork c5",
+    "fen": "4k3/8/1r1n4/8/2P5/8/8/6K1 w - - 0 1",
+    "solution": [
+      "c4c5"
+    ],
+    "hintDe": "Greife zwei wertvolle Figuren gleichzeitig an!",
+    "hintEn": "Attack two valuable pieces simultaneously!"
+  },
+  {
+    "id": "pn-06",
+    "rating": 1040,
+    "theme": "pin",
+    "titleDe": "e-Linien-Fessel",
+    "titleEn": "e-File Pin",
+    "fen": "4k3/8/4r3/8/8/8/8/4R1K1 w - - 0 1",
+    "solution": [
+      "e1e6"
+    ],
+    "hintDe": "Schlage die gefesselte Figur auf der Linie/Diagonale.",
+    "hintEn": "Capture the pinned piece along the line or diagonal."
+  },
+  {
+    "id": "pn-07",
+    "rating": 1070,
+    "theme": "pin",
+    "titleDe": "Diagonal-Fessel Dame",
+    "titleEn": "Diagonal Queen Pin",
+    "fen": "8/7k/8/5q2/8/8/2B5/6K1 w - - 0 1",
+    "solution": [
+      "c2f5"
+    ],
+    "hintDe": "Schlage die gefesselte Figur auf der Linie/Diagonale.",
+    "hintEn": "Capture the pinned piece along the line or diagonal."
+  },
+  {
+    "id": "pn-08",
+    "rating": 1100,
+    "theme": "pin",
+    "titleDe": "Gefesselter Springer",
+    "titleEn": "Pinned Knight",
+    "fen": "6k1/8/4n3/8/2B5/8/8/6K1 w - - 0 1",
+    "solution": [
+      "c4e6"
+    ],
+    "hintDe": "Schlage die gefesselte Figur auf der Linie/Diagonale.",
+    "hintEn": "Capture the pinned piece along the line or diagonal."
+  },
+  {
+    "id": "pn-09",
+    "rating": 1140,
+    "theme": "pin",
+    "titleDe": "Turm holt Dame",
+    "titleEn": "Rook Wins Queen",
+    "fen": "4k3/8/8/4q3/8/8/8/4R1K1 w - - 0 1",
+    "solution": [
+      "e1e5"
+    ],
+    "hintDe": "Schlage die gefesselte Figur auf der Linie/Diagonale.",
+    "hintEn": "Capture the pinned piece along the line or diagonal."
+  },
+  {
+    "id": "pn-10",
+    "rating": 1180,
+    "theme": "pin",
+    "titleDe": "Läufer holt Turm",
+    "titleEn": "Bishop Wins Rook",
+    "fen": "k7/1r6/8/3B4/8/8/8/6K1 w - - 0 1",
+    "solution": [
+      "d5b7"
+    ],
+    "hintDe": "Schlage die gefesselte Figur auf der Linie/Diagonale.",
+    "hintEn": "Capture the pinned piece along the line or diagonal."
+  },
+  {
+    "id": "pn-11",
+    "rating": 1220,
+    "theme": "pin",
+    "titleDe": "d-Linien-Fessel",
+    "titleEn": "d-File Pin",
+    "fen": "3k4/8/8/3r4/8/8/3Q4/6K1 w - - 0 1",
+    "solution": [
+      "d2d5"
+    ],
+    "hintDe": "Schlage die gefesselte Figur auf der Linie/Diagonale.",
+    "hintEn": "Capture the pinned piece along the line or diagonal."
+  },
+  {
+    "id": "pn-12",
+    "rating": 1260,
+    "theme": "pin",
+    "titleDe": "Fesselung f7",
+    "titleEn": "Pin on f7",
+    "fen": "6k1/5r2/8/3B4/8/8/8/6K1 w - - 0 1",
+    "solution": [
+      "d5f7"
+    ],
+    "hintDe": "Schlage die gefesselte Figur auf der Linie/Diagonale.",
+    "hintEn": "Capture the pinned piece along the line or diagonal."
+  },
+  {
+    "id": "pn-13",
+    "rating": 1300,
+    "theme": "pin",
+    "titleDe": "b-Linien-Fessel",
+    "titleEn": "b-File Pin",
+    "fen": "1k6/8/8/1q6/8/8/8/1R4K1 w - - 0 1",
+    "solution": [
+      "b1b5"
+    ],
+    "hintDe": "Schlage die gefesselte Figur auf der Linie/Diagonale.",
+    "hintEn": "Capture the pinned piece along the line or diagonal."
+  },
+  {
+    "id": "pn-14",
+    "rating": 1340,
+    "theme": "pin",
+    "titleDe": "Eck-Fessel g7",
+    "titleEn": "Corner Pin g7",
+    "fen": "7k/6r1/8/4B3/8/8/8/6K1 w - - 0 1",
+    "solution": [
+      "e5g7"
+    ],
+    "hintDe": "Schlage die gefesselte Figur auf der Linie/Diagonale.",
+    "hintEn": "Capture the pinned piece along the line or diagonal."
+  },
+  {
+    "id": "pn-15",
+    "rating": 1380,
+    "theme": "pin",
+    "titleDe": "f-Linien-Fessel",
+    "titleEn": "f-File Pin",
+    "fen": "5k2/8/8/8/5q2/8/8/5RK1 w - - 0 1",
+    "solution": [
+      "f1f4"
+    ],
+    "hintDe": "Schlage die gefesselte Figur auf der Linie/Diagonale.",
+    "hintEn": "Capture the pinned piece along the line or diagonal."
+  },
+  {
+    "id": "sk-05",
+    "rating": 1110,
+    "theme": "skewer",
+    "titleDe": "Reihen-Spieß",
+    "titleEn": "Rank Skewer",
+    "fen": "k7/8/8/8/r7/8/7R/6K1 w - - 0 1",
+    "solution": [
+      "h2h8"
+    ],
+    "hintDe": "Gib Schach und spieße die Figur dahinter auf.",
+    "hintEn": "Give check and skewer the piece behind the king."
+  },
+  {
+    "id": "sk-06",
+    "rating": 1140,
+    "theme": "skewer",
+    "titleDe": "Spieß a8–g8",
+    "titleEn": "Skewer a8–g8",
+    "fen": "2q3k1/8/8/8/8/8/R7/6K1 w - - 0 1",
+    "solution": [
+      "a2a8"
+    ],
+    "hintDe": "Gib Schach und spieße die Figur dahinter auf.",
+    "hintEn": "Give check and skewer the piece behind the king."
+  },
+  {
+    "id": "sk-07",
+    "rating": 1180,
+    "theme": "skewer",
+    "titleDe": "Turmspieß b8",
+    "titleEn": "Rook Skewer b8",
+    "fen": "2r4k/8/8/8/8/8/8/1R4K1 w - - 0 1",
+    "solution": [
+      "b1b8"
+    ],
+    "hintDe": "Gib Schach und spieße die Figur dahinter auf.",
+    "hintEn": "Give check and skewer the piece behind the king."
+  },
+  {
+    "id": "sk-09",
+    "rating": 1260,
+    "theme": "skewer",
+    "titleDe": "Damenspieß",
+    "titleEn": "Queen Skewer",
+    "fen": "8/8/8/2k4q/8/8/8/1Q4K1 w - - 0 1",
+    "solution": [
+      "b1b5"
+    ],
+    "hintDe": "Gib Schach und spieße die Figur dahinter auf.",
+    "hintEn": "Give check and skewer the piece behind the king."
+  },
+  {
+    "id": "sk-10",
+    "rating": 1300,
+    "theme": "skewer",
+    "titleDe": "Linien-Spieß g4",
+    "titleEn": "Line Skewer g4",
+    "fen": "6q1/8/8/8/6k1/8/8/R5K1 w - - 0 1",
+    "solution": [
+      "a1a4"
+    ],
+    "hintDe": "Gib Schach und spieße die Figur dahinter auf.",
+    "hintEn": "Give check and skewer the piece behind the king."
+  },
+  {
+    "id": "sk-13",
+    "rating": 1420,
+    "theme": "skewer",
+    "titleDe": "Damen-Reihenspieß",
+    "titleEn": "Queen Rank Skewer",
+    "fen": "8/8/4k2r/8/8/8/8/2Q3K1 w - - 0 1",
+    "solution": [
+      "c1c6"
+    ],
+    "hintDe": "Gib Schach und spieße die Figur dahinter auf.",
+    "hintEn": "Give check and skewer the piece behind the king."
+  },
+  {
+    "id": "dc-01",
+    "rating": 1170,
+    "theme": "discovered",
+    "titleDe": "Abzug mit Läufer",
+    "titleEn": "Bishop Discovery",
+    "fen": "4k3/8/8/7q/4B3/8/8/4R1K1 w - - 0 1",
+    "solution": [
+      "e4h7"
+    ],
+    "hintDe": "Zieh die vordere Figur weg und öffne das Abzugsschach.",
+    "hintEn": "Move the front piece to unleash a discovered check."
+  },
+  {
+    "id": "dc-03",
+    "rating": 1240,
+    "theme": "discovered",
+    "titleDe": "Springer öffnet e-Linie",
+    "titleEn": "Knight Uncovers e-File",
+    "fen": "4k3/8/2r5/4N3/8/8/8/4Q1K1 w - - 0 1",
+    "solution": [
+      "e5c6"
+    ],
+    "hintDe": "Zieh die vordere Figur weg und öffne das Abzugsschach.",
+    "hintEn": "Move the front piece to unleash a discovered check."
+  },
+  {
+    "id": "dc-04",
+    "rating": 1280,
+    "theme": "discovered",
+    "titleDe": "g-Linien-Abzug",
+    "titleEn": "g-File Discovery",
+    "fen": "3q2k1/8/8/6B1/8/8/8/1K4R1 w - - 0 1",
+    "solution": [
+      "g5f6"
+    ],
+    "hintDe": "Zieh die vordere Figur weg und öffne das Abzugsschach.",
+    "hintEn": "Move the front piece to unleash a discovered check."
+  },
+  {
+    "id": "dc-05",
+    "rating": 1320,
+    "theme": "discovered",
+    "titleDe": "Diagonales Abzugsschach",
+    "titleEn": "Diagonal Discovery",
+    "fen": "7k/8/8/r3N3/8/2B5/8/6K1 w - - 0 1",
+    "solution": [
+      "e5f7"
+    ],
+    "hintDe": "Zieh die vordere Figur weg und öffne das Abzugsschach.",
+    "hintEn": "Move the front piece to unleash a discovered check."
+  },
+  {
+    "id": "dc-06",
+    "rating": 1360,
+    "theme": "discovered",
+    "titleDe": "Abzug lange Diagonale",
+    "titleEn": "Long Diagonal Discovery",
+    "fen": "k7/8/7q/3N4/8/8/6B1/6K1 w - - 0 1",
+    "solution": [
+      "d5b6"
+    ],
+    "hintDe": "Zieh die vordere Figur weg und öffne das Abzugsschach.",
+    "hintEn": "Move the front piece to unleash a discovered check."
+  },
+  {
+    "id": "dc-07",
+    "rating": 1400,
+    "theme": "discovered",
+    "titleDe": "f-Linien-Abzug",
+    "titleEn": "f-File Discovery",
+    "fen": "5k2/8/8/5N2/1q6/8/8/5RK1 w - - 0 1",
+    "solution": [
+      "f5d6"
+    ],
+    "hintDe": "Zieh die vordere Figur weg und öffne das Abzugsschach.",
+    "hintEn": "Move the front piece to unleash a discovered check."
+  },
+  {
+    "id": "dc-09",
+    "rating": 1480,
+    "theme": "discovered",
+    "titleDe": "Doppeldrohung Abzug",
+    "titleEn": "Double Discovery",
+    "fen": "7k/8/5N2/8/1r1Q4/8/8/6K1 w - - 0 1",
+    "solution": [
+      "f6e8"
+    ],
+    "hintDe": "Zieh die vordere Figur weg und öffne das Abzugsschach.",
+    "hintEn": "Move the front piece to unleash a discovered check."
+  },
+  {
+    "id": "sc-01",
+    "rating": 1360,
+    "theme": "sacrifice",
+    "titleDe": "Läuferopfer f7",
+    "titleEn": "Bishop Sac f7",
+    "fen": "6k1/5ppp/8/4N3/2B5/8/8/3QR1K1 w - - 0 1",
+    "solution": [
+      "c4f7"
+    ],
+    "hintDe": "Prüfe das durchschlagende Opfer!",
+    "hintEn": "Find the decisive sacrifice!"
+  },
+  {
+    "id": "sc-02",
+    "rating": 1400,
+    "theme": "sacrifice",
+    "titleDe": "Damenopfer h7",
+    "titleEn": "Queen Sac h7",
+    "fen": "6rk/5ppp/8/7Q/8/3B4/8/6K1 w - - 0 1",
+    "solution": [
+      "h5h7"
+    ],
+    "hintDe": "Prüfe das durchschlagende Opfer!",
+    "hintEn": "Find the decisive sacrifice!"
+  },
+  {
+    "id": "sc-03",
+    "rating": 1440,
+    "theme": "sacrifice",
+    "titleDe": "Opfer auf c8",
+    "titleEn": "Sacrifice c8",
+    "fen": "5rk1/5ppp/8/8/3N4/8/2Q5/3R2K1 w - - 0 1",
+    "solution": [
+      "c2c8"
+    ],
+    "hintDe": "Prüfe das durchschlagende Opfer!",
+    "hintEn": "Find the decisive sacrifice!"
+  },
+  {
+    "id": "sc-04",
+    "rating": 1480,
+    "theme": "sacrifice",
+    "titleDe": "Springer-Ablenkung",
+    "titleEn": "Knight Deflection",
+    "fen": "3r2k1/5ppp/4N3/8/8/8/8/R2R2K1 w - - 0 1",
+    "solution": [
+      "e6f8"
+    ],
+    "hintDe": "Prüfe das durchschlagende Opfer!",
+    "hintEn": "Find the decisive sacrifice!"
+  },
+  {
+    "id": "sc-05",
+    "rating": 1520,
+    "theme": "sacrifice",
+    "titleDe": "Angriff auf f7",
+    "titleEn": "Strike on f7",
+    "fen": "3qr1k1/5ppp/8/7Q/2B5/8/8/6K1 w - - 0 1",
+    "solution": [
+      "h5f7"
+    ],
+    "hintDe": "Prüfe das durchschlagende Opfer!",
+    "hintEn": "Find the decisive sacrifice!"
+  },
+  {
+    "id": "sc-06",
+    "rating": 1560,
+    "theme": "sacrifice",
+    "titleDe": "Läufer bricht f7",
+    "titleEn": "Bishop Smashes f7",
+    "fen": "6k1/5ppp/7q/3B4/2R5/8/8/4R1K1 w - - 0 1",
+    "solution": [
+      "d5f7"
+    ],
+    "hintDe": "Prüfe das durchschlagende Opfer!",
+    "hintEn": "Find the decisive sacrifice!"
+  },
+  {
+    "id": "sc-08",
+    "rating": 1640,
+    "theme": "sacrifice",
+    "titleDe": "Springeropfer f7",
+    "titleEn": "Knight Sac f7",
+    "fen": "5rk1/5ppp/8/6N1/2B5/5N2/8/6K1 w - - 0 1",
+    "solution": [
+      "g5f7"
+    ],
+    "hintDe": "Prüfe das durchschlagende Opfer!",
+    "hintEn": "Find the decisive sacrifice!"
+  },
+  {
+    "id": "sc-09",
+    "rating": 1680,
+    "theme": "sacrifice",
+    "titleDe": "Dame bricht f7",
+    "titleEn": "Queen Smashes f7",
+    "fen": "3q2k1/5ppp/8/7Q/8/1B6/8/6K1 w - - 0 1",
+    "solution": [
+      "h5f7"
+    ],
+    "hintDe": "Prüfe das durchschlagende Opfer!",
+    "hintEn": "Find the decisive sacrifice!"
+  },
+  {
+    "id": "sc-10",
+    "rating": 1720,
+    "theme": "sacrifice",
+    "titleDe": "Turmopfer f8",
+    "titleEn": "Rook Sac f8",
+    "fen": "2r4k/5Rpp/8/8/3B4/8/8/5RK1 w - - 0 1",
+    "solution": [
+      "f7f8"
+    ],
+    "hintDe": "Prüfe das durchschlagende Opfer!",
+    "hintEn": "Find the decisive sacrifice!"
+  },
+  {
+    "id": "eg-01",
+    "rating": 900,
+    "theme": "endgame",
+    "titleDe": "Umwandlung zur Dame",
+    "titleEn": "Pawn Promotion",
+    "fen": "8/4P3/5K2/8/8/8/8/7k w - - 0 1",
+    "solution": [
+      "e7e8q"
+    ],
+    "hintDe": "Führe den Freibauern entscheidend nach vorn.",
+    "hintEn": "Push your passed pawn decisively."
+  },
+  {
+    "id": "eg-04",
+    "rating": 1020,
+    "theme": "endgame",
+    "titleDe": "Freibauer vorwärts",
+    "titleEn": "Advance Passed Pawn",
+    "fen": "4k3/8/3PK3/8/8/8/8/8 w - - 0 1",
+    "solution": [
+      "d6d7"
+    ],
+    "hintDe": "Führe den Freibauern entscheidend nach vorn.",
+    "hintEn": "Push your passed pawn decisively."
+  },
+  {
+    "id": "eg-05",
+    "rating": 1060,
+    "theme": "endgame",
+    "titleDe": "Gleich ist Dame!",
+    "titleEn": "Almost Queening",
+    "fen": "8/8/6P1/5K1k/8/8/8/8 w - - 0 1",
+    "solution": [
+      "g6g7"
+    ],
+    "hintDe": "Führe den Freibauern entscheidend nach vorn.",
+    "hintEn": "Push your passed pawn decisively."
+  },
+  {
+    "id": "eg-06",
+    "rating": 1120,
+    "theme": "endgame",
+    "titleDe": "Schlüsselstellung",
+    "titleEn": "Key Squares",
+    "fen": "3k4/8/4K3/4P3/8/8/8/8 w - - 0 1",
+    "solution": [
+      "e6d6"
+    ],
+    "hintDe": "Führe den Freibauern entscheidend nach vorn.",
+    "hintEn": "Push your passed pawn decisively."
+  },
+  {
+    "id": "eg-07",
+    "rating": 1180,
+    "theme": "endgame",
+    "titleDe": "Opposition halten",
+    "titleEn": "Hold Opposition",
+    "fen": "8/4k3/8/4K3/3P4/8/8/8 w - - 0 1",
+    "solution": [
+      "d4d5"
+    ],
+    "hintDe": "Führe den Freibauern entscheidend nach vorn.",
+    "hintEn": "Push your passed pawn decisively."
+  },
+  {
+    "id": "eg-08",
+    "rating": 1240,
+    "theme": "endgame",
+    "titleDe": "Rennen gewonnen",
+    "titleEn": "Won the Race",
+    "fen": "7k/2P5/5K2/8/8/8/1r6/8 w - - 0 1",
+    "solution": [
+      "c7c8q"
+    ],
+    "hintDe": "Führe den Freibauern entscheidend nach vorn.",
+    "hintEn": "Push your passed pawn decisively."
+  },
+  {
+    "id": "eg-11",
+    "rating": 1420,
+    "theme": "endgame",
+    "titleDe": "Durchbruch e7+",
+    "titleEn": "Breakthrough e7+",
+    "fen": "5k2/8/3KP3/8/6p1/8/8/8 w - - 0 1",
+    "solution": [
+      "e6e7"
+    ],
+    "hintDe": "Führe den Freibauern entscheidend nach vorn.",
+    "hintEn": "Push your passed pawn decisively."
+  },
+  {
+    "id": "eg-12",
+    "rating": 1480,
+    "theme": "endgame",
+    "titleDe": "Endspiel-Triumph",
+    "titleEn": "Endgame Triumph",
+    "fen": "8/8/kP6/2K4p/8/8/8/8 w - - 0 1",
+    "solution": [
+      "b6b7"
+    ],
+    "hintDe": "Führe den Freibauern entscheidend nach vorn.",
+    "hintEn": "Push your passed pawn decisively."
   }
 ];
 
@@ -642,7 +1720,11 @@ export const PUZZLE_THEMES = Object.freeze({
   mate3: { de: 'Matt in 3', en: 'Mate in 3' },
   fork: { de: 'Gabel', en: 'Fork' },
   pin: { de: 'Fesselung', en: 'Pin' },
-  skewer: { de: 'Spieß', en: 'Skewer' }
+  skewer: { de: 'Spieß', en: 'Skewer' },
+  discovered: { de: 'Abzugsschach', en: 'Discovered' },
+  backrank: { de: 'Grundreihe', en: 'Back Rank' },
+  sacrifice: { de: 'Opfer', en: 'Sacrifice' },
+  endgame: { de: 'Endspiel', en: 'Endgame' }
 });
 
 export const computePuzzleElo = (playerElo, puzzleRating, solved) => {

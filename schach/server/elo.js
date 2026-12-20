@@ -1,10 +1,14 @@
 export const TIME_CONTROLS = Object.freeze({
   '1+0': { label: 'Bullet 1+0', category: 'bullet', baseSeconds: 60, incrementSeconds: 0 },
+  '1+1': { label: 'Bullet 1+1', category: 'bullet', baseSeconds: 60, incrementSeconds: 1 },
+  '2+1': { label: 'Bullet 2+1', category: 'bullet', baseSeconds: 120, incrementSeconds: 1 },
   '3+0': { label: 'Blitz 3+0', category: 'blitz', baseSeconds: 180, incrementSeconds: 0 },
   '3+2': { label: 'Blitz 3+2', category: 'blitz', baseSeconds: 180, incrementSeconds: 2 },
   '5+0': { label: 'Blitz 5+0', category: 'blitz', baseSeconds: 300, incrementSeconds: 0 },
+  '5+3': { label: 'Blitz 5+3', category: 'blitz', baseSeconds: 300, incrementSeconds: 3 },
   '10+0': { label: 'Rapid 10+0', category: 'rapid', baseSeconds: 600, incrementSeconds: 0 },
-  '15+10': { label: 'Rapid 15+10', category: 'rapid', baseSeconds: 900, incrementSeconds: 10 }
+  '15+10': { label: 'Rapid 15+10', category: 'rapid', baseSeconds: 900, incrementSeconds: 10 },
+  '30+0': { label: 'Rapid 30+0', category: 'rapid', baseSeconds: 1800, incrementSeconds: 0 }
 });
 
 export const VALID_CATEGORIES = Object.freeze(['bullet', 'blitz', 'rapid']);

@@ -1,4 +1,5 @@
 let audioCtx = null;
+let audioUnlocked = false;
 
 const getContext = () => {
   const Ctx = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
@@ -10,6 +11,65 @@ const getContext = () => {
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;
+};
+
+/**
+ * Unlocks Web Audio on iOS Safari and Android Chrome during the first user gesture.
+ */
+export const unlockAudio = () => {
+  if (audioUnlocked) return;
+  try {
+    const ctx = getContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+    audioUnlocked = true;
+  } catch {
+    // Ignore audio unlock errors in restricted environments.
+  }
+};
+
+/**
+ * Subtle mobile haptic vibration patterns via navigator.vibrate (safe no-op if unsupported).
+ */
+export const triggerHaptic = (kind = 'move', enabled = true) => {
+  if (!enabled) return;
+  try {
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    switch (kind) {
+      case 'move':
+        navigator.vibrate(10);
+        break;
+      case 'capture':
+        navigator.vibrate([16, 18, 12]);
+        break;
+      case 'castle':
+        navigator.vibrate([10, 22, 10]);
+        break;
+      case 'check':
+        navigator.vibrate([24, 24, 24]);
+        break;
+      case 'gameover':
+        navigator.vibrate([40, 35, 65]);
+        break;
+      case 'puzzleCorrect':
+        navigator.vibrate([15, 22, 22]);
+        break;
+      case 'puzzleWrong':
+        navigator.vibrate([38, 25, 38]);
+        break;
+      default:
+        break;
+    }
+  } catch {
+    // Ignore vibration errors (blocked before gesture or unsupported browser).
+  }
 };
 
 const tone = (ctx, freq, startOffset, duration, volume = 0.08, type = 'triangle', endFreq = null) => {
