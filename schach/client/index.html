@@ -8,14 +8,14 @@
     <title>Terfens Schach — Online-Schach &amp; Game Review</title>
     <link rel="stylesheet" href="/styles.css">
   </head>
-  <body>
+  <body data-active-view="home">
     <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
 
     <div class="app-shell">
       <!-- Desktop fixed left sidebar / Mobile slide-in drawer -->
       <aside class="sidebar" id="app-sidebar" aria-label="Hauptnavigation">
         <div class="sidebar-head">
-          <a class="brand" href="#play" data-nav="play">
+          <a class="brand" href="#home" data-nav="home">
             <span class="brand-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26">
                 <path d="M19 22H5v-2h14v2M17.16 8.26C18.22 9.63 18.86 11.4 18.96 13.5c.08 1.78-.34 3.45-1.11 4.5H6.66c.08-1.45.77-2.92 1.88-3.95l1.39-1.29c.52-.48.87-1.11 1.02-1.81L9.5 11.4l-.89-.89a1.5 1.5 0 0 1 0-2.12l.49-.49-1.6-1.6 1.42-1.42 1.24 1.24c.96-.67 2.13-1.08 3.39-1.12V3h2v2.19c.88.24 1.69.67 2.38 1.25L19.5 5l1.41 1.41-1.56 1.56-.19.29M13.5 9a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/>
@@ -31,7 +31,15 @@
         </div>
 
         <nav class="primary-nav" aria-label="Seiten">
-          <button type="button" class="nav-link active" data-view="play">
+          <button type="button" class="nav-link active" data-view="home">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+                <path d="M12 3L3 10.2V20a1 1 0 0 0 1 1h5v-6h6v6h5a1 1 0 0 0 1-1v-9.8L12 3Z"/>
+              </svg>
+            </span>
+            <span data-i18n="nav_home">Home</span>
+          </button>
+          <button type="button" class="nav-link" data-view="play">
             <span class="nav-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
                 <path d="M12 2a3.5 3.5 0 0 0-3.5 3.5c0 1.25.66 2.35 1.65 2.96L8 11h8l-2.15-2.54A3.49 3.49 0 0 0 15.5 5.5 3.5 3.5 0 0 0 12 2Zm-3 11-1.5 5H16.5L15 13H9Zm-3 7v2h12v-2H6Z"/>
@@ -100,37 +108,213 @@
       </aside>
 
       <div class="content-column">
-        <!-- Mobile-only compact 52px topbar -->
+        <!-- Mobile-only compact 52px Chess.com App Topbar -->
         <header class="mobile-topbar">
           <div class="mobile-topbar-left">
-            <button type="button" class="hamburger-btn" id="hamburger-btn" aria-label="Menü öffnen" aria-expanded="false" aria-controls="app-sidebar">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" width="22" height="22">
-                <path d="M3 6h18M3 12h18M3 18h18"/>
-              </svg>
+            <button type="button" class="top-avatar-btn" id="top-avatar-btn" aria-label="Profil &amp; Einstellungen">
+              <span class="avatar avatar-top" id="avatar">G</span>
             </button>
-            <a class="mobile-brand" href="#play" data-nav="play">
-              <span class="brand-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24">
-                  <path d="M19 22H5v-2h14v2M17.16 8.26C18.22 9.63 18.86 11.4 18.96 13.5c.08 1.78-.34 3.45-1.11 4.5H6.66c.08-1.45.77-2.92 1.88-3.95l1.39-1.29c.52-.48.87-1.11 1.02-1.81L9.5 11.4l-.89-.89a1.5 1.5 0 0 1 0-2.12l.49-.49-1.6-1.6 1.42-1.42 1.24 1.24c.96-.67 2.13-1.08 3.39-1.12V3h2v2.19c.88.24 1.69.67 2.38 1.25L19.5 5l1.41 1.41-1.56 1.56-.19.29M13.5 9a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/>
-                </svg>
-              </span>
-              <span>terfens<span class="brand-accent">schach</span></span>
-            </a>
+            <button type="button" class="streak-pill" id="top-streak-btn" aria-label="Aufgaben-Streak">
+              <svg viewBox="0 0 24 24" fill="#f28c28" width="15" height="15" aria-hidden="true">
+                <path d="M13.5 2c.4 3-1.2 4.8-2.5 6.4-.8 1-1.5 1.9-1.5 3.1 0 1.4 1.1 2.5 2.5 2.5 1.7 0 2.8-1.5 2.3-3.5 2.4 1.4 3.7 4 3.7 6.5 0 3.3-2.7 5-6 5s-6-2.2-6-5.5c0-3.1 1.7-5.6 3.5-7.6C11.3 6.8 12.9 5 13.5 2Z"/>
+              </svg>
+              <span id="top-streak-count">0</span>
+            </button>
           </div>
+
+          <a class="mobile-brand" href="#home" data-nav="home">
+            <span class="brand-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="23" height="23">
+                <path d="M19 22H5v-2h14v2M17.16 8.26C18.22 9.63 18.86 11.4 18.96 13.5c.08 1.78-.34 3.45-1.11 4.5H6.66c.08-1.45.77-2.92 1.88-3.95l1.39-1.29c.52-.48.87-1.11 1.02-1.81L9.5 11.4l-.89-.89a1.5 1.5 0 0 1 0-2.12l.49-.49-1.6-1.6 1.42-1.42 1.24 1.24c.96-.67 2.13-1.08 3.39-1.12V3h2v2.19c.88.24 1.69.67 2.38 1.25L19.5 5l1.41 1.41-1.56 1.56-.19.29M13.5 9a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/>
+              </svg>
+            </span>
+            <span class="brand-text">terfens<span class="brand-accent">schach</span></span>
+          </a>
+
           <div class="mobile-topbar-right">
-            <button type="button" class="profile-chip" id="profile-chip-btn">
-              <span class="avatar avatar-sm" id="avatar">G</span>
-              <span class="profile-chip-meta">
-                <strong id="profile-name">Gast</strong>
-                <small id="profile-elo">Gast-Modus</small>
-              </span>
+            <button type="button" class="topbar-icon-btn" id="top-social-btn" aria-label="Rangliste &amp; Freunde">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="21" height="21" aria-hidden="true">
+                <path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 2c-2.67 0-8 1.34-8 4v2h10v-2c0-1.08.4-2.06 1.07-2.85A11.4 11.4 0 0 0 8 13Zm8 0c-.29 0-.62.02-.97.05A4.22 4.22 0 0 1 17 16.5V19h7v-2c0-2.66-5.33-4-8-4Z"/>
+              </svg>
             </button>
           </div>
         </header>
 
         <main class="main-content">
+          <!-- ==================== VIEW: HOME (CHESS.COM APP HUB) ==================== -->
+          <section class="view active" id="view-home" aria-label="Home">
+            <div class="home-hub">
+              <div class="home-desktop-head">
+                <div>
+                  <h1 class="home-greeting" id="home-greeting">Willkommen zurück</h1>
+                  <p class="home-sub" id="home-sub">Spielen, Taktik trainieren &amp; gratis mit Stockfish WASM analysieren.</p>
+                </div>
+                <button type="button" class="btn btn-primary home-desktop-play" id="home-desktop-play-btn" data-i18n="play_now">Spielen</button>
+              </div>
+
+              <!-- 1. Hero Card Carousel -->
+              <div class="home-carousel" role="region" aria-label="Highlights">
+                <article class="hero-card hero-puzzles" id="home-card-puzzles">
+                  <div class="hero-deco" aria-hidden="true">
+                    <svg viewBox="0 0 120 120" fill="none" width="126" height="126">
+                      <rect x="14" y="14" width="24" height="24" fill="rgba(255,255,255,0.09)"/>
+                      <rect x="62" y="14" width="24" height="24" fill="rgba(255,255,255,0.09)"/>
+                      <rect x="38" y="38" width="24" height="24" fill="rgba(255,255,255,0.12)"/>
+                      <rect x="86" y="38" width="24" height="24" fill="rgba(255,255,255,0.08)"/>
+                      <rect x="14" y="62" width="24" height="24" fill="rgba(255,255,255,0.08)"/>
+                      <rect x="62" y="62" width="24" height="24" fill="rgba(255,255,255,0.12)"/>
+                      <rect x="38" y="86" width="24" height="24" fill="rgba(255,255,255,0.08)"/>
+                      <path d="M84 96H44v-7h40v7Zm-4.5-41.5c2.2 4.3 3.4 9.7 3.7 16 .2 5.4-1 10.4-3.3 13.5H50.6c.2-4.4 2.2-8.8 5.6-11.9l4.2-3.9c1.5-1.4 2.6-3.3 3-5.4l-4.5-2.6c-.7-.4-1.3-1.1-1.3-2s.6-1.7 1.5-2l2.1-.6 3.7-3.7 4.2 3.8c2.9-2 6.4-3.3 10.1-3.4V34h5v6.4c2.6.7 5 2 7.1 3.7l-4.8 4.2-4.7 4.7-.5.8Z" fill="rgba(255,255,255,0.16)"/>
+                    </svg>
+                  </div>
+                  <div class="hero-card-top">
+                    <span class="hero-card-icon hero-icon-green" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+                        <path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5Z"/>
+                      </svg>
+                    </span>
+                    <h2 data-i18n="home_puzzles_title">Aufgaben</h2>
+                  </div>
+                  <div class="hero-card-bottom">
+                    <div class="hero-stats-col">
+                      <div class="hero-meta-line">
+                        <strong id="home-puzzle-elo">1200</strong>
+                        <span class="hero-streak-tag">
+                          <svg viewBox="0 0 24 24" fill="#f28c28" width="13" height="13" aria-hidden="true">
+                            <path d="M13.5 2c.4 3-1.2 4.8-2.5 6.4-.8 1-1.5 1.9-1.5 3.1 0 1.4 1.1 2.5 2.5 2.5 1.7 0 2.8-1.5 2.3-3.5 2.4 1.4 3.7 4 3.7 6.5 0 3.3-2.7 5-6 5s-6-2.2-6-5.5c0-3.1 1.7-5.6 3.5-7.6C11.3 6.8 12.9 5 13.5 2Z"/>
+                          </svg>
+                          <span id="home-puzzle-streak">0</span>
+                        </span>
+                      </div>
+                      <div class="hero-progress-track">
+                        <span id="home-puzzle-progress" style="width: 24%;"></span>
+                      </div>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm hero-cta-btn" id="home-solve-btn" data-i18n="home_solve_cta">Lösen!</button>
+                  </div>
+                </article>
+
+                <article class="hero-card hero-review" id="home-card-review">
+                  <div class="hero-deco" aria-hidden="true">
+                    <svg viewBox="0 0 120 120" fill="none" width="116" height="116">
+                      <circle cx="72" cy="54" r="34" stroke="rgba(129,182,76,0.22)" stroke-width="6"/>
+                      <path d="M22 86l24-22 18 14 34-38" stroke="rgba(129,182,76,0.34)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+                      <circle cx="98" cy="40" r="8" fill="rgba(27,172,166,0.5)"/>
+                    </svg>
+                  </div>
+                  <div class="hero-card-top">
+                    <span class="hero-card-icon hero-icon-teal" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+                        <path d="M3 17l6-6 4 4 8-8"/>
+                        <path d="M14 7h7v7"/>
+                      </svg>
+                    </span>
+                    <h2 data-i18n="home_review_title">Gratis Analyse</h2>
+                  </div>
+                  <div class="hero-card-bottom">
+                    <p class="hero-desc" data-i18n="home_review_sub">100 % gratis &amp; lokal · Brillant- &amp; Coach-Review</p>
+                    <button type="button" class="btn btn-primary btn-sm hero-cta-btn" id="home-analyze-btn" data-i18n="home_analyze_cta">Analysieren</button>
+                  </div>
+                </article>
+
+                <article class="hero-card hero-daily" id="home-card-daily">
+                  <div class="hero-deco" aria-hidden="true">
+                    <svg viewBox="0 0 120 120" fill="none" width="116" height="116">
+                      <rect x="24" y="26" width="72" height="72" rx="14" stroke="rgba(242,140,40,0.28)" stroke-width="6"/>
+                      <path d="M24 46h72" stroke="rgba(242,140,40,0.34)" stroke-width="6"/>
+                      <circle cx="60" cy="72" r="14" fill="rgba(242,140,40,0.24)"/>
+                    </svg>
+                  </div>
+                  <div class="hero-card-top">
+                    <span class="hero-card-icon hero-icon-orange" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+                        <path d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h1V3a1 1 0 0 1 1-1Zm13 8H4v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9Z"/>
+                      </svg>
+                    </span>
+                    <h2 data-i18n="home_daily_title">Tages-Aufgabe</h2>
+                  </div>
+                  <div class="hero-card-bottom">
+                    <p class="hero-desc" id="home-daily-title">Taktik des Tages</p>
+                    <button type="button" class="btn btn-primary btn-sm hero-cta-btn" id="home-daily-btn" data-i18n="home_start_cta">Starten</button>
+                  </div>
+                </article>
+              </div>
+
+              <!-- 2. Deine Partien -->
+              <section class="home-section" aria-label="Deine Partien">
+                <div class="home-section-head">
+                  <div class="home-section-title">
+                    <h2 data-i18n="home_your_games">Deine Partien</h2>
+                    <span class="home-count-badge" id="home-games-count">0</span>
+                  </div>
+                  <button type="button" class="home-link-btn" id="home-all-games-btn" data-i18n="home_see_all">Alle ansehen</button>
+                </div>
+                <div class="home-games-row" id="home-games-row"></div>
+              </section>
+
+              <!-- 3. Empfohlenes Match -->
+              <section class="home-section" aria-label="Empfohlenes Match">
+                <div class="home-section-head">
+                  <h2 data-i18n="home_rec_match">Empfohlenes Match</h2>
+                </div>
+                <div class="rec-match-card">
+                  <div class="rec-bot-thumb" aria-hidden="true">
+                    <span class="rec-bot-avatar" id="home-rec-avatar">HA</span>
+                  </div>
+                  <div class="rec-match-meta">
+                    <strong id="home-rec-name">Hannes · 1000 Elo</strong>
+                    <span class="rec-bot-badge" data-i18n="home_rec_bot_badge">EMPFOHLENER BOT</span>
+                  </div>
+                  <button type="button" class="btn btn-primary rec-play-btn" id="home-rec-play-btn" aria-label="Gegen empfohlenen Bot spielen">
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22" aria-hidden="true">
+                      <path d="M4 4h7v7H4V4Zm9 0h7v4h-3V7h-4V4ZM4 13h7v7H4v-7Zm13 0v3h3v2h-3v3h-2v-3h-3v-2h3v-3h2Z"/>
+                    </svg>
+                  </button>
+                </div>
+              </section>
+
+              <!-- 4. Wertungen -->
+              <section class="home-section" aria-label="Wertungen">
+                <div class="home-section-head">
+                  <h2 data-i18n="home_ratings">Wertungen</h2>
+                  <button type="button" class="home-link-btn" id="home-all-ratings-btn" data-i18n="home_see_all">Alle ansehen</button>
+                </div>
+                <div class="home-ratings-row">
+                  <button type="button" class="rating-card" data-rating-cat="bullet">
+                    <svg viewBox="0 0 24 24" fill="#f2c94c" width="20" height="20" aria-hidden="true">
+                      <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8Z"/>
+                    </svg>
+                    <small>Bullet</small>
+                    <strong id="home-elo-bullet">1200</strong>
+                  </button>
+                  <button type="button" class="rating-card" data-rating-cat="blitz">
+                    <svg viewBox="0 0 24 24" fill="#f28c28" width="20" height="20" aria-hidden="true">
+                      <path d="M13.5 2c.4 3-1.2 4.8-2.5 6.4-.8 1-1.5 1.9-1.5 3.1 0 1.4 1.1 2.5 2.5 2.5 1.7 0 2.8-1.5 2.3-3.5 2.4 1.4 3.7 4 3.7 6.5 0 3.3-2.7 5-6 5s-6-2.2-6-5.5c0-3.1 1.7-5.6 3.5-7.6C11.3 6.8 12.9 5 13.5 2Z"/>
+                    </svg>
+                    <small>Blitz</small>
+                    <strong id="home-elo-blitz">1200</strong>
+                  </button>
+                  <button type="button" class="rating-card" data-rating-cat="rapid">
+                    <svg viewBox="0 0 24 24" fill="#81b64c" width="20" height="20" aria-hidden="true">
+                      <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 11H7v-2h4V6h2Z"/>
+                    </svg>
+                    <small>Rapid</small>
+                    <strong id="home-elo-rapid">1200</strong>
+                  </button>
+                  <button type="button" class="rating-card" data-rating-cat="puzzles">
+                    <svg viewBox="0 0 24 24" fill="#f28c28" width="20" height="20" aria-hidden="true">
+                      <path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5Z"/>
+                    </svg>
+                    <small data-i18n="nav_puzzles">Aufgaben</small>
+                    <strong id="home-elo-puzzle">1200</strong>
+                  </button>
+                </div>
+              </section>
+            </div>
+          </section>
+
           <!-- ==================== VIEW: PLAY (BOARD-FIRST) ==================== -->
-          <section class="view active" id="view-play" aria-label="Spielen">
+          <section class="view" id="view-play" aria-label="Spielen">
             <div class="game-layout" id="game-layout">
               <div class="board-column">
                 <div class="player-strip opponent-strip">
@@ -716,6 +900,46 @@
         </main>
       </div>
     </div>
+
+    <!-- Mobile-only fixed Play CTA on Home view -->
+    <div class="home-play-cta" id="home-play-cta">
+      <button type="button" class="btn btn-primary home-fixed-play-btn" id="home-fixed-play-btn" data-i18n="play_now">Spielen</button>
+    </div>
+
+    <!-- Mobile-only monochrome 5-tab Bottom-Nav (hidden during active game) -->
+    <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Schnellnavigation">
+      <button type="button" class="bottom-nav-btn active" data-bottom-view="home">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22" aria-hidden="true">
+          <path d="M12 2a3.5 3.5 0 0 0-3.5 3.5c0 1.25.66 2.35 1.65 2.96L8 11h8l-2.15-2.54A3.49 3.49 0 0 0 15.5 5.5 3.5 3.5 0 0 0 12 2Zm-3 11-1.5 5H16.5L15 13H9Zm-3 7v2h12v-2H6Z"/>
+        </svg>
+        <span data-i18n="nav_home">Home</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-bottom-view="puzzles">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22" aria-hidden="true">
+          <path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5Z"/>
+        </svg>
+        <span data-i18n="nav_puzzles">Aufgaben</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-bottom-view="analysis">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true">
+          <path d="M3 17l6-6 4 4 8-8"/>
+          <path d="M14 7h7v7"/>
+        </svg>
+        <span data-i18n="nav_analysis">Analyse</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-bottom-view="bots">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22" aria-hidden="true">
+          <path d="M12 2a1.5 1.5 0 0 1 1.5 1.5V5H17a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h3.5V3.5A1.5 1.5 0 0 1 12 2Zm-3 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm-6 5v1.5h6V15H9Z"/>
+        </svg>
+        <span data-i18n="nav_bots">Bots</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" id="bottom-more-btn" aria-label="Mehr" aria-expanded="false" aria-controls="app-sidebar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" width="22" height="22" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+        <span data-i18n="nav_more">Mehr</span>
+      </button>
+    </nav>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="/socket.io/socket.io.js"></script>

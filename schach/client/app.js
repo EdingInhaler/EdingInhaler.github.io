@@ -126,9 +126,9 @@ const updateProfileChip = () => {
   const initial = name.slice(0, 1).toUpperCase();
   const eloText = state.user ? `Blitz ${state.user.eloBlitz}` : (state.lang === 'en' ? 'Guest mode' : 'Gast-Modus');
 
-  $('#profile-name').textContent = name;
-  $('#avatar').textContent = initial;
-  $('#profile-elo').textContent = eloText;
+  if ($('#profile-name')) $('#profile-name').textContent = name;
+  if ($('#avatar')) $('#avatar').textContent = initial;
+  if ($('#profile-elo')) $('#profile-elo').textContent = eloText;
 
   if ($('#sidebar-profile-name')) $('#sidebar-profile-name').textContent = name;
   if ($('#sidebar-avatar')) $('#sidebar-avatar').textContent = initial;
@@ -157,12 +157,14 @@ const openDrawer = () => {
   $('#app-sidebar')?.classList.add('drawer-open');
   if ($('#drawer-backdrop')) $('#drawer-backdrop').hidden = false;
   $('#hamburger-btn')?.setAttribute('aria-expanded', 'true');
+  $('#bottom-more-btn')?.setAttribute('aria-expanded', 'true');
 };
 
 const closeDrawer = () => {
   $('#app-sidebar')?.classList.remove('drawer-open');
   if ($('#drawer-backdrop')) $('#drawer-backdrop').hidden = true;
   $('#hamburger-btn')?.setAttribute('aria-expanded', 'false');
+  $('#bottom-more-btn')?.setAttribute('aria-expanded', 'false');
 };
 
 const TC_META = {
@@ -233,8 +235,202 @@ const applyI18n = () => {
   updatePremoveBar();
   renderBotsGrid();
   renderLiveBoard();
+  renderHomeHub();
   if (state.review) renderReview();
   if (state.puzzleChess) renderPuzzle();
+};
+
+const getDailyPuzzleIndex = () => {
+  const key = new Date().toISOString().slice(0, 10);
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return PUZZLES.length ? hash % PUZZLES.length : 0;
+};
+
+const getRecommendedBot = () => {
+  const targetElo = state.user?.eloBlitz || 1000;
+  let best = BOTS[2] || BOTS[0];
+  let bestDiff = Infinity;
+  for (const bot of BOTS) {
+    const diff = Math.abs(bot.elo - targetElo);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = bot;
+    }
+  }
+  return best;
+};
+
+const sanitizeMiniPgn = (pgn) => {
+  const cleaned = String(pgn || '').trim();
+  if (!cleaned) return '';
+  return cleaned.replace(/\s+\*\s+(1-0|0-1|1\/2-1\/2)\s*$/, ' $1');
+};
+
+const buildMiniBoardEl = ({ fen = null, pgn = null, orientation = 'w' } = {}) => {
+  const chess = new Chess();
+  if (fen) {
+    try { chess.load(fen); } catch { /* fallback startpos */ }
+  } else if (pgn) {
+    try { chess.loadPgn(sanitizeMiniPgn(pgn)); } catch { /* fallback startpos */ }
+  }
+
+  const board = chess.board();
+  const wrap = document.createElement('div');
+  wrap.className = 'mini-board';
+  const rows = orientation === 'b' ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+  const cols = orientation === 'b' ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+
+  for (const row of rows) {
+    for (const col of cols) {
+      const sq = document.createElement('div');
+      sq.className = `mini-sq ${(row + col) % 2 ? 'dark' : 'light'}`;
+      const piece = board[row]?.[col];
+      if (piece) {
+        const img = document.createElement('img');
+        img.src = pieceDataUri(`${piece.color}${piece.type}`);
+        img.alt = '';
+        img.draggable = false;
+        sq.append(img);
+      }
+      wrap.append(sq);
+    }
+  }
+  return wrap;
+};
+
+const renderHomeGames = () => {
+  const rowEl = $('#home-games-row');
+  const countEl = $('#home-games-count');
+  if (!rowEl) return;
+
+  const cards = [];
+  if (state.game?.status === 'active') {
+    const oppColor = state.color === 'b' ? 'w' : 'b';
+    const oppName = state.game.players?.[oppColor]?.name || (state.lang === 'en' ? 'Opponent' : 'Gegner');
+    cards.push({
+      type: 'live',
+      fen: state.game.fen,
+      orientation: state.color || 'w',
+      title: oppName,
+      subtitle: `${state.lang === 'en' ? 'Live' : 'Läuft'} · ${state.game.timeControl || '3+2'}`,
+      onClick: () => setView('play')
+    });
+  }
+
+  const archived = Array.isArray(state.homeGames) ? state.homeGames : [];
+  for (const g of archived.slice(0, 8)) {
+    const myName = state.user?.username?.toLowerCase();
+    const whiteName = g.whiteName || 'Weiß';
+    const blackName = g.blackName || 'Schwarz';
+    const isBlack = myName && blackName.toLowerCase() === myName;
+    const oppName = isBlack ? whiteName : blackName;
+
+    let resLabel = state.lang === 'en' ? 'Draw' : 'Remis';
+    if (g.result === '1-0') {
+      resLabel = isBlack ? (state.lang === 'en' ? 'Loss' : 'Niederlage') : (state.lang === 'en' ? 'Win' : 'Sieg');
+    } else if (g.result === '0-1') {
+      resLabel = isBlack ? (state.lang === 'en' ? 'Win' : 'Sieg') : (state.lang === 'en' ? 'Loss' : 'Niederlage');
+    }
+
+    cards.push({
+      type: 'archive',
+      pgn: g.pgn,
+      orientation: isBlack ? 'b' : 'w',
+      title: oppName,
+      subtitle: `${resLabel} · ${g.timeControl || 'Blitz'}`,
+      onClick: () => beginAnalysis(g.pgn)
+    });
+  }
+
+  if (countEl) countEl.textContent = String(cards.length);
+
+  if (cards.length === 0) {
+    cards.push({
+      type: 'empty',
+      fen: null,
+      orientation: 'w',
+      title: t('home_first_game_title'),
+      subtitle: t('home_first_game_sub'),
+      onClick: () => setView('play')
+    });
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const c of cards) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `mini-game-card mini-game-${c.type}`;
+    btn.append(buildMiniBoardEl({ fen: c.fen, pgn: c.pgn, orientation: c.orientation }));
+
+    const meta = document.createElement('div');
+    meta.className = 'mini-game-meta';
+    const strong = document.createElement('strong');
+    strong.textContent = c.title;
+    const small = document.createElement('small');
+    small.textContent = c.subtitle;
+    meta.append(strong, small);
+    btn.append(meta);
+    btn.addEventListener('click', c.onClick);
+    frag.append(btn);
+  }
+  rowEl.replaceChildren(frag);
+};
+
+const loadHomeGames = async () => {
+  try {
+    const res = await fetch('/api/games');
+    if (!res.ok) return;
+    const data = await res.json();
+    state.homeGames = data.items || [];
+    renderHomeGames();
+  } catch {
+    // Keep existing starter or cached preview cards
+  }
+};
+
+const renderHomeHub = () => {
+  const streak = state.puzzleStreak || 0;
+  const puzElo = state.puzzleElo || 1200;
+  if ($('#top-streak-count')) $('#top-streak-count').textContent = String(streak);
+  if ($('#home-puzzle-elo')) $('#home-puzzle-elo').textContent = String(puzElo);
+  if ($('#home-puzzle-streak')) $('#home-puzzle-streak').textContent = String(streak);
+  if ($('#home-puzzle-progress')) {
+    const pct = Math.min(100, Math.max(18, (streak % 10) * 10 || (puzElo % 100)));
+    $('#home-puzzle-progress').style.width = `${pct}%`;
+  }
+
+  const daily = PUZZLES[getDailyPuzzleIndex()];
+  if ($('#home-daily-title') && daily) {
+    const title = state.lang === 'en' ? daily.titleEn : daily.titleDe;
+    $('#home-daily-title').textContent = `${title} · ${daily.rating}`;
+  }
+
+  const bot = getRecommendedBot();
+  if (bot) {
+    if ($('#home-rec-avatar')) {
+      $('#home-rec-avatar').textContent = bot.avatar;
+      $('#home-rec-avatar').style.background = bot.color;
+    }
+    if ($('#home-rec-name')) $('#home-rec-name').textContent = `${bot.name} · ${bot.elo} Elo`;
+    if ($('#home-rec-play-btn')) $('#home-rec-play-btn').dataset.botId = bot.id;
+  }
+
+  if ($('#home-elo-bullet')) $('#home-elo-bullet').textContent = String(state.user?.eloBullet ?? 1200);
+  if ($('#home-elo-blitz')) $('#home-elo-blitz').textContent = String(state.user?.eloBlitz ?? 1200);
+  if ($('#home-elo-rapid')) $('#home-elo-rapid').textContent = String(state.user?.eloRapid ?? 1200);
+  if ($('#home-elo-puzzle')) $('#home-elo-puzzle').textContent = String(puzElo);
+
+  const greetingEl = $('#home-greeting');
+  if (greetingEl) {
+    const name = state.user?.username || state.name;
+    if (state.lang === 'en') greetingEl.textContent = name ? `Welcome back, ${name}` : 'Welcome back';
+    else greetingEl.textContent = name ? `Willkommen zurück, ${name}` : 'Willkommen zurück';
+  }
+
+  renderHomeGames();
 };
 
 const setPlayTab = (tab) => {
@@ -248,9 +444,15 @@ const setPlayTab = (tab) => {
 
 const setView = (name) => {
   closeDrawer();
+  document.body.dataset.activeView = name;
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   $$('.nav-link').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+  $$('[data-bottom-view]').forEach((b) => b.classList.toggle('active', b.dataset.bottomView === name));
 
+  if (name === 'home') {
+    renderHomeHub();
+    loadHomeGames();
+  }
   if (name === 'play') renderLiveBoard();
   if (name === 'analysis' && state.review) renderReview();
   if (name === 'puzzles' && !state.puzzleChess) loadPuzzle(0);
@@ -418,6 +620,7 @@ const renderLiveBoard = () => {
   const inGame = Boolean(state.game);
   $('#play-panel').hidden = inGame;
   $('#active-game-panel').hidden = !inGame;
+  document.body.classList.toggle('in-active-game', Boolean(state.game && state.game.status === 'active'));
 
   if (!inGame) {
     const startChess = new Chess();
@@ -470,7 +673,11 @@ const renderLiveBoard = () => {
 
 const renderLiveDetails = (history = state.game?.history || []) => {
   const game = state.game;
-  if (!game) return;
+  if (!game) {
+    document.body.classList.remove('in-active-game');
+    return;
+  }
+  document.body.classList.toggle('in-active-game', game.status === 'active');
   const ownColor = state.mode === 'watch' ? 'w' : (state.color || 'w');
   const oppColor = ownColor === 'w' ? 'b' : 'w';
   const own = game.players[ownColor];
@@ -1533,6 +1740,7 @@ const syncPuzzleStats = (solved, puzzleRating) => {
       })
     }).catch(() => {});
   }
+  renderHomeHub();
 };
 
 const handlePuzzleMove = (from, to, promotion = 'q') => {
@@ -1719,6 +1927,7 @@ const renderAccountState = () => {
     }
   }
   updateProfileChip();
+  renderHomeHub();
 };
 
 const fetchMe = async () => {
@@ -1760,17 +1969,52 @@ const submitAuth = async (mode) => {
 // -------------------- Event Bindings --------------------
 $$('.nav-link').forEach((btn) => btn.addEventListener('click', () => setView(btn.dataset.view)));
 $$('[data-nav]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); setView(el.dataset.nav); }));
-$('#profile-chip-btn').addEventListener('click', () => setView('settings'));
-$('#sidebar-account-btn').addEventListener('click', () => setView('settings'));
+$$('[data-bottom-view]').forEach((btn) => btn.addEventListener('click', () => setView(btn.dataset.bottomView)));
+$('#profile-chip-btn')?.addEventListener('click', () => setView('settings'));
+$('#sidebar-account-btn')?.addEventListener('click', () => setView('settings'));
+
+// Mobile app topbar & Home Hub controls
+$('#top-avatar-btn')?.addEventListener('click', () => setView('settings'));
+$('#top-streak-btn')?.addEventListener('click', () => setView('puzzles'));
+$('#top-social-btn')?.addEventListener('click', () => setView('leaderboard'));
+$('#home-solve-btn')?.addEventListener('click', () => setView('puzzles'));
+$('#home-analyze-btn')?.addEventListener('click', () => setView('analysis'));
+$('#home-daily-btn')?.addEventListener('click', () => {
+  state.puzzleTheme = 'all';
+  if ($('#puzzle-theme')) $('#puzzle-theme').value = 'all';
+  loadPuzzle(getDailyPuzzleIndex());
+  setView('puzzles');
+});
+$('#home-all-games-btn')?.addEventListener('click', () => {
+  setView('play');
+  setPlayTab('archive');
+});
+$('#home-rec-play-btn')?.addEventListener('click', () => {
+  const bot = getRecommendedBot();
+  if (bot) startBotGame(bot.id);
+});
+$('#home-all-ratings-btn')?.addEventListener('click', () => setView('leaderboard'));
+$$('.rating-card').forEach((card) => card.addEventListener('click', () => {
+  const cat = card.dataset.ratingCat;
+  if (cat === 'puzzles') setView('puzzles');
+  else {
+    state.lbCategory = ['bullet', 'blitz', 'rapid'].includes(cat) ? cat : 'blitz';
+    setView('leaderboard');
+  }
+}));
+$('#home-fixed-play-btn')?.addEventListener('click', () => setView('play'));
+$('#home-desktop-play-btn')?.addEventListener('click', () => setView('play'));
 
 // Mobile drawer
-$('#hamburger-btn').addEventListener('click', () => {
-  const isOpen = $('#app-sidebar').classList.contains('drawer-open');
+const toggleDrawer = () => {
+  const isOpen = $('#app-sidebar')?.classList.contains('drawer-open');
   if (isOpen) closeDrawer();
   else openDrawer();
-});
-$('#drawer-close-btn').addEventListener('click', closeDrawer);
-$('#drawer-backdrop').addEventListener('click', closeDrawer);
+};
+$('#hamburger-btn')?.addEventListener('click', toggleDrawer);
+$('#bottom-more-btn')?.addEventListener('click', toggleDrawer);
+$('#drawer-close-btn')?.addEventListener('click', closeDrawer);
+$('#drawer-backdrop')?.addEventListener('click', closeDrawer);
 
 // Play panel tabs
 $$('[data-play-tab]').forEach((btn) => btn.addEventListener('click', () => setPlayTab(btn.dataset.playTab)));
@@ -2193,9 +2437,12 @@ fetchMe();
 const urlParams = new URLSearchParams(location.search);
 if (urlParams.get('room')) {
   $('#invite-code').value = urlParams.get('room');
+  setView('play');
   setPlayTab('friend');
-}
-if (urlParams.get('watch')) {
+} else if (urlParams.get('watch')) {
   $('#invite-code').value = urlParams.get('watch');
+  setView('play');
   setPlayTab('friend');
+} else {
+  setView('home');
 }
