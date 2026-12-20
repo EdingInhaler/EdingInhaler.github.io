@@ -534,7 +534,7 @@ export class ChessBoard {
           sq.classList.add('last-move');
         }
         if (this.selected === sqName) sq.classList.add('selected');
-        if (legalTargets.includes(sqName)) sq.classList.add('legal');
+        if (legalTargets.includes(sqName) && realPiece?.type !== 'k') sq.classList.add('legal');
         if (premoveTargets.includes(sqName)) sq.classList.add('premove-target');
         if (piece) sq.classList.add('has-piece');
         if (inCheck && realPiece?.type === 'k' && realPiece.color === checkedTurn) {

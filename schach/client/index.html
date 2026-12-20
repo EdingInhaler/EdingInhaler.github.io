@@ -16,8 +16,8 @@
       <aside class="sidebar" id="app-sidebar" aria-label="Hauptnavigation">
         <div class="sidebar-head">
           <a class="brand" href="#play" data-nav="play">
-            <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+            <span class="brand-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26">
                 <path d="M19 22H5v-2h14v2M17.16 8.26C18.22 9.63 18.86 11.4 18.96 13.5c.08 1.78-.34 3.45-1.11 4.5H6.66c.08-1.45.77-2.92 1.88-3.95l1.39-1.29c.52-.48.87-1.11 1.02-1.81L9.5 11.4l-.89-.89a1.5 1.5 0 0 1 0-2.12l.49-.49-1.6-1.6 1.42-1.42 1.24 1.24c.96-.67 2.13-1.08 3.39-1.12V3h2v2.19c.88.24 1.69.67 2.38 1.25L19.5 5l1.41 1.41-1.56 1.56-.19.29M13.5 9a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/>
               </svg>
             </span>
@@ -109,8 +109,8 @@
               </svg>
             </button>
             <a class="mobile-brand" href="#play" data-nav="play">
-              <span class="brand-mark brand-mark-sm" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+              <span class="brand-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24">
                   <path d="M19 22H5v-2h14v2M17.16 8.26C18.22 9.63 18.86 11.4 18.96 13.5c.08 1.78-.34 3.45-1.11 4.5H6.66c.08-1.45.77-2.92 1.88-3.95l1.39-1.29c.52-.48.87-1.11 1.02-1.81L9.5 11.4l-.89-.89a1.5 1.5 0 0 1 0-2.12l.49-.49-1.6-1.6 1.42-1.42 1.24 1.24c.96-.67 2.13-1.08 3.39-1.12V3h2v2.19c.88.24 1.69.67 2.38 1.25L19.5 5l1.41 1.41-1.56 1.56-.19.29M13.5 9a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/>
                 </svg>
               </span>
@@ -143,7 +143,13 @@
                     </div>
                     <div class="material-strip" id="opponent-material"></div>
                   </div>
-                  <div class="clock" id="opponent-clock">03:00</div>
+                  <div class="clock" id="opponent-clock">
+                    <svg class="clock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9"/>
+                      <path d="M12 7v5l3 2"/>
+                    </svg>
+                    <span class="clock-time">03:00</span>
+                  </div>
                 </div>
 
                 <div class="board-stage">
@@ -160,7 +166,13 @@
                     </div>
                     <div class="material-strip" id="own-material"></div>
                   </div>
-                  <div class="clock" id="own-clock">03:00</div>
+                  <div class="clock active-clock" id="own-clock">
+                    <svg class="clock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9"/>
+                      <path d="M12 7v5l3 2"/>
+                    </svg>
+                    <span class="clock-time">03:00</span>
+                  </div>
                 </div>
 
                 <div class="premove-bar" id="premove-bar" hidden>
@@ -182,7 +194,7 @@
                       <svg viewBox="0 0 24 24" fill="currentColor" width="15" height="15" aria-hidden="true">
                         <path d="M12 2a3.5 3.5 0 0 0-3.5 3.5c0 1.25.66 2.35 1.65 2.96L8 11h8l-2.15-2.54A3.49 3.49 0 0 0 15.5 5.5 3.5 3.5 0 0 0 12 2Zm-3 11-1.5 5H16.5L15 13H9Zm-3 7v2h12v-2H6Z"/>
                       </svg>
-                      <span data-i18n="tab_play">Spielen</span>
+                      <span data-i18n="tab_play">Neues Spiel</span>
                     </button>
                     <button type="button" class="tab-btn" data-play-tab="friend">
                       <svg viewBox="0 0 24 24" fill="currentColor" width="15" height="15" aria-hidden="true">
@@ -198,29 +210,44 @@
                     </button>
                   </div>
 
-                  <!-- Tab 1: Spielen -->
+                  <!-- Tab 1: Neues Spiel -->
                   <div class="play-tab-pane active" id="play-pane-play">
-                    <div class="tc-chips" id="tc-chips" role="radiogroup" aria-label="Zeitkontrolle">
-                      <button type="button" class="tc-chip" data-control="1+0">
-                        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8Z"/></svg>
-                        <span>1+0</span>
+                    <div class="tc-picker">
+                      <button type="button" class="tc-dropdown-btn" id="tc-dropdown-btn" aria-expanded="false" aria-controls="tc-dropdown-menu">
+                        <span class="tc-dropdown-left">
+                          <span class="tc-dropdown-icon" id="tc-dropdown-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8Z"/></svg>
+                          </span>
+                          <span class="tc-dropdown-label" id="tc-dropdown-label">3 | 2 &nbsp;Blitz</span>
+                        </span>
+                        <svg class="tc-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true">
+                          <path d="M6 9l6 6 6-6"/>
+                        </svg>
                       </button>
-                      <button type="button" class="tc-chip" data-control="3+0">
-                        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8Z"/></svg>
-                        <span>3+0</span>
-                      </button>
-                      <button type="button" class="tc-chip active" data-control="3+2">
-                        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8Z"/></svg>
-                        <span>3+2</span>
-                      </button>
-                      <button type="button" class="tc-chip" data-control="10+0">
-                        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 11H7v-2h4V6h2Z"/></svg>
-                        <span>10+0</span>
-                      </button>
-                      <button type="button" class="tc-chip" data-control="15+10">
-                        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 11H7v-2h4V6h2Z"/></svg>
-                        <span>15+10</span>
-                      </button>
+
+                      <div class="tc-dropdown-menu" id="tc-dropdown-menu" hidden>
+                        <div class="tc-group">
+                          <span class="tc-group-label">Bullet</span>
+                          <div class="tc-group-grid">
+                            <button type="button" class="tc-option" data-control="1+0">1 Min</button>
+                          </div>
+                        </div>
+                        <div class="tc-group">
+                          <span class="tc-group-label">Blitz</span>
+                          <div class="tc-group-grid">
+                            <button type="button" class="tc-option" data-control="3+0">3 Min</button>
+                            <button type="button" class="tc-option active" data-control="3+2">3 | 2</button>
+                            <button type="button" class="tc-option" data-control="5+0">5 Min</button>
+                          </div>
+                        </div>
+                        <div class="tc-group">
+                          <span class="tc-group-label">Rapid</span>
+                          <div class="tc-group-grid">
+                            <button type="button" class="tc-option" data-control="10+0">10 Min</button>
+                            <button type="button" class="tc-option" data-control="15+10">15 | 10</button>
+                          </div>
+                        </div>
+                      </div>
                     </div>
 
                     <button type="button" class="btn btn-primary btn-play-hero" id="play-now-btn" data-i18n="play_now">Spielen</button>
@@ -232,17 +259,17 @@
                     </div>
 
                     <button type="button" class="btn btn-secondary btn-play-alt" id="jump-bots-btn">
-                      <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="currentColor" width="19" height="19" aria-hidden="true">
                         <path d="M12 2a1.5 1.5 0 0 1 1.5 1.5V5H17a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h3.5V3.5A1.5 1.5 0 0 1 12 2Zm-3 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm-6 5v1.5h6V15H9Z"/>
                       </svg>
                       <span data-i18n="play_vs_bots">Gegen Bots spielen</span>
                     </button>
 
                     <button type="button" class="btn btn-secondary btn-play-alt" id="jump-friend-tab-btn">
-                      <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="currentColor" width="19" height="19" aria-hidden="true">
                         <path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 2c-2.67 0-8 1.34-8 4v2h10v-2c0-1.08.4-2.06 1.07-2.85A11.4 11.4 0 0 0 8 13Zm8 0c-.29 0-.62.02-.97.05A4.22 4.22 0 0 1 17 16.5V19h7v-2c0-2.66-5.33-4-8-4Z"/>
                       </svg>
-                      <span data-i18n="play_with_friend">Mit Freund spielen</span>
+                      <span data-i18n="play_with_friend">Gegen einen Freund spielen</span>
                     </button>
                   </div>
 
