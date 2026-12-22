@@ -240,7 +240,7 @@
           Auf der <a href="index.html#wetter">Startseite</a> sowie unter <a href="ausfluege.html#wetter">Ausflüge &amp; Wandern</a>
           steht ein optionales Live-Modul für Wetterdaten der Region Terfens (47,33&deg;&nbsp;N, 11,65&deg;&nbsp;O)
           sowie – auf der Startseite – den Erreichbarkeits-Status (Status-Ampel) der Projekte
-          <strong>TerfensGuessr</strong>, <strong>BESI Super Run</strong> und <strong>Odyssey&nbsp;9</strong> zur Verfügung.
+          <strong>TerfensGuessr</strong>, <strong>Terfens Schach</strong>, <strong>BESI Super Run</strong> und <strong>Odyssey&nbsp;9</strong> zur Verfügung.
         </p>
         <p>
           Auch hier gilt der strikte <strong>Zwei-Klick-Schutz</strong>: Beim bloßen Seitenaufruf findet keinerlei
@@ -267,8 +267,34 @@
         </p>
       </article>
 
+      <article id="server-wecker" class="legal-section reveal">
+        <h2>6. Optionaler „Server einschalten“-Button (Push-Anfrage, max. 3&times;/Stunde)</h2>
+        <p>
+          Auf der <a href="index.html#server-wecker">Startseite</a> steht ein freiwilliger Button
+          <strong>„Server einschalten anfragen“</strong> bereit (sowie automatisch im Live-Status, falls der Homelab-Server
+          gerade nicht erreichbar ist). Beim bloßen Seitenaufruf erfolgt <strong>keine Anfrage</strong>.
+        </p>
+        <p>
+          Erst nach einem aktiven Klick sendet dein Browser eine <code>POST</code>-Anfrage an den First-Party-Endpunkt
+          <code>/api/wake</code> (Cloudflare Worker unter <code>terfens.me</code>). Dieser leitet eine anonyme
+          Push-Benachrichtigung über <strong>ntfy.sh</strong> (Philipp Heckel, USA) an das Smartphone des Betreibers weiter,
+          damit der Server eingeschaltet werden kann. Es werden <strong>keine Namen, E-Mail-Adressen oder IP-Adressen der Besucher</strong>
+          an ntfy.sh übermittelt oder dauerhaft gespeichert.
+        </p>
+        <p>
+          Zum Schutz vor Spam gilt ein globales Limit von <strong>maximal 3 Anfragen pro Stunde</strong>; dafür speichert
+          Cloudflare KV ausschließlich anonyme Zeitstempel der letzten Anfragen für maximal 60&nbsp;Minuten. Zusätzlich
+          merkt sich dein Browser lokal (<code>terfens-server-wake-v1</code>), wann du zuletzt geklickt hast.
+        </p>
+        <p>
+          <strong>Rechtsgrundlage:</strong> Deine ausdrückliche Einwilligung durch den aktiven Klick
+          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO) sowie unser berechtigtes Interesse am Schutz vor Missbrauch
+          (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO).
+        </p>
+      </article>
+
       <article id="bilder" class="legal-section reveal">
-        <h2>6. Bildquellen (Wikimedia Commons – lokal ausgeliefert)</h2>
+        <h2>7. Bildquellen (Wikimedia Commons – lokal ausgeliefert)</h2>
         <p>
           Die Fotografien auf Startseite, Ausflugsseite, Chronik und Galerie stammen aus freien Beständen von
           <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>
@@ -283,7 +309,7 @@
       </article>
 
       <article id="standort" class="legal-section reveal">
-        <h2>7. Standortfunktionen &amp; datensparsame Besucherstatistik</h2>
+        <h2>8. Standortfunktionen &amp; datensparsame Besucherstatistik</h2>
 
         <h3>a) Freiwillige IP-Regionserkennung (Zwei-Klick-Schutz)</h3>
         <p>
@@ -343,7 +369,7 @@
           Zur Anzeige des Ortsnamens werden die ermittelten Koordinaten ausschließlich nach deiner Bestätigung an
           <strong>BigDataCloud Pty Ltd</strong> (Australien; <code>api.bigdatacloud.net</code>) übertragen. Bei freiwilligem Check werden
           die ermittelten Koordinaten (auf 6&nbsp;Nachkommastellen gerundet: <code>latitude</code>/<code>longitude</code>), die
-          Genauigkeit (<code>gps_accuracy</code> in Metern) sowie Orts-/Regionsangaben in der Statistik gespeichert und wie in Abs.&nbsp;7b spätestens nach 12&nbsp;Monaten
+          Genauigkeit (<code>gps_accuracy</code> in Metern) sowie Orts-/Regionsangaben in der Statistik gespeichert und wie in Abs.&nbsp;8b spätestens nach 12&nbsp;Monaten
           oder auf Anfrage gelöscht.
         </p>
         <p>
@@ -355,7 +381,7 @@
       </article>
 
       <article id="rechte" class="legal-section reveal">
-        <h2>8. Deine Rechte nach der DSGVO &amp; Beschwerdestelle</h2>
+        <h2>9. Deine Rechte nach der DSGVO &amp; Beschwerdestelle</h2>
         <p>
           Dir stehen bezüglich der verarbeiteten personenbezogenen Daten grundsätzlich die Rechte auf
           <strong>Auskunft</strong> (Art.&nbsp;15 DSGVO), <strong>Berichtigung</strong> (Art.&nbsp;16 DSGVO),

@@ -1890,6 +1890,130 @@ h2 {
   }
 }
 
+.weather-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+
+.server-wake-card {
+  margin-top: 1.5rem;
+  padding: 1.4rem 1.75rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--accent-border);
+  background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-elevated) 100%);
+  box-shadow: var(--shadow-card);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.25rem 1.75rem;
+}
+
+.server-wake-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.05rem;
+  min-width: 0;
+}
+
+.server-wake-badge {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-text);
+}
+
+.server-wake-badge svg {
+  width: 24px;
+  height: 24px;
+}
+
+.server-wake-copy {
+  min-width: 0;
+}
+
+.server-wake-copy h3 {
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  color: var(--text-primary);
+  margin: 0.25rem 0 0.4rem;
+}
+
+.server-wake-copy p {
+  color: var(--text-secondary);
+  font-size: 0.93rem;
+  line-height: 1.56;
+  max-width: 60ch;
+}
+
+.server-wake-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  min-width: 230px;
+}
+
+.server-wake-status {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+  text-align: right;
+  max-width: 30ch;
+}
+
+.weather-error .server-wake-status {
+  margin-top: 0.55rem;
+  text-align: left;
+  max-width: none;
+}
+
+.server-wake-status.is-success {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.server-wake-status.is-warning {
+  color: var(--warm-text);
+  font-weight: 600;
+}
+
+.server-wake-status.is-error {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+@media (max-width: 860px) {
+  .server-wake-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.25rem;
+  }
+
+  .server-wake-actions {
+    align-items: stretch;
+    min-width: 0;
+  }
+
+  .server-wake-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .server-wake-status {
+    text-align: left;
+    max-width: none;
+  }
+}
+
 /* Two-Click Map */
 .map-wrapper {
   background-color: var(--bg-card);

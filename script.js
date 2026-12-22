@@ -20,6 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initLightbox();
   initMapConsent();
   initWeatherWidgets();
+  initServerWakeButtons();
   initPrivacyOptOut();
   initBackToTop();
   initReloadButtons();
@@ -1722,14 +1723,29 @@ function initWeatherWidgets() {
           inlineErr.classList.remove("is-hidden");
           loadBtn?.focus();
         } else {
+          const wakeBlock = !isOffline
+            ? `
+              <button type="button" class="btn btn-primary" data-server-wake-btn data-wake-source="live-offline">Server einschalten anfragen</button>
+            `
+            : "";
+          const wakeStatus = !isOffline
+            ? `<p class="server-wake-status" data-server-wake-status role="status" aria-live="polite"></p>`
+            : "";
           widget.innerHTML = `
             <div class="weather-error" role="status" aria-live="polite">
               <p>${escapeHtml(offlineMsg)}</p>
-              <button type="button" class="btn btn-secondary" data-weather-load>${escapeHtml(defaultLabel ? "Erneut versuchen" : "Erneut versuchen")}</button>
+              <div class="weather-error-actions">
+                <button type="button" class="btn btn-secondary" data-weather-load>${escapeHtml(defaultLabel ? "Erneut versuchen" : "Erneut versuchen")}</button>
+                ${wakeBlock}
+              </div>
+              ${wakeStatus}
             </div>
           `;
           const retryBtn = widget.querySelector("[data-weather-load]");
           retryBtn?.addEventListener("click", loadWeather);
+          if (!isOffline) {
+            bindServerWakeButton(widget);
+          }
           retryBtn?.focus();
         }
       }
@@ -1737,6 +1753,212 @@ function initWeatherWidgets() {
 
     widget.querySelector("[data-weather-load]")?.addEventListener("click", loadWeather);
   });
+}
+
+const SERVER_WAKE_ENDPOINT = "/api/wake";
+const SERVER_WAKE_STORAGE_KEY = "terfens-server-wake-v1";
+const SERVER_WAKE_LIMIT = 3;
+const SERVER_WAKE_WINDOW_MS = 60 * 60 * 1000;
+let wakeRequestInFlight = false;
+
+function pruneWakeTimestamps(list, now = Date.now(), windowMs = SERVER_WAKE_WINDOW_MS) {
+  if (!Array.isArray(list)) return [];
+  const cutoff = now - windowMs;
+  return list
+    .map((val) => Number(val))
+    .filter((ts) => Number.isFinite(ts) && ts > cutoff && ts <= now + 60000)
+    .sort((a, b) => a - b);
+}
+
+function getWakeQuotaState(timestamps, now = Date.now(), limit = SERVER_WAKE_LIMIT, windowMs = SERVER_WAKE_WINDOW_MS) {
+  const active = pruneWakeTimestamps(timestamps, now, windowMs);
+  const used = active.length;
+  const remaining = Math.max(0, limit - used);
+  const limited = used >= limit;
+  const retryAfterSeconds = limited && active.length > 0
+    ? Math.max(1, Math.ceil((active[0] + windowMs - now) / 1000))
+    : 0;
+  return { used, remaining, limited, retryAfterSeconds, timestamps: active };
+}
+
+function formatWakeRetryMinutes(seconds) {
+  const sec = Number(seconds);
+  if (!Number.isFinite(sec) || sec <= 0) return "1 Min.";
+  return `${Math.max(1, Math.ceil(sec / 60))} Min.`;
+}
+
+function readLocalWakeTimestamps() {
+  const raw = safeStorageGet(typeof localStorage !== "undefined" ? localStorage : null, SERVER_WAKE_STORAGE_KEY);
+  if (!raw) return [];
+  try {
+    return pruneWakeTimestamps(JSON.parse(raw));
+  } catch (_) {
+    return [];
+  }
+}
+
+function writeLocalWakeTimestamps(timestamps) {
+  const clean = pruneWakeTimestamps(timestamps);
+  safeStorageSet(
+    typeof localStorage !== "undefined" ? localStorage : null,
+    SERVER_WAKE_STORAGE_KEY,
+    JSON.stringify(clean)
+  );
+  return clean;
+}
+
+function updateAllWakeUI({ message = "", tone = "", disabled = false, busy = false, label = "Server einschalten anfragen" } = {}) {
+  document.querySelectorAll("[data-server-wake-btn]").forEach((btn) => {
+    btn.disabled = disabled;
+    if (busy) {
+      btn.setAttribute("aria-busy", "true");
+    } else {
+      btn.removeAttribute("aria-busy");
+    }
+    btn.textContent = label;
+  });
+  document.querySelectorAll("[data-server-wake-status]").forEach((el) => {
+    el.classList.remove("is-success", "is-warning", "is-error");
+    if (tone) el.classList.add(`is-${tone}`);
+    if (message) el.textContent = message;
+  });
+}
+
+function syncWakeUIFromLocalState() {
+  const quota = getWakeQuotaState(readLocalWakeTimestamps());
+  if (quota.limited) {
+    updateAllWakeUI({
+      message: `Stundenlimit erreicht (${SERVER_WAKE_LIMIT}/${SERVER_WAKE_LIMIT}). Nächste Anfrage in ca. ${formatWakeRetryMinutes(quota.retryAfterSeconds)} möglich.`,
+      tone: "warning",
+      disabled: true,
+      label: "Limit erreicht (3/3)"
+    });
+  } else if (quota.used > 0) {
+    updateAllWakeUI({
+      message: `Noch ${quota.remaining} von ${SERVER_WAKE_LIMIT} Anfragen diese Stunde frei.`,
+      tone: "",
+      disabled: false,
+      label: "Server einschalten anfragen"
+    });
+  } else {
+    updateAllWakeUI({
+      message: `Max. ${SERVER_WAKE_LIMIT} Anfragen pro Stunde (Schutz vor Spam).`,
+      tone: "",
+      disabled: false,
+      label: "Server einschalten anfragen"
+    });
+  }
+}
+
+async function handleServerWakeClick(event) {
+  const trigger = event.currentTarget;
+  if (!trigger || wakeRequestInFlight) return;
+
+  const localQuota = getWakeQuotaState(readLocalWakeTimestamps());
+  if (localQuota.limited) {
+    syncWakeUIFromLocalState();
+    return;
+  }
+
+  const source = trigger.dataset.wakeSource === "live-offline" ? "live-offline" : "projects";
+  wakeRequestInFlight = true;
+  updateAllWakeUI({
+    message: "Sende Benachrichtigung …",
+    tone: "",
+    disabled: true,
+    busy: true,
+    label: "Sende Nachricht …"
+  });
+
+  try {
+    const res = await fetch(SERVER_WAKE_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source }),
+      referrerPolicy: "no-referrer"
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (_) {
+      data = null;
+    }
+
+    if (res.ok && data?.ok) {
+      const now = Date.now();
+      const localList = readLocalWakeTimestamps();
+      localList.push(now);
+      const serverRemaining = Number.isFinite(Number(data.remaining))
+        ? Math.max(0, Math.min(SERVER_WAKE_LIMIT, Math.round(Number(data.remaining))))
+        : Math.max(0, SERVER_WAKE_LIMIT - localList.length);
+      const neededCount = SERVER_WAKE_LIMIT - serverRemaining;
+      while (localList.length < neededCount) {
+        localList.unshift(now);
+      }
+      writeLocalWakeTimestamps(localList.slice(-SERVER_WAKE_LIMIT));
+
+      if (serverRemaining === 0) {
+        updateAllWakeUI({
+          message: `Nachricht gesendet! Stundenlimit (${SERVER_WAKE_LIMIT}/${SERVER_WAKE_LIMIT}) erreicht.`,
+          tone: "success",
+          disabled: true,
+          label: "Limit erreicht (3/3)"
+        });
+      } else {
+        updateAllWakeUI({
+          message: `Nachricht gesendet! Johannes wurde benachrichtigt (noch ${serverRemaining} von ${SERVER_WAKE_LIMIT} Anfragen diese Stunde frei).`,
+          tone: "success",
+          disabled: false,
+          label: "Server einschalten anfragen"
+        });
+      }
+      return;
+    }
+
+    if (res.status === 429) {
+      const retrySec = Number(data?.retryAfterSeconds) || 3600;
+      const syntheticStart = Date.now() - Math.max(0, SERVER_WAKE_WINDOW_MS - retrySec * 1000);
+      writeLocalWakeTimestamps(Array(SERVER_WAKE_LIMIT).fill(syntheticStart));
+      updateAllWakeUI({
+        message: `Stundenlimit erreicht (${SERVER_WAKE_LIMIT}/${SERVER_WAKE_LIMIT}). Nächste Anfrage in ca. ${formatWakeRetryMinutes(retrySec)} möglich.`,
+        tone: "warning",
+        disabled: true,
+        label: "Limit erreicht (3/3)"
+      });
+      return;
+    }
+
+    updateAllWakeUI({
+      message: "Benachrichtigungsdienst ist aktuell noch nicht aktiv oder nicht erreichbar.",
+      tone: "error",
+      disabled: false,
+      label: "Server einschalten anfragen"
+    });
+  } catch (_) {
+    updateAllWakeUI({
+      message: "Benachrichtigungsdienst ist aktuell noch nicht aktiv oder nicht erreichbar.",
+      tone: "error",
+      disabled: false,
+      label: "Server einschalten anfragen"
+    });
+  } finally {
+    wakeRequestInFlight = false;
+  }
+}
+
+function bindServerWakeButton(rootEl) {
+  const scope = rootEl || document;
+  scope.querySelectorAll("[data-server-wake-btn]").forEach((btn) => {
+    if (btn.dataset.wakeBound === "1") return;
+    btn.dataset.wakeBound = "1";
+    btn.addEventListener("click", handleServerWakeClick);
+  });
+  syncWakeUIFromLocalState();
+}
+
+function initServerWakeButtons() {
+  if (!document.querySelector("[data-server-wake-btn]")) return;
+  bindServerWakeButton(document);
 }
 
 /* ---------------------------------------------------------

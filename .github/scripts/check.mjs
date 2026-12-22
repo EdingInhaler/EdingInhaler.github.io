@@ -298,8 +298,8 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v14"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v14 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v15"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v15 aktualisiert sein");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {
@@ -528,6 +528,22 @@ const unitOk = vm.runInContext(`(() => {
 
   if (formatSunTime("2026-12-14T07:51") !== "07:51" || formatSunTime("invalid") !== "–") {
     throw new Error("formatSunTime fehlerhaft");
+  }
+  const wakeBase = 1798000000000;
+  const prunedWake = pruneWakeTimestamps([wakeBase - 3600001, wakeBase - 1000, "bad", wakeBase + 120000], wakeBase);
+  if (prunedWake.length !== 1 || prunedWake[0] !== wakeBase - 1000) {
+    throw new Error("pruneWakeTimestamps fehlerhaft");
+  }
+  const wakeOpen = getWakeQuotaState([wakeBase - 5000, wakeBase - 2000], wakeBase);
+  if (wakeOpen.used !== 2 || wakeOpen.remaining !== 1 || wakeOpen.limited !== false || wakeOpen.retryAfterSeconds !== 0) {
+    throw new Error("getWakeQuotaState offen fehlerhaft");
+  }
+  const wakeLimited = getWakeQuotaState([wakeBase - 1200000, wakeBase - 600000, wakeBase - 1000], wakeBase);
+  if (wakeLimited.used !== 3 || wakeLimited.remaining !== 0 || wakeLimited.limited !== true || wakeLimited.retryAfterSeconds !== 2400) {
+    throw new Error("getWakeQuotaState limitiert fehlerhaft");
+  }
+  if (formatWakeRetryMinutes(0) !== "1 Min." || formatWakeRetryMinutes(2400) !== "40 Min.") {
+    throw new Error("formatWakeRetryMinutes fehlerhaft");
   }
   if (sanitizeLiveServiceUrl("https://terfens.me/guessr.html").href !== "guessr.html") {
     throw new Error("sanitizeLiveServiceUrl lokal fehlerhaft");
@@ -813,9 +829,11 @@ if (
   !indexHtml.includes("https://odyssey9.terfens.me") ||
   !indexHtml.includes("https://github.com/EdingInhaler") ||
   !indexHtml.includes("https://github.com/EdingInhaler/EdingInhaler.github.io") ||
+  !indexHtml.includes('id="server-wecker"') ||
+  !indexHtml.includes("data-server-wake-btn") ||
   !indexHtml.includes('class="github-promo-card"')
 ) {
-  fail("index.html: Spiele & Projekte-Sektion (#projekte), Projekt-Links oder GitHub-Showcase fehlen");
+  fail("index.html: Spiele & Projekte-Sektion (#projekte), Server-Wecker, Projekt-Links oder GitHub-Showcase fehlen");
 }
 const ortsteileHtml = htmlByFile.get("ortsteile.html");
 const settlementMatches = Array.from(ortsteileHtml.matchAll(/class="photo-card"\s+data-category="/g));
