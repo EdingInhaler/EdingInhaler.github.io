@@ -300,12 +300,12 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste & Datenschutz-Sync prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v20"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v20 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v21"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v21 aktualisiert sein");
 }
 const datenschutzHtml = fs.readFileSync(path.join(ROOT, "datenschutz.html"), "utf8");
-if (!datenschutzHtml.includes("terfens-static-v20")) {
-  fail("datenschutz.html: Cache-Name muss mit sw.js (terfens-static-v20) übereinstimmen");
+if (!datenschutzHtml.includes("terfens-static-v21")) {
+  fail("datenschutz.html: Cache-Name muss mit sw.js (terfens-static-v21) übereinstimmen");
 }
 const scriptSrc = fs.readFileSync(path.join(ROOT, "script.js"), "utf8");
 if (/<img\b[^>]*\bsrc=""/i.test(scriptSrc)) {
