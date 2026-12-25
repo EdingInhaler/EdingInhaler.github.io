@@ -12,6 +12,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initTheme();
   initMobileNav();
   initScrollEffects();
+  initCardSpotlight();
   initScrollReveal();
   initStatCounters();
   initEpochScrollSpy();
@@ -911,6 +912,8 @@ function initScrollEffects() {
     header.appendChild(bar);
   }
 
+  const heroFrame = document.querySelector(".hero .img-frame.panorama");
+
   let ticking = false;
   const update = () => {
     ticking = false;
@@ -921,6 +924,14 @@ function initScrollEffects() {
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
       const ratio = docHeight > 0 ? Math.min(1, Math.max(0, scrollY / docHeight)) : 0;
       bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+
+      if (heroFrame) {
+        const rect = heroFrame.getBoundingClientRect();
+        if (rect.bottom > 0 && rect.top < window.innerHeight) {
+          const offset = Math.min(28, Math.max(0, scrollY * 0.065));
+          heroFrame.style.setProperty("--hero-parallax", `${offset.toFixed(1)}px`);
+        }
+      }
     }
   };
 
@@ -934,6 +945,46 @@ function initScrollEffects() {
   update();
   window.addEventListener("scroll", schedule, { passive: true });
   window.addEventListener("resize", schedule, { passive: true });
+}
+
+function initCardSpotlight() {
+  if (prefersReducedMotion()) return;
+  if (!window.matchMedia || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+
+  const selector = [
+    ".projects-grid .tip-card",
+    ".photo-card",
+    ".tour-card",
+    ".server-wake-card",
+    ".github-promo-card",
+    ".guessr-hero-card",
+    ".zr-mode-card"
+  ].join(", ");
+
+  let rafId = 0;
+  let lastEvent = null;
+
+  document.addEventListener(
+    "pointermove",
+    (e) => {
+      if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      lastEvent = e;
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const ev = lastEvent;
+        if (!ev || !ev.target || typeof ev.target.closest !== "function") return;
+        const card = ev.target.closest(selector);
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        const x = ev.clientX - rect.left;
+        const y = ev.clientY - rect.top;
+        card.style.setProperty("--mx", `${x.toFixed(1)}px`);
+        card.style.setProperty("--my", `${y.toFixed(1)}px`);
+      });
+    },
+    { passive: true }
+  );
 }
 
 /* ---------------------------------------------------------

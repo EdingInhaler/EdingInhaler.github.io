@@ -2556,4 +2556,133 @@ textarea {
   #view-puzzles .strike-box { height: 34px; font-size: 1.25rem; }
 }
 
+/* Alpine Editorial Motion – Terfens Schach Polish */
+@keyframes schachModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 
+@keyframes schachToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes schachClockGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(129, 182, 76, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(129, 182, 76, 0.12);
+  }
+}
+
+.nav-link {
+  transition: background 0.18s ease, color 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+
+.nav-link:hover {
+  transform: translateX(3px);
+}
+
+.nav-link.active:hover {
+  transform: none;
+}
+
+.btn-primary,
+.btn-secondary,
+.primary-btn,
+.secondary-btn,
+.action-btn {
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.18s ease;
+}
+
+.btn-primary:hover:not(:disabled),
+.primary-btn:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled),
+.secondary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn-primary:active:not(:disabled),
+.primary-btn:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.secondary-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.modal-card,
+.modal-dialog,
+.dialog-card {
+  animation: schachModalIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.toast:not([hidden]) {
+  animation: schachToastIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.clock.active,
+.player-clock.active,
+.clock-box.active {
+  animation: schachClockGlow 2.4s ease-in-out infinite;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.25s ease;
+}
+
+.move-row,
+.move-cell,
+.move-item {
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-card,
+  .modal-dialog,
+  .dialog-card,
+  .toast:not([hidden]),
+  .clock.active,
+  .player-clock.active,
+  .clock-box.active,
+  .board-shake {
+    animation: none !important;
+  }
+
+  .nav-link,
+  .btn-primary,
+  .btn-secondary,
+  .primary-btn,
+  .secondary-btn,
+  .action-btn,
+  .move-row,
+  .move-cell,
+  .move-item {
+    transition: none !important;
+  }
+
+  .nav-link:hover,
+  .btn-primary:hover:not(:disabled),
+  .primary-btn:hover:not(:disabled),
+  .btn-secondary:hover:not(:disabled),
+  .secondary-btn:hover:not(:disabled),
+  .btn-primary:active:not(:disabled),
+  .primary-btn:active:not(:disabled),
+  .btn-secondary:active:not(:disabled),
+  .secondary-btn:active:not(:disabled) {
+    transform: none !important;
+  }
+}

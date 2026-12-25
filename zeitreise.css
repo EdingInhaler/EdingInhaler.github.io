@@ -1218,3 +1218,102 @@
   }
 }
 
+/* Alpine Editorial Motion – Terfens Zeitreise Polish */
+@keyframes zrPhotoReveal {
+  from {
+    opacity: 0;
+    transform: scale(1.028);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.zr-hero-card,
+.zr-mode-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.zr-mode-card {
+  transition:
+    transform 0.28s var(--ease-out),
+    border-color 0.22s ease,
+    box-shadow 0.28s var(--ease-out),
+    background-color 0.22s ease;
+}
+
+.zr-mode-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-elevated, var(--shadow-card));
+}
+
+.zr-mode-card:active {
+  transform: translateY(-1px) scale(0.99);
+}
+
+.zr-photo-frame img {
+  animation: zrPhotoReveal 0.45s var(--ease-out) both;
+  transition: transform 0.55s var(--ease-out), opacity 0.3s ease;
+}
+
+.zr-photo-frame:hover img {
+  transform: scale(1.018);
+}
+
+.zr-year-slider::-webkit-slider-thumb {
+  transition: transform 0.18s var(--ease-snappy), box-shadow 0.18s ease;
+}
+
+.zr-year-slider::-webkit-slider-thumb:hover,
+.zr-year-slider:active::-webkit-slider-thumb {
+  transform: scale(1.16);
+}
+
+.zr-year-slider::-moz-range-thumb {
+  transition: transform 0.18s var(--ease-snappy), box-shadow 0.18s ease;
+}
+
+.zr-year-slider::-moz-range-thumb:hover,
+.zr-year-slider:active::-moz-range-thumb {
+  transform: scale(1.16);
+}
+
+.zr-era-btn {
+  transition: transform 0.18s var(--ease-out), background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.zr-era-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.zr-filter-pill:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.zr-reveal:not(.hidden) {
+  animation: zrFadeIn 0.34s var(--ease-snappy) both;
+}
+
+.zr-summary:not(.hidden) {
+  animation: zrFadeIn 0.38s var(--ease-snappy) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zr-photo-frame img,
+  .zr-reveal:not(.hidden),
+  .zr-summary:not(.hidden) {
+    animation: none !important;
+  }
+
+  .zr-mode-card:hover,
+  .zr-mode-card:active,
+  .zr-photo-frame:hover img,
+  .zr-era-btn:hover:not(:disabled),
+  .zr-filter-pill:hover:not(:disabled),
+  .zr-year-slider::-webkit-slider-thumb:hover,
+  .zr-year-slider::-moz-range-thumb:hover {
+    transform: none !important;
+  }
+}

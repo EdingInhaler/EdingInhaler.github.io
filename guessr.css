@@ -1226,3 +1226,92 @@
   }
 }
 
+/* Alpine Editorial Motion – TerfensGuessr Polish */
+@keyframes guessrPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.guessr-hero-card {
+  position: relative;
+  overflow: hidden;
+  transition: box-shadow 0.3s var(--ease-out), border-color 0.25s ease;
+}
+
+.guessr-choice-btn {
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.24s var(--ease-out),
+    transform 0.22s var(--ease-out);
+}
+
+.guessr-choice-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+
+.guessr-choice-btn:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.guessr-choice-btn[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--accent-text), 0 8px 22px var(--accent-soft);
+}
+
+.guessr-play:not([hidden]),
+.guessr-round-result:not([hidden]),
+.guessr-summary:not([hidden]),
+.guessr-lobby:not([hidden]),
+.guessr-duel-card:not([hidden]) {
+  animation: guessrPopIn 0.38s var(--ease-snappy) both;
+}
+
+.guessr-progress-fill,
+.guessr-meter-fill {
+  transition: width 0.55s var(--ease-out), transform 0.55s var(--ease-out);
+}
+
+.guessr-rank-item {
+  transition: transform 0.2s var(--ease-out), border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.guessr-rank-item:hover {
+  transform: translateX(3px);
+  border-color: var(--accent-border);
+  background-color: var(--bg-elevated);
+}
+
+.guessr-rank-item.is-self:hover {
+  background-color: var(--accent-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guessr-play:not([hidden]),
+  .guessr-round-result:not([hidden]),
+  .guessr-summary:not([hidden]),
+  .guessr-lobby:not([hidden]),
+  .guessr-duel-card:not([hidden]) {
+    animation: none !important;
+  }
+
+  .guessr-choice-btn,
+  .guessr-hero-card,
+  .guessr-rank-item,
+  .guessr-progress-fill,
+  .guessr-meter-fill {
+    transition: none !important;
+  }
+
+  .guessr-choice-btn:hover,
+  .guessr-choice-btn:active,
+  .guessr-rank-item:hover {
+    transform: none !important;
+  }
+}

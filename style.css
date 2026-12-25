@@ -39,7 +39,10 @@
   --danger-hover: #991b1b;
   --danger-text: #f87171;
   --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.24);
-  --shadow-header: 0 6px 20px rgba(0, 0, 0, 0.2);
+  --shadow-elevated: 0 18px 42px rgba(0, 0, 0, 0.36), 0 4px 12px rgba(0, 0, 0, 0.22);
+  --shadow-header: 0 6px 22px rgba(0, 0, 0, 0.24);
+  --btn-sheen: rgba(255, 255, 255, 0.16);
+  --spotlight-color: rgba(92, 211, 144, 0.085);
   --map-filter: invert(90%) hue-rotate(180deg) brightness(92%) contrast(90%);
 }
 
@@ -67,7 +70,10 @@
   --danger-hover: #991b1b;
   --danger-text: #a91b1b;
   --shadow-card: 0 8px 24px rgba(24, 30, 26, 0.055);
-  --shadow-header: 0 4px 16px rgba(24, 30, 26, 0.06);
+  --shadow-elevated: 0 18px 40px rgba(24, 30, 26, 0.11), 0 4px 12px rgba(24, 30, 26, 0.06);
+  --shadow-header: 0 4px 18px rgba(24, 30, 26, 0.07);
+  --btn-sheen: rgba(255, 255, 255, 0.22);
+  --spotlight-color: rgba(31, 99, 62, 0.065);
   --map-filter: none;
 }
 
@@ -78,6 +84,8 @@
   --radius-sm: 8px;
   --max-width: 1140px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
   --transition-theme: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
 }
 
@@ -3995,6 +4003,403 @@ footer {
   .bar-h-fill {
     background-color: Highlight;
     forced-color-adjust: none;
+  }
+}
+
+/* Alpine Editorial Motion – Core Visual & Interaction Layer */
+@keyframes ambientDrift {
+  0% {
+    transform: translate3d(-1.5%, 0, 0) scale(1);
+    opacity: 0.82;
+  }
+  50% {
+    transform: translate3d(1.5%, 10px, 0) scale(1.04);
+    opacity: 0.96;
+  }
+  100% {
+    transform: translate3d(0.5%, -4px, 0) scale(1.01);
+    opacity: 0.88;
+  }
+}
+
+@keyframes lightboxFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes lightboxZoomIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.955);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body::before {
+    animation: ambientDrift 24s ease-in-out infinite alternate;
+    will-change: transform, opacity;
+  }
+
+  .hero .img-frame.panorama img {
+    transform: translateY(var(--hero-parallax, 0px)) scale(1.03);
+    transition: transform 0.6s var(--ease-out), opacity 0.35s ease;
+    will-change: transform;
+  }
+
+  .hero .img-frame.panorama.is-loaded .img-trigger:hover img,
+  .hero .img-frame.panorama.is-loaded .img-trigger:focus-visible img {
+    transform: translateY(var(--hero-parallax, 0px)) scale(1.065);
+  }
+
+  .lightbox.is-open {
+    animation: lightboxFadeIn 0.24s var(--ease-out) both;
+  }
+
+  .lightbox.is-open .lightbox-content {
+    animation: lightboxZoomIn 0.32s var(--ease-snappy) both;
+  }
+
+  html.js-ready .reveal.is-visible .grid-gallery > *,
+  html.js-ready .reveal.is-visible .grid-tours > *,
+  html.js-ready .reveal.is-visible .timeline-item {
+    animation: cardFadeUp 0.62s var(--ease-out) backwards;
+  }
+
+  html.js-ready .reveal.is-visible .grid-gallery > :nth-child(1),
+  html.js-ready .reveal.is-visible .grid-tours > :nth-child(1),
+  html.js-ready .reveal.is-visible .timeline-item:nth-child(1) { animation-delay: 40ms; }
+  html.js-ready .reveal.is-visible .grid-gallery > :nth-child(2),
+  html.js-ready .reveal.is-visible .grid-tours > :nth-child(2),
+  html.js-ready .reveal.is-visible .timeline-item:nth-child(2) { animation-delay: 95ms; }
+  html.js-ready .reveal.is-visible .grid-gallery > :nth-child(3),
+  html.js-ready .reveal.is-visible .grid-tours > :nth-child(3),
+  html.js-ready .reveal.is-visible .timeline-item:nth-child(3) { animation-delay: 150ms; }
+  html.js-ready .reveal.is-visible .grid-gallery > :nth-child(4),
+  html.js-ready .reveal.is-visible .grid-tours > :nth-child(4),
+  html.js-ready .reveal.is-visible .timeline-item:nth-child(4) { animation-delay: 205ms; }
+  html.js-ready .reveal.is-visible .grid-gallery > :nth-child(5),
+  html.js-ready .reveal.is-visible .grid-tours > :nth-child(5),
+  html.js-ready .reveal.is-visible .timeline-item:nth-child(5) { animation-delay: 260ms; }
+  html.js-ready .reveal.is-visible .grid-gallery > :nth-child(6),
+  html.js-ready .reveal.is-visible .grid-tours > :nth-child(6),
+  html.js-ready .reveal.is-visible .timeline-item:nth-child(6) { animation-delay: 315ms; }
+  html.js-ready .reveal.is-visible .grid-gallery > :nth-child(7),
+  html.js-ready .reveal.is-visible .grid-tours > :nth-child(7),
+  html.js-ready .reveal.is-visible .timeline-item:nth-child(7) { animation-delay: 370ms; }
+  html.js-ready .reveal.is-visible .grid-gallery > :nth-child(8),
+  html.js-ready .reveal.is-visible .grid-tours > :nth-child(8),
+  html.js-ready .reveal.is-visible .timeline-item:nth-child(8) { animation-delay: 425ms; }
+}
+
+/* Header & Navigation Refinements */
+.scroll-progress {
+  height: 2.5px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-text), var(--warm-text));
+  opacity: 0.9;
+}
+
+.site-header.is-scrolled {
+  backdrop-filter: blur(18px) saturate(1.18);
+  -webkit-backdrop-filter: blur(18px) saturate(1.18);
+  border-bottom-color: var(--accent-border);
+}
+
+.primary-nav a::after,
+.admin-nav a::after {
+  content: "";
+  position: absolute;
+  left: 0.78rem;
+  right: 0.78rem;
+  bottom: 0.14rem;
+  height: 2px;
+  border-radius: 2px;
+  background-color: var(--accent-text);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.28s var(--ease-snappy);
+}
+
+.primary-nav a:hover::after,
+.primary-nav a.active::after,
+.admin-nav a:hover::after,
+.admin-nav a.active::after {
+  transform: scaleX(1);
+}
+
+/* Stats Bar Subtle Interaction */
+.stat-item {
+  border-radius: var(--radius-sm);
+  transition: background-color 0.22s ease, transform 0.24s var(--ease-out);
+}
+
+.stat-item:hover {
+  background-color: var(--accent-soft);
+  transform: translateY(-1px);
+}
+
+/* Tactile Buttons with Sheen */
+.btn {
+  position: relative;
+  overflow: hidden;
+  transition:
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    color 0.22s ease,
+    transform 0.22s var(--ease-spring),
+    box-shadow 0.24s var(--ease-out);
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+
+.btn:active {
+  transform: translateY(0) scale(0.985);
+  box-shadow: none;
+}
+
+.btn-primary {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 22%, var(--btn-sheen) 50%, transparent 78%);
+  transform: translateX(-115%);
+  transition: transform 0.6s var(--ease-snappy);
+  pointer-events: none;
+}
+
+.btn-primary:hover::after {
+  transform: translateX(115%);
+}
+
+/* Info Card Animated Top Accent */
+.info-card {
+  position: relative;
+  transition: border-color 0.24s ease, transform 0.24s var(--ease-out), var(--transition-theme);
+}
+
+.info-card::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent-text), var(--warm-text));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.34s var(--ease-snappy);
+  pointer-events: none;
+}
+
+.info-card:hover {
+  transform: translateY(-2px);
+}
+
+.info-card:hover::before {
+  transform: scaleX(1);
+}
+
+/* Projects Card Animated Top Accent */
+.projects-grid .tip-card::before {
+  opacity: 1;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.34s var(--ease-snappy);
+}
+
+.projects-grid .tip-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-elevated);
+}
+
+.projects-grid .tip-card:hover::before {
+  transform: scaleX(1);
+}
+
+/* Pointer-Tracked Spotlight Sheen */
+.projects-grid .tip-card,
+.photo-card,
+.tour-card,
+.server-wake-card,
+.github-promo-card,
+.guessr-hero-card,
+.zr-mode-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.projects-grid .tip-card::after,
+.photo-card::after,
+.tour-card::after,
+.server-wake-card::after,
+.github-promo-card::after,
+.guessr-hero-card::after,
+.zr-mode-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 0%),
+    var(--spotlight-color),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 0.32s ease;
+  pointer-events: none;
+  z-index: 0;
+  border-radius: inherit;
+}
+
+.projects-grid .tip-card:hover::after,
+.photo-card:hover::after,
+.tour-card:hover::after,
+.server-wake-card:hover::after,
+.github-promo-card:hover::after,
+.guessr-hero-card:hover::after,
+.zr-mode-card:hover::after {
+  opacity: 1;
+}
+
+.projects-grid .tip-card > *,
+.photo-card > *,
+.tour-card > *,
+.server-wake-card > *,
+.github-promo-card > *,
+.guessr-hero-card > *,
+.zr-mode-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Elevated Photo & Tour Cards + Smoother Image Zoom */
+.photo-card,
+.tour-card {
+  transition:
+    transform 0.3s var(--ease-out),
+    border-color 0.24s ease,
+    box-shadow 0.3s var(--ease-out),
+    var(--transition-theme);
+}
+
+.photo-card:hover,
+.tour-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-elevated);
+}
+
+.img-frame img {
+  transition: opacity 0.35s ease, transform 0.6s var(--ease-out);
+}
+
+/* Subtle Pill, Filter & Back-to-Top Nudges */
+.github-repo-pill,
+.back-to-top,
+.filter-btn {
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.22s var(--ease-out),
+    box-shadow 0.22s ease;
+}
+
+.github-repo-pill:hover {
+  transform: translateY(-1px) translateX(2px);
+}
+
+.back-to-top:hover {
+  transform: translateY(-2px);
+}
+
+.filter-btn:hover {
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  .lightbox.is-open,
+  .lightbox.is-open .lightbox-content,
+  html.js-ready .reveal.is-visible .grid-gallery > *,
+  html.js-ready .reveal.is-visible .grid-tours > *,
+  html.js-ready .reveal.is-visible .timeline-item {
+    animation: none !important;
+  }
+
+  .hero .img-frame.panorama img,
+  .hero .img-frame.panorama.is-loaded .img-trigger:hover img,
+  .hero .img-frame.panorama.is-loaded .img-trigger:focus-visible img,
+  .stat-item:hover,
+  .info-card:hover,
+  .projects-grid .tip-card:hover,
+  .photo-card:hover,
+  .tour-card:hover,
+  .github-repo-pill:hover,
+  .back-to-top:hover,
+  .filter-btn:hover,
+  .btn:hover,
+  .btn:active {
+    transform: none !important;
+  }
+
+  .primary-nav a::after,
+  .admin-nav a::after,
+  .info-card::before,
+  .projects-grid .tip-card::before,
+  .btn-primary::after {
+    transition: none !important;
+  }
+
+  .projects-grid .tip-card::after,
+  .photo-card::after,
+  .tour-card::after,
+  .server-wake-card::after,
+  .github-promo-card::after,
+  .guessr-hero-card::after,
+  .zr-mode-card::after {
+    display: none !important;
   }
 }
 
