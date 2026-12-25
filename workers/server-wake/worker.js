@@ -8,7 +8,8 @@ const DEFAULT_ALLOWED_ORIGINS = new Set([
   "https://chat.terfens.me",
   "https://schach.terfens.me",
   "https://besirunner.terfens.me",
-  "https://odyssey9.terfens.me"
+  "https://odyssey9.terfens.me",
+  "https://guessr-api.terfens.me"
 ]);
 
 function getAllowedOrigins(env) {
@@ -144,13 +145,25 @@ export function createWakeHandler({ nowFn = () => Date.now(), fetchFn = (...args
       );
     }
 
+    const ALLOWED_SOURCES = new Set(["live-offline", "projects", "sleep-proxy", "guessr-offline"]);
+    const ALLOWED_SERVICES = new Set([
+      "Terfens Chat",
+      "Terfens Schach",
+      "BESI Super Run",
+      "Odyssey 9",
+      "TerfensGuessr API"
+    ]);
     let source = "projects";
+    let service = "";
     try {
       const bodyText = await request.text();
       if (bodyText && bodyText.length <= 256) {
         const parsed = JSON.parse(bodyText);
-        if (parsed?.source === "live-offline" || parsed?.source === "projects") {
+        if (ALLOWED_SOURCES.has(parsed?.source)) {
           source = parsed.source;
+        }
+        if (ALLOWED_SERVICES.has(parsed?.service)) {
+          service = parsed.service;
         }
       }
     } catch (_) {
@@ -159,7 +172,15 @@ export function createWakeHandler({ nowFn = () => Date.now(), fetchFn = (...args
 
     const usedCount = timestamps.length + 1;
     const timeStr = formatViennaTime(now);
-    const contextHint = source === "live-offline" ? " (Live-Status zeigte offline)" : "";
+    const serviceHint = service ? ` für ${service}` : "";
+    const contextHint =
+      source === "live-offline"
+        ? " (Live-Status zeigte offline)"
+        : source === "guessr-offline"
+          ? " (TerfensGuessr Online-Modus offline)"
+          : source === "sleep-proxy"
+            ? serviceHint
+            : "";
     const message =
       `Jemand auf terfens.me möchte spielen und bittet dich, johannesserver einzuschalten` +
       `${contextHint} (${timeStr} Uhr, ${usedCount}/${MAX_REQUESTS_PER_HOUR} diese Stunde).`;

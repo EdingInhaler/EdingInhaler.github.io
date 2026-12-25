@@ -6,7 +6,7 @@ const SERVICE_LABELS = {
   "guessr-api.terfens.me": "TerfensGuessr API"
 };
 
-const OFFLINE_STATUSES = new Set([502, 503, 504, 530]);
+const OFFLINE_STATUSES = new Set([502, 503, 504, 521, 522, 523, 524, 530]);
 const DEFAULT_WAKE_URL = "https://terfens.me/api/wake";
 
 const SLEEP_PAGE_CSP = [
@@ -56,7 +56,7 @@ function buildSleepHtml(serviceName, wakeUrl) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>${safeName} schläft gerade | terfens.me</title>
+  <title>${safeName} ist gerade offline | terfens.me</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -165,20 +165,21 @@ function buildSleepHtml(serviceName, wakeUrl) {
 </head>
 <body>
   <main class="card">
-    <div class="badge">&#9679; Energiesparmodus</div>
-    <h1>${safeName} schläft gerade</h1>
-    <p>Der Terfens-Server befindet sich momentan im Ruhemodus. Du kannst dem Betreiber eine kurze Nachricht schicken, damit der Server eingeschaltet wird.</p>
+    <div class="badge">&#9679; Server ausgeschaltet</div>
+    <h1>${safeName} ist gerade offline</h1>
+    <p>Der Terfens-Server ist momentan ausgeschaltet. Tippe auf den Button unten, um dem Betreiber eine kurze Benachrichtigung zu schicken – die Seite lädt automatisch neu, sobald der Server wieder läuft.</p>
     <div class="actions">
-      <button type="button" id="wake-btn" data-wake-url="${safeWakeUrl}">Server einschalten anfragen</button>
+      <button type="button" id="wake-btn" data-wake-url="${safeWakeUrl}" data-service-name="${safeName}">Server einschalten anfragen</button>
       <a href="https://terfens.me/" class="btn">&larr; Zurück zu terfens.me</a>
     </div>
-    <p id="wake-status" role="status" aria-live="polite">Prüft automatisch alle 15 Sekunden, ob der Dienst wieder wach ist.</p>
+    <p id="wake-status" role="status" aria-live="polite">Prüft automatisch alle 15 Sekunden, ob der Dienst wieder online ist.</p>
   </main>
   <script>
     (function () {
       var btn = document.getElementById("wake-btn");
       var statusEl = document.getElementById("wake-status");
       var wakeUrl = btn.getAttribute("data-wake-url");
+      var serviceName = btn.getAttribute("data-service-name") || "";
 
       btn.addEventListener("click", function () {
         btn.disabled = true;
@@ -186,7 +187,7 @@ function buildSleepHtml(serviceName, wakeUrl) {
         fetch(wakeUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ source: "sleep-proxy" })
+          body: JSON.stringify({ source: "sleep-proxy", service: serviceName })
         })
           .then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { return { ok: res.ok, status: res.status, data: d }; }); })
           .then(function (r) {

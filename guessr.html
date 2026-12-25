@@ -263,6 +263,28 @@
           </p>
         </article>
       </div>
+      <aside class="server-wake-card" aria-label="Betreiber benachrichtigen, um den Server für Online-Duell und Tagesrangliste einzuschalten">
+        <div class="server-wake-main">
+          <span class="server-wake-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2v10"/>
+              <path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>
+            </svg>
+          </span>
+          <div class="server-wake-copy">
+            <span class="tip-kicker">Online-Duell &amp; Tagesrangliste</span>
+            <h3>Server gerade aus?</h3>
+            <p>
+              Der Einzelspieler-Modus funktioniert immer offline. Wenn Online-Duell oder Tagesrangliste nicht erreichbar sind,
+              kannst du hier kurz anfragen, dass der Server eingeschaltet wird (<a href="datenschutz.html#server-wecker">Datenschutzhinweis</a>).
+            </p>
+          </div>
+        </div>
+        <div class="server-wake-actions">
+          <button type="button" class="btn btn-primary" data-server-wake-btn data-wake-source="guessr-offline">Server einschalten anfragen</button>
+          <p class="server-wake-status" data-server-wake-status role="status" aria-live="polite">Max. 3 Anfragen pro Stunde (Schutz vor Spam).</p>
+        </div>
+      </aside>
     </section>
 
     <!-- 1b. Aktive Freunde-Duell-Lobby -->

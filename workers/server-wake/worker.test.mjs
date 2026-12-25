@@ -128,3 +128,27 @@ test("returns 503 when NTFY_TOPIC is missing and 502 without consuming quota on 
   assert.equal(okJson.used, 1);
   assert.equal(okJson.remaining, 2);
 });
+
+test("accepts sleep-proxy source with allowlisted service name and includes it in ntfy message", async () => {
+  const calls = [];
+  const kv = createFakeKv();
+  const handler = createWakeHandler({
+    fetchFn: async (url, init) => {
+      calls.push({ url, init });
+      return new Response("ok", { status: 200 });
+    }
+  });
+  const env = { WAKE_LIMIT: kv, NTFY_TOPIC: "terfens-wake-secret-1234" };
+
+  const res = await handler(
+    makeRequest("POST", {
+      origin: "https://chat.terfens.me",
+      body: { source: "sleep-proxy", service: "Terfens Chat" }
+    }),
+    env
+  );
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), "https://chat.terfens.me");
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].init.body, /für Terfens Chat/);
+});

@@ -24,9 +24,26 @@ test("returns branded HTML sleep page on HTTP 530 with service name and wake but
   assert.equal(res.headers.get("Cache-Control"), "no-store");
   assert.equal(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
   const html = await res.text();
-  assert.ok(html.includes("Terfens Schach schläft gerade"));
+  assert.ok(html.includes("Terfens Schach ist gerade offline"));
+  assert.ok(html.includes('data-service-name="Terfens Schach"'));
   assert.ok(html.includes("https://terfens.me/api/wake"));
   assert.ok(!html.includes("admin"));
+});
+
+test("intercepts HTTP 521 origin-down and renders branded offline page for Terfens Chat", async () => {
+  const handler = createSleepProxyHandler({
+    fetchFn: async () => new Response("web server is down", { status: 521 })
+  });
+  const res = await handler(
+    new Request("https://chat.terfens.me/", {
+      headers: { Accept: "text/html" }
+    })
+  );
+  assert.equal(res.status, 503);
+  const html = await res.text();
+  assert.ok(html.includes("Terfens Chat ist gerade offline"));
+  assert.ok(html.includes('data-service-name="Terfens Chat"'));
+  assert.ok(html.includes("Server ausgeschaltet"));
 });
 
 test("returns JSON 503 for API requests when origin is offline or throws", async () => {
