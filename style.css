@@ -566,6 +566,8 @@ h2 {
   html.js-ready .reveal.is-visible .grid-4 > :nth-child(4),
   html.js-ready .reveal.is-visible .grid-highlights > :nth-child(4),
   html.js-ready .reveal.is-visible .projects-grid > :nth-child(4) { animation-delay: 230ms; }
+  html.js-ready .reveal.is-visible .projects-grid > :nth-child(5) { animation-delay: 280ms; }
+  html.js-ready .reveal.is-visible .projects-grid > :nth-child(6) { animation-delay: 330ms; }
 
   .photo-card.is-entering,
   .tour-card.is-entering {
@@ -979,8 +981,14 @@ h2 {
 
 .projects-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.35rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+@media (max-width: 960px) {
+  .projects-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .info-card,
@@ -1051,6 +1059,8 @@ h2 {
 }
 
 .tip-card {
+  position: relative;
+  overflow: hidden;
   background-color: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius);
@@ -1059,6 +1069,35 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+}
+
+.projects-grid .tip-card {
+  background: linear-gradient(175deg, var(--bg-card) 0%, var(--bg-secondary) 100%);
+  transition: transform 0.22s var(--ease-out), border-color 0.22s ease, box-shadow 0.22s ease, var(--transition-theme);
+}
+
+.projects-grid .tip-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-text));
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.projects-grid .tip-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-card);
+}
+
+.projects-grid .tip-card:hover::before {
+  opacity: 1;
+}
+
+.btn:active {
+  transform: translateY(1px);
 }
 
 .tip-header {
@@ -1865,6 +1904,7 @@ h2 {
   gap: 0.42rem;
   font-size: 0.78rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .live-service-chip.is-online .live-service-state {
@@ -1875,12 +1915,31 @@ h2 {
   color: var(--warm-text);
 }
 
+@keyframes livePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(92, 211, 144, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(92, 211, 144, 0);
+  }
+}
+
 .live-status-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
   background-color: currentColor;
+}
+
+.live-service-chip.is-online .live-status-dot {
+  animation: livePulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-service-chip.is-online .live-status-dot {
+    animation: none;
+  }
 }
 
 .weisslahn-chip {
@@ -1890,11 +1949,16 @@ h2 {
   justify-content: space-between;
   gap: 0.5rem 1rem;
   margin-top: 0.9rem;
-  padding: 0.7rem 0.95rem;
+  padding: 0.78rem 1rem;
   border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-color);
+  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--bg-elevated) 100%);
+  border: 1px solid var(--accent-border);
   font-size: 0.88rem;
+}
+
+.weisslahn-chip--warn {
+  background: linear-gradient(135deg, var(--warm-soft) 0%, var(--bg-elevated) 100%);
+  border-color: var(--warm-border);
 }
 
 .weisslahn-chip strong {
@@ -1904,7 +1968,7 @@ h2 {
 .weisslahn-chip-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.2rem 0.65rem;
+  padding: 0.22rem 0.7rem;
   border-radius: 999px;
   font-size: 0.78rem;
   font-weight: 700;
@@ -1936,17 +2000,21 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  padding: 0.7rem 0.85rem;
+  padding: 0.75rem 0.9rem;
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
   border: 1px solid var(--border-color);
+  border-left: 3px solid var(--warm-border);
   text-decoration: none;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  transition: transform 0.18s var(--ease-out), border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .hof-card:hover {
+  transform: translateY(-2px);
   border-color: var(--accent-border);
+  border-left-color: var(--warm-text);
   background: var(--bg-card);
+  box-shadow: var(--shadow-card);
 }
 
 .hof-game {
@@ -1969,6 +2037,7 @@ h2 {
 .hof-score {
   font-size: 0.8rem;
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 720px) {
