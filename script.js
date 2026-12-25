@@ -2057,7 +2057,7 @@ function initWeatherWidgets() {
             <div class="weather-error" role="status" aria-live="polite">
               <p>${escapeHtml(offlineMsg)}</p>
               <div class="weather-error-actions">
-                <button type="button" class="btn btn-secondary" data-weather-load>${escapeHtml(defaultLabel ? "Erneut versuchen" : "Erneut versuchen")}</button>
+                <button type="button" class="btn btn-secondary" data-weather-load>Erneut versuchen</button>
                 ${wakeBlock}
               </div>
               ${wakeStatus}

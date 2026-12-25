@@ -4,7 +4,7 @@ Vollwertige Online-Schachplattform im Stil von **Chess.com** mit:
 - **100 % kostenloser & unbegrenzter Game Review** (echtes **Stockfish 19 WASM** lokal im Browser Web Worker, MultiPV=2, 0 % Server-CPU-Last, kein COOP/COEP nötig)
 - **Allen 10 originalen Zug-Klassifizierungen** (Brillant `!!`, Großartig `!`, Bester Zug `★`, Exzellent, Gut, Buchzug, Ungenauigkeit `?!`, Fehler `?`, Verpasster Gewinn `✕`, Patzer `??`)
 - **CAPS-Genauigkeit (%)**, **Game Rating**, **Coach-Sprechblase** (*Folge zeigen*, *Nochmal versuchen*, *Bester Zug*), **SVG-Bewertungsgraph** & **Phasen-Bewertung**
-- **8 lokalen Bots** (~250–2350 Elo), **45 verifizierten Taktik-Aufgaben**, **Online-Multiplayer** mit Premoves, Zuschauermodus (`?watch=<roomId>`), Chat & **SQLite-Persistenz** (`node:sqlite`, Elo getrennt nach Bullet/Blitz/Rapid, Top-20-Rangliste, Partien-Archiv)
+- **8 lokalen Bots** (~250–2350 Elo), **120+ verifizierten Taktik-Aufgaben**, **Online-Multiplayer** mit Premoves, Zuschauermodus (`?watch=<roomId>`), Chat & **SQLite-Persistenz** (`node:sqlite`, Elo getrennt nach Bullet/Blitz/Rapid, Top-20-Rangliste, Partien-Archiv)
 
 ---
 

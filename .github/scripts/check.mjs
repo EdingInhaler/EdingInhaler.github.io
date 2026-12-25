@@ -300,12 +300,14 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste & Datenschutz-Sync prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v21"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v21 aktualisiert sein");
+const cacheNameMatch = swCode.match(/CACHE_NAME\s*=\s*"(terfens-static-v\d+)"/);
+if (!cacheNameMatch) {
+  fail("sw.js: CACHE_NAME muss dem Format terfens-static-v<N> entsprechen");
 }
+const currentCacheName = cacheNameMatch[1];
 const datenschutzHtml = fs.readFileSync(path.join(ROOT, "datenschutz.html"), "utf8");
-if (!datenschutzHtml.includes("terfens-static-v21")) {
-  fail("datenschutz.html: Cache-Name muss mit sw.js (terfens-static-v21) übereinstimmen");
+if (!datenschutzHtml.includes(currentCacheName)) {
+  fail(`datenschutz.html: Cache-Name muss mit sw.js (${currentCacheName}) übereinstimmen`);
 }
 const scriptSrc = fs.readFileSync(path.join(ROOT, "script.js"), "utf8");
 if (/<img\b[^>]*\bsrc=""/i.test(scriptSrc)) {
@@ -330,6 +332,9 @@ if (!precacheMatch) {
     "/zeitreise.css",
     "/zeitreise.js",
     "/zeitreise/engine.mjs",
+    "/zeitreise/data/photos.json",
+    "/assets/vendor/leaflet/leaflet.css",
+    "/assets/vendor/leaflet/leaflet.js",
     "/offline.html",
     "/theme-init.js",
     "/assets/fonts/fraunces-latin.woff2",
@@ -339,7 +344,7 @@ if (!precacheMatch) {
       fail(`sw.js: ${req} fehlt in PRECACHE_URLS`);
     }
   }
-  console.log(`OK: sw.js PRECACHE_URLS verified (${urls.length} entries)`);
+  console.log(`OK: sw.js PRECACHE_URLS verified (${urls.length} entries, ${currentCacheName})`);
 }
 
 // 5b. Bildgrößen-Budget prüfen

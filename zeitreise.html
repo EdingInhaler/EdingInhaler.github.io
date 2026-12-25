@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101311">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Terfens Zeitreise – Errate das Jahr historischer Fotos | terfens.me</title>
   <meta name="description" content="Das historische Foto-Ratespiel für Terfens in Tirol: Schätze das Aufnahmejahr im Tages-Challenge-, Klassik- oder Endlos-Modus und vergleiche Damals &amp; Heute.">
   <link rel="canonical" href="https://terfens.me/zeitreise.html">
@@ -74,7 +74,7 @@
   <script src="script.js" defer></script>
   <script type="module" src="zeitreise.js"></script>
 </head>
-<body id="top">
+<body id="top" data-no-tracker="true">
   <a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
 
   <header class="site-header">
@@ -105,6 +105,7 @@
             <li><a href="geschichte.html">Geschichte</a></li>
             <li><a href="galerie.html">Galerie</a></li>
             <li><a href="guessr.html">TerfensGuessr</a></li>
+            <li><a href="zeitreise.html" class="active" aria-current="page">Zeitreise</a></li>
           </ul>
         </nav>
       </div>
@@ -237,7 +238,7 @@
 
       <div class="zr-photo-card">
         <button type="button" id="zr-photo-zoom-btn" class="zr-photo-frame" aria-label="Foto in voller Größe ansehen">
-          <img id="zr-photo-img" src="assets/img/terfens-panorama-1280.webp" alt="Aufnahme aus Terfens zum Erraten des Jahres" decoding="async">
+          <img id="zr-photo-img" src="assets/img/terfens-panorama-1280.webp" width="1280" height="857" alt="Aufnahme aus Terfens zum Erraten des Jahres" decoding="async">
           <span class="zr-zoom-badge" aria-hidden="true">Zoom</span>
         </button>
         <div class="zr-photo-toolbar">
@@ -352,9 +353,9 @@
             <span class="zr-ba-hint">Schieberegler bewegen, um zu vergleichen</span>
           </div>
           <div id="zr-ba-container" class="zr-ba-container">
-            <img id="zr-ba-after" class="zr-ba-img zr-ba-img--after" src="assets/img/terfens-panorama-1280.webp" alt="Vergleichsansicht heute">
+            <img id="zr-ba-after" class="zr-ba-img zr-ba-img--after" src="assets/img/terfens-panorama-1280.webp" width="1280" height="857" alt="Vergleichsansicht heute">
             <div class="zr-ba-before-clip">
-              <img id="zr-ba-before" class="zr-ba-img zr-ba-img--before" src="assets/img/terfens-unterinntal-1280.webp" alt="Historische Aufnahme damals">
+              <img id="zr-ba-before" class="zr-ba-img zr-ba-img--before" src="assets/img/terfens-unterinntal-1280.webp" width="1280" height="857" alt="Historische Aufnahme damals">
             </div>
             <div class="zr-ba-divider" aria-hidden="true">
               <span class="zr-ba-handle">&harr;</span>
@@ -405,7 +406,7 @@
     <div class="zr-lightbox-backdrop" id="zr-lightbox-backdrop"></div>
     <div class="zr-lightbox-content">
       <button type="button" id="zr-lightbox-close" class="zr-lightbox-close" aria-label="Vollansicht schließen">&times;</button>
-      <img id="zr-lightbox-img" src="assets/img/terfens-panorama-1280.webp" alt="Vergrößerte Ansicht der aktuellen Runde">
+      <img id="zr-lightbox-img" src="assets/img/terfens-panorama-1280.webp" width="1280" height="857" alt="Vergrößerte Ansicht der aktuellen Runde">
     </div>
   </div>
 
