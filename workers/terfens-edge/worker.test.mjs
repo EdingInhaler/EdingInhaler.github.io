@@ -20,8 +20,34 @@ test("applies strict HTTP security headers and strips wildcard CORS on HTML", as
   assert.equal(res.headers.get("X-Content-Type-Options"), "nosniff");
   assert.equal(res.headers.get("X-Frame-Options"), "DENY");
   assert.equal(res.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin");
+  assert.equal(res.headers.get("Cross-Origin-Opener-Policy"), "same-origin");
+  assert.equal(res.headers.get("Cross-Origin-Resource-Policy"), "same-origin");
   assert.equal(res.headers.get("Access-Control-Allow-Origin"), null);
   assert.ok(res.headers.get("Content-Security-Policy")?.includes("frame-ancestors 'none'"));
+  assert.ok(res.headers.get("Content-Security-Policy")?.includes("https://chat.terfens.me"));
+});
+
+test("applies route-aware CSP and strict /admin.html cache/robots headers", async () => {
+  const handler = createEdgeHandler({
+    fetchFn: async () =>
+      new Response("<!doctype html><html><body>OK</body></html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" }
+      })
+  });
+
+  const guessr = await handler(new Request("https://terfens.me/guessr.html"));
+  assert.ok(guessr.headers.get("Content-Security-Policy")?.includes("https://tile.openstreetmap.org"));
+  assert.ok(guessr.headers.get("Content-Security-Policy")?.includes("https://maps.google.com"));
+
+  const zeitreise = await handler(new Request("https://terfens.me/zeitreise.html"));
+  assert.ok(zeitreise.headers.get("Content-Security-Policy")?.includes("https://tile.openstreetmap.org"));
+  assert.ok(zeitreise.headers.get("Content-Security-Policy")?.includes("connect-src 'self'"));
+
+  const admin = await handler(new Request("https://terfens.me/admin.html"));
+  assert.equal(admin.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(admin.headers.get("X-Robots-Tag"), "noindex, nofollow");
+  assert.ok(!admin.headers.get("Content-Security-Policy")?.includes("tile.openstreetmap.org"));
 });
 
 test("/api/geo returns Cloudflare cf metadata without external requests", async () => {

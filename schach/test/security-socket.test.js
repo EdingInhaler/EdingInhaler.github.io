@@ -51,8 +51,16 @@ test('HTTP API endpoints enforce auth, persist games, and report dbOk in /api/he
   const base = `http://127.0.0.1:${port}`;
 
   try {
-    const healthRes = await fetch(`${base}/api/health`);
+    const healthRes = await fetch(`${base}/api/health`, {
+      headers: { 'X-Forwarded-Proto': 'https' }
+    });
     assert.equal(healthRes.status, 200);
+    assert.ok(healthRes.headers.get('content-security-policy')?.includes("frame-ancestors 'none'"));
+    assert.equal(healthRes.headers.get('cross-origin-opener-policy'), 'same-origin');
+    assert.equal(healthRes.headers.get('cross-origin-resource-policy'), 'same-origin');
+    assert.equal(healthRes.headers.get('x-permitted-cross-domain-policies'), 'none');
+    assert.equal(healthRes.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    assert.equal(healthRes.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
     const health = await healthRes.json();
     assert.equal(health.status, 'ok');
     assert.equal(health.dbOk, true);

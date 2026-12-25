@@ -4,23 +4,59 @@ const SECURITY_HEADERS = {
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(self), payment=(), usb=()",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Resource-Policy": "same-origin",
   "X-Permitted-Cross-Domain-Policies": "none"
 };
 
-const HTTP_CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self' data:",
-  "connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://guessr-api.terfens.me https://chat.terfens.me",
-  "frame-src https://www.openstreetmap.org",
-  "worker-src 'self'",
-  "manifest-src 'self'",
-  "object-src 'none'",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'"
-].join("; ");
+export function buildHttpCsp(pathname = "/") {
+  const p = String(pathname || "/").toLowerCase();
+  if (p === "/guessr" || p === "/guessr.html") {
+    return [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self'",
+      "img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
+      "connect-src 'self' https://guessr-api.terfens.me wss://guessr-api.terfens.me https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://api.open-meteo.com",
+      "frame-src https://www.google.com https://maps.google.com",
+      "worker-src 'self'",
+      "manifest-src 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'"
+    ].join("; ");
+  }
+  if (p === "/zeitreise" || p === "/zeitreise.html") {
+    return [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self'",
+      "img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
+      "connect-src 'self'",
+      "worker-src 'self'",
+      "manifest-src 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'"
+    ].join("; ");
+  }
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://guessr-api.terfens.me https://chat.terfens.me",
+    "frame-src https://www.openstreetmap.org",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'"
+  ].join("; ");
+}
 
 const STATUS_CACHE_TTL_MS = 60_000;
 const STATUS_TIMEOUT_MS = 3_000;
@@ -37,15 +73,20 @@ function jsonResponse(payload, status = 200, extraHeaders = {}) {
   });
 }
 
-export function applySecurityHeaders(response) {
+export function applySecurityHeaders(response, pathname = "/") {
   const headers = new Headers(response.headers);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
     if (!headers.has(k)) headers.set(k, v);
   }
+  const p = String(pathname || "/").toLowerCase();
   const contentType = String(headers.get("Content-Type") || "").toLowerCase();
   if (contentType.includes("text/html")) {
     headers.delete("Access-Control-Allow-Origin");
-    headers.set("Content-Security-Policy", HTTP_CSP);
+    headers.set("Content-Security-Policy", buildHttpCsp(p));
+  }
+  if (p === "/admin" || p === "/admin.html") {
+    headers.set("Cache-Control", "private, no-store");
+    headers.set("X-Robots-Tag", "noindex, nofollow");
   }
   return new Response(response.body, {
     status: response.status,
@@ -114,7 +155,7 @@ export function createEdgeHandler({ nowFn = () => Date.now(), fetchFn = (...args
     }
 
     const upstream = await fetchFn(request);
-    return applySecurityHeaders(upstream);
+    return applySecurityHeaders(upstream, url.pathname);
   };
 }
 
