@@ -1,4 +1,4 @@
-const CACHE_NAME = "terfens-static-v16";
+const CACHE_NAME = "terfens-static-v17";
 const PRECACHE_URLS = [
   "/index.html",
   "/ortsteile.html",
@@ -6,15 +6,19 @@ const PRECACHE_URLS = [
   "/geschichte.html",
   "/galerie.html",
   "/guessr.html",
+  "/zeitreise.html",
   "/impressum.html",
   "/datenschutz.html",
   "/404.html",
   "/offline.html",
   "/style.css",
   "/guessr.css",
+  "/zeitreise.css",
   "/theme-init.js",
   "/script.js",
   "/guessr.js",
+  "/zeitreise.js",
+  "/zeitreise/engine.mjs",
   "/manifest.webmanifest",
   "/assets/fonts/fraunces-latin.woff2",
   "/assets/fonts/plus-jakarta-sans-latin.woff2",
@@ -37,6 +41,7 @@ const EXTENSIONLESS_PAGES = new Set([
   "/geschichte",
   "/galerie",
   "/guessr",
+  "/zeitreise",
   "/impressum",
   "/datenschutz",
   "/offline",

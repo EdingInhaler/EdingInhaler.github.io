@@ -11,6 +11,7 @@ const HTML_FILES = [
   "geschichte.html",
   "galerie.html",
   "guessr.html",
+  "zeitreise.html",
   "impressum.html",
   "datenschutz.html",
   "404.html",
@@ -24,6 +25,7 @@ const INDEXABLE_HTML = [
   "geschichte.html",
   "galerie.html",
   "guessr.html",
+  "zeitreise.html",
   "impressum.html",
   "datenschutz.html"
 ];
@@ -58,7 +60,7 @@ function collectIds(html) {
 }
 
 // 1. JS-Syntax prüfen
-const JS_FILES = ["script.js", "sw.js", "theme-init.js", "admin.js", "guessr.js"];
+const JS_FILES = ["script.js", "sw.js", "theme-init.js", "admin.js", "guessr.js", "zeitreise.js", "zeitreise/engine.mjs"];
 for (const jsFile of JS_FILES) {
   execFileSync(process.execPath, ["--check", jsFile], { stdio: "inherit" });
 }
@@ -275,6 +277,7 @@ for (const expected of [
   "https://terfens.me/geschichte.html",
   "https://terfens.me/galerie.html",
   "https://terfens.me/guessr.html",
+  "https://terfens.me/zeitreise.html",
   "https://terfens.me/impressum.html",
   "https://terfens.me/datenschutz.html"
 ]) {
@@ -297,12 +300,12 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste & Datenschutz-Sync prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v16"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v16 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v17"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v17 aktualisiert sein");
 }
 const datenschutzHtml = fs.readFileSync(path.join(ROOT, "datenschutz.html"), "utf8");
-if (!datenschutzHtml.includes("terfens-static-v16")) {
-  fail("datenschutz.html: Cache-Name muss mit sw.js (terfens-static-v16) übereinstimmen");
+if (!datenschutzHtml.includes("terfens-static-v17")) {
+  fail("datenschutz.html: Cache-Name muss mit sw.js (terfens-static-v17) übereinstimmen");
 }
 const scriptSrc = fs.readFileSync(path.join(ROOT, "script.js"), "utf8");
 if (/<img\b[^>]*\bsrc=""/i.test(scriptSrc)) {
@@ -323,6 +326,10 @@ if (!precacheMatch) {
     "/guessr.html",
     "/guessr.css",
     "/guessr.js",
+    "/zeitreise.html",
+    "/zeitreise.css",
+    "/zeitreise.js",
+    "/zeitreise/engine.mjs",
     "/offline.html",
     "/theme-init.js",
     "/assets/fonts/fraunces-latin.woff2",
@@ -961,6 +968,9 @@ if (!Array.isArray(spotsData) || spotsData.length < 150) {
 if (unitOk) {
   console.log("OK: script.js, admin.js & guessr.js unit tests and feature assertions passed");
 }
+
+// 8. Terfens Zeitreise Foto-Katalog prüfen
+execFileSync(process.execPath, [path.join(ROOT, "zeitreise/scripts/validate-photos.mjs")], { stdio: "inherit" });
 
 if (process.exitCode) {
   process.exit(process.exitCode);

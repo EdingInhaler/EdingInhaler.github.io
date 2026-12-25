@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="de-AT" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101311">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>Terfens Zeitreise – Errate das Jahr historischer Fotos | terfens.me</title>
+  <meta name="description" content="Das historische Foto-Ratespiel für Terfens in Tirol: Schätze das Aufnahmejahr im Tages-Challenge-, Klassik- oder Endlos-Modus und vergleiche Damals &amp; Heute.">
+  <link rel="canonical" href="https://terfens.me/zeitreise.html">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
+  <!-- OpenGraph & Twitter Meta-Tags -->
+  <meta property="og:site_name" content="terfens.me">
+  <meta property="og:title" content="Terfens Zeitreise – Errate das Jahr historischer Fotos">
+  <meta property="og:description" content="5 Runden Zeitgeschichte aus Terfens (Tirol): Tages-Challenge, Klassik &amp; Endlos-Modus mit Vorher/Nachher-Vergleich.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://terfens.me/zeitreise.html">
+  <meta property="og:locale" content="de_AT">
+  <meta property="og:image" content="https://terfens.me/assets/img/og-terfens.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Panoramablick auf Terfens in Tirol mit Pfarrkirche St. Juliana und den Bergen im Hintergrund">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101311'/%3E%3Cpolygon points='8,45 26,16 42,45' fill='%23226b44'/%3E%3Cpolygon points='26,45 42,22 56,45' fill='%235cd390'/%3E%3Crect x='14' y='50' width='36' height='3' rx='1.5' fill='%23e0b262'/%3E%3C/svg%3E">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "name": "Terfens Zeitreise",
+        "description": "Historisches Foto-Ratespiel für Terfens im Tiroler Inntal im TimeGuessr-Stil.",
+        "url": "https://terfens.me/zeitreise.html",
+        "inLanguage": "de-AT"
+      },
+      {
+        "@type": "VideoGame",
+        "name": "Terfens Zeitreise",
+        "genre": "History Quiz",
+        "playMode": "SinglePlayer",
+        "applicationCategory": "Game",
+        "operatingSystem": "Web Browser",
+        "url": "https://terfens.me/zeitreise.html",
+        "inLanguage": "de-AT"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Startseite",
+            "item": "https://terfens.me/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Terfens Zeitreise",
+            "item": "https://terfens.me/zeitreise.html"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <script src="theme-init.js"></script>
+  <link rel="preload" href="assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="zeitreise.css">
+  <script src="assets/vendor/leaflet/leaflet.js" defer></script>
+  <script src="script.js" defer></script>
+  <script type="module" src="zeitreise.js"></script>
+</head>
+<body id="top">
+  <a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
+
+  <header class="site-header">
+    <div class="nav-container">
+      <a href="index.html" class="logo">
+        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+        </svg>
+        <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
+      </a>
+      <div class="nav-controls">
+        <div class="header-utilities">
+          <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
+          <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Menü öffnen">
+            <svg class="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"/>
+            </svg>
+            <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6l-12 12"/>
+            </svg>
+          </button>
+        </div>
+        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="index.html">Startseite</a></li>
+            <li><a href="ortsteile.html">Ortsteile</a></li>
+            <li><a href="ausfluege.html">Ausflüge</a></li>
+            <li><a href="geschichte.html">Geschichte</a></li>
+            <li><a href="galerie.html">Galerie</a></li>
+            <li><a href="guessr.html">TerfensGuessr</a></li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="zr-main" tabindex="-1">
+    <!-- 1. Lobby -->
+    <section id="zr-lobby" class="zr-lobby first-fold reveal">
+      <div class="zr-hero-card">
+        <div class="zr-hero-head">
+          <span class="badge">6123 Terfens &middot; Foto-Ratespiel</span>
+          <h1>Terfens Zeitreise</h1>
+          <p class="zr-hero-lead">
+            Sieh dir Aufnahmen aus Terfens &amp; Umgebung an und rate, in welchem Jahr sie entstanden sind.
+            Mit Tages-Challenge, Klassik-Runde, Endlos-Serie und Damals-vs.-Heute-Vergleich.
+          </p>
+        </div>
+
+        <p id="zr-load-status" class="zr-status-banner hidden" role="alert"></p>
+
+        <div class="zr-mode-grid">
+          <article class="zr-mode-card zr-mode-card--featured">
+            <span class="zr-kicker" id="zr-daily-badge">Tages-Challenge &middot; Heute</span>
+            <h2>Tages-Challenge</h2>
+            <p>5 Fotos, die heute für alle Spieler in Österreich identisch sind. Ein Versuch pro Tag &ndash; inkl. Ergebnis zum Teilen.</p>
+            <p class="zr-mode-meta" id="zr-daily-meta">Noch nicht gespielt</p>
+            <button type="button" id="zr-start-daily" class="btn btn-primary">Daily starten &rarr;</button>
+          </article>
+
+          <article class="zr-mode-card">
+            <span class="zr-kicker">5 Runden &middot; Frei spielbar</span>
+            <h2>Klassik</h2>
+            <p>Fünf zufällige Bilder aus dem Terfens-Archiv. Perfekt zum Üben und für neue persönliche Bestwerte.</p>
+            <p class="zr-mode-meta" id="zr-classic-meta">Max. 25.000 Punkte</p>
+            <button type="button" id="zr-start-classic" class="btn btn-secondary">Klassik spielen &rarr;</button>
+          </article>
+
+          <article class="zr-mode-card">
+            <span class="zr-kicker">3 Leben &middot; Serie</span>
+            <h2>Endlos-Modus</h2>
+            <p>So viele Runden wie möglich überstehen! Liegst du mehr als 20 Jahre daneben, kostet es ein Leben.</p>
+            <p class="zr-mode-meta" id="zr-endless-meta">Beste Serie: 0</p>
+            <button type="button" id="zr-start-endless" class="btn btn-secondary">Endlos starten &rarr;</button>
+          </article>
+        </div>
+
+        <div class="zr-options-row">
+          <label class="zr-toggle-label" for="zr-pro-toggle">
+            <input type="checkbox" id="zr-pro-toggle" class="zr-toggle-input">
+            <span class="zr-toggle-switch" aria-hidden="true"></span>
+            <span class="zr-toggle-text">
+              <strong>Pro-Modus: + Aufnahmeort raten</strong>
+              <small>Schaltet eine kompakte Terfens-Karte (OpenStreetMap) für bis zu +1.000 Bonuspunkte pro Runde frei.</small>
+            </span>
+          </label>
+        </div>
+
+        <ul class="zr-stats-bar" aria-label="Deine Statistiken">
+          <li class="zr-stat-item">
+            <span class="zr-stat-label">Bestscore (Klassik)</span>
+            <span class="zr-stat-value" id="zr-stat-best">0</span>
+          </li>
+          <li class="zr-stat-item">
+            <span class="zr-stat-label">Daily-Streak</span>
+            <span class="zr-stat-value" id="zr-stat-streak">0</span>
+          </li>
+          <li class="zr-stat-item">
+            <span class="zr-stat-label">Gespielte Spiele</span>
+            <span class="zr-stat-value" id="zr-stat-played">0</span>
+          </li>
+          <li class="zr-stat-item">
+            <span class="zr-stat-label">Fotos im Archiv</span>
+            <span class="zr-stat-value" id="zr-stat-count">12</span>
+          </li>
+        </ul>
+      </div>
+
+      <p class="zr-starter-note">
+        Starter-Archiv mit gemeinfreien/CC-lizenzierten Aufnahmen aus dem Repository (inkl. historischer Ansicht von 1963).
+        Eigene alte Fotos lassen sich über <code>zeitreise/data/photos.json</code> jederzeit ergänzen.
+      </p>
+    </section>
+
+    <!-- 2. Aktive Spielrunde -->
+    <section id="zr-play" class="zr-play hidden" aria-label="Aktuelle Spielrunde">
+      <div class="zr-hud">
+        <div class="zr-hud-group">
+          <span class="zr-hud-pill" id="zr-hud-mode">Klassik</span>
+          <span class="zr-hud-pill" id="zr-hud-round">Runde 1 / 5</span>
+          <span class="zr-hud-pill zr-hud-lives hidden" id="zr-hud-lives" aria-label="Verbleibende Leben">❤️❤️❤️</span>
+        </div>
+        <div class="zr-hud-group">
+          <span class="zr-hud-score" id="zr-hud-score">0 Pkt.</span>
+          <button type="button" id="zr-quit-btn" class="btn btn-secondary zr-btn-compact">Abbrechen</button>
+        </div>
+      </div>
+
+      <div class="zr-photo-card">
+        <button type="button" id="zr-photo-zoom-btn" class="zr-photo-frame" aria-label="Foto in voller Größe ansehen">
+          <img id="zr-photo-img" src="assets/img/terfens-panorama-1280.webp" alt="Aufnahme aus Terfens zum Erraten des Jahres" decoding="async">
+          <span class="zr-zoom-badge" aria-hidden="true">Zoom</span>
+        </button>
+        <div class="zr-photo-toolbar">
+          <p class="zr-photo-prompt" id="zr-photo-prompt">In welchem Jahr wurde dieses Foto aufgenommen?</p>
+          <button type="button" id="zr-hint-btn" class="btn btn-secondary zr-btn-compact">Tipp anzeigen (&minus;500 Pkt.)</button>
+        </div>
+        <p id="zr-hint-box" class="zr-hint-box hidden" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="zr-guess-card">
+        <div class="zr-year-header">
+          <span class="zr-year-label">Dein Tipp</span>
+          <output id="zr-year-output" class="zr-year-output" for="zr-year-slider">1975</output>
+        </div>
+
+        <div class="zr-slider-wrap">
+          <input type="range" id="zr-year-slider" class="zr-year-slider" min="1900" max="2026" step="1" value="1975" aria-label="Jahr auswählen">
+          <div class="zr-slider-ticks" aria-hidden="true">
+            <span>1900</span>
+            <span>1925</span>
+            <span>1950</span>
+            <span>1975</span>
+            <span>2000</span>
+            <span>2026</span>
+          </div>
+        </div>
+
+        <div class="zr-nudge-row" role="group" aria-label="Jahr feinjustieren">
+          <button type="button" class="zr-nudge-btn" data-nudge="-10">&minus;10</button>
+          <button type="button" class="zr-nudge-btn" data-nudge="-1">&minus;1</button>
+          <button type="button" class="zr-nudge-btn" data-nudge="1">+1</button>
+          <button type="button" class="zr-nudge-btn" data-nudge="10">+10</button>
+        </div>
+        <p class="zr-kbd-hint">Tastatur: <code>&larr;</code> / <code>&rarr;</code> (&plusmn;1 Jahr), <code>Shift</code> + Pfeile (&plusmn;10), <code>Enter</code> zum Einloggen.</p>
+
+        <div id="zr-map-panel" class="zr-map-panel hidden">
+          <div class="zr-map-head">
+            <h3>Pro-Modus: Aufnahmeort auf der Karte tippen</h3>
+            <span id="zr-map-coords" class="zr-map-coords">Noch kein Punkt gesetzt</span>
+          </div>
+          <div id="zr-map" class="zr-map" aria-label="Karte von Terfens für den Orts-Tipp"></div>
+        </div>
+
+        <div class="zr-submit-row">
+          <button type="button" id="zr-submit-btn" class="btn btn-primary zr-submit-btn">Jahr einloggen</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Runden-Auflösung -->
+    <section id="zr-reveal" class="zr-reveal hidden" aria-label="Auflösung der Runde">
+      <div class="zr-reveal-card">
+        <div class="zr-reveal-top">
+          <div>
+            <span class="zr-kicker" id="zr-reveal-round-label">Auflösung &middot; Runde 1</span>
+            <h2 id="zr-reveal-title">Titel der Aufnahme</h2>
+          </div>
+          <div class="zr-reveal-score-box">
+            <span class="zr-reveal-points" id="zr-reveal-points">+0 Pkt.</span>
+            <span class="zr-reveal-badge" id="zr-reveal-badge">Abweichung</span>
+          </div>
+        </div>
+
+        <div class="zr-timeline-compare">
+          <div class="zr-compare-numbers">
+            <div>
+              <span class="zr-stat-label">Dein Tipp</span>
+              <strong id="zr-reveal-guess-year">1975</strong>
+            </div>
+            <div>
+              <span class="zr-stat-label">Aufnahmejahr</span>
+              <strong id="zr-reveal-actual-year" class="zr-accent-year">1963</strong>
+            </div>
+            <div>
+              <span class="zr-stat-label">Abweichung</span>
+              <strong id="zr-reveal-diff">12 Jahre</strong>
+            </div>
+            <div id="zr-reveal-loc-wrap" class="hidden">
+              <span class="zr-stat-label">Orts-Bonus</span>
+              <strong id="zr-reveal-loc-bonus">+0 Pkt.</strong>
+            </div>
+          </div>
+
+          <div class="zr-track" aria-hidden="true">
+            <div id="zr-track-fill" class="zr-track-fill"></div>
+            <span id="zr-marker-guess" class="zr-marker zr-marker--guess" title="Dein Tipp"></span>
+            <span id="zr-marker-actual" class="zr-marker zr-marker--actual" title="Echtes Jahr"></span>
+          </div>
+          <div class="zr-slider-ticks" aria-hidden="true">
+            <span>1900</span>
+            <span>1925</span>
+            <span>1950</span>
+            <span>1975</span>
+            <span>2000</span>
+            <span>2026</span>
+          </div>
+        </div>
+
+        <!-- Optionaler Vorher/Nachher-Slider -->
+        <div id="zr-ba-section" class="zr-ba-section hidden">
+          <div class="zr-ba-head">
+            <h3>Damals vs. Heute</h3>
+            <span class="zr-ba-hint">Schieberegler bewegen, um zu vergleichen</span>
+          </div>
+          <div id="zr-ba-container" class="zr-ba-container">
+            <img id="zr-ba-after" class="zr-ba-img zr-ba-img--after" src="assets/img/terfens-panorama-1280.webp" alt="Vergleichsansicht heute">
+            <div class="zr-ba-before-clip">
+              <img id="zr-ba-before" class="zr-ba-img zr-ba-img--before" src="assets/img/terfens-unterinntal-1280.webp" alt="Historische Aufnahme damals">
+            </div>
+            <div class="zr-ba-divider" aria-hidden="true">
+              <span class="zr-ba-handle">&harr;</span>
+            </div>
+            <span class="zr-ba-tag zr-ba-tag--left">Damals</span>
+            <span class="zr-ba-tag zr-ba-tag--right">Heute</span>
+            <input type="range" id="zr-ba-range" class="zr-ba-range" min="0" max="100" value="50" aria-label="Damals und Heute vergleichen">
+          </div>
+        </div>
+
+        <div class="zr-story-box">
+          <p class="zr-story-location"><strong>Ortsteil:</strong> <span id="zr-reveal-location">Terfens Dorf</span></p>
+          <p id="zr-reveal-story" class="zr-story-text"></p>
+          <p class="zr-story-credit">
+            Bildnachweis: <span id="zr-reveal-credit"></span>
+            <a id="zr-reveal-source" class="hidden" href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Quelle öffnen &rarr;</a>
+          </p>
+        </div>
+
+        <div class="zr-submit-row">
+          <button type="button" id="zr-next-btn" class="btn btn-primary zr-submit-btn">Nächste Runde &rarr;</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Endergebnis -->
+    <section id="zr-summary" class="zr-summary hidden" aria-label="Endergebnis">
+      <div class="zr-summary-card">
+        <span class="zr-kicker" id="zr-summary-kicker">Spiel beendet</span>
+        <h2 id="zr-summary-title">Dein Zeitreise-Ergebnis</h2>
+        <p class="zr-summary-score" id="zr-summary-score">0 / 25.000</p>
+        <p class="zr-summary-emojis" id="zr-summary-emojis" aria-label="Runden-Übersicht"></p>
+
+        <ol id="zr-summary-list" class="zr-summary-list"></ol>
+
+        <div class="zr-summary-actions">
+          <button type="button" id="zr-share-btn" class="btn btn-primary">Ergebnis teilen (kopieren)</button>
+          <button type="button" id="zr-replay-btn" class="btn btn-secondary">Nochmal spielen</button>
+          <button type="button" id="zr-lobby-btn" class="btn btn-secondary">Zur Übersicht</button>
+        </div>
+        <p id="zr-share-status" class="zr-share-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Zoom-Lightbox -->
+  <div id="zr-lightbox" class="zr-lightbox hidden" role="dialog" aria-modal="true" aria-label="Foto in voller Größe">
+    <div class="zr-lightbox-backdrop" id="zr-lightbox-backdrop"></div>
+    <div class="zr-lightbox-content">
+      <button type="button" id="zr-lightbox-close" class="zr-lightbox-close" aria-label="Vollansicht schließen">&times;</button>
+      <img id="zr-lightbox-img" src="assets/img/terfens-panorama-1280.webp" alt="Vergrößerte Ansicht der aktuellen Runde">
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-container footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="footer-logo">
+          <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+          </svg>
+          <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
+        </a>
+        <p class="footer-tagline">Unabhängige Informationsseite über die Gemeinde Terfens auf der Sonnenterrasse des Tiroler Inntals.</p>
+        <a href="https://github.com/EdingInhaler" target="_blank" rel="noopener noreferrer" class="footer-github-link">
+          <svg class="github-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
+          </svg>
+          <span>GitHub: <strong>@EdingInhaler</strong></span>
+        </a>
+      </div>
+      <nav class="footer-nav" aria-label="Bereiche im Überblick">
+        <p class="footer-heading">Entdecken</p>
+        <ul class="footer-nav-list">
+          <li><a href="index.html">Startseite</a></li>
+          <li><a href="ortsteile.html">Ortsteile</a></li>
+          <li><a href="ausfluege.html">Ausflüge</a></li>
+          <li><a href="geschichte.html">Geschichte</a></li>
+          <li><a href="galerie.html">Galerie</a></li>
+          <li><a href="guessr.html">TerfensGuessr</a></li>
+          <li><a href="zeitreise.html">Terfens Zeitreise</a></li>
+        </ul>
+      </nav>
+      <div class="footer-meta-col">
+        <p class="footer-heading">Rechtliches</p>
+        <nav class="footer-legal" aria-label="Rechtliche Hinweise">
+          <a href="impressum.html">Impressum</a>
+          <a href="datenschutz.html">Datenschutz</a>
+        </nav>
+        <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; 2026 terfens.me &middot; Terfens im Tiroler Inntal (6123)</p>
+      <p>Bildquellen: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a> (jeweilige CC-Lizenzen und Urheber unter den Bildern vermerkt)</p>
+    </div>
+  </footer>
+</body>
+</html>
