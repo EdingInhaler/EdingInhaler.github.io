@@ -427,6 +427,34 @@
         </div>
         <a href="guessr.html" class="section-more-link">TerfensGuessr starten &rarr;</a>
       </div>
+      <aside id="daily-hub" class="daily-hub" aria-label="Tages-Challenges und Fortschritt">
+        <div class="daily-hub-head">
+          <span class="tip-kicker">Tages-Challenges &middot; Lokal gespeichert</span>
+          <h3>Dein heutiger Terfens-Status</h3>
+        </div>
+        <div class="daily-hub-grid">
+          <a href="guessr.html" class="daily-hub-item" data-daily-item="guessr">
+            <span class="daily-hub-name">TerfensGuessr</span>
+            <span class="daily-hub-value" data-daily-status="guessr">Offen</span>
+            <span class="daily-hub-meta" data-daily-meta="guessr">Streak: 0</span>
+          </a>
+          <a href="zeitreise.html" class="daily-hub-item" data-daily-item="zeitreise">
+            <span class="daily-hub-name">Terfens Zeitreise</span>
+            <span class="daily-hub-value" data-daily-status="zeitreise">Offen</span>
+            <span class="daily-hub-meta" data-daily-meta="zeitreise">Streak: 0</span>
+          </a>
+          <a href="quiz.html" class="daily-hub-item" data-daily-item="quiz">
+            <span class="daily-hub-name">Terfens Quiz</span>
+            <span class="daily-hub-value" data-daily-status="quiz">15 Fragen</span>
+            <span class="daily-hub-meta" data-daily-meta="quiz">Bestwert: &ndash;</span>
+          </a>
+          <a href="https://schach.terfens.me" target="_blank" rel="noopener noreferrer" class="daily-hub-item" data-daily-item="schach">
+            <span class="daily-hub-name">Terfens Schach</span>
+            <span class="daily-hub-value">Tagespuzzle</span>
+            <span class="daily-hub-meta">120+ Taktiken &rarr;</span>
+          </a>
+        </div>
+      </aside>
       <div class="projects-grid">
         <article class="tip-card">
           <span class="tip-kicker">Street-View-Quiz &middot; terfens.me</span>
@@ -444,29 +472,46 @@
           <h3>Terfens Zeitreise</h3>
           <p>
             Errate das Aufnahmejahr von Fotos aus Terfens &ndash; mit Tages-Challenge, Klassik-Runde,
-            Endlos-Serie und interaktivem Damals-vs.-Heute-Vergleich.
+            Endlos-Serie und interaktivem Damals-vs.-Heute-Entdecker.
           </p>
           <div class="project-card-actions">
             <a href="zeitreise.html" class="btn btn-primary">Zeitreise starten &rarr;</a>
           </div>
         </article>
         <article class="tip-card">
-          <span class="tip-kicker">E2EE-Community-Chat &middot; PWA</span>
+          <span class="tip-kicker">Wissens-Quiz &middot; 100 % offline</span>
+          <h3>Terfens Quiz</h3>
+          <p>
+            15 Fragen rund um Terfens, Maria Larch, Weißlahn, Wappen, Geschichte und das Karwendel &ndash;
+            läuft komplett im Browser, auch ohne Server.
+          </p>
+          <div class="project-card-actions">
+            <a href="quiz.html" class="btn btn-primary">Quiz starten &rarr;</a>
+          </div>
+        </article>
+        <article class="tip-card">
+          <div class="project-kicker-row">
+            <span class="tip-kicker">E2EE-Community-Chat &middot; PWA</span>
+            <span class="project-status-badge" data-project-status="homelab" hidden></span>
+          </div>
           <h3>Terfens Chat</h3>
           <p>
             Ende-zu-Ende-verschlüsselter Community-Chat für Terfens mit Kanälen, Gruppen, Direktnachrichten,
-            verschlüsselten Bildern und installierbarer PWA.
+            verschlüsselten Bildern, Umfragen und installierbarer PWA.
           </p>
           <div class="project-card-actions">
             <a href="https://chat.terfens.me" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Chat öffnen &rarr;</a>
           </div>
         </article>
         <article class="tip-card">
-          <span class="tip-kicker">Online-Schach &middot; Stockfish WASM</span>
+          <div class="project-kicker-row">
+            <span class="tip-kicker">Online-Schach &middot; Stockfish WASM</span>
+            <span class="project-status-badge" data-project-status="homelab" hidden></span>
+          </div>
           <h3>Terfens Schach</h3>
           <p>
-            Online-Multiplayer gegen Freunde, 8 lokale Bots, 120+ Taktik-Aufgaben und 100&nbsp;% kostenlose,
-            unbegrenzte Game Review mit echtem Stockfish WASM direkt lokal auf deinem Gerät.
+            Online-Multiplayer gegen Freunde, 8 lokale Bots, 120+ Taktik-Aufgaben, Eröffnungs-Explorer und
+            100&nbsp;% kostenlose Game Review mit echtem Stockfish WASM lokal auf deinem Gerät.
           </p>
           <div class="project-card-actions">
             <a href="https://schach.terfens.me" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Jetzt spielen &rarr;</a>
@@ -474,7 +519,10 @@
           </div>
         </article>
         <article class="tip-card">
-          <span class="tip-kicker">Online-Multiplayer &middot; Jump &amp; Run</span>
+          <div class="project-kicker-row">
+            <span class="tip-kicker">Online-Multiplayer &middot; Jump &amp; Run</span>
+            <span class="project-status-badge" data-project-status="homelab" hidden></span>
+          </div>
           <h3>BESI Super Run</h3>
           <p>
             Rasantes 2D-Browsergame rund um Halbleitertechnik und den echten BESI-Livekurs &ndash; solo oder zu zweit
@@ -486,7 +534,10 @@
           </div>
         </article>
         <article class="tip-card">
-          <span class="tip-kicker">Sci-Fi-Abenteuer &middot; Web-Version</span>
+          <div class="project-kicker-row">
+            <span class="tip-kicker">Sci-Fi-Abenteuer &middot; Web-Version</span>
+            <span class="project-status-badge" data-project-status="homelab" hidden></span>
+          </div>
           <h3>Odyssey 9 &ndash; Jupiter Incident</h3>
           <p>
             Interaktives Browser-Abenteuer direkt vom Terfener Homelab-Server &ndash; ohne Installation am PC oder
@@ -681,6 +732,7 @@
           <li><a href="galerie.html">Galerie</a></li>
           <li><a href="guessr.html">TerfensGuessr</a></li>
           <li><a href="zeitreise.html">Terfens Zeitreise</a></li>
+          <li><a href="quiz.html">Terfens Quiz</a></li>
         </ul>
       </nav>
       <div class="footer-meta-col">

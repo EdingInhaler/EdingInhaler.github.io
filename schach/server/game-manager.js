@@ -632,6 +632,26 @@ export class GameManager {
     oldWhite.color = 'b';
     next.players.w = this.playerFromSession(oldBlack, next.baseTimeMs, next.category);
     next.players.b = this.playerFromSession(oldWhite, next.baseTimeMs, next.category);
+    const prevSeries = previous.series || {
+      gameNumber: 1,
+      p1Token: previous.players.w?.token || 'w',
+      p2Token: previous.players.b?.token || 'b',
+      p1Wins: 0,
+      p2Wins: 0,
+      draws: 0
+    };
+    const nextSeries = { ...prevSeries };
+    if (previous.result === '1-0') {
+      if (previous.players.w?.token === nextSeries.p1Token) nextSeries.p1Wins += 1;
+      else nextSeries.p2Wins += 1;
+    } else if (previous.result === '0-1') {
+      if (previous.players.b?.token === nextSeries.p1Token) nextSeries.p1Wins += 1;
+      else nextSeries.p2Wins += 1;
+    } else if (previous.result === '1/2-1/2') {
+      nextSeries.draws += 1;
+    }
+    nextSeries.gameNumber += 1;
+    next.series = nextSeries;
     next.status = 'active';
     next.turnStartedAt = Date.now();
     for (const color of ['w', 'b']) {
@@ -830,7 +850,15 @@ export class GameManager {
       takebackOffer: game.takebackOffer,
       result: game.result,
       reason: game.reason,
-      eloDelta: game.eloDelta
+      eloDelta: game.eloDelta,
+      series: game.series
+        ? {
+            gameNumber: game.series.gameNumber,
+            whiteWins: game.players.w?.token === game.series.p1Token ? game.series.p1Wins : game.series.p2Wins,
+            blackWins: game.players.b?.token === game.series.p1Token ? game.series.p1Wins : game.series.p2Wins,
+            draws: game.series.draws
+          }
+        : null
     };
   }
 

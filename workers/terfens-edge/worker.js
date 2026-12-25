@@ -27,13 +27,29 @@ export function buildHttpCsp(pathname = "/") {
       "form-action 'self'"
     ].join("; ");
   }
-  if (p === "/zeitreise" || p === "/zeitreise.html") {
+  if (p === "/zeitreise" || p === "/zeitreise.html" || p === "/quiz" || p === "/quiz.html") {
     return [
       "default-src 'self'",
       "script-src 'self'",
       "style-src 'self'",
       "img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
       "connect-src 'self'",
+      "frame-src 'none'",
+      "worker-src 'self'",
+      "manifest-src 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'"
+    ].join("; ");
+  }
+  if (p === "/ausfluege" || p === "/ausfluege.html" || p === "/ortsteile" || p === "/ortsteile.html") {
+    return [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self'",
+      "img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
+      "connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://guessr-api.terfens.me",
       "frame-src 'none'",
       "worker-src 'self'",
       "manifest-src 'self'",

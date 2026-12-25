@@ -885,6 +885,7 @@ async function init() {
     catalog = data;
     renderLocationFilters();
     updateLobbyStats();
+    initExplorerMode(catalog);
     const params = new URLSearchParams(window.location.search);
     const urlDuel = normalizeDuelCode(params.get("duel"));
     if (urlDuel) {
@@ -895,6 +896,71 @@ async function init() {
   } catch (err) {
     showLoadError(`Foto-Archiv konnte nicht geladen werden (${err.message}).`);
   }
+}
+
+function initExplorerMode(allPhotos) {
+  const pairs = allPhotos.filter((p) => p && p.todayImage);
+  const metaEl = el("zr-explorer-meta");
+  const startBtn = el("zr-start-explorer");
+  const sec = el("zr-explorer");
+  if (metaEl) metaEl.textContent = `${pairs.length} Vergleichspaare`;
+  if (!startBtn || !sec || !pairs.length) return;
+
+  const backBtn = el("zr-explorer-back");
+  const prevBtn = el("zr-explorer-prev");
+  const nextBtn = el("zr-explorer-next");
+  const titleEl = el("zr-explorer-title");
+  const yearEl = el("zr-explorer-year");
+  const stageEl = el("zr-explorer-stage");
+  const beforeImg = el("zr-explorer-before");
+  const afterImg = el("zr-explorer-after");
+  const slider = el("zr-explorer-slider");
+  const storyEl = el("zr-explorer-story");
+  const creditEl = el("zr-explorer-credit");
+  const counterEl = el("zr-explorer-counter");
+  let pairIdx = 0;
+
+  const renderPair = () => {
+    const p = pairs[pairIdx];
+    titleEl.textContent = p.title;
+    yearEl.textContent = `${p.location} · ${p.year} vs. heute`;
+    beforeImg.src = p.image;
+    beforeImg.alt = `${p.title} (${p.year})`;
+    afterImg.src = p.todayImage;
+    afterImg.alt = `${p.title} (heute)`;
+    storyEl.textContent = p.story || p.hint || "";
+    creditEl.textContent = p.credit ? `Quelle: ${p.credit}` : "";
+    counterEl.textContent = `${pairIdx + 1} / ${pairs.length}`;
+    slider.value = "50";
+    stageEl.style.setProperty("--zr-split", "50%");
+  };
+
+  startBtn.addEventListener("click", () => {
+    ui.lobby.classList.add("hidden");
+    sec.classList.remove("hidden");
+    pairIdx = 0;
+    renderPair();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  backBtn?.addEventListener("click", () => {
+    sec.classList.add("hidden");
+    ui.lobby.classList.remove("hidden");
+  });
+
+  prevBtn?.addEventListener("click", () => {
+    pairIdx = (pairIdx - 1 + pairs.length) % pairs.length;
+    renderPair();
+  });
+
+  nextBtn?.addEventListener("click", () => {
+    pairIdx = (pairIdx + 1) % pairs.length;
+    renderPair();
+  });
+
+  slider?.addEventListener("input", () => {
+    stageEl.style.setProperty("--zr-split", `${slider.value}%`);
+  });
 }
 
 init();

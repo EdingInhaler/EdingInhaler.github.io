@@ -1,0 +1,9 @@
+name = "terfens-edge"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+workers_dev = false
+
+routes = [
+  { pattern = "terfens.me/*", zone_name = "terfens.me" },
+  { pattern = "www.terfens.me/*", zone_name = "terfens.me" }
+]

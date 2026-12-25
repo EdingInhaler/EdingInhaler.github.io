@@ -148,4 +148,11 @@ export const isBookMove = (uciMovesUpToPly) => {
   return BOOK_PREFIXES.has(uciMovesUpToPly.join(' '));
 };
 
+export const getAllOpenings = (lang = 'de') =>
+  RAW_OPENINGS.map((entry) => ({
+    eco: entry.eco,
+    name: lang === 'en' ? entry.en : entry.de,
+    moves: entry.moves
+  }));
+
 export const OPENING_COUNT = RAW_OPENINGS.length;

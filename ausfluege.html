@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101311">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://guessr-api.terfens.me; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://guessr-api.terfens.me; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Ausflüge &amp; Wandern rund um Terfens | terfens.me</title>
   <meta name="description" content="Ausflugsziele, Spaziergänge, Wanderungen und Radwege in Terfens (Tirol): Maria Larch, Weißlahn, Vomper Loch und aktuelles Wetter für Terfens.">
   <link rel="canonical" href="https://terfens.me/ausfluege.html">
@@ -59,6 +59,8 @@
   <script src="theme-init.js"></script>
   <link rel="preload" href="assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+  <script src="assets/vendor/leaflet/leaflet.js" defer></script>
   <script src="script.js" defer></script>
 </head>
 <body id="top">
@@ -468,6 +470,32 @@
           <h3>Wetter &amp; Ausrüstung prüfen</h3>
           <p>Gerade im Vomper Loch schlagen Wetter und Temperaturen schnell um. Festes Schuhwerk, Regenjacke und ausreichend Wasser gehören auch bei kurzen Bergtouren ins Gepäck.</p>
         </article>
+      </div>
+    </section>
+
+    <section id="ausfluege-karte" class="reveal">
+      <h2>Interaktive Ausflugskarte</h2>
+      <p class="section-subtitle">Alle Ausflugsziele, Hütten, Badeplätze und S-Bahn-Haltepunkte rund um Terfens auf einer klickbaren Karte.</p>
+      <div class="leaflet-poi-box" data-leaflet-map="ausfluege">
+        <div class="map-consent">
+          <div class="map-consent-inner">
+            <span class="map-consent-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
+                <circle cx="12" cy="11" r="2.2"/>
+              </svg>
+            </span>
+            <h3>Ausflugsziele auf OpenStreetMap anzeigen</h3>
+            <p>
+              Zum Schutz deiner Privatsphäre werden Kartenkacheln von OpenStreetMap erst nach deinem Klick geladen
+              (<a href="datenschutz.html#karte">Datenschutzhinweis</a>).
+            </p>
+            <div class="map-consent-actions">
+              <button type="button" class="btn btn-primary" data-leaflet-load>Interaktive Karte laden</button>
+            </div>
+          </div>
+        </div>
+        <div class="leaflet-poi-canvas" data-leaflet-canvas hidden></div>
       </div>
     </section>
   </main>

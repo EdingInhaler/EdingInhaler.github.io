@@ -20,6 +20,10 @@ document.addEventListener("DOMContentLoaded", () => {
   initCategoryFilters();
   initLightbox();
   initMapConsent();
+  initLeafletPoiMaps();
+  initGlobalSearch();
+  initDailyHub();
+  initProjectStatusBadges();
   initWeatherWidgets();
   initServerWakeButtons();
   initPrivacyOptOut();
@@ -2534,4 +2538,335 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+/* ---------------------------------------------------------
+   Interaktive 2-Klick-Leaflet-Karten (Ausflüge & Ortsteile)
+   --------------------------------------------------------- */
+const TERFENS_POIS = [
+  { name: "Terfens Dorf & St. Juliana", elev: "591 m ü. A.", lat: 47.3222, lon: 11.6423, desc: "Ortskern mit Pfarrkirche, Gemeindeamt und Dorfplatz.", url: "ortsteile.html#dorf", type: "ort" },
+  { name: "Wallfahrtskirche Maria Larch", elev: "655 m ü. A.", lat: 47.3271, lon: 11.6308, desc: "Barocke Wallfahrtskirche mit Gnadenbrunnen am Waldrand.", url: "ausfluege.html", type: "ausflug" },
+  { name: "Badesee & Freizeitpark Weißlahn", elev: "540 m ü. A.", lat: 47.3220, lon: 11.6570, desc: "4,4 ha Naturbadesee mit Liegewiese und Innradweg-Anschluss.", url: "ortsteile.html#weisslahn", type: "both" },
+  { name: "Ortsteil Vomperbach", elev: "564 m ü. A.", lat: 47.3265, lon: 11.6696, desc: "Größter Ortsteil mit Christuskirche und Planetenlehrpfad.", url: "ortsteile.html#vomperbach", type: "ort" },
+  { name: "Weiler Umlberg", elev: "820 m ü. A.", lat: 47.3352, lon: 11.6396, desc: "Sonniger Bergweiler mit Weitblick Richtung Ganalm.", url: "ortsteile.html#umlberg", type: "both" },
+  { name: "Neu-Terfens", elev: "550 m ü. A.", lat: 47.3192, lon: 11.6495, desc: "Wohn- und Freizeitgebiet im Talboden nahe A12 und Inn.", url: "ortsteile.html#neu-terfens", type: "ort" },
+  { name: "Vomper Loch / Ganalm-Zustieg", elev: "1.190 m ü. A.", lat: 47.3490, lon: 11.6350, desc: "Einstieg ins wildromantische Karwendeltal („Grand Canyon Tirols“).", url: "ausfluege.html", type: "ausflug" },
+  { name: "S-Bahn Terfens-Weer", elev: "544 m ü. A.", lat: 47.3156, lon: 11.6337, desc: "Halbstundentakt nach Innsbruck und Schwaz/Jenbach.", url: "index.html?poi=sbahn-terfens-weer#karte", type: "both" },
+  { name: "S-Bahn Pill-Vomperbach", elev: "546 m ü. A.", lat: 47.3237, lon: 11.6769, desc: "Östliche S-Bahn-Haltestelle nahe Vomperbach und Forchat.", url: "index.html?poi=sbahn-pill-vomperbach#karte", type: "both" }
+];
+
+function initLeafletPoiMaps() {
+  const boxes = document.querySelectorAll("[data-leaflet-map]");
+  if (!boxes.length) return;
+
+  boxes.forEach((box) => {
+    const loadBtn = box.querySelector("[data-leaflet-load]");
+    const consent = box.querySelector(".map-consent");
+    const canvas = box.querySelector("[data-leaflet-canvas]");
+    if (!loadBtn || !canvas) return;
+
+    loadBtn.addEventListener("click", () => {
+      if (!window.L) {
+        loadBtn.textContent = "Karte konnte nicht geladen werden";
+        loadBtn.disabled = true;
+        return;
+      }
+      if (consent) consent.hidden = true;
+      canvas.hidden = false;
+
+      const mapType = box.dataset.leafletMap || "all";
+      const pois = TERFENS_POIS.filter((p) => mapType === "all" || p.type === "both" || (mapType === "ausfluege" ? p.type === "ausflug" : p.type === "ort"));
+
+      const map = window.L.map(canvas, { scrollWheelZoom: false }).setView([47.3258, 11.6465], 13);
+      window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution: "&copy; OpenStreetMap-Mitwirkende"
+      }).addTo(map);
+
+      const bounds = [];
+      pois.forEach((poi) => {
+        const popup = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = poi.name;
+        const meta = document.createElement("div");
+        meta.textContent = `${poi.elev} · ${poi.desc}`;
+        popup.append(title, meta);
+        const marker = window.L.marker([poi.lat, poi.lon]).addTo(map).bindPopup(popup);
+        bounds.push(marker.getLatLng());
+      });
+      if (bounds.length > 1) {
+        map.fitBounds(window.L.latLngBounds(bounds), { padding: [32, 32] });
+      }
+      setTimeout(() => map.invalidateSize(), 120);
+    });
+  });
+}
+
+/* ---------------------------------------------------------
+   Globale Schnellsuche (100 % lokal & offlinefähig)
+   --------------------------------------------------------- */
+const SITE_SEARCH_INDEX = [
+  { title: "Startseite", desc: "Überblick, Kennzahlen, Live-Wetter & Projekte", tag: "Seite", url: "index.html" },
+  { title: "Ortsteile & Wappen", desc: "Dorf, Vomperbach, Neu-Terfens, Umlberg, Forchat & Weißlahn", tag: "Seite", url: "ortsteile.html" },
+  { title: "Ausflüge & Wandern", desc: "Maria Larch, Badesee Weißlahn, Vomper Loch & Ganalm", tag: "Seite", url: "ausfluege.html" },
+  { title: "Geschichte & Chronik", desc: "Von Teruanes (1085) bis zur Gegenwart", tag: "Seite", url: "geschichte.html" },
+  { title: "Fotogalerie", desc: "Impressionen rund um Terfens und das Inntal", tag: "Seite", url: "galerie.html" },
+  { title: "TerfensGuessr", desc: "Street-View-Ortsquiz mit Tages-Challenge & Duell", tag: "Spiel", url: "guessr.html" },
+  { title: "Terfens Zeitreise", desc: "Jahr historischer Fotos erraten & Damals-vs.-Heute-Entdecker", tag: "Spiel", url: "zeitreise.html" },
+  { title: "Terfens Quiz", desc: "15 Fragen zu Terfens – 100 % offline spielbar", tag: "Spiel", url: "quiz.html" },
+  { title: "Terfens Chat", desc: "Ende-zu-Ende-verschlüsselter Community-Chat (PWA)", tag: "Projekt", url: "https://chat.terfens.me", external: true },
+  { title: "Terfens Schach", desc: "Online-Schach, Bots, 120+ Taktiken & Stockfish WASM", tag: "Projekt", url: "https://schach.terfens.me", external: true },
+  { title: "BESI Super Run", desc: "Multiplayer 2D-Jump-&-Run mit Livekurs", tag: "Projekt", url: "https://besirunner.terfens.me", external: true },
+  { title: "Odyssey 9 – Jupiter Incident", desc: "Interaktives Sci-Fi-Browser-Abenteuer", tag: "Projekt", url: "https://odyssey9.terfens.me", external: true },
+  { title: "Wallfahrtskirche Maria Larch", desc: "Barocke Wallfahrtskirche & Gnadenbrunnen im Lärchenwald", tag: "Ort", url: "ausfluege.html" },
+  { title: "Badesee Weißlahn", desc: "4,4 ha Naturbadesee mit Liegewiese & Innradweg", tag: "Ort", url: "index.html?poi=weisslahn#karte" },
+  { title: "Vomper Loch & Ganalm", desc: "Längstes Karwendeltal & beliebtes Wanderziel", tag: "Ausflug", url: "ausfluege.html" },
+  { title: "Terfens Dorf & St. Juliana", desc: "Ortskern auf 591 m ü. A. mit Pfarrkirche & Gemeindeamt", tag: "Ortsteil", url: "ortsteile.html#dorf" },
+  { title: "Vomperbach", desc: "Größter Ortsteil & Startpunkt des Planetenlehrpfads", tag: "Ortsteil", url: "ortsteile.html#vomperbach" },
+  { title: "Umlberg", desc: "Sonniger Bergweiler auf rund 820 m ü. A.", tag: "Ortsteil", url: "ortsteile.html#umlberg" },
+  { title: "Neu-Terfens", desc: "Wohn- und Freizeitgebiet im Talboden", tag: "Ortsteil", url: "ortsteile.html#neu-terfens" },
+  { title: "S-Bahn Terfens-Weer", desc: "Halbstundentakt nach Innsbruck & Schwaz", tag: "Mobilität", url: "index.html?poi=sbahn-terfens-weer#karte" },
+  { title: "S-Bahn Pill-Vomperbach", desc: "Östliche S-Bahn-Haltestelle Richtung Schwaz", tag: "Mobilität", url: "index.html?poi=sbahn-pill-vomperbach#karte" },
+  { title: "Live-Wetter & Server-Status", desc: "Aktuelles Terfens-Wetter & Projekt-Ampel", tag: "Live", url: "index.html#wetter" },
+  { title: "Server-Wecker", desc: "Betreiber per Push bitten, den Server einzuschalten", tag: "Hilfe", url: "index.html#server-wecker" },
+  { title: "Impressum", desc: "Rechtliche Angaben zu terfens.me", tag: "Info", url: "impressum.html" },
+  { title: "Datenschutz", desc: "Datenschutzhinweise, CSP & Opt-out", tag: "Info", url: "datenschutz.html" }
+];
+
+function initGlobalSearch() {
+  const path = (window.location.pathname || "").toLowerCase();
+  if (/^\/admin(?:\.html)?\/?$/i.test(path)) return;
+  const utils = document.querySelector(".header-utilities");
+  if (!utils || document.getElementById("site-search-btn")) return;
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "site-search-btn";
+  btn.className = "search-toggle";
+  btn.setAttribute("aria-label", "Schnellsuche öffnen (Strg+K oder /)");
+  btn.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+    '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' +
+    '</svg><span class="search-toggle-label">Suche</span><kbd class="search-kbd">/</kbd>';
+  utils.insertBefore(btn, utils.firstChild);
+
+  const modal = document.createElement("div");
+  modal.id = "site-search-modal";
+  modal.className = "search-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-label", "Schnellsuche auf terfens.me");
+  modal.hidden = true;
+  modal.innerHTML =
+    '<div class="search-dialog">' +
+    '<div class="search-dialog-head">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+    '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' +
+    "</svg>" +
+    '<input type="search" id="site-search-input" class="search-input" placeholder="Ortsteile, Spiele, Ausflüge suchen…" autocomplete="off" spellcheck="false" aria-label="Suchbegriff eingeben">' +
+    '<button type="button" class="search-close-btn" id="site-search-close">Esc</button>' +
+    "</div>" +
+    '<ul class="search-results" id="site-search-results" role="listbox"></ul>' +
+    "</div>";
+  document.body.appendChild(modal);
+
+  const input = modal.querySelector("#site-search-input");
+  const resultsEl = modal.querySelector("#site-search-results");
+  const closeBtn = modal.querySelector("#site-search-close");
+  let activeIdx = 0;
+
+  const render = (query) => {
+    const q = String(query || "").trim().toLowerCase();
+    const matches = q
+      ? SITE_SEARCH_INDEX.filter(
+          (item) =>
+            item.title.toLowerCase().includes(q) ||
+            item.desc.toLowerCase().includes(q) ||
+            item.tag.toLowerCase().includes(q)
+        )
+      : SITE_SEARCH_INDEX.slice(0, 8);
+    resultsEl.textContent = "";
+    activeIdx = 0;
+    if (!matches.length) {
+      const li = document.createElement("li");
+      li.className = "search-empty";
+      li.textContent = "Keine Treffer gefunden.";
+      resultsEl.appendChild(li);
+      return;
+    }
+    matches.slice(0, 12).forEach((item, idx) => {
+      const li = document.createElement("li");
+      li.className = "search-result-item";
+      const a = document.createElement("a");
+      a.href = item.url;
+      if (item.external) {
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+      }
+      if (idx === 0) a.classList.add("is-selected");
+      const main = document.createElement("span");
+      main.className = "search-result-main";
+      const t = document.createElement("span");
+      t.className = "search-result-title";
+      t.textContent = item.title;
+      const d = document.createElement("span");
+      d.className = "search-result-desc";
+      d.textContent = item.desc;
+      main.append(t, d);
+      const tag = document.createElement("span");
+      tag.className = "search-result-tag";
+      tag.textContent = item.tag;
+      a.append(main, tag);
+      a.addEventListener("click", () => close());
+      li.appendChild(a);
+      resultsEl.appendChild(li);
+    });
+  };
+
+  const open = () => {
+    modal.hidden = false;
+    input.value = "";
+    render("");
+    setTimeout(() => input.focus(), 10);
+  };
+
+  const close = () => {
+    modal.hidden = true;
+    btn.focus();
+  };
+
+  btn.addEventListener("click", open);
+  closeBtn.addEventListener("click", close);
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) close();
+  });
+  input.addEventListener("input", () => render(input.value));
+  input.addEventListener("keydown", (e) => {
+    const links = Array.from(resultsEl.querySelectorAll("a"));
+    if (e.key === "ArrowDown" && links.length) {
+      e.preventDefault();
+      links[activeIdx]?.classList.remove("is-selected");
+      activeIdx = (activeIdx + 1) % links.length;
+      links[activeIdx]?.classList.add("is-selected");
+      links[activeIdx]?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "ArrowUp" && links.length) {
+      e.preventDefault();
+      links[activeIdx]?.classList.remove("is-selected");
+      activeIdx = (activeIdx - 1 + links.length) % links.length;
+      links[activeIdx]?.classList.add("is-selected");
+      links[activeIdx]?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter" && links[activeIdx]) {
+      e.preventDefault();
+      links[activeIdx].click();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target?.tagName || "").toLowerCase();
+    const typing = tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if (modal.hidden) open();
+      else close();
+    } else if (e.key === "/" && !typing && modal.hidden) {
+      e.preventDefault();
+      open();
+    } else if (e.key === "Escape" && !modal.hidden) {
+      close();
+    }
+  });
+}
+
+/* ---------------------------------------------------------
+   Tages-Challenge-Widget & Live-Status-Badges (Startseite)
+   --------------------------------------------------------- */
+function initDailyHub() {
+  const hub = document.getElementById("daily-hub");
+  if (!hub) return;
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  const todayKey = `${y}-${m}-${d}`;
+  const store = getStorageSafe("localStorage");
+
+  const readJson = (key) => {
+    try {
+      const raw = safeStorageGet(store, key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  };
+
+  // TerfensGuessr
+  const gDaily = readJson("terfens-guessr-daily-v1");
+  const gStats = readJson("terfens-guessr-stats-v1");
+  const gStatus = hub.querySelector('[data-daily-status="guessr"]');
+  const gMeta = hub.querySelector('[data-daily-meta="guessr"]');
+  const gItem = hub.querySelector('[data-daily-item="guessr"]');
+  if (gStatus && gDaily && gDaily.dateKey === todayKey) {
+    const pts = Number(gDaily.totalScore ?? gDaily.score);
+    gStatus.textContent = Number.isFinite(pts) ? `${pts.toLocaleString("de-AT")} Pkt.` : "Erledigt";
+    gItem?.classList.add("is-done");
+  }
+  if (gMeta && gStats) {
+    gMeta.textContent = `Streak: ${Number(gStats.dailyStreak) || 0}`;
+  }
+
+  // Terfens Zeitreise
+  const zDaily = readJson("terfens_zeitreise_daily_v1");
+  const zStats = readJson("terfens_zeitreise_stats_v1");
+  const zStatus = hub.querySelector('[data-daily-status="zeitreise"]');
+  const zMeta = hub.querySelector('[data-daily-meta="zeitreise"]');
+  const zItem = hub.querySelector('[data-daily-item="zeitreise"]');
+  if (zStatus && zDaily && zDaily.dateKey === todayKey) {
+    const pts = Number(zDaily.totalScore);
+    zStatus.textContent = Number.isFinite(pts) ? `${pts.toLocaleString("de-AT")} Pkt.` : "Erledigt";
+    zItem?.classList.add("is-done");
+  }
+  if (zMeta && zStats) {
+    zMeta.textContent = `Streak: ${Number(zStats.dailyStreak) || 0}`;
+  }
+
+  // Terfens Quiz
+  const qBestRaw = safeStorageGet(store, "terfens_quiz_best_v1");
+  const qBest = qBestRaw !== null ? Number.parseInt(qBestRaw, 10) : NaN;
+  const qMeta = hub.querySelector('[data-daily-meta="quiz"]');
+  if (qMeta && Number.isFinite(qBest) && qBest >= 0) {
+    qMeta.textContent = `Bestwert: ${qBest} / 15`;
+  }
+}
+
+function initProjectStatusBadges() {
+  const badges = Array.from(document.querySelectorAll('[data-project-status="homelab"]'));
+  if (!badges.length || isLocalEnvironment()) return;
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 3000) : null;
+
+  fetch("/api/status", {
+    method: "GET",
+    cache: "no-store",
+    signal: controller?.signal
+  })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (!data || typeof data.online !== "boolean") return;
+      badges.forEach((badge) => {
+        badge.hidden = false;
+        badge.classList.toggle("is-online", data.online);
+        badge.classList.toggle("is-offline", !data.online);
+        badge.textContent = data.online ? "Online" : "Ruhemodus";
+        badge.title = data.online
+          ? "Server ist erreichbar"
+          : "Server schläft gerade – unten auf „Server einschalten anfragen“ tippen";
+      });
+    })
+    .catch(() => {})
+    .finally(() => {
+      if (timer) clearTimeout(timer);
+    });
 }

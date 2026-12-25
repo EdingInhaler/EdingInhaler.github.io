@@ -50,6 +50,13 @@ test("applies route-aware CSP and strict /admin.html cache/robots headers", asyn
   assert.ok(zeitreise.headers.get("Content-Security-Policy")?.includes("https://tile.openstreetmap.org"));
   assert.ok(zeitreise.headers.get("Content-Security-Policy")?.includes("connect-src 'self'"));
 
+  const quiz = await handler(new Request("https://terfens.me/quiz.html"));
+  assert.ok(quiz.headers.get("Content-Security-Policy")?.includes("connect-src 'self'"));
+  assert.ok(quiz.headers.get("Content-Security-Policy")?.includes("frame-src 'none'"));
+
+  const ausfluege = await handler(new Request("https://terfens.me/ausfluege.html"));
+  assert.ok(ausfluege.headers.get("Content-Security-Policy")?.includes("https://tile.openstreetmap.org"));
+
   const admin = await handler(new Request("https://terfens.me/admin.html"));
   assert.equal(admin.headers.get("Cache-Control"), "private, no-store");
   assert.equal(admin.headers.get("X-Robots-Tag"), "noindex, nofollow");

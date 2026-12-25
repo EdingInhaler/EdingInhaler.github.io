@@ -4,7 +4,7 @@ import { ChessBoard } from './board.js';
 import { BOTS, BotEngine, botAvatarUri, getBotById } from './bots.js';
 import { generateChess960Fen } from './chess960.js';
 import { getLang, localizeSan, setLang, t } from './i18n.js';
-import { detectOpening } from './openings.js';
+import { detectOpening, getAllOpenings } from './openings.js';
 import { pieceDataUri } from './pieces.js';
 import { PremoveQueue, getPremoveTargets as computePremoveTargets } from './premove.js';
 import { PuzzleRushSession, getDailyDateKey, getDailyPuzzle } from './puzzle-rush.js';
@@ -1045,6 +1045,18 @@ const openGameOverModal = (game) => {
 
   setPlayerBox('go-white', 'w');
   setPlayerBox('go-black', 'b');
+  const seriesBadge = $('#gameover-series-badge');
+  if (seriesBadge) {
+    if (game.series && game.series.gameNumber > 1) {
+      const wScore = game.series.whiteWins + (game.result === '1-0' ? 1 : 0);
+      const bScore = game.series.blackWins + (game.result === '0-1' ? 1 : 0);
+      const draws = game.series.draws + (game.result === '1/2-1/2' ? 1 : 0);
+      seriesBadge.textContent = `Serie (Partie ${game.series.gameNumber}): ${wScore} – ${bScore}${draws ? ` (${draws} Remis)` : ''}`;
+      seriesBadge.hidden = false;
+    } else {
+      seriesBadge.hidden = true;
+    }
+  }
   if ($('#gameover-rematch-btn')) $('#gameover-rematch-btn').hidden = state.mode === 'watch';
   if ($('#gameover-analyze-btn')) $('#gameover-analyze-btn').hidden = !(game.history?.length > 0);
   modal.hidden = false;
@@ -3986,3 +3998,52 @@ if (urlParams.get('room')) {
 } else {
   setView('home');
 }
+
+// Opening Explorer Modal
+const openingsModal = $('#openings-modal');
+const openingsList = $('#openings-list');
+const openingsSearch = $('#openings-search');
+const renderOpeningsList = (query = '') => {
+  if (!openingsList) return;
+  const q = String(query || '').trim().toLowerCase();
+  const lang = getLang();
+  const items = getAllOpenings(lang).filter((o) =>
+    !q ||
+    o.eco.toLowerCase().includes(q) ||
+    o.name.toLowerCase().includes(q) ||
+    o.moves.toLowerCase().includes(q)
+  );
+  openingsList.textContent = '';
+  for (const o of items.slice(0, 80)) {
+    const li = document.createElement('li');
+    li.className = 'opening-row';
+    const top = document.createElement('div');
+    top.className = 'opening-row-top';
+    const eco = document.createElement('span');
+    eco.className = 'opening-eco';
+    eco.textContent = o.eco;
+    const name = document.createElement('span');
+    name.className = 'opening-name';
+    name.textContent = o.name;
+    top.append(eco, name);
+    const moves = document.createElement('span');
+    moves.className = 'opening-moves';
+    moves.textContent = o.moves;
+    li.append(top, moves);
+    openingsList.appendChild(li);
+  }
+};
+$('#open-openings-btn')?.addEventListener('click', () => {
+  if (!openingsModal) return;
+  if (openingsSearch) openingsSearch.value = '';
+  renderOpeningsList('');
+  openingsModal.hidden = false;
+  openingsSearch?.focus();
+});
+$('#openings-close-btn')?.addEventListener('click', () => {
+  if (openingsModal) openingsModal.hidden = true;
+});
+openingsModal?.addEventListener('click', (e) => {
+  if (e.target === openingsModal) openingsModal.hidden = true;
+});
+openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearch.value));

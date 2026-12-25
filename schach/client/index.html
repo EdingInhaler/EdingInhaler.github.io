@@ -716,7 +716,10 @@
               <div class="import-card">
                 <div class="import-head">
                   <h3 data-i18n="import_pgn">PGN importieren</h3>
-                  <button type="button" class="btn btn-secondary btn-sm" id="load-sample-pgn" data-i18n="sample_pgn">Beispiel laden</button>
+                  <div class="import-head-btns">
+                    <button type="button" class="btn btn-secondary btn-sm" id="open-openings-btn">Eröffnungen</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="load-sample-pgn" data-i18n="sample_pgn">Beispiel laden</button>
+                  </div>
                 </div>
                 <textarea id="pgn-input" rows="8" placeholder='[Event "Partie"]&#10;[White "Weiß"]&#10;[Black "Schwarz"]&#10;&#10;1. e4 e5 2. Nf3 Nc6 ...'></textarea>
                 <div class="import-footer">
@@ -1205,6 +1208,7 @@
           </span>
           <h2 id="gameover-title">Partie beendet</h2>
           <p id="gameover-reason"></p>
+          <p id="gameover-series-badge" class="series-badge" hidden></p>
         </div>
         <div class="gameover-players">
           <div class="go-player" id="go-white-box">
@@ -1226,6 +1230,18 @@
             <button type="button" class="btn btn-secondary" id="gameover-new-btn" data-i18n="gameover_new_game">Neues Spiel</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Opening Explorer Modal -->
+    <div class="modal-backdrop" id="openings-modal" hidden role="dialog" aria-modal="true" aria-labelledby="openings-modal-title">
+      <div class="modal-card openings-modal-card">
+        <button type="button" class="modal-close-btn" id="openings-close-btn" aria-label="Schließen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" width="18" height="18"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+        <h2 id="openings-modal-title">Eröffnungs-Explorer</h2>
+        <input type="search" id="openings-search" class="openings-search-input" placeholder="Suche nach Name, ECO-Code oder Zugfolge…" autocomplete="off">
+        <ul class="openings-list" id="openings-list"></ul>
       </div>
     </div>
 

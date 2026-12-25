@@ -155,6 +155,14 @@
             <p class="zr-mode-meta" id="zr-endless-meta">Beste Serie: 0</p>
             <button type="button" id="zr-start-endless" class="btn btn-secondary">Endlos starten &rarr;</button>
           </article>
+
+          <article class="zr-mode-card">
+            <span class="zr-kicker">Entdecker &middot; Ohne Zeitdruck</span>
+            <h2>Damals vs. Heute</h2>
+            <p>Stöbere entspannt durch alle historischen Vergleichspaare aus Terfens mit interaktivem Vorher/Nachher-Slider.</p>
+            <p class="zr-mode-meta" id="zr-explorer-meta">6 Vergleichspaare</p>
+            <button type="button" id="zr-start-explorer" class="btn btn-secondary">Vergleiche entdecken &rarr;</button>
+          </article>
         </div>
 
         <div class="zr-duel-box">
@@ -397,6 +405,38 @@
           <button type="button" id="zr-lobby-btn" class="btn btn-secondary">Zur Übersicht</button>
         </div>
         <p id="zr-share-status" class="zr-share-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- 5. Damals vs. Heute Entdecker-Modus -->
+    <section id="zr-explorer" class="zr-explorer hidden" aria-label="Damals vs. Heute Entdecker">
+      <div class="zr-explorer-card">
+        <div class="zr-explorer-head">
+          <div>
+            <span class="zr-kicker" id="zr-explorer-year">Damals vs. Heute</span>
+            <h2 id="zr-explorer-title">Historischer Vergleich</h2>
+          </div>
+          <button type="button" id="zr-explorer-back" class="btn btn-secondary">&larr; Zur Übersicht</button>
+        </div>
+
+        <div class="zr-explorer-stage" id="zr-explorer-stage">
+          <img id="zr-explorer-after" src="assets/img/terfens-panorama-1280.webp" width="1280" height="857" alt="Heutige Ansicht">
+          <div class="zr-explorer-before-wrap">
+            <img id="zr-explorer-before" src="assets/img/terfens-unterinntal-1280.webp" width="1280" height="857" alt="Historische Ansicht">
+          </div>
+        </div>
+
+        <label for="zr-explorer-slider" class="sr-only">Vorher/Nachher-Regler verschieben</label>
+        <input type="range" id="zr-explorer-slider" class="zr-explorer-slider" min="0" max="100" value="50">
+
+        <p id="zr-explorer-story" class="zr-explorer-story"></p>
+        <p id="zr-explorer-credit" class="zr-explorer-credit"></p>
+
+        <div class="zr-explorer-nav">
+          <button type="button" id="zr-explorer-prev" class="btn btn-secondary">&larr; Vorheriges Paar</button>
+          <span id="zr-explorer-counter" class="zr-explorer-counter">1 / 6</span>
+          <button type="button" id="zr-explorer-next" class="btn btn-primary">Nächstes Paar &rarr;</button>
+        </div>
       </div>
     </section>
   </main>
