@@ -100,6 +100,10 @@ test("rejects missing or foreign Origin with 403 and non-POST with 405", async (
   const preflightOk = await handler(makeRequest("OPTIONS", { origin: "https://www.terfens.me" }), env);
   assert.equal(preflightOk.status, 204);
   assert.equal(preflightOk.headers.get("Access-Control-Allow-Origin"), "https://www.terfens.me");
+
+  const subdomainOk = await handler(makeRequest("OPTIONS", { origin: "https://schach.terfens.me" }), env);
+  assert.equal(subdomainOk.status, 204);
+  assert.equal(subdomainOk.headers.get("Access-Control-Allow-Origin"), "https://schach.terfens.me");
 });
 
 test("returns 503 when NTFY_TOPIC is missing and 502 without consuming quota on upstream failure", async () => {

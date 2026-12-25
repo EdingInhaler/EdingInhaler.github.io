@@ -35,6 +35,34 @@ export const isAllowedOrigin = (origin, extraOrigins = []) => {
   return false;
 };
 
+const SAFE_HTTP_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+export const isAllowedHttpMutation = (request, extraOrigins = []) => {
+  const method = String(request?.method || 'GET').toUpperCase();
+  if (SAFE_HTTP_METHODS.has(method)) return true;
+
+  const secFetchSite = String(request?.headers?.['sec-fetch-site'] || '').trim().toLowerCase();
+  if (secFetchSite === 'cross-site') return false;
+
+  const originHeader = String(request?.headers?.origin || '').trim();
+  if (originHeader) {
+    return isAllowedOrigin(originHeader, extraOrigins);
+  }
+
+  const refererHeader = String(request?.headers?.referer || '').trim();
+  if (refererHeader) {
+    try {
+      return isAllowedOrigin(new URL(refererHeader).origin, extraOrigins);
+    } catch {
+      return false;
+    }
+  }
+
+  if (secFetchSite === 'same-origin') return true;
+  // Preserve compatibility for non-browser API clients without Origin/Referer/Sec-Fetch-Site
+  return true;
+};
+
 export const sanitizeText = (input, maxLen = 24) => {
   return String(input ?? '')
     .replace(/[\u0000-\u001F\u007F]/g, '')

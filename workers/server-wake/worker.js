@@ -4,7 +4,11 @@ export const KV_KEY = "global-wake-timestamps-v1";
 const TOPIC_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const DEFAULT_ALLOWED_ORIGINS = new Set([
   "https://terfens.me",
-  "https://www.terfens.me"
+  "https://www.terfens.me",
+  "https://chat.terfens.me",
+  "https://schach.terfens.me",
+  "https://besirunner.terfens.me",
+  "https://odyssey9.terfens.me"
 ]);
 
 function getAllowedOrigins(env) {

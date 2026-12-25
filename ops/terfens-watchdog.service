@@ -1,0 +1,7 @@
+[Unit]
+Description=Terfens Homelab Watchdog (Container, SSD, Backups)
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/stacks/ops/watchdog.sh

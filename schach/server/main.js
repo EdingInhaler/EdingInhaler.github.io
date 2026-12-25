@@ -14,6 +14,7 @@ import {
   buildSessionCookie,
   clearSessionCookie,
   createRateLimiter,
+  isAllowedHttpMutation,
   isAllowedOrigin,
   parseCookies,
   parseExtraOrigins,
@@ -55,6 +56,14 @@ export const createServerApp = ({
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('X-Frame-Options', 'DENY');
     response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  app.use('/api', (request, response, next) => {
+    if (!isAllowedHttpMutation(request, allowedOrigins)) {
+      response.status(403).json({ error: 'Ungültige Anfrage-Herkunft.' });
+      return;
+    }
     next();
   });
 

@@ -1,0 +1,292 @@
+const SERVICE_LABELS = {
+  "chat.terfens.me": "Terfens Chat",
+  "schach.terfens.me": "Terfens Schach",
+  "besirunner.terfens.me": "BESI Super Run",
+  "odyssey9.terfens.me": "Odyssey 9",
+  "guessr-api.terfens.me": "TerfensGuessr API"
+};
+
+const OFFLINE_STATUSES = new Set([502, 503, 504, 530]);
+const DEFAULT_WAKE_URL = "https://terfens.me/api/wake";
+
+const SLEEP_PAGE_CSP = [
+  "default-src 'none'",
+  "style-src 'unsafe-inline'",
+  "script-src 'unsafe-inline'",
+  "connect-src 'self' https://terfens.me",
+  "img-src data:",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'none'"
+].join("; ");
+
+function escapeHtml(raw) {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getServiceLabel(hostname) {
+  const key = String(hostname || "").trim().toLowerCase();
+  return SERVICE_LABELS[key] || "Terfens Homelab";
+}
+
+function isApiLikeRequest(request, url) {
+  const path = url.pathname || "";
+  if (path.startsWith("/api/") || path.startsWith("/socket.io/") || path === "/healthz") {
+    return true;
+  }
+  const accept = String(request.headers.get("Accept") || "").toLowerCase();
+  if (accept.includes("application/json") && !accept.includes("text/html")) {
+    return true;
+  }
+  return false;
+}
+
+function buildSleepHtml(serviceName, wakeUrl) {
+  const safeName = escapeHtml(serviceName);
+  const safeWakeUrl = escapeHtml(wakeUrl);
+
+  return `<!doctype html>
+<html lang="de-AT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>${safeName} schläft gerade | terfens.me</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #101311;
+      --card: #171c19;
+      --border: #2a332d;
+      --text: #eef2ee;
+      --muted: #aab5ac;
+      --accent: #5cd390;
+      --accent-dark: #226b44;
+      --warm: #e0b262;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f4f7f5;
+        --card: #ffffff;
+        --border: #d5ded8;
+        --text: #141c17;
+        --muted: #4b5a50;
+        --accent: #1d6b41;
+        --accent-dark: #165433;
+        --warm: #9a6510;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 24px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+      text-align: center;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--warm);
+      margin-bottom: 14px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 24px;
+      line-height: 1.2;
+    }
+    p {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    button, a.btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      padding: 10px 16px;
+    }
+    #wake-btn {
+      background: var(--accent-dark);
+      color: #ffffff;
+    }
+    #wake-btn:disabled {
+      opacity: 0.65;
+      cursor: default;
+    }
+    a.btn {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--text);
+    }
+    #wake-status {
+      margin: 14px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 1.4em;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">&#9679; Energiesparmodus</div>
+    <h1>${safeName} schläft gerade</h1>
+    <p>Der Heimserver <strong>johannesserver</strong> ist momentan ausgeschaltet. Du kannst Johannes eine kurze Nachricht schicken, damit er den Server einschaltet.</p>
+    <div class="actions">
+      <button type="button" id="wake-btn" data-wake-url="${safeWakeUrl}">Server einschalten anfragen</button>
+      <a href="https://terfens.me/" class="btn">&larr; Zurück zu terfens.me</a>
+    </div>
+    <p id="wake-status" role="status" aria-live="polite">Prüft automatisch alle 15 Sekunden, ob der Dienst wieder wach ist.</p>
+  </main>
+  <script>
+    (function () {
+      var btn = document.getElementById("wake-btn");
+      var statusEl = document.getElementById("wake-status");
+      var wakeUrl = btn.getAttribute("data-wake-url");
+
+      btn.addEventListener("click", function () {
+        btn.disabled = true;
+        statusEl.textContent = "Anfrage wird gesendet…";
+        fetch(wakeUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ source: "sleep-proxy" })
+        })
+          .then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { return { ok: res.ok, status: res.status, data: d }; }); })
+          .then(function (r) {
+            if (r.ok && r.data && r.data.ok) {
+              statusEl.textContent = "Benachrichtigung wurde gesendet! Die Seite lädt automatisch neu, sobald der Server startet.";
+            } else if (r.status === 429) {
+              statusEl.textContent = "Limit erreicht (max. 3 Anfragen pro Stunde). Bitte später erneut versuchen.";
+            } else {
+              statusEl.textContent = "Konnte Benachrichtigung gerade nicht senden. Bitte später erneut versuchen.";
+              btn.disabled = false;
+            }
+          })
+          .catch(function () {
+            statusEl.textContent = "Verbindungsfehler beim Senden. Bitte später erneut versuchen.";
+            btn.disabled = false;
+          });
+      });
+
+      setInterval(function () {
+        fetch(window.location.href, { method: "HEAD", cache: "no-store" })
+          .then(function (res) {
+            if (res.status < 500 && res.status !== 530) {
+              window.location.reload();
+            }
+          })
+          .catch(function () {});
+      }, 15000);
+    })();
+  </script>
+</body>
+</html>`;
+}
+
+export function createSleepProxyHandler({ fetchFn = (...args) => fetch(...args) } = {}) {
+  return async function handleSleepProxy(request, env = {}) {
+    const url = new URL(request.url);
+    const service = getServiceLabel(url.hostname);
+    const wakeUrl = String(env?.WAKE_URL || DEFAULT_WAKE_URL).trim();
+
+    let response;
+    try {
+      response = await fetchFn(request);
+    } catch {
+      response = null;
+    }
+
+    if (response && !OFFLINE_STATUSES.has(response.status)) {
+      return response;
+    }
+
+    if (isApiLikeRequest(request, url)) {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          offline: true,
+          service
+        }),
+        {
+          status: 503,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "no-store",
+            "Retry-After": "15",
+            "X-Content-Type-Options": "nosniff"
+          }
+        }
+      );
+    }
+
+    if (request.method === "HEAD") {
+      return new Response(null, {
+        status: 503,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": "15",
+          "X-Content-Type-Options": "nosniff"
+        }
+      });
+    }
+
+    return new Response(buildSleepHtml(service, wakeUrl), {
+      status: 503,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Retry-After": "15",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "X-Robots-Tag": "noindex, nofollow",
+        "Content-Security-Policy": SLEEP_PAGE_CSP
+      }
+    });
+  };
+}
+
+const defaultHandler = createSleepProxyHandler();
+
+export default {
+  fetch(request, env) {
+    return defaultHandler(request, env);
+  }
+};

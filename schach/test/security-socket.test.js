@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildSessionCookie,
   createRateLimiter,
+  isAllowedHttpMutation,
   isAllowedOrigin,
   parseCookies,
   sanitizeText
@@ -17,6 +18,11 @@ test('origin allowlist accepts schach.terfens.me and localhost, rejects untruste
   assert.equal(isAllowedOrigin('http://127.0.0.1:3050'), true);
   assert.equal(isAllowedOrigin(undefined), true);
   assert.equal(isAllowedOrigin('https://evil.example.com'), false);
+
+  assert.equal(isAllowedHttpMutation({ method: 'GET', headers: { origin: 'https://evil.example.com' } }), true);
+  assert.equal(isAllowedHttpMutation({ method: 'POST', headers: { origin: 'https://schach.terfens.me' } }), true);
+  assert.equal(isAllowedHttpMutation({ method: 'POST', headers: { origin: 'https://evil.example.com' } }), false);
+  assert.equal(isAllowedHttpMutation({ method: 'POST', headers: { 'sec-fetch-site': 'cross-site' } }), false);
 });
 
 test('sanitizes XSS payloads and parses/builds HttpOnly SameSite=Lax cookies', () => {

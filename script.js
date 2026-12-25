@@ -566,6 +566,23 @@ function calcDistanceKm(lat1, lon1, lat2, lon2) {
 
 async function fetchVisitorGeo() {
   try {
+    const r0 = await fetch("/api/geo", { referrerPolicy: "no-referrer" });
+    if (r0.ok && (r0.headers.get("content-type") || "").includes("application/json")) {
+      const g = await r0.json();
+      if (g && g.ok && (g.country || g.region || g.city)) {
+        const code = String(g.country || "").toUpperCase();
+        return {
+          ip: null,
+          country: localizeCountry(code, g.country),
+          countryCode: code,
+          region: localizeRegion(g.region),
+          city: localizeCity(g.city)
+        };
+      }
+    }
+  } catch (_) {}
+
+  try {
     const r = await fetch("https://ipwho.is/", { referrerPolicy: "no-referrer" });
     const d = await r.json();
     if (d && d.success !== false && d.ip) {
@@ -1266,7 +1283,7 @@ function initLightbox() {
     <button type="button" class="lightbox-btn lightbox-close" aria-label="Vollansicht schließen">&times;</button>
     <button type="button" class="lightbox-btn lightbox-prev" aria-label="Vorheriges Bild">&#8249;</button>
     <div class="lightbox-content">
-      <img class="lightbox-img" src="" alt="">
+      <img class="lightbox-img" alt="">
       <div class="lightbox-meta">
         <h2 id="lightbox-title" class="lightbox-title"></h2>
         <p id="lightbox-desc" class="lightbox-desc"></p>
@@ -1959,6 +1976,21 @@ function bindServerWakeButton(rootEl) {
 function initServerWakeButtons() {
   if (!document.querySelector("[data-server-wake-btn]")) return;
   bindServerWakeButton(document);
+
+  const kicker = document.querySelector("#server-wecker .tip-kicker");
+  if (!kicker) return;
+  fetch("/api/status", { headers: { Accept: "application/json" } })
+    .then((res) => {
+      if (!res.ok || !(res.headers.get("content-type") || "").includes("application/json")) return null;
+      return res.json();
+    })
+    .then((data) => {
+      if (!data || typeof data.serverOnline !== "boolean") return;
+      kicker.textContent = data.serverOnline
+        ? "Homelab-Server · johannesserver · Online"
+        : "Homelab-Server · johannesserver · Schläft";
+    })
+    .catch(() => {});
 }
 
 /* ---------------------------------------------------------

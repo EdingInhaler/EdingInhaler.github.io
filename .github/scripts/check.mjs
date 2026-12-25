@@ -288,18 +288,25 @@ if (locs.some((u) => u.includes("admin.html") || u.includes("404.html") || u.inc
 
 const robots = fs.readFileSync(path.join(ROOT, "robots.txt"), "utf8");
 if (
-  !robots.includes("Disallow: /admin.html") ||
-  !robots.includes("Disallow: /admin") ||
+  /\/admin/i.test(robots) ||
   !robots.includes("Sitemap: https://terfens.me/sitemap.xml")
 ) {
-  fail("robots.txt: erwartete Disallow-/Sitemap-Regeln fehlen");
+  fail("robots.txt: darf /admin nicht verraten und muss Sitemap enthalten");
 }
 console.log("OK: sitemap.xml and robots.txt valid");
 
-// 5. Service Worker Precache-Liste prüfen
+// 5. Service Worker Precache-Liste & Datenschutz-Sync prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v15"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v15 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v16"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v16 aktualisiert sein");
+}
+const datenschutzHtml = fs.readFileSync(path.join(ROOT, "datenschutz.html"), "utf8");
+if (!datenschutzHtml.includes("terfens-static-v16")) {
+  fail("datenschutz.html: Cache-Name muss mit sw.js (terfens-static-v16) übereinstimmen");
+}
+const scriptSrc = fs.readFileSync(path.join(ROOT, "script.js"), "utf8");
+if (/<img\b[^>]*\bsrc=""/i.test(scriptSrc)) {
+  fail("script.js: darf kein <img src=\"\"> erzeugen");
 }
 const precacheMatch = swCode.match(/PRECACHE_URLS\s*=\s*(\[[\s\S]*?\]);/);
 if (!precacheMatch) {

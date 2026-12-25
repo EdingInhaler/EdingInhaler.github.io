@@ -3,6 +3,13 @@ services:
     build: .
     container_name: schach
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:3050:3050"
     environment:
@@ -13,9 +20,11 @@ services:
       MAX_ROOMS: 100
       RECONNECT_GRACE_MS: 60000
       ALLOWED_ORIGINS: https://schach.terfens.me
+      NODE_OPTIONS: "--max-old-space-size=320"
     volumes:
       - schach_data:/app/data
     mem_limit: 512m
+    memswap_limit: 512m
     healthcheck:
       test:
         [
