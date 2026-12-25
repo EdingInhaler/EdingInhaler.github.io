@@ -562,8 +562,29 @@ const unitOk = vm.runInContext(`(() => {
   if (sanitizeLiveServiceUrl("https://terfens.me/guessr.html").href !== "guessr.html") {
     throw new Error("sanitizeLiveServiceUrl lokal fehlerhaft");
   }
+  if (sanitizeLiveServiceUrl("https://terfens.me/zeitreise.html").href !== "zeitreise.html") {
+    throw new Error("sanitizeLiveServiceUrl zeitreise lokal fehlerhaft");
+  }
+  if (sanitizeLiveServiceUrl("https://chat.terfens.me").href !== "https://chat.terfens.me") {
+    throw new Error("sanitizeLiveServiceUrl chat.terfens.me fehlerhaft");
+  }
   if (sanitizeLiveServiceUrl("https://evil.example/x").href !== "#") {
     throw new Error("sanitizeLiveServiceUrl muss fremde Origins blockieren");
+  }
+  const mergedServices = mergeLiveServices(
+    {
+      items: [
+        { id: "guessr", name: "TerfensGuessr", url: "https://terfens.me/guessr.html", status: "online", latencyMs: 2 },
+        { id: "chat", name: "Terfens Chat", url: "https://chat.terfens.me", status: "online", latencyMs: 12 }
+      ]
+    },
+    [
+      { id: "zeitreise", name: "Terfens Zeitreise", url: "zeitreise.html", status: "online", latencyMs: 5 },
+      { id: "chat", name: "Terfens Chat", url: "https://chat.terfens.me", status: "degraded", latencyMs: 99 }
+    ]
+  );
+  if (!Array.isArray(mergedServices.items) || mergedServices.items.length !== 3) {
+    throw new Error("mergeLiveServices sollte zeitreise ergänzen und chat deduplizieren");
   }
   const liveServicesHtml = renderLiveServicesHtml({
     items: [

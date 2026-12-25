@@ -1583,10 +1583,106 @@ function sanitizeLiveServiceUrl(rawUrl) {
   if (val === "guessr.html" || val === "https://terfens.me/guessr.html") {
     return { href: "guessr.html", external: false };
   }
+  if (val === "zeitreise.html" || val === "https://terfens.me/zeitreise.html") {
+    return { href: "zeitreise.html", external: false };
+  }
   if (/^https:\/\/[a-z0-9.-]+\.terfens\.me(?:\/.*)?$/i.test(val)) {
     return { href: val, external: true };
   }
   return { href: "#", external: false };
+}
+
+function mergeLiveServices(apiServices, extraItems) {
+  const combined = [];
+  const seenIds = new Set();
+  const seenUrls = new Set();
+  const addItem = (svc) => {
+    if (!svc || typeof svc !== "object") return;
+    const idKey = String(svc.id || "").trim().toLowerCase();
+    const normUrl = sanitizeLiveServiceUrl(svc.url).href.toLowerCase();
+    if ((idKey && seenIds.has(idKey)) || (normUrl && normUrl !== "#" && seenUrls.has(normUrl))) {
+      return;
+    }
+    if (idKey) seenIds.add(idKey);
+    if (normUrl && normUrl !== "#") seenUrls.add(normUrl);
+    combined.push(svc);
+  };
+  const primaryItems = Array.isArray(apiServices?.items) ? apiServices.items : [];
+  primaryItems.forEach(addItem);
+  if (Array.isArray(extraItems)) {
+    extraItems.forEach(addItem);
+  }
+  return { items: combined };
+}
+
+async function timedHealthFetch(url, options = {}, timeoutMs = 4000) {
+  const startedAt = typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : Date.now();
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, {
+      ...options,
+      signal: controller ? controller.signal : undefined
+    });
+    const elapsed = (typeof performance !== "undefined" && typeof performance.now === "function"
+      ? performance.now()
+      : Date.now()) - startedAt;
+    return { ok: Boolean(res && res.ok), latencyMs: Math.max(1, Math.round(elapsed)) };
+  } catch {
+    return { ok: false, latencyMs: null };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function probeExtraLiveServices() {
+  const zeitreisePromise = timedHealthFetch("zeitreise/data/photos.json", { cache: "no-cache" }).then((r) => ({
+    id: "zeitreise",
+    name: "Terfens Zeitreise",
+    url: "zeitreise.html",
+    status: r.ok ? "online" : "degraded",
+    latencyMs: r.latencyMs
+  }));
+
+  const chatPromise = (async () => {
+    const direct = await timedHealthFetch("https://chat.terfens.me/api/health", {
+      mode: "cors",
+      referrerPolicy: "no-referrer"
+    });
+    if (direct.ok) {
+      return {
+        id: "chat",
+        name: "Terfens Chat",
+        url: "https://chat.terfens.me",
+        status: "online",
+        latencyMs: direct.latencyMs
+      };
+    }
+    const fallback = await timedHealthFetch("/api/status", { referrerPolicy: "no-referrer" });
+    let fallbackOnline = false;
+    if (fallback.ok) {
+      try {
+        const res = await fetch("/api/status", { referrerPolicy: "no-referrer" });
+        if (res.ok) {
+          const payload = await res.json();
+          fallbackOnline = Boolean(payload?.serverOnline);
+        }
+      } catch {
+        fallbackOnline = false;
+      }
+    }
+    return {
+      id: "chat",
+      name: "Terfens Chat",
+      url: "https://chat.terfens.me",
+      status: fallbackOnline ? "online" : "degraded",
+      latencyMs: fallbackOnline ? fallback.latencyMs : null
+    };
+  })();
+
+  return Promise.all([zeitreisePromise, chatPromise]);
 }
 
 function renderLiveServicesHtml(services) {
@@ -1614,9 +1710,9 @@ function renderLiveServicesHtml(services) {
     .join("");
 
   return `
-    <div class="live-services" aria-label="Status der Spiele-Dienste">
+    <div class="live-services" aria-label="Live-Status aller Terfens-Projekte">
       <div class="live-services-head">
-        <span class="live-services-title">Spiele-Status</span>
+        <span class="live-services-title">Live-Status aller Projekte</span>
         <span class="live-services-note">Server-Check (60&nbsp;s Cache)</span>
       </div>
       <div class="live-services-grid">
@@ -1646,8 +1742,13 @@ function initWeatherWidgets() {
         loadBtn.textContent = hasLive ? "Aktualisiere …" : "Lade Live-Daten …";
       }
 
+      const extraPromise = isFullMode ? probeExtraLiveServices() : Promise.resolve([]);
+
       try {
-        const res = await fetch(TERFENS_LIVE_ENDPOINT, { referrerPolicy: "no-referrer" });
+        const [res, extraItems] = await Promise.all([
+          fetch(TERFENS_LIVE_ENDPOINT, { referrerPolicy: "no-referrer" }),
+          extraPromise
+        ]);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const weather = data?.weather;
@@ -1688,7 +1789,7 @@ function initWeatherWidgets() {
           })
           .join("");
 
-        const servicesHtml = isFullMode ? renderLiveServicesHtml(data.services) : "";
+        const servicesHtml = isFullMode ? renderLiveServicesHtml(mergeLiveServices(data.services, extraItems)) : "";
 
         widget.innerHTML = `
           <div class="weather-live">
@@ -1712,7 +1813,7 @@ function initWeatherWidgets() {
             </ul>
             ${servicesHtml}
             <p class="weather-source">
-              First-Party-Abruf über <code>guessr-api.terfens.me</code> (Wetterdaten:
+              First-Party-Abruf über <code>guessr-api.terfens.me</code> &amp; direkte Health-Checks (Wetterdaten:
               <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, serverseitig zwischengespeichert).
             </p>
           </div>
@@ -1740,6 +1841,8 @@ function initWeatherWidgets() {
           inlineErr.classList.remove("is-hidden");
           loadBtn?.focus();
         } else {
+          const fallbackItems = !isOffline && isFullMode ? await extraPromise.catch(() => []) : [];
+          const fallbackServicesHtml = fallbackItems.length ? renderLiveServicesHtml({ items: fallbackItems }) : "";
           const wakeBlock = !isOffline
             ? `
               <button type="button" class="btn btn-primary" data-server-wake-btn data-wake-source="live-offline">Server einschalten anfragen</button>
@@ -1756,6 +1859,7 @@ function initWeatherWidgets() {
                 ${wakeBlock}
               </div>
               ${wakeStatus}
+              ${fallbackServicesHtml}
             </div>
           `;
           const retryBtn = widget.querySelector("[data-weather-load]");

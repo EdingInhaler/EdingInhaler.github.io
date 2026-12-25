@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101311">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://guessr-api.terfens.me; frame-src https://www.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://guessr-api.terfens.me https://chat.terfens.me; frame-src https://www.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Terfens in Tirol – Gemeinde, Natur &amp; Ausflugsziele | terfens.me</title>
   <meta name="description" content="Informationen, Eckdaten, Ausflugsziele und Impressionen rund um die Gemeinde Terfens im Tiroler Inntal (Bezirk Schwaz).">
   <link rel="canonical" href="https://terfens.me/">
@@ -401,11 +401,11 @@
               </svg>
             </span>
             <div>
-              <h3>Terfens Live: Wetter &amp; Spiele-Status</h3>
+              <h3>Terfens Live: Wetter &amp; Projekt-Status</h3>
               <p>
                 Aktuelles Wetter, 3-Tage-Vorschau, Sonnenauf-/-untergang sowie die Status-Ampel für
-                TerfensGuessr, BESI Super Run, Odyssey&nbsp;9 &amp; Terfens Schach werden erst nach deinem Klick über den
-                First-Party-Endpunkt <code>guessr-api.terfens.me</code> geladen &ndash; ohne Drittanbieter-Anfragen
+                TerfensGuessr, Terfens Zeitreise, Terfens Chat, Terfens Schach, BESI Super Run &amp; Odyssey&nbsp;9 werden erst nach deinem Klick über den
+                First-Party-Endpunkt <code>guessr-api.terfens.me</code> und die direkten Health-Checks geladen &ndash; ohne Drittanbieter-Anfragen
                 im Browser (<a href="datenschutz.html#wetter">Datenschutzhinweis</a>).
               </p>
             </div>
@@ -447,6 +447,18 @@
           </p>
           <div class="project-card-actions">
             <a href="zeitreise.html" class="btn btn-primary">Zeitreise starten &rarr;</a>
+          </div>
+        </article>
+        <article class="tip-card">
+          <span class="tip-kicker">E2EE-Community-Chat &middot; PWA</span>
+          <h3>Terfens Chat</h3>
+          <p>
+            Ende-zu-Ende-verschlüsselter Community-Chat für Terfens mit Kanälen, Gruppen, Direktnachrichten,
+            verschlüsselten Bildern und installierbarer PWA.
+          </p>
+          <div class="project-card-actions">
+            <a href="https://chat.terfens.me" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Chat öffnen &rarr;</a>
+            <a href="https://github.com/EdingInhaler/terfens-chat" target="_blank" rel="noopener noreferrer" class="github-repo-pill">GitHub-Repo &rarr;</a>
           </div>
         </article>
         <article class="tip-card">
@@ -497,7 +509,7 @@
             <span class="tip-kicker">Homelab-Server &middot; johannesserver</span>
             <h3>Server gerade offline?</h3>
             <p>
-              Terfens Schach, BESI Super Run, Odyssey&nbsp;9 und die Live-API laufen auf meinem eigenen Home-Server.
+              Terfens Chat, Terfens Schach, BESI Super Run, Odyssey&nbsp;9 und die Live-API laufen auf meinem eigenen Home-Server.
               Falls er ausgeschaltet ist, kannst du mir eine Push-Nachricht aufs Handy schicken &ndash;
               maximal 3&times; pro Stunde (<a href="datenschutz.html#server-wecker">Datenschutzhinweis</a>).
             </p>
@@ -519,12 +531,13 @@
             <span class="tip-kicker">Open Source &middot; Entwickler-Profil</span>
             <h3>Entdecke alle Projekte &amp; Code auf GitHub</h3>
             <p>
-              <strong>terfens.me</strong>, TerfensGuessr, Terfens Schach, BESI Super Run und Odyssey&nbsp;9 entstehen bei
+              <strong>terfens.me</strong>, TerfensGuessr, Terfens Zeitreise, Terfens Chat, Terfens Schach, BESI Super Run und Odyssey&nbsp;9 entstehen bei
               <strong>@EdingInhaler</strong>. Schau auf meinem GitHub-Profil vorbei &ndash; stöbere im offenen
               Quellcode, entdecke neue Releases und lass gerne einen Stern oder ein Follow da!
             </p>
             <div class="github-promo-repos">
               <a href="https://github.com/EdingInhaler/EdingInhaler.github.io" target="_blank" rel="noopener noreferrer" class="github-repo-pill">Repo: terfens.me &rarr;</a>
+              <a href="https://github.com/EdingInhaler/terfens-chat" target="_blank" rel="noopener noreferrer" class="github-repo-pill">Repo: Terfens Chat &rarr;</a>
               <a href="https://github.com/EdingInhaler/EdingInhaler.github.io/tree/main/schach" target="_blank" rel="noopener noreferrer" class="github-repo-pill">Repo: Terfens Schach &rarr;</a>
               <a href="https://github.com/EdingInhaler/besi-super-run-multiplayer" target="_blank" rel="noopener noreferrer" class="github-repo-pill">Repo: BESI Super Run &rarr;</a>
               <a href="https://github.com/EdingInhaler/odyssey9-jupiter-2011-releases" target="_blank" rel="noopener noreferrer" class="github-repo-pill">Repo: Odyssey 9 Releases &rarr;</a>
@@ -668,6 +681,7 @@
           <li><a href="geschichte.html">Geschichte</a></li>
           <li><a href="galerie.html">Galerie</a></li>
           <li><a href="guessr.html">TerfensGuessr</a></li>
+          <li><a href="zeitreise.html">Terfens Zeitreise</a></li>
         </ul>
       </nav>
       <div class="footer-meta-col">
