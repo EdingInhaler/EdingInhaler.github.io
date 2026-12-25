@@ -1,4 +1,4 @@
-const CACHE_NAME = "terfens-static-v19";
+const CACHE_NAME = "terfens-static-v20";
 const PRECACHE_URLS = [
   "/index.html",
   "/ortsteile.html",

@@ -184,6 +184,85 @@ export function seededShuffle(items, seedStr) {
 }
 
 /**
+ * Selects up to `count` items from an already-ordered list while prioritizing
+ * distinct `location` areas and distinct `year` values for more varied rounds.
+ * Preserves determinism when `ordered` is deterministically shuffled.
+ * @template {{ location?: string, year?: number }} T
+ * @param {T[]} ordered
+ * @param {number} count
+ * @returns {T[]}
+ */
+export function selectDiversePhotos(ordered, count) {
+  const target = Math.min(count, ordered.length);
+  if (target <= 0) return [];
+
+  const picked = [];
+  const usedIdx = new Set();
+  const seenLoc = new Set();
+  const seenYear = new Set();
+
+  // Pass 1: prefer both unseen location and unseen year
+  for (let i = 0; i < ordered.length && picked.length < target; i += 1) {
+    const item = ordered[i];
+    const loc = item?.location || "";
+    const yr = item?.year ?? null;
+    if (!seenLoc.has(loc) && !seenYear.has(yr)) {
+      picked.push(item);
+      usedIdx.add(i);
+      seenLoc.add(loc);
+      seenYear.add(yr);
+    }
+  }
+
+  // Pass 2: prefer unseen location
+  for (let i = 0; i < ordered.length && picked.length < target; i += 1) {
+    if (usedIdx.has(i)) continue;
+    const item = ordered[i];
+    const loc = item?.location || "";
+    if (!seenLoc.has(loc)) {
+      picked.push(item);
+      usedIdx.add(i);
+      seenLoc.add(loc);
+      if (item?.year !== undefined && item?.year !== null) seenYear.add(item.year);
+    }
+  }
+
+  // Pass 3: prefer unseen year
+  for (let i = 0; i < ordered.length && picked.length < target; i += 1) {
+    if (usedIdx.has(i)) continue;
+    const item = ordered[i];
+    const yr = item?.year ?? null;
+    if (!seenYear.has(yr)) {
+      picked.push(item);
+      usedIdx.add(i);
+      seenYear.add(yr);
+    }
+  }
+
+  // Pass 4: fill remaining slots in order
+  for (let i = 0; i < ordered.length && picked.length < target; i += 1) {
+    if (usedIdx.has(i)) continue;
+    picked.push(ordered[i]);
+    usedIdx.add(i);
+  }
+
+  return picked;
+}
+
+/**
+ * Filters a catalog to photos matching a specific location label.
+ * Returns the full catalog when location is empty or "all".
+ * @template {{ location?: string }} T
+ * @param {T[]} catalog
+ * @param {string} location
+ * @returns {T[]}
+ */
+export function filterPhotosByLocation(catalog, location) {
+  if (!location || location === "all") return catalog.slice();
+  return catalog.filter((item) => item && item.location === location);
+}
+
+/**
  * Selects the deterministic daily set of photos for a given YYYY-MM-DD key.
  * @template T
  * @param {T[]} catalog
@@ -193,7 +272,8 @@ export function seededShuffle(items, seedStr) {
  */
 export function getDailyPhotos(catalog, dateKey, count = ROUNDS_PER_GAME) {
   const sorted = catalog.slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
-  return seededShuffle(sorted, `terfens-zeitreise:${dateKey}`).slice(0, Math.min(count, sorted.length));
+  const shuffled = seededShuffle(sorted, `terfens-zeitreise:${dateKey}`);
+  return selectDiversePhotos(shuffled, count);
 }
 
 export const DUEL_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -241,7 +321,8 @@ export function getDuelPhotos(catalog, duelCode, count = ROUNDS_PER_GAME) {
     throw new Error("Ungültiger Duell-Code");
   }
   const sorted = catalog.slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
-  return seededShuffle(sorted, `terfens-zeitreise-duel:${code}`).slice(0, Math.min(count, sorted.length));
+  const shuffled = seededShuffle(sorted, `terfens-zeitreise-duel:${code}`);
+  return selectDiversePhotos(shuffled, count);
 }
 
 /**
@@ -260,7 +341,8 @@ export function pickRandomPhotos(catalog, count = ROUNDS_PER_GAME, rng = Math.ra
     arr[i] = arr[j];
     arr[j] = tmp;
   }
-  return arr.slice(0, Math.min(count, arr.length));
+  if (count >= arr.length) return arr;
+  return selectDiversePhotos(arr, count);
 }
 
 /**

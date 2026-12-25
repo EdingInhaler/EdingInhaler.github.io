@@ -173,6 +173,17 @@
           <p id="zr-duel-error" class="zr-duel-error hidden" role="alert"></p>
         </div>
 
+        <div class="zr-filter-box">
+          <div class="zr-filter-head">
+            <strong>Ortsteil-Filter (Klassik &amp; Endlos)</strong>
+            <small>Daily &amp; Duell nutzen immer das komplette Archiv für Fairness.</small>
+          </div>
+          <div id="zr-location-filter" class="zr-filter-pills" role="group" aria-label="Fotos nach Ortsteil filtern">
+            <button type="button" class="zr-filter-pill is-active" data-location="all" aria-pressed="true">Alle</button>
+          </div>
+          <p id="zr-filter-note" class="zr-filter-note hidden" role="status" aria-live="polite"></p>
+        </div>
+
         <div class="zr-options-row">
           <label class="zr-toggle-label" for="zr-pro-toggle">
             <input type="checkbox" id="zr-pro-toggle" class="zr-toggle-input">
@@ -199,14 +210,14 @@
           </li>
           <li class="zr-stat-item">
             <span class="zr-stat-label">Fotos im Archiv</span>
-            <span class="zr-stat-value" id="zr-stat-count">12</span>
+            <span class="zr-stat-value" id="zr-stat-count">48</span>
           </li>
         </ul>
       </div>
 
       <p class="zr-starter-note">
-        Starter-Archiv mit gemeinfreien/CC-lizenzierten Aufnahmen aus dem Repository (inkl. historischer Ansicht von 1963).
-        Eigene alte Fotos lassen sich über <code>zeitreise/data/photos.json</code> jederzeit ergänzen.
+        Terfens-Fotoarchiv mit 48 gemeinfreien/CC-lizenzierten Aufnahmen von den 1930er-Jahren bis 2024 (inkl. 6 Damals-vs.-Heute-Vergleichen).
+        Weitere eigene Fotos lassen sich über <code>zeitreise/data/photos.json</code> jederzeit ergänzen.
       </p>
     </section>
 
@@ -252,6 +263,15 @@
             <span>2000</span>
             <span>2026</span>
           </div>
+        </div>
+
+        <div class="zr-era-row" role="group" aria-label="Schnellwahl nach Epoche">
+          <button type="button" class="zr-era-btn" data-jump-year="1935">1935</button>
+          <button type="button" class="zr-era-btn" data-jump-year="1963">1963</button>
+          <button type="button" class="zr-era-btn" data-jump-year="1990">1990</button>
+          <button type="button" class="zr-era-btn" data-jump-year="2010">2010</button>
+          <button type="button" class="zr-era-btn" data-jump-year="2016">2016</button>
+          <button type="button" class="zr-era-btn" data-jump-year="2023">2023</button>
         </div>
 
         <div class="zr-nudge-row" role="group" aria-label="Jahr feinjustieren">

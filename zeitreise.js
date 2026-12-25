@@ -10,6 +10,7 @@ import {
   calculateLocationBonus,
   calculateYearScore,
   clampYear,
+  filterPhotosByLocation,
   formatPoints,
   formatTargetYear,
   generateDuelCode,
@@ -45,6 +46,8 @@ const ui = {
   statStreak: el("zr-stat-streak"),
   statPlayed: el("zr-stat-played"),
   statCount: el("zr-stat-count"),
+  locationFilterBar: el("zr-location-filter"),
+  filterNote: el("zr-filter-note"),
   proToggle: el("zr-pro-toggle"),
   startDaily: el("zr-start-daily"),
   startClassic: el("zr-start-classic"),
@@ -114,11 +117,13 @@ const ui = {
 let catalog = [];
 let mapInstance = null;
 let mapMarker = null;
+let scoreAnimFrame = 0;
 
 let state = {
   view: "lobby",
   mode: "classic",
   duelCode: null,
+  locationFilter: "all",
   proMode: false,
   dailyKey: getViennaDateKey(),
   dailyNumber: getDailyNumber(getViennaDateKey()),
@@ -218,10 +223,122 @@ function yearToPercent(year) {
   return ((clamped - MIN_YEAR) / (MAX_YEAR - MIN_YEAR)) * 100;
 }
 
+function updateEraActiveState(year) {
+  document.querySelectorAll(".zr-era-btn").forEach((btn) => {
+    const jumpYear = Number(btn.getAttribute("data-jump-year"));
+    btn.classList.toggle("is-active", jumpYear === year);
+  });
+}
+
 function setGuessYear(year) {
   const val = clampYear(year);
   ui.yearSlider.value = String(val);
   ui.yearOutput.textContent = String(val);
+  updateEraActiveState(val);
+}
+
+function getFilteredCatalog() {
+  return filterPhotosByLocation(catalog, state.locationFilter);
+}
+
+function updateFilterNote() {
+  if (!ui.filterNote) return;
+  const filtered = getFilteredCatalog();
+  if (state.locationFilter === "all") {
+    ui.filterNote.textContent = "";
+    ui.filterNote.classList.add("hidden");
+    return;
+  }
+  if (filtered.length < ROUNDS_PER_GAME) {
+    ui.filterNote.textContent = `Filter „${state.locationFilter}“: ${filtered.length} Fotos verfügbar (Klassik spielt ${filtered.length} Runden, Endlos mischt nur diesen Bereich).`;
+  } else {
+    ui.filterNote.textContent = `Filter aktiv: „${state.locationFilter}“ (${filtered.length} Fotos).`;
+  }
+  ui.filterNote.classList.remove("hidden");
+}
+
+function setLocationFilter(loc) {
+  state.locationFilter = loc || "all";
+  if (ui.locationFilterBar) {
+    ui.locationFilterBar.querySelectorAll(".zr-filter-pill").forEach((btn) => {
+      const active = btn.getAttribute("data-location") === state.locationFilter;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+  updateFilterNote();
+}
+
+function renderLocationFilters() {
+  if (!ui.locationFilterBar || !catalog.length) return;
+  const counts = new Map();
+  for (const item of catalog) {
+    const loc = item.location || "Sonstige";
+    counts.set(loc, (counts.get(loc) || 0) + 1);
+  }
+  const locations = Array.from(counts.keys()).sort((a, b) => (counts.get(b) || 0) - (counts.get(a) || 0));
+
+  ui.locationFilterBar.textContent = "";
+  const allBtn = document.createElement("button");
+  allBtn.type = "button";
+  allBtn.className = "zr-filter-pill";
+  allBtn.setAttribute("data-location", "all");
+  allBtn.textContent = `Alle (${catalog.length})`;
+  allBtn.addEventListener("click", () => setLocationFilter("all"));
+  ui.locationFilterBar.appendChild(allBtn);
+
+  for (const loc of locations) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "zr-filter-pill";
+    btn.setAttribute("data-location", loc);
+    btn.textContent = `${loc} (${counts.get(loc)})`;
+    btn.addEventListener("click", () => setLocationFilter(loc));
+    ui.locationFilterBar.appendChild(btn);
+  }
+
+  if (state.locationFilter !== "all" && !counts.has(state.locationFilter)) {
+    state.locationFilter = "all";
+  }
+  setLocationFilter(state.locationFilter);
+}
+
+function preloadPhoto(photo) {
+  if (!photo || !photo.image) return;
+  const pre = new Image();
+  pre.decoding = "async";
+  pre.src = photo.image;
+  if (photo.todayImage) {
+    const preToday = new Image();
+    preToday.decoding = "async";
+    preToday.src = photo.todayImage;
+  }
+}
+
+function animatePoints(node, targetScore) {
+  if (scoreAnimFrame) {
+    window.cancelAnimationFrame(scoreAnimFrame);
+    scoreAnimFrame = 0;
+  }
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced || targetScore <= 0) {
+    node.textContent = `+${formatPoints(targetScore)} Pkt.`;
+    return;
+  }
+  const duration = 380;
+  const start = performance.now();
+  const tick = (now) => {
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    node.textContent = `+${formatPoints(Math.round(targetScore * eased))} Pkt.`;
+    if (progress < 1) {
+      scoreAnimFrame = window.requestAnimationFrame(tick);
+    } else {
+      node.textContent = `+${formatPoints(targetScore)} Pkt.`;
+      scoreAnimFrame = 0;
+    }
+  };
+  scoreAnimFrame = window.requestAnimationFrame(tick);
 }
 
 function ensureMap() {
@@ -311,10 +428,25 @@ function startRound() {
   ui.hudScore.textContent = `${formatPoints(state.totalScore)} Pkt.`;
   renderLives();
 
+  ui.photoZoomBtn.classList.add("is-loading");
   ui.photoImg.src = photo.image;
+  if (ui.photoImg.complete && ui.photoImg.naturalWidth > 0) {
+    ui.photoZoomBtn.classList.remove("is-loading");
+  }
   ui.photoImg.alt = "Historische oder aktuelle Ansicht aus Terfens – Jahr erraten";
   ui.lightboxImg.src = photo.image;
   ui.lightboxImg.alt = "Vergrößerte Ansicht der aktuellen Runde";
+
+  // Preload comparison image & next round image in background
+  if (photo.todayImage) {
+    const preToday = new Image();
+    preToday.decoding = "async";
+    preToday.src = photo.todayImage;
+  }
+  const upcoming = state.mode === "endless"
+    ? state.endlessPool[state.roundIndex + 1]
+    : state.deck[state.roundIndex + 1];
+  if (upcoming) preloadPhoto(upcoming);
 
   ui.hintBox.classList.add("hidden");
   ui.hintBox.textContent = "";
@@ -366,15 +498,18 @@ function startGame(mode, rawDuelCode = null) {
   state.rounds = [];
   ui.shareStatus.textContent = "";
 
+  const filteredPool = getFilteredCatalog();
+  const activePool = filteredPool.length > 0 ? filteredPool : catalog;
+
   if (mode === "daily") {
     state.deck = getDailyPhotos(catalog, state.dailyKey, ROUNDS_PER_GAME);
   } else if (mode === "duel") {
     state.deck = getDuelPhotos(catalog, duelCode, ROUNDS_PER_GAME);
   } else if (mode === "endless") {
-    state.endlessPool = pickRandomPhotos(catalog, catalog.length);
+    state.endlessPool = pickRandomPhotos(activePool, activePool.length);
     state.deck = [state.endlessPool[0]];
   } else {
-    state.deck = pickRandomPhotos(catalog, ROUNDS_PER_GAME);
+    state.deck = pickRandomPhotos(activePool, ROUNDS_PER_GAME);
   }
   startRound();
 }
@@ -435,18 +570,24 @@ function renderReveal(photo, res) {
     ? `Auflösung · Runde ${state.roundIndex + 1}`
     : `Auflösung · Runde ${state.roundIndex + 1} / ${state.deck.length}`;
   ui.revealTitle.textContent = photo.title;
-  ui.revealPoints.textContent = `+${formatPoints(res.roundScore)} Pkt.`;
+  animatePoints(ui.revealPoints, res.roundScore);
 
+  ui.revealBadge.classList.remove("is-perfect", "is-close", "is-mid", "is-far");
   if (res.diff === 0) {
     ui.revealBadge.textContent = "Volltreffer!";
+    ui.revealBadge.classList.add("is-perfect");
   } else if (res.lostLife) {
     ui.revealBadge.textContent = `−1 Leben (>${ENDLESS_MAX_DIFF} J.)`;
+    ui.revealBadge.classList.add("is-far");
   } else if (res.diff <= 5) {
     ui.revealBadge.textContent = "Sehr knapp!";
+    ui.revealBadge.classList.add("is-close");
   } else if (res.diff <= 15) {
     ui.revealBadge.textContent = "Gute Schätzung";
+    ui.revealBadge.classList.add("is-mid");
   } else {
     ui.revealBadge.textContent = "Knapp daneben";
+    ui.revealBadge.classList.add("is-far");
   }
 
   ui.revealGuessYear.textContent = String(res.guessYear);
@@ -513,7 +654,9 @@ function advanceAfterReveal() {
     state.roundIndex += 1;
     let nextPhoto = state.endlessPool[state.roundIndex];
     if (!nextPhoto) {
-      const reshuffled = pickRandomPhotos(catalog, catalog.length);
+      const filteredPool = getFilteredCatalog();
+      const activePool = filteredPool.length > 0 ? filteredPool : catalog;
+      const reshuffled = pickRandomPhotos(activePool, activePool.length);
       state.endlessPool = state.endlessPool.concat(reshuffled);
       nextPhoto = state.endlessPool[state.roundIndex];
     }
@@ -661,12 +804,20 @@ function bindEvents() {
     setView("lobby");
   });
 
+  ui.photoImg.addEventListener("load", () => ui.photoZoomBtn.classList.remove("is-loading"));
+  ui.photoImg.addEventListener("error", () => ui.photoZoomBtn.classList.remove("is-loading"));
   ui.photoZoomBtn.addEventListener("click", openLightbox);
   ui.lightboxClose.addEventListener("click", closeLightbox);
   ui.lightboxBackdrop.addEventListener("click", closeLightbox);
 
   ui.hintBtn.addEventListener("click", showHint);
   ui.yearSlider.addEventListener("input", () => setGuessYear(ui.yearSlider.value));
+  document.querySelectorAll(".zr-era-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetYear = Number(btn.getAttribute("data-jump-year"));
+      if (Number.isFinite(targetYear)) setGuessYear(targetYear);
+    });
+  });
   document.querySelectorAll(".zr-nudge-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const delta = Number(btn.getAttribute("data-nudge")) || 0;
@@ -732,6 +883,7 @@ async function init() {
       throw new Error("Zu wenige Fotos im Katalog");
     }
     catalog = data;
+    renderLocationFilters();
     updateLobbyStats();
     const params = new URLSearchParams(window.location.search);
     const urlDuel = normalizeDuelCode(params.get("duel"));

@@ -10,6 +10,7 @@ import {
   buildShareText,
   calculateLocationBonus,
   calculateYearScore,
+  filterPhotosByLocation,
   formatTargetYear,
   generateDuelCode,
   getDailyNumber,
@@ -18,6 +19,7 @@ import {
   getYearDiff,
   normalizeDuelCode,
   scoreEmoji,
+  selectDiversePhotos,
   validatePhotosCatalog
 } from "./engine.mjs";
 
@@ -140,4 +142,27 @@ test("validatePhotosCatalog passes for zeitreise/data/photos.json and rejects in
   ], () => false);
   assert.equal(badRes.ok, false);
   assert.ok(badRes.errors.length >= 4);
+});
+
+test("selectDiversePhotos prioritizes distinct locations and years and filterPhotosByLocation filters cleanly", () => {
+  const sample = [
+    { id: "a1", location: "Terfens Dorf", year: 2016 },
+    { id: "a2", location: "Terfens Dorf", year: 2016 },
+    { id: "a3", location: "Terfens Dorf", year: 2011 },
+    { id: "b1", location: "Vomperbach", year: 2016 },
+    { id: "b2", location: "Vomperbach", year: 2012 },
+    { id: "c1", location: "Maria Larch", year: 2010 },
+    { id: "d1", location: "Weißlahn & Mitterhart", year: 2013 },
+    { id: "e1", location: "Umlberg & Ganalm", year: 2014 }
+  ];
+
+  const picked = selectDiversePhotos(sample, 5);
+  assert.equal(picked.length, 5);
+  assert.equal(new Set(picked.map((p) => p.location)).size, 5);
+  assert.equal(new Set(picked.map((p) => p.year)).size, 5);
+
+  assert.equal(filterPhotosByLocation(sample, "all").length, sample.length);
+  assert.equal(filterPhotosByLocation(sample, "").length, sample.length);
+  assert.equal(filterPhotosByLocation(sample, "Terfens Dorf").length, 3);
+  assert.equal(filterPhotosByLocation(sample, "Vomperbach").length, 2);
 });
