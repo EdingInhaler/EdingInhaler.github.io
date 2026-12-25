@@ -7,6 +7,19 @@ Ersetzt die rohe Cloudflare-Fehlerseite **`HTTP 530`**, wenn `johannesserver` au
 - **Stealth:** Gibt niemals interne Admin-Pfade oder versteckte Subdomains preis.
 
 ## Deployment in Cloudflare
+
+### Option A: Per Terminal-Einzeiler (`wrangler`)
+1. In Cloudflare einen API-Token erstellen (**My Profile → API Tokens → Create Token → Template „Edit Cloudflare Workers“** für die Zone `terfens.me`).
+2. Auf dem Server (per SSH) ausführen:
+```bash
+export CLOUDFLARE_API_TOKEN="DEIN_TOKEN"
+mkdir -p /tmp/terfens-sleep-proxy && cd /tmp/terfens-sleep-proxy && \
+curl -fsSL https://raw.githubusercontent.com/EdingInhaler/EdingInhaler.github.io/main/workers/sleep-proxy/worker.js -o worker.js && \
+curl -fsSL https://raw.githubusercontent.com/EdingInhaler/EdingInhaler.github.io/main/workers/sleep-proxy/wrangler.toml -o wrangler.toml && \
+npx -y wrangler@latest deploy
+```
+
+### Option B: Im Cloudflare-Dashboard
 1. **Workers & Pages → Create → Create Worker**: Name `terfens-sleep-proxy`.
 2. Code aus [`worker.js`](./worker.js) einfügen und deployen.
 3. Unter **terfens.me → Workers Routes** für jede öffentliche Homelab-Subdomain hinzufügen:

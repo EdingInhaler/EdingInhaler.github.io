@@ -1,0 +1,12 @@
+name = "terfens-sleep-proxy"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+workers_dev = false
+
+routes = [
+  { pattern = "chat.terfens.me/*", zone_name = "terfens.me" },
+  { pattern = "schach.terfens.me/*", zone_name = "terfens.me" },
+  { pattern = "besirunner.terfens.me/*", zone_name = "terfens.me" },
+  { pattern = "odyssey9.terfens.me/*", zone_name = "terfens.me" },
+  { pattern = "guessr-api.terfens.me/*", zone_name = "terfens.me" }
+]
