@@ -14,7 +14,7 @@ STATE_FILE="/tmp/terfens-watchdog.last_alert"
 BACKUP_MARKER="${BACKUP_ROOT:-/opt/backups/terfens-all}/.last_success"
 DISK_THRESHOLD="${DISK_THRESHOLD:-85}"
 MAX_BACKUP_AGE_HOURS="${MAX_BACKUP_AGE_HOURS:-30}"
-CONTAINERS=("terfens-chat" "schach" "besi-super-run-mp")
+CONTAINERS=("terfens-chat" "schach" "besi-super-run-mp" "terfens-guessr-api")
 
 ISSUES=()
 
