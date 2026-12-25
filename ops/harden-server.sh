@@ -57,6 +57,10 @@ MaxAuthTries 3
 LoginGraceTime 30
 X11Forwarding no
 AllowAgentForwarding no
+AllowTcpForwarding no
+PermitEmptyPasswords no
+KbdInteractiveAuthentication no
+DebianBanner no
 ClientAliveInterval 300
 ClientAliveCountMax 2
 EOF
@@ -83,14 +87,22 @@ fi
 echo "[5/6] Kernel-Sysctl & automatische Sicherheitsupdates aktivieren..."
 cat > /etc/sysctl.d/99-terfens-security.conf <<'EOF'
 net.ipv4.tcp_syncookies = 1
+net.ipv4.tcp_rfc1337 = 1
+net.ipv4.icmp_echo_ignore_broadcasts = 1
 net.ipv4.conf.all.accept_redirects = 0
 net.ipv4.conf.default.accept_redirects = 0
 net.ipv6.conf.all.accept_redirects = 0
 net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.all.accept_source_route = 0
+net.ipv6.conf.all.accept_source_route = 0
 net.ipv4.conf.all.rp_filter = 1
+net.ipv4.conf.all.log_martians = 1
 kernel.kptr_restrict = 2
 kernel.dmesg_restrict = 1
 kernel.yama.ptrace_scope = 1
+fs.protected_hardlinks = 1
+fs.protected_symlinks = 1
+fs.suid_dumpable = 0
 EOF
 sysctl --system >/dev/null 2>&1 || true
 
@@ -122,4 +134,6 @@ echo "Fail2ban sshd: $(fail2ban-client status sshd 2>/dev/null | tr '\n' ' ' || 
 echo "SSH PermitRootLogin: $(sshd -T 2>/dev/null | awk '/^permitrootlogin / {print $2}' || echo 'unbekannt')"
 echo "SSH PasswordAuthentication: $(sshd -T 2>/dev/null | awk '/^passwordauthentication / {print $2}' || echo 'unbekannt')"
 echo "Unattended-Upgrades: $(systemctl is-active unattended-upgrades 2>/dev/null || echo 'unbekannt')"
+echo "Docker 0.0.0.0-Bindungen:"
+docker ps --format '{{.Names}}: {{.Ports}}' | grep '0.0.0.0:' || echo "Keine 0.0.0.0-Bindungen (OK)"
 echo "HARDENING_OK"

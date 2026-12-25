@@ -2091,8 +2091,8 @@ function initServerWakeButtons() {
     .then((data) => {
       if (!data || typeof data.serverOnline !== "boolean") return;
       kicker.textContent = data.serverOnline
-        ? "Homelab-Server · johannesserver · Online"
-        : "Homelab-Server · johannesserver · Schläft";
+        ? "Homelab-Server · Terfens · Online"
+        : "Homelab-Server · Terfens · Schläft";
     })
     .catch(() => {});
 }

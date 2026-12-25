@@ -167,7 +167,7 @@ function buildSleepHtml(serviceName, wakeUrl) {
   <main class="card">
     <div class="badge">&#9679; Energiesparmodus</div>
     <h1>${safeName} schläft gerade</h1>
-    <p>Der Heimserver <strong>johannesserver</strong> ist momentan ausgeschaltet. Du kannst Johannes eine kurze Nachricht schicken, damit er den Server einschaltet.</p>
+    <p>Der Terfens-Server befindet sich momentan im Ruhemodus. Du kannst dem Betreiber eine kurze Nachricht schicken, damit der Server eingeschaltet wird.</p>
     <div class="actions">
       <button type="button" id="wake-btn" data-wake-url="${safeWakeUrl}">Server einschalten anfragen</button>
       <a href="https://terfens.me/" class="btn">&larr; Zurück zu terfens.me</a>
@@ -250,7 +250,11 @@ export function createSleepProxyHandler({ fetchFn = (...args) => fetch(...args) 
             "Content-Type": "application/json; charset=utf-8",
             "Cache-Control": "no-store",
             "Retry-After": "15",
-            "X-Content-Type-Options": "nosniff"
+            "X-Content-Type-Options": "nosniff",
+            "X-Robots-Tag": "noindex, nofollow",
+            "Cross-Origin-Opener-Policy": "same-origin",
+            "Cross-Origin-Resource-Policy": "same-origin",
+            "X-Permitted-Cross-Domain-Policies": "none"
           }
         }
       );
@@ -262,7 +266,8 @@ export function createSleepProxyHandler({ fetchFn = (...args) => fetch(...args) 
         headers: {
           "Cache-Control": "no-store",
           "Retry-After": "15",
-          "X-Content-Type-Options": "nosniff"
+          "X-Content-Type-Options": "nosniff",
+          "X-Robots-Tag": "noindex, nofollow"
         }
       });
     }
@@ -277,6 +282,9 @@ export function createSleepProxyHandler({ fetchFn = (...args) => fetch(...args) 
         "X-Frame-Options": "DENY",
         "Referrer-Policy": "no-referrer",
         "X-Robots-Tag": "noindex, nofollow",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Resource-Policy": "same-origin",
+        "X-Permitted-Cross-Domain-Policies": "none",
         "Content-Security-Policy": SLEEP_PAGE_CSP
       }
     });

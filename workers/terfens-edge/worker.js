@@ -73,8 +73,22 @@ function jsonResponse(payload, status = 200, extraHeaders = {}) {
   });
 }
 
+const FINGERPRINT_HEADERS = [
+  "Server",
+  "X-Powered-By",
+  "X-GitHub-Request-Id",
+  "X-Served-By",
+  "X-Cache",
+  "X-Cache-Hits",
+  "X-Timer",
+  "Via"
+];
+
 export function applySecurityHeaders(response, pathname = "/") {
   const headers = new Headers(response.headers);
+  for (const h of FINGERPRINT_HEADERS) {
+    headers.delete(h);
+  }
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
     if (!headers.has(k)) headers.set(k, v);
   }

@@ -993,6 +993,19 @@ if (unitOk) {
 // 8. Terfens Zeitreise Foto-Katalog prüfen
 execFileSync(process.execPath, [path.join(ROOT, "zeitreise/scripts/validate-photos.mjs")], { stdio: "inherit" });
 
+// 9. OPSEC-Prüfung (keine internen Hostnamen, Tailscale-IDs, versteckten Admin-Präfixe oder privaten Repo-Links)
+const OPSEC_FORBIDDEN_RE = /johannesserver|tail14cad4|adm-2e68|github\.com\/EdingInhaler\/terfens-chat/i;
+for (const file of HTML_FILES) {
+  const content = htmlByFile.get(file);
+  if (OPSEC_FORBIDDEN_RE.test(content)) {
+    fail(`${file}: OPSEC-Verstoß (interner Hostname, Tailscale-ID, Admin-Präfix oder privates Repo gefunden)`);
+  }
+}
+if (OPSEC_FORBIDDEN_RE.test(scriptSrc)) {
+  fail("script.js: OPSEC-Verstoß (interner Hostname, Tailscale-ID, Admin-Präfix oder privates Repo gefunden)");
+}
+console.log("OK: OPSEC check passed (no internal hostnames, admin prefixes, or private repo links)");
+
 if (process.exitCode) {
   process.exit(process.exitCode);
 }

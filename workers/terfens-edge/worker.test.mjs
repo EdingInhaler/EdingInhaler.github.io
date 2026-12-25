@@ -9,7 +9,10 @@ test("applies strict HTTP security headers and strips wildcard CORS on HTML", as
         status: 200,
         headers: {
           "Content-Type": "text/html; charset=utf-8",
-          "Access-Control-Allow-Origin": "*"
+          "Access-Control-Allow-Origin": "*",
+          Server: "GitHub.com",
+          "X-Powered-By": "Express",
+          "X-GitHub-Request-Id": "ABC123"
         }
       })
   });
@@ -23,6 +26,9 @@ test("applies strict HTTP security headers and strips wildcard CORS on HTML", as
   assert.equal(res.headers.get("Cross-Origin-Opener-Policy"), "same-origin");
   assert.equal(res.headers.get("Cross-Origin-Resource-Policy"), "same-origin");
   assert.equal(res.headers.get("Access-Control-Allow-Origin"), null);
+  assert.equal(res.headers.get("Server"), null);
+  assert.equal(res.headers.get("X-Powered-By"), null);
+  assert.equal(res.headers.get("X-GitHub-Request-Id"), null);
   assert.ok(res.headers.get("Content-Security-Policy")?.includes("frame-ancestors 'none'"));
   assert.ok(res.headers.get("Content-Security-Policy")?.includes("https://chat.terfens.me"));
 });
