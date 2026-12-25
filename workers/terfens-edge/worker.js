@@ -47,7 +47,7 @@ export function buildHttpCsp(pathname = "/") {
     "script-src 'self'",
     "style-src 'self'",
     "img-src 'self' data:",
-    "connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://guessr-api.terfens.me https://chat.terfens.me",
+    "connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://guessr-api.terfens.me https://chat.terfens.me https://schach.terfens.me https://besirunner.terfens.me",
     "frame-src https://www.openstreetmap.org",
     "worker-src 'self'",
     "manifest-src 'self'",

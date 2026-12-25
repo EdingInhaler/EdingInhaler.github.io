@@ -12,10 +12,13 @@ import {
   clampYear,
   formatPoints,
   formatTargetYear,
+  generateDuelCode,
   getDailyNumber,
   getDailyPhotos,
+  getDuelPhotos,
   getViennaDateKey,
   getYearDiff,
+  normalizeDuelCode,
   pickRandomPhotos,
   scoreEmoji
 } from "./zeitreise/engine.mjs";
@@ -31,6 +34,9 @@ const ui = {
   reveal: el("zr-reveal"),
   summary: el("zr-summary"),
   loadStatus: el("zr-load-status"),
+  duelBanner: el("zr-duel-banner"),
+  duelBannerText: el("zr-duel-banner-text"),
+  duelBannerStart: el("zr-duel-banner-start"),
 
   dailyBadge: el("zr-daily-badge"),
   dailyMeta: el("zr-daily-meta"),
@@ -43,6 +49,10 @@ const ui = {
   startDaily: el("zr-start-daily"),
   startClassic: el("zr-start-classic"),
   startEndless: el("zr-start-endless"),
+  createDuel: el("zr-create-duel"),
+  duelInput: el("zr-duel-input"),
+  joinDuel: el("zr-join-duel"),
+  duelError: el("zr-duel-error"),
 
   hudMode: el("zr-hud-mode"),
   hudRound: el("zr-hud-round"),
@@ -108,6 +118,7 @@ let mapMarker = null;
 let state = {
   view: "lobby",
   mode: "classic",
+  duelCode: null,
   proMode: false,
   dailyKey: getViennaDateKey(),
   dailyNumber: getDailyNumber(getViennaDateKey()),
@@ -288,9 +299,11 @@ function startRound() {
 
   const modeLabel = state.mode === "daily"
     ? `Daily #${state.dailyNumber}`
-    : state.mode === "endless"
-      ? "Endlos"
-      : "Klassik";
+    : state.mode === "duel" && state.duelCode
+      ? `Duell ${state.duelCode}`
+      : state.mode === "endless"
+        ? "Endlos"
+        : "Klassik";
   ui.hudMode.textContent = modeLabel;
   ui.hudRound.textContent = state.mode === "endless"
     ? `Runde ${state.roundIndex + 1}`
@@ -313,12 +326,20 @@ function startRound() {
   ensureMap();
 }
 
-function startGame(mode) {
+function showDuelError(msg) {
+  if (!ui.duelError) return;
+  ui.duelError.textContent = msg;
+  ui.duelError.classList.toggle("hidden", !msg);
+}
+
+function startGame(mode, rawDuelCode = null) {
   if (!catalog.length) return;
+  showDuelError("");
   if (mode === "daily") {
     const existing = getDailyRecord(state.dailyKey);
     if (existing) {
       state.mode = "daily";
+      state.duelCode = null;
       state.proMode = Boolean(existing.proMode);
       state.rounds = existing.rounds;
       state.totalScore = existing.totalScore;
@@ -327,7 +348,17 @@ function startGame(mode) {
     }
   }
 
+  let duelCode = null;
+  if (mode === "duel") {
+    duelCode = normalizeDuelCode(rawDuelCode);
+    if (!duelCode) {
+      showDuelError("Bitte einen gültigen 6-stelligen Duell-Code eingeben (z. B. TR84K2).");
+      return;
+    }
+  }
+
   state.mode = mode;
+  state.duelCode = duelCode;
   state.proMode = Boolean(ui.proToggle.checked);
   state.roundIndex = 0;
   state.totalScore = 0;
@@ -337,6 +368,8 @@ function startGame(mode) {
 
   if (mode === "daily") {
     state.deck = getDailyPhotos(catalog, state.dailyKey, ROUNDS_PER_GAME);
+  } else if (mode === "duel") {
+    state.deck = getDuelPhotos(catalog, duelCode, ROUNDS_PER_GAME);
   } else if (mode === "endless") {
     state.endlessPool = pickRandomPhotos(catalog, catalog.length);
     state.deck = [state.endlessPool[0]];
@@ -539,12 +572,16 @@ function showSummary(isReplayView = false) {
   const maxScore = getMaxScore();
   ui.summaryKicker.textContent = state.mode === "daily"
     ? `Tages-Challenge #${state.dailyNumber} · ${state.dailyKey}`
-    : state.mode === "endless"
-      ? `Endlos-Modus · ${state.rounds.length} Runden überstanden`
-      : "Klassik-Runde beendet";
+    : state.mode === "duel" && state.duelCode
+      ? `Freunde-Duell · Code ${state.duelCode}`
+      : state.mode === "endless"
+        ? `Endlos-Modus · ${state.rounds.length} Runden überstanden`
+        : "Klassik-Runde beendet";
   ui.summaryTitle.textContent = state.mode === "daily"
     ? "Heutige Zeitreise abgeschlossen"
-    : "Dein Zeitreise-Ergebnis";
+    : state.mode === "duel"
+      ? `Duell ${state.duelCode || ""} beendet`
+      : "Dein Zeitreise-Ergebnis";
   ui.summaryScore.textContent = `${formatPoints(state.totalScore)} / ${formatPoints(maxScore)}`;
   ui.summaryEmojis.textContent = state.rounds.map((r) => scoreEmoji(r.diff)).join("");
 
@@ -578,6 +615,7 @@ async function copyShareText() {
     mode: state.mode,
     dailyNumber: state.dailyNumber,
     dateKey: state.dailyKey,
+    duelCode: state.duelCode,
     rounds: state.rounds,
     totalScore: state.totalScore,
     maxScore: getMaxScore()
@@ -609,6 +647,15 @@ function bindEvents() {
   ui.startDaily.addEventListener("click", () => startGame("daily"));
   ui.startClassic.addEventListener("click", () => startGame("classic"));
   ui.startEndless.addEventListener("click", () => startGame("endless"));
+  ui.createDuel.addEventListener("click", () => startGame("duel", generateDuelCode()));
+  ui.joinDuel.addEventListener("click", () => startGame("duel", ui.duelInput.value));
+  ui.duelInput.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      startGame("duel", ui.duelInput.value);
+    }
+  });
+  ui.duelBannerStart.addEventListener("click", () => startGame("duel", ui.duelInput.value));
   ui.quitBtn.addEventListener("click", () => {
     updateLobbyStats();
     setView("lobby");
@@ -634,7 +681,15 @@ function bindEvents() {
   });
 
   ui.shareBtn.addEventListener("click", copyShareText);
-  ui.replayBtn.addEventListener("click", () => startGame(state.mode === "endless" ? "endless" : "classic"));
+  ui.replayBtn.addEventListener("click", () => {
+    if (state.mode === "duel") {
+      startGame("duel", generateDuelCode());
+    } else if (state.mode === "endless") {
+      startGame("endless");
+    } else {
+      startGame("classic");
+    }
+  });
   ui.lobbyBtn.addEventListener("click", () => {
     updateLobbyStats();
     setView("lobby");
@@ -678,6 +733,13 @@ async function init() {
     }
     catalog = data;
     updateLobbyStats();
+    const params = new URLSearchParams(window.location.search);
+    const urlDuel = normalizeDuelCode(params.get("duel"));
+    if (urlDuel) {
+      ui.duelInput.value = urlDuel;
+      ui.duelBannerText.textContent = `Duell-Einladung (${urlDuel}) – exakt 5 gleiche Fotos!`;
+      ui.duelBanner.classList.remove("hidden");
+    }
   } catch (err) {
     showLoadError(`Foto-Archiv konnte nicht geladen werden (${err.message}).`);
   }

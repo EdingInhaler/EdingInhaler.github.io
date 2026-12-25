@@ -196,6 +196,54 @@ export function getDailyPhotos(catalog, dateKey, count = ROUNDS_PER_GAME) {
   return seededShuffle(sorted, `terfens-zeitreise:${dateKey}`).slice(0, Math.min(count, sorted.length));
 }
 
+export const DUEL_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/**
+ * Normalizes a 6-character duel code (strips separators/whitespace, uppercases).
+ * Returns null if invalid.
+ * @param {string} raw
+ * @returns {string | null}
+ */
+export function normalizeDuelCode(raw) {
+  const cleaned = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (cleaned.length !== 6) return null;
+  for (let i = 0; i < cleaned.length; i += 1) {
+    if (!DUEL_ALPHABET.includes(cleaned[i])) return null;
+  }
+  return cleaned;
+}
+
+/**
+ * Generates a random 6-character duel code from an unambiguous alphabet.
+ * @param {() => number} [rng]
+ * @returns {string}
+ */
+export function generateDuelCode(rng = Math.random) {
+  let code = "";
+  for (let i = 0; i < 6; i += 1) {
+    const idx = Math.floor(rng() * DUEL_ALPHABET.length);
+    code += DUEL_ALPHABET[idx % DUEL_ALPHABET.length];
+  }
+  return code;
+}
+
+/**
+ * Selects a deterministic set of photos for a friend duel code.
+ * @template T
+ * @param {T[]} catalog
+ * @param {string} duelCode
+ * @param {number} [count]
+ * @returns {T[]}
+ */
+export function getDuelPhotos(catalog, duelCode, count = ROUNDS_PER_GAME) {
+  const code = normalizeDuelCode(duelCode);
+  if (!code) {
+    throw new Error("Ungültiger Duell-Code");
+  }
+  const sorted = catalog.slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  return seededShuffle(sorted, `terfens-zeitreise-duel:${code}`).slice(0, Math.min(count, sorted.length));
+}
+
 /**
  * Selects a shuffled list of photos for Classic or Endless mode.
  * @template T
@@ -251,16 +299,19 @@ export function formatTargetYear(photo) {
 
 /**
  * Builds a compact shareable text summary for WhatsApp / Terfens Chat.
- * @param {{ mode: string, dailyNumber?: number, dateKey?: string, rounds: Array<{ diff: number }>, totalScore: number, maxScore: number }} params
+ * @param {{ mode: string, dailyNumber?: number, dateKey?: string, duelCode?: string | null, rounds: Array<{ diff: number }>, totalScore: number, maxScore: number }} params
  * @returns {string}
  */
-export function buildShareText({ mode, dailyNumber, dateKey, rounds, totalScore, maxScore }) {
+export function buildShareText({ mode, dailyNumber, dateKey, duelCode, rounds, totalScore, maxScore }) {
   const emojis = rounds.map((r) => scoreEmoji(r.diff)).join("");
   const scoreStr = `${formatPoints(totalScore)} / ${formatPoints(maxScore)}`;
   let header;
   if (mode === "daily") {
     const label = dailyNumber ? `#${dailyNumber}` : (dateKey || "");
     header = `🕰️ Terfens Zeitreise ${label} · ${scoreStr}`;
+  } else if (mode === "duel" && duelCode) {
+    const code = normalizeDuelCode(duelCode) || duelCode;
+    return `🕰️ Terfens Zeitreise Duell (${code}) · ${scoreStr}\n${emojis}\nFordere mich heraus: https://terfens.me/zeitreise.html?duel=${code}`;
   } else if (mode === "endless") {
     header = `🕰️ Terfens Zeitreise (Endlos) · ${rounds.length} Runden · ${scoreStr}`;
   } else {

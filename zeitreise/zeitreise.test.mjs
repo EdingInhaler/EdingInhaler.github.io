@@ -11,9 +11,12 @@ import {
   calculateLocationBonus,
   calculateYearScore,
   formatTargetYear,
+  generateDuelCode,
   getDailyNumber,
   getDailyPhotos,
+  getDuelPhotos,
   getYearDiff,
+  normalizeDuelCode,
   scoreEmoji,
   validatePhotosCatalog
 } from "./engine.mjs";
@@ -77,6 +80,34 @@ test("getDailyPhotos is deterministic per dateKey and differs across dates", () 
   assert.notDeepEqual(a1, b);
   assert.equal(getDailyNumber("2026-12-25", "2026-12-25"), 1);
   assert.equal(getDailyNumber("2026-12-27", "2026-12-25"), 3);
+});
+
+test("duel codes normalize, generate valid 6-char codes, and produce deterministic photo decks", () => {
+  assert.equal(normalizeDuelCode("tr-84k2"), "TR84K2");
+  assert.equal(normalizeDuelCode("TR 84 K2"), "TR84K2");
+  assert.equal(normalizeDuelCode("invalid"), null);
+  assert.equal(normalizeDuelCode("OOOOOO"), null);
+
+  const generated = generateDuelCode();
+  assert.equal(normalizeDuelCode(generated), generated);
+
+  const catalog = JSON.parse(fs.readFileSync(path.join(repoRoot, "zeitreise/data/photos.json"), "utf8"));
+  const d1 = getDuelPhotos(catalog, "TR-84K2", 5).map((p) => p.id);
+  const d2 = getDuelPhotos(catalog, "tr84k2", 5).map((p) => p.id);
+  const d3 = getDuelPhotos(catalog, "AB23CD", 5).map((p) => p.id);
+  assert.deepEqual(d1, d2);
+  assert.equal(d1.length, 5);
+  assert.notDeepEqual(d1, d3);
+
+  const share = buildShareText({
+    mode: "duel",
+    duelCode: "TR84K2",
+    rounds: [{ diff: 0 }, { diff: 2 }, { diff: 10 }, { diff: 0 }, { diff: 30 }],
+    totalScore: 19400,
+    maxScore: 25000
+  });
+  assert.ok(share.includes("Duell (TR84K2)"));
+  assert.ok(share.includes("https://terfens.me/zeitreise.html?duel=TR84K2"));
 });
 
 test("buildShareText formats score and emoji summary cleanly", () => {

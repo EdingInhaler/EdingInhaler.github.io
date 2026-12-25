@@ -125,6 +125,10 @@
         </div>
 
         <p id="zr-load-status" class="zr-status-banner hidden" role="alert"></p>
+        <div id="zr-duel-banner" class="zr-duel-banner hidden" role="status" aria-live="polite">
+          <span id="zr-duel-banner-text">Duell-Einladung erkannt!</span>
+          <button type="button" id="zr-duel-banner-start" class="btn btn-primary zr-btn-compact">Duell direkt starten &rarr;</button>
+        </div>
 
         <div class="zr-mode-grid">
           <article class="zr-mode-card zr-mode-card--featured">
@@ -150,6 +154,23 @@
             <p class="zr-mode-meta" id="zr-endless-meta">Beste Serie: 0</p>
             <button type="button" id="zr-start-endless" class="btn btn-secondary">Endlos starten &rarr;</button>
           </article>
+        </div>
+
+        <div class="zr-duel-box">
+          <div class="zr-duel-copy">
+            <span class="zr-kicker">Freunde-Duell &middot; Gleiche 5 Fotos</span>
+            <h2>Gegen Freunde antreten</h2>
+            <p>Erstelle einen 6-stelligen Duell-Code oder tritt per Code/Link gegen Freunde an &ndash; alle spielen exakt dieselben 5 Runden.</p>
+          </div>
+          <div class="zr-duel-controls">
+            <button type="button" id="zr-create-duel" class="btn btn-primary">Neuen Code starten</button>
+            <div class="zr-duel-join">
+              <label for="zr-duel-input" class="skip-link">Duell-Code eingeben</label>
+              <input type="text" id="zr-duel-input" class="zr-duel-input" maxlength="7" placeholder="z. B. TR84K2" autocomplete="off" spellcheck="false">
+              <button type="button" id="zr-join-duel" class="btn btn-secondary">Beitreten</button>
+            </div>
+          </div>
+          <p id="zr-duel-error" class="zr-duel-error hidden" role="alert"></p>
         </div>
 
         <div class="zr-options-row">

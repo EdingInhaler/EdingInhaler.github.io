@@ -1722,6 +1722,151 @@ function renderLiveServicesHtml(services) {
   `;
 }
 
+function computeWeisslahnCheck(cur, todayForecast) {
+  const temp = Number(cur?.temperature);
+  const wind = Number(cur?.windSpeed) || 0;
+  const code = Number(cur?.weatherCode);
+  const rainProb = Number(todayForecast?.precipitationProbability) || 0;
+  const isStorm = code >= 95;
+  const isRain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || rainProb >= 65;
+  const isSnow = (code >= 71 && code <= 77) || (code >= 85 && code <= 86);
+
+  if (isStorm) {
+    return { badge: "Gewitterwarnung", text: "Am Badesee Weißlahn & am Berg heute lieber Schutz suchen.", warn: true };
+  }
+  if (isSnow) {
+    return { badge: "Winterwetter", text: "Schneefall oder Glätte – perfekt für einen gemütlichen Spaziergang mit fester Kleidung.", warn: true };
+  }
+  if (isRain) {
+    return { badge: "Regenjacke einpacken", text: `Niederschlagsrisiko ${Math.round(rainProb)} % – heute eher nass rund um die Weißlahn.`, warn: true };
+  }
+  if (Number.isFinite(temp) && temp >= 24 && wind < 25 && rainProb < 35) {
+    return { badge: "Top Badewetter", text: "Sonnig und warm – ideale Bedingungen für den Badesee Weißlahn.", warn: false };
+  }
+  if (Number.isFinite(temp) && temp >= 12 && temp < 24 && wind < 30 && rainProb < 40) {
+    return { badge: "Ideal zum Wandern", text: "Angenehme Temperaturen für Maria Larch, Umlberg oder den Innradweg.", warn: false };
+  }
+  return { badge: "Frisch & ruhig", text: "Kühles Wetter in Terfens – warm anziehen für Ausflüge im Inntal.", warn: false };
+}
+
+function renderWeisslahnHtml(cur, todayForecast) {
+  const info = computeWeisslahnCheck(cur, todayForecast);
+  const cls = info.warn ? "weisslahn-chip weisslahn-chip--warn" : "weisslahn-chip";
+  return `
+    <div class="${cls}" aria-label="Weißlahn- und Ausflugswetter">
+      <div><strong>Weißlahn &amp; Ausflug:</strong> ${escapeHtml(info.text)}</div>
+      <span class="weisslahn-chip-badge">${escapeHtml(info.badge)}</span>
+    </div>
+  `;
+}
+
+function readZeitreiseLocalRecord() {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem("terfens_zeitreise_stats_v1") : null;
+    const obj = raw ? JSON.parse(raw) : {};
+    const best = Number(obj?.bestClassic) || 0;
+    const streak = Number(obj?.dailyStreak) || 0;
+    return {
+      id: "zeitreise",
+      game: "Terfens Zeitreise",
+      leader: best > 0 ? "Dein Rekord" : "Noch offen",
+      score: best > 0 ? `${Math.round(best).toLocaleString("de-AT")} Pkt. · Streak ${streak}` : "Jetzt spielen",
+      url: "zeitreise.html"
+    };
+  } catch {
+    return {
+      id: "zeitreise",
+      game: "Terfens Zeitreise",
+      leader: "Noch offen",
+      score: "Jetzt spielen",
+      url: "zeitreise.html"
+    };
+  }
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs = 4000) {
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, {
+      mode: "cors",
+      referrerPolicy: "no-referrer",
+      signal: controller ? controller.signal : undefined
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function fetchHallOfFame() {
+  const [guessrData, schachData, besiData] = await Promise.all([
+    fetchJsonWithTimeout("https://guessr-api.terfens.me/api/leaderboard"),
+    fetchJsonWithTimeout("https://schach.terfens.me/api/leaderboard?category=blitz"),
+    fetchJsonWithTimeout("https://besirunner.terfens.me/api/leaderboard")
+  ]);
+
+  const guessrTop = Array.isArray(guessrData?.items) ? guessrData.items[0] : (Array.isArray(guessrData) ? guessrData[0] : null);
+  const schachTop = Array.isArray(schachData?.items) ? schachData.items[0] : null;
+  const besiTop = Array.isArray(besiData?.solo) ? besiData.solo[0] : null;
+
+  return [
+    {
+      id: "guessr",
+      game: "TerfensGuessr",
+      leader: guessrTop?.name || guessrTop?.username || "–",
+      score: Number.isFinite(Number(guessrTop?.score)) ? `${Math.round(Number(guessrTop.score)).toLocaleString("de-AT")} Pkt.` : "Kein Abruf",
+      url: "guessr.html"
+    },
+    {
+      id: "schach",
+      game: "Terfens Schach",
+      leader: schachTop?.username || "–",
+      score: Number.isFinite(Number(schachTop?.eloBlitz)) ? `${Math.round(Number(schachTop.eloBlitz))} Blitz-Elo` : "Kein Abruf",
+      url: "https://schach.terfens.me"
+    },
+    {
+      id: "besirunner",
+      game: "BESI Super Run",
+      leader: besiTop?.name || "–",
+      score: Number.isFinite(Number(besiTop?.score)) ? `${Math.round(Number(besiTop.score)).toLocaleString("de-AT")} Pkt.` : "Kein Abruf",
+      url: "https://besirunner.terfens.me"
+    },
+    readZeitreiseLocalRecord()
+  ];
+}
+
+function renderHallOfFameHtml(entries) {
+  if (!Array.isArray(entries) || !entries.length) return "";
+  const cards = entries
+    .map((entry) => {
+      const link = sanitizeLiveServiceUrl(entry.url);
+      const attrs = link.external ? ' target="_blank" rel="noopener noreferrer"' : "";
+      return `
+        <a class="hof-card" href="${escapeHtml(link.href)}"${attrs}>
+          <span class="hof-game">${escapeHtml(entry.game || "")}</span>
+          <span class="hof-leader">${escapeHtml(entry.leader || "–")}</span>
+          <span class="hof-score">${escapeHtml(entry.score || "")}</span>
+        </a>
+      `;
+    })
+    .join("");
+  return `
+    <div class="hall-of-fame" aria-label="Terfens Hall of Fame">
+      <div class="live-services-head">
+        <span class="live-services-title">Terfens Hall of Fame (#1 Rekorde)</span>
+        <span class="live-services-note">First-Party-Abruf</span>
+      </div>
+      <div class="hall-of-fame-grid">
+        ${cards}
+      </div>
+    </div>
+  `;
+}
+
 function initWeatherWidgets() {
   const widgets = Array.from(document.querySelectorAll("[data-weather-widget]"));
   if (!widgets.length) return;
@@ -1743,11 +1888,13 @@ function initWeatherWidgets() {
       }
 
       const extraPromise = isFullMode ? probeExtraLiveServices() : Promise.resolve([]);
+      const hofPromise = isFullMode ? fetchHallOfFame() : Promise.resolve([]);
 
       try {
-        const [res, extraItems] = await Promise.all([
+        const [res, extraItems, hofEntries] = await Promise.all([
           fetch(TERFENS_LIVE_ENDPOINT, { referrerPolicy: "no-referrer" }),
-          extraPromise
+          extraPromise,
+          hofPromise
         ]);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
@@ -1789,7 +1936,9 @@ function initWeatherWidgets() {
           })
           .join("");
 
+        const weisslahnHtml = isFullMode ? renderWeisslahnHtml(cur, forecast[0]) : "";
         const servicesHtml = isFullMode ? renderLiveServicesHtml(mergeLiveServices(data.services, extraItems)) : "";
+        const hofHtml = isFullMode ? renderHallOfFameHtml(hofEntries) : "";
 
         widget.innerHTML = `
           <div class="weather-live">
@@ -1811,7 +1960,9 @@ function initWeatherWidgets() {
             <ul class="weather-forecast" aria-label="3-Tage-Wettervorschau für Terfens">
               ${forecastHtml}
             </ul>
+            ${weisslahnHtml}
             ${servicesHtml}
+            ${hofHtml}
             <p class="weather-source">
               First-Party-Abruf über <code>guessr-api.terfens.me</code> &amp; direkte Health-Checks (Wetterdaten:
               <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, serverseitig zwischengespeichert).

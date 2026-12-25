@@ -180,6 +180,11 @@ export const createServerApp = ({
   });
 
   app.get('/api/leaderboard', requireRateLimit(apiLimiter), (request, response) => {
+    const origin = request.get('origin');
+    if (origin === 'https://terfens.me' || origin === 'https://www.terfens.me') {
+      response.setHeader('Access-Control-Allow-Origin', origin);
+      response.setHeader('Vary', 'Origin');
+    }
     const rawCat = String(request.query.category || 'blitz').toLowerCase();
     const category = VALID_CATEGORIES.includes(rawCat) ? rawCat : 'blitz';
     const items = db.getLeaderboard(category, 20);

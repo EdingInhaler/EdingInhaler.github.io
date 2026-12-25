@@ -300,12 +300,12 @@ console.log("OK: sitemap.xml and robots.txt valid");
 
 // 5. Service Worker Precache-Liste & Datenschutz-Sync prüfen
 const swCode = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-if (!swCode.includes('"terfens-static-v17"')) {
-  fail("sw.js: CACHE_NAME muss auf terfens-static-v17 aktualisiert sein");
+if (!swCode.includes('"terfens-static-v18"')) {
+  fail("sw.js: CACHE_NAME muss auf terfens-static-v18 aktualisiert sein");
 }
 const datenschutzHtml = fs.readFileSync(path.join(ROOT, "datenschutz.html"), "utf8");
-if (!datenschutzHtml.includes("terfens-static-v17")) {
-  fail("datenschutz.html: Cache-Name muss mit sw.js (terfens-static-v17) übereinstimmen");
+if (!datenschutzHtml.includes("terfens-static-v18")) {
+  fail("datenschutz.html: Cache-Name muss mit sw.js (terfens-static-v18) übereinstimmen");
 }
 const scriptSrc = fs.readFileSync(path.join(ROOT, "script.js"), "utf8");
 if (/<img\b[^>]*\bsrc=""/i.test(scriptSrc)) {
@@ -594,6 +594,21 @@ const unitOk = vm.runInContext(`(() => {
   });
   if (!liveServicesHtml.includes("is-online") || !liveServicesHtml.includes("is-degraded") || !liveServicesHtml.includes("Eingeschränkt")) {
     throw new Error("renderLiveServicesHtml fehlerhaft");
+  }
+  const bathCheck = computeWeisslahnCheck({ temperature: 27, windSpeed: 8, weatherCode: 0 }, { precipitationProbability: 5 });
+  if (bathCheck.badge !== "Top Badewetter" || bathCheck.warn !== false) {
+    throw new Error("computeWeisslahnCheck Badewetter fehlerhaft");
+  }
+  const rainCheck = computeWeisslahnCheck({ temperature: 16, windSpeed: 12, weatherCode: 61 }, { precipitationProbability: 80 });
+  if (rainCheck.badge !== "Regenjacke einpacken" || rainCheck.warn !== true) {
+    throw new Error("computeWeisslahnCheck Regen fehlerhaft");
+  }
+  const hofHtml = renderHallOfFameHtml([
+    { id: "guessr", game: "TerfensGuessr", leader: "Max", score: "24.500 Pkt.", url: "guessr.html" },
+    { id: "schach", game: "Terfens Schach", leader: "Anna", score: "1650 Blitz-Elo", url: "https://schach.terfens.me" }
+  ]);
+  if (!hofHtml.includes("hall-of-fame") || !hofHtml.includes("Max") || !hofHtml.includes("Anna")) {
+    throw new Error("renderHallOfFameHtml fehlerhaft");
   }
 
   // CSV Formula Injection Tests

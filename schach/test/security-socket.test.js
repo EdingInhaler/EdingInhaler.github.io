@@ -94,9 +94,17 @@ test('HTTP API endpoints enforce auth, persist games, and report dbOk in /api/he
     });
     assert.equal(botRes.status, 201);
 
-    const lbRes = await fetch(`${base}/api/leaderboard?category=blitz`);
+    const lbRes = await fetch(`${base}/api/leaderboard?category=blitz`, {
+      headers: { Origin: 'https://terfens.me' }
+    });
+    assert.equal(lbRes.headers.get('access-control-allow-origin'), 'https://terfens.me');
     const lb = await lbRes.json();
     assert.equal(lb.items[0].username, 'Tester1');
+
+    const lbBad = await fetch(`${base}/api/leaderboard?category=blitz`, {
+      headers: { Origin: 'https://evil.example' }
+    });
+    assert.equal(lbBad.headers.get('access-control-allow-origin'), null);
 
     const gamesRes = await fetch(`${base}/api/games?mine=1`, { headers: { Cookie: cookieHeader } });
     const games = await gamesRes.json();
