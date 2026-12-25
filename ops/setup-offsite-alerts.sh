@@ -37,9 +37,10 @@ if [[ "${GEN_AGE,,}" == "j" || "${GEN_AGE,,}" == "y" ]]; then
   if ! command -v age-keygen >/dev/null 2>&1; then
     echo "[setup-offsite-alerts] age-keygen nicht installiert – überspringe." >&2
   else
-    TMP_KEY="$(mktemp)"
-    chmod 600 "$TMP_KEY"
-    age-keygen -o "$TMP_KEY" >/dev/null 2>&1
+    TMP_DIR="$(mktemp -d)"
+    chmod 700 "$TMP_DIR"
+    TMP_KEY="${TMP_DIR}/age-key.txt"
+    age-keygen -o "$TMP_KEY" 2>/dev/null
     AGE_RECIPIENT="$(grep -o 'age1[a-z0-9]*' "$TMP_KEY" | head -n 1)"
     echo ""
     echo "================================================================"
@@ -50,6 +51,7 @@ if [[ "${GEN_AGE,,}" == "j" || "${GEN_AGE,,}" == "y" ]]; then
     echo "================================================================"
     echo ""
     shred -u "$TMP_KEY" 2>/dev/null || rm -f "$TMP_KEY"
+    rmdir "$TMP_DIR" 2>/dev/null || true
   fi
 else
   read -r -p "Vorhandener age Public Key (age1..., leer lassen zum Überspringen): " AGE_RECIPIENT
