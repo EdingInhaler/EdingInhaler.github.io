@@ -35,8 +35,8 @@
     "lat": 47.322162,
     "lng": 11.655696,
     "heading": 248,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -65,8 +65,8 @@
     "lat": 47.326889,
     "lng": 11.663016,
     "heading": 61,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -285,8 +285,8 @@
     "lat": 47.321242,
     "lng": 11.652935,
     "heading": 253,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Forchat",
     "hint": "Zwischen Talboden und dem Naturbadesee Weißlahn."
   },
   {
@@ -315,8 +315,8 @@
     "lat": 47.323901,
     "lng": 11.65104,
     "heading": 53,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahner Felder · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahner Felder · Weißlahn & Forchat",
     "hint": "Zwischen Ortskern und dem Naherholungsgebiet Weißlahn."
   },
   {
@@ -325,8 +325,8 @@
     "lat": 47.322968,
     "lng": 11.657212,
     "heading": 215,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -335,8 +335,8 @@
     "lat": 47.323534,
     "lng": 11.660985,
     "heading": 270,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -355,8 +355,8 @@
     "lat": 47.326202,
     "lng": 11.650333,
     "heading": 56,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -365,9 +365,9 @@
     "lat": 47.324976,
     "lng": 11.653889,
     "heading": 336,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-39",
@@ -375,8 +375,8 @@
     "lat": 47.325882,
     "lng": 11.658568,
     "heading": 64,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -405,8 +405,8 @@
     "lat": 47.327618,
     "lng": 11.653653,
     "heading": 53,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -415,7 +415,7 @@
     "lat": 47.3282,
     "lng": 11.656205,
     "heading": 146,
-    "district": "Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
     "label": "Planetenweg · Forchat",
     "hint": "Am Waldrand und Planetenlehrpfad im Forchat."
   },
@@ -465,8 +465,8 @@
     "lat": 47.331357,
     "lng": 11.663296,
     "heading": 101,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Neue Landstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Neue Landstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -475,8 +475,8 @@
     "lat": 47.330748,
     "lng": 11.655791,
     "heading": 247,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat Nord / Vomper Feld · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat Nord / Vomper Feld · Weißlahn & Forchat",
     "hint": "Am Nordrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -2195,8 +2195,8 @@
     "lat": 47.320716,
     "lng": 11.650398,
     "heading": 252,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Forchat",
     "hint": "Zwischen Talboden und dem Naturbadesee Weißlahn."
   },
   {
@@ -2225,8 +2225,8 @@
     "lat": 47.320842,
     "lng": 11.650985,
     "heading": 252,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Forchat",
     "hint": "Zwischen Talboden und dem Naturbadesee Weißlahn."
   },
   {
@@ -2235,8 +2235,8 @@
     "lat": 47.320946,
     "lng": 11.651476,
     "heading": 252,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Forchat",
     "hint": "Zwischen Talboden und dem Naturbadesee Weißlahn."
   },
   {
@@ -2255,8 +2255,8 @@
     "lat": 47.321054,
     "lng": 11.651988,
     "heading": 253,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Forchat",
     "hint": "Zwischen Talboden und dem Naturbadesee Weißlahn."
   },
   {
@@ -2325,8 +2325,8 @@
     "lat": 47.321354,
     "lng": 11.653474,
     "heading": 253,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Forchat",
     "hint": "Zwischen Talboden und dem Naturbadesee Weißlahn."
   },
   {
@@ -2365,8 +2365,8 @@
     "lat": 47.321485,
     "lng": 11.65398,
     "heading": 238,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Zufahrt Badesee Weißlahn · Weißlahn & Forchat",
     "hint": "Zwischen Talboden und dem Naturbadesee Weißlahn."
   },
   {
@@ -2425,8 +2425,8 @@
     "lat": 47.321699,
     "lng": 11.654426,
     "heading": 233,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -2475,8 +2475,8 @@
     "lat": 47.32191,
     "lng": 11.654855,
     "heading": 241,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -2555,8 +2555,8 @@
     "lat": 47.322241,
     "lng": 11.654822,
     "heading": 214,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahner Felder · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahner Felder · Weißlahn & Forchat",
     "hint": "Zwischen Ortskern und dem Naherholungsgebiet Weißlahn."
   },
   {
@@ -2575,8 +2575,8 @@
     "lat": 47.322272,
     "lng": 11.656209,
     "heading": 253,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -2615,8 +2615,8 @@
     "lat": 47.322409,
     "lng": 11.661825,
     "heading": 173,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahner Felder · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahner Felder · Weißlahn & Forchat",
     "hint": "Zwischen Ortskern und dem Naherholungsgebiet Weißlahn."
   },
   {
@@ -2645,8 +2645,8 @@
     "lat": 47.322452,
     "lng": 11.656647,
     "heading": 218,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -2665,8 +2665,8 @@
     "lat": 47.322503,
     "lng": 11.655692,
     "heading": 311,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahner Felder · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahner Felder · Weißlahn & Forchat",
     "hint": "Zwischen Ortskern und dem Naherholungsgebiet Weißlahn."
   },
   {
@@ -2695,8 +2695,8 @@
     "lat": 47.322557,
     "lng": 11.655115,
     "heading": 212,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahner Felder · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahner Felder · Weißlahn & Forchat",
     "hint": "Zwischen Ortskern und dem Naherholungsgebiet Weißlahn."
   },
   {
@@ -2725,8 +2725,8 @@
     "lat": 47.322768,
     "lng": 11.661905,
     "heading": 359,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahner Felder · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahner Felder · Weißlahn & Forchat",
     "hint": "Zwischen Ortskern und dem Naherholungsgebiet Weißlahn."
   },
   {
@@ -2795,8 +2795,8 @@
     "lat": 47.323065,
     "lng": 11.662887,
     "heading": 341,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -2825,8 +2825,8 @@
     "lat": 47.323138,
     "lng": 11.661916,
     "heading": 5,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahner Felder · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahner Felder · Weißlahn & Forchat",
     "hint": "Zwischen Ortskern und dem Naherholungsgebiet Weißlahn."
   },
   {
@@ -2885,8 +2885,8 @@
     "lat": 47.323244,
     "lng": 11.657557,
     "heading": 228,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -2905,8 +2905,8 @@
     "lat": 47.323307,
     "lng": 11.662498,
     "heading": 312,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -2965,8 +2965,8 @@
     "lat": 47.323469,
     "lng": 11.657964,
     "heading": 230,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -2975,8 +2975,8 @@
     "lat": 47.323497,
     "lng": 11.662046,
     "heading": 290,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -2995,8 +2995,8 @@
     "lat": 47.323556,
     "lng": 11.661519,
     "heading": 270,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -3005,8 +3005,8 @@
     "lat": 47.323585,
     "lng": 11.65035,
     "heading": 59,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahner Felder · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahner Felder · Weißlahn & Forchat",
     "hint": "Zwischen Ortskern und dem Naherholungsgebiet Weißlahn."
   },
   {
@@ -3015,8 +3015,8 @@
     "lat": 47.32359,
     "lng": 11.660463,
     "heading": 281,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -3035,8 +3035,8 @@
     "lat": 47.323646,
     "lng": 11.659931,
     "heading": 278,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -3055,8 +3055,8 @@
     "lat": 47.323699,
     "lng": 11.659387,
     "heading": 281,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -3065,8 +3065,8 @@
     "lat": 47.323708,
     "lng": 11.658362,
     "heading": 235,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -3105,8 +3105,8 @@
     "lat": 47.323768,
     "lng": 11.658861,
     "heading": 280,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahn · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahn · Weißlahn & Forchat",
     "hint": "Direkt im Bereich des Naturbadesees & Freizeitparks Weißlahn."
   },
   {
@@ -3235,8 +3235,8 @@
     "lat": 47.324125,
     "lng": 11.651474,
     "heading": 53,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahner Felder · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahner Felder · Weißlahn & Forchat",
     "hint": "Zwischen Ortskern und dem Naherholungsgebiet Weißlahn."
   },
   {
@@ -3295,8 +3295,8 @@
     "lat": 47.324323,
     "lng": 11.65192,
     "heading": 60,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahner Felder · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahner Felder · Weißlahn & Forchat",
     "hint": "Zwischen Ortskern und dem Naherholungsgebiet Weißlahn."
   },
   {
@@ -3345,8 +3345,8 @@
     "lat": 47.324402,
     "lng": 11.648078,
     "heading": 235,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -3395,8 +3395,8 @@
     "lat": 47.324471,
     "lng": 11.652444,
     "heading": 74,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahner Felder · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahner Felder · Weißlahn & Forchat",
     "hint": "Zwischen Ortskern und dem Naherholungsgebiet Weißlahn."
   },
   {
@@ -3425,8 +3425,8 @@
     "lat": 47.324564,
     "lng": 11.653001,
     "heading": 77,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahner Felder · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahner Felder · Weißlahn & Forchat",
     "hint": "Zwischen Ortskern und dem Naherholungsgebiet Weißlahn."
   },
   {
@@ -3455,8 +3455,8 @@
     "lat": 47.324616,
     "lng": 11.648568,
     "heading": 359,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -3475,8 +3475,8 @@
     "lat": 47.324644,
     "lng": 11.65352,
     "heading": 77,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Weißlahner Felder · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Weißlahner Felder · Weißlahn & Forchat",
     "hint": "Zwischen Ortskern und dem Naherholungsgebiet Weißlahn."
   },
   {
@@ -3505,8 +3505,8 @@
     "lat": 47.324766,
     "lng": 11.654242,
     "heading": 73,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -3535,8 +3535,8 @@
     "lat": 47.324884,
     "lng": 11.654769,
     "heading": 71,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -3555,8 +3555,8 @@
     "lat": 47.324946,
     "lng": 11.648846,
     "heading": 33,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -3575,9 +3575,9 @@
     "lat": 47.324949,
     "lng": 11.650409,
     "heading": 53,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-374",
@@ -3605,8 +3605,8 @@
     "lat": 47.325007,
     "lng": 11.65528,
     "heading": 71,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -3645,8 +3645,8 @@
     "lat": 47.325139,
     "lng": 11.655793,
     "heading": 68,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -3655,9 +3655,9 @@
     "lat": 47.325144,
     "lng": 11.65089,
     "heading": 247,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-383",
@@ -3695,8 +3695,8 @@
     "lat": 47.325252,
     "lng": 11.649137,
     "heading": 33,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -3705,9 +3705,9 @@
     "lat": 47.325271,
     "lng": 11.651406,
     "heading": 68,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-388",
@@ -3725,8 +3725,8 @@
     "lat": 47.325279,
     "lng": 11.65629,
     "heading": 67,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -3745,9 +3745,9 @@
     "lat": 47.325313,
     "lng": 11.653688,
     "heading": 338,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-392",
@@ -3765,9 +3765,9 @@
     "lat": 47.325416,
     "lng": 11.651888,
     "heading": 246,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-394",
@@ -3775,8 +3775,8 @@
     "lat": 47.325425,
     "lng": 11.656796,
     "heading": 67,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -3815,8 +3815,8 @@
     "lat": 47.32556,
     "lng": 11.657299,
     "heading": 70,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -3825,9 +3825,9 @@
     "lat": 47.325565,
     "lng": 11.652397,
     "heading": 244,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-400",
@@ -3845,9 +3845,9 @@
     "lat": 47.325656,
     "lng": 11.653495,
     "heading": 337,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-402",
@@ -3865,8 +3865,8 @@
     "lat": 47.325668,
     "lng": 11.657812,
     "heading": 75,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -3875,8 +3875,8 @@
     "lat": 47.325714,
     "lng": 11.64959,
     "heading": 37,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -3885,9 +3885,9 @@
     "lat": 47.325734,
     "lng": 11.652881,
     "heading": 239,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-407",
@@ -3955,9 +3955,9 @@
     "lat": 47.325977,
     "lng": 11.653488,
     "heading": 237,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-414",
@@ -3965,8 +3965,8 @@
     "lat": 47.32598,
     "lng": 11.649931,
     "heading": 44,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -4005,8 +4005,8 @@
     "lat": 47.326046,
     "lng": 11.659058,
     "heading": 66,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -4025,9 +4025,9 @@
     "lat": 47.326166,
     "lng": 11.65395,
     "heading": 238,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-422",
@@ -4035,8 +4035,8 @@
     "lat": 47.326183,
     "lng": 11.659556,
     "heading": 70,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -4075,8 +4075,8 @@
     "lat": 47.326308,
     "lng": 11.66008,
     "heading": 71,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -4085,9 +4085,9 @@
     "lat": 47.326351,
     "lng": 11.654411,
     "heading": 242,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-428",
@@ -4115,8 +4115,8 @@
     "lat": 47.326378,
     "lng": 11.650755,
     "heading": 60,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -4125,8 +4125,8 @@
     "lat": 47.32643,
     "lng": 11.660591,
     "heading": 71,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -4175,9 +4175,9 @@
     "lat": 47.326513,
     "lng": 11.654889,
     "heading": 245,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-438",
@@ -4195,8 +4195,8 @@
     "lat": 47.326549,
     "lng": 11.661097,
     "heading": 72,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -4205,8 +4205,8 @@
     "lat": 47.326554,
     "lng": 11.651178,
     "heading": 59,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -4225,8 +4225,8 @@
     "lat": 47.326643,
     "lng": 11.661613,
     "heading": 78,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -4235,9 +4235,9 @@
     "lat": 47.326669,
     "lng": 11.655382,
     "heading": 244,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-445",
@@ -4245,8 +4245,8 @@
     "lat": 47.326725,
     "lng": 11.662138,
     "heading": 77,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -4255,8 +4255,8 @@
     "lat": 47.326729,
     "lng": 11.651613,
     "heading": 59,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -4295,9 +4295,9 @@
     "lat": 47.326834,
     "lng": 11.655866,
     "heading": 243,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-451",
@@ -4305,8 +4305,8 @@
     "lat": 47.326912,
     "lng": 11.652077,
     "heading": 59,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -4335,7 +4335,7 @@
     "lat": 47.326982,
     "lng": 11.656354,
     "heading": 250,
-    "district": "Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
     "label": "Planetenweg · Forchat",
     "hint": "Am Waldrand und Planetenlehrpfad im Forchat."
   },
@@ -4375,7 +4375,7 @@
     "lat": 47.327079,
     "lng": 11.656881,
     "heading": 261,
-    "district": "Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
     "label": "Planetenweg · Forchat",
     "hint": "Am Waldrand und Planetenlehrpfad im Forchat."
   },
@@ -4385,8 +4385,8 @@
     "lat": 47.327097,
     "lng": 11.652466,
     "heading": 239,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -4415,8 +4415,8 @@
     "lat": 47.327135,
     "lng": 11.66344,
     "heading": 49,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -4485,8 +4485,8 @@
     "lat": 47.327258,
     "lng": 11.652893,
     "heading": 57,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -4535,8 +4535,8 @@
     "lat": 47.327296,
     "lng": 11.663926,
     "heading": 74,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
     "hint": "Am Waldrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -4605,7 +4605,7 @@
     "lat": 47.327449,
     "lng": 11.656936,
     "heading": 149,
-    "district": "Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
     "label": "Planetenweg · Forchat",
     "hint": "Am Waldrand und Planetenlehrpfad im Forchat."
   },
@@ -4715,7 +4715,7 @@
     "lat": 47.327766,
     "lng": 11.656689,
     "heading": 154,
-    "district": "Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
     "label": "Planetenweg · Forchat",
     "hint": "Am Waldrand und Planetenlehrpfad im Forchat."
   },
@@ -4745,8 +4745,8 @@
     "lat": 47.32783,
     "lng": 11.654003,
     "heading": 47,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -4855,8 +4855,8 @@
     "lat": 47.328061,
     "lng": 11.654339,
     "heading": 43,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -5045,8 +5045,8 @@
     "lat": 47.328365,
     "lng": 11.654733,
     "heading": 40,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -5155,9 +5155,9 @@
     "lat": 47.328519,
     "lng": 11.655941,
     "heading": 151,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-543",
@@ -5265,8 +5265,8 @@
     "lat": 47.32867,
     "lng": 11.655071,
     "heading": 36,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -5285,9 +5285,9 @@
     "lat": 47.328835,
     "lng": 11.655693,
     "heading": 151,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Mitterhart · Weißlahn & Mitterhart",
-    "hint": "Im Ortsteil Mitterhart im Osten der Gemeinde."
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat · Weißlahn & Forchat",
+    "hint": "Im ruhigen Siedlungs- und Waldbereich zwischen Weißlahn und Forchat."
   },
   {
     "id": "spot-557",
@@ -5355,8 +5355,8 @@
     "lat": 47.329132,
     "lng": 11.655498,
     "heading": 215,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -5425,8 +5425,8 @@
     "lat": 47.329406,
     "lng": 11.65586,
     "heading": 19,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -5475,8 +5475,8 @@
     "lat": 47.329666,
     "lng": 11.655483,
     "heading": 150,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat Nord / Vomper Feld · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat Nord / Vomper Feld · Weißlahn & Forchat",
     "hint": "Am Nordrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -5485,8 +5485,8 @@
     "lat": 47.329697,
     "lng": 11.656186,
     "heading": 43,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -5515,8 +5515,8 @@
     "lat": 47.329951,
     "lng": 11.656581,
     "heading": 49,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Vomper Landesstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Vomper Landesstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {
@@ -5525,8 +5525,8 @@
     "lat": 47.329993,
     "lng": 11.655227,
     "heading": 156,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat Nord / Vomper Feld · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat Nord / Vomper Feld · Weißlahn & Forchat",
     "hint": "Am Nordrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -5545,8 +5545,8 @@
     "lat": 47.330231,
     "lng": 11.656858,
     "heading": 46,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat Nord / Vomper Feld · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat Nord / Vomper Feld · Weißlahn & Forchat",
     "hint": "Am Nordrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -5565,8 +5565,8 @@
     "lat": 47.330335,
     "lng": 11.655312,
     "heading": 189,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat Nord / Vomper Feld · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat Nord / Vomper Feld · Weißlahn & Forchat",
     "hint": "Am Nordrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -5605,8 +5605,8 @@
     "lat": 47.330706,
     "lng": 11.65703,
     "heading": 308,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat Nord / Vomper Feld · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat Nord / Vomper Feld · Weißlahn & Forchat",
     "hint": "Am Nordrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -5635,8 +5635,8 @@
     "lat": 47.330893,
     "lng": 11.656289,
     "heading": 258,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Forchat Nord / Vomper Feld · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Forchat Nord / Vomper Feld · Weißlahn & Forchat",
     "hint": "Am Nordrand des Forchats im Osten des Gemeindegebiets."
   },
   {
@@ -5665,8 +5665,8 @@
     "lat": 47.331406,
     "lng": 11.662756,
     "heading": 96,
-    "district": "Weißlahn & Mitterhart",
-    "label": "Neue Landstraße · Weißlahn & Mitterhart",
+    "district": "Weißlahn & Forchat",
+    "label": "Neue Landstraße · Weißlahn & Forchat",
     "hint": "Zwischen Terfens Dorf, Forchat und Vomperbach."
   },
   {

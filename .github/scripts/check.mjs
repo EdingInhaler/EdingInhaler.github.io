@@ -857,7 +857,7 @@ const unitOk = vm.runInContext(`(() => {
       panoId: "WeisslahnPano00" + String(i).padStart(4, "0"),
       lat: 47.315 + i * 0.003,
       lng: 11.64 + i * 0.003,
-      district: "Weißlahn & Mitterhart"
+      district: "Weißlahn & Forchat"
     }))
   ];
   const balancedFree = pickRoundSpots(distPool, 5, null, {});
@@ -1020,7 +1020,7 @@ if (!Array.isArray(spotsData) || spotsData.length < 150) {
     "Vomperbach",
     "Umlberg",
     "Eggen, Schlögelsbach & Mairbach",
-    "Weißlahn & Mitterhart"
+    "Weißlahn & Forchat"
   ]) {
     const cnt = districtCounts.get(reqDist) || 0;
     if (cnt < 5) {

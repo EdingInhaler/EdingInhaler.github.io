@@ -166,18 +166,6 @@
     "followUps": ["Wann wurde Terfens erstmals erwähnt?", "Welche Vergleichsfotos gibt es in Zeitreise?"]
   },
   {
-    "id": "mitterhart-birnbaumallee",
-    "title": "Ansitz Mitterhart & Birnbaumallee",
-    "category": "Kultur",
-    "keywords": ["mitterhart", "schloss mitterhart", "ansitz", "birnbaumallee", "allee", "vomp", "blüte", "mai", "fruehling"],
-    "answer": "Unmittelbar an der Ostgrenze von Terfens-Vomperbach jenseits des Vomper Bachs (Gemeinde Vomp) liegt der spätmittelalterliche Ansitz/Schloss Mitterhart. Dorthin führt die geschützte Birnbaumallee – besonders Anfang Mai zur vollen Frühlingsblüte ein beliebtes Ziel für Spaziergänge und Radtouren.",
-    "links": [
-      { "label": "Innradweg & Birnbaumallee", "url": "ausfluege.html" },
-      { "label": "Galerie ansehen", "url": "galerie.html" }
-    ],
-    "followUps": ["Wo verläuft der Innradweg?", "Welche Fotos gibt es in der Galerie?"]
-  },
-  {
     "id": "innradweg-berge",
     "title": "Innradweg, Karwendel & Tuxer Alpen",
     "category": "Natur",
@@ -290,7 +278,7 @@
     "title": "Spiele & Projekte auf terfens.me",
     "category": "Projekte",
     "keywords": ["spiele", "projekte", "game", "guessr", "terfensguessr", "zeitreise", "quiz", "chat", "schach", "besi", "odyssey", "odyssey9", "app", "vergleichspaare", "fotos"],
-    "answer": "Auf terfens.me warten mehrere interaktive Projekte: TerfensGuessr (Street-View-Ortsquiz mit Tages-Challenge & Duell), Terfens Zeitreise (48 historische/aktuelle Fotos inkl. 12 Damals-vs.-Heute-Vergleichen), Terfens Quiz (20 Fragen, Klassik & Schnellrunde, 100 % offline) und der Event-Kalender mit Silvester-Countdown (.ics). Zusätzlich laufen auf dem Homelab-Server Terfens Chat (E2EE-PWA), Terfens Schach (Bots & Stockfish), BESI Super Run (Multiplayer) und Odyssey 9.",
+    "answer": "Auf terfens.me warten mehrere interaktive Projekte: TerfensGuessr (Street-View-Ortsquiz mit Tages-Challenge & Duell), Terfens Zeitreise (46 historische/aktuelle Fotos inkl. 12 Damals-vs.-Heute-Vergleichen), Terfens Quiz (20 Fragen, Klassik & Schnellrunde, 100 % offline) und der Event-Kalender mit Silvester-Countdown (.ics). Zusätzlich laufen auf dem Homelab-Server Terfens Chat (E2EE-PWA), Terfens Schach (Bots & Stockfish), BESI Super Run (Multiplayer) und Odyssey 9.",
     "links": [
       { "label": "TerfensGuessr", "url": "guessr.html" },
       { "label": "Terfens Zeitreise", "url": "zeitreise.html" },

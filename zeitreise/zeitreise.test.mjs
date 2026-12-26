@@ -152,7 +152,7 @@ test("selectDiversePhotos prioritizes distinct locations and years and filterPho
     { id: "b1", location: "Vomperbach", year: 2016 },
     { id: "b2", location: "Vomperbach", year: 2012 },
     { id: "c1", location: "Maria Larch", year: 2010 },
-    { id: "d1", location: "Weißlahn & Mitterhart", year: 2013 },
+    { id: "d1", location: "Weißlahn & Forchat", year: 2013 },
     { id: "e1", location: "Umlberg & Ganalm", year: 2014 }
   ];
 

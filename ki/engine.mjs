@@ -710,7 +710,7 @@ export function answerQuestion(query, context = {}) {
     };
   }
 
-  // Fallback check against the 48 Zeitreise archive photos (e.g. Widum, Mesnerhaus, Terfner Tunnel)
+  // Fallback check against the 46 Zeitreise archive photos (e.g. Widum, Mesnerhaus, Terfner Tunnel)
   const photoMatch = searchZeitreisePhotos(photosCatalog, specificTokens);
   if (photoMatch) {
     const yr = Array.isArray(photoMatch.yearRange)

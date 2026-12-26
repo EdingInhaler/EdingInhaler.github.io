@@ -142,11 +142,11 @@
       explanation: "Von der Terfner Sonnenterrasse blickt man direkt über den Inn hinüber zu Kellerjoch und Gilfert."
     },
     {
-      category: "Denkmäler",
-      question: "Welcher geschützte Baumweg führt unmittelbar an der Ostgrenze bei Vomperbach zum Ansitz Mitterhart?",
-      options: ["Kastanienallee", "Birnbaumallee", "Lindenweg", "Platanenpfad"],
-      answer: 1,
-      explanation: "Die geschützte Birnbaumallee beim Schloss/Ansitz Mitterhart ist vor allem zur Frühlingsblüte ein beliebtes Fotomotiv."
+      category: "Auszeichnung",
+      question: "Welche besondere Auszeichnung erhielt Terfens 1985 beim europäischen Wettbewerb „Entente Florale Europe“?",
+      options: ["Schönstes Blumendorf Europas", "Grünste Gemeinde der Alpen", "Tiroler Wanderdorf des Jahres", "Silberdorf im Inntal"],
+      answer: 0,
+      explanation: "1985 wurde Terfens im Rahmen von „Entente Florale Europe“ als „Schönstes Blumendorf Europas“ ausgezeichnet."
     }
   ];
 

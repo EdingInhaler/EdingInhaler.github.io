@@ -60,8 +60,8 @@
     "yearRange": null,
     "location": "Umlberg & Ganalm",
     "coords": [
-      47.3592,
-      11.6228
+      47.3434,
+      11.6028
     ],
     "hint": "Eine der frühesten Digitalkamera-Aufnahmen im Archiv – schroffe Karwendel-Wände tief oberhalb von Terfens.",
     "story": "Das Vomper Loch ist eine der wildesten und eindrucksvollsten Schluchten im Karwendel. Vom Ausblick bei der Ganalm öffnet sich das steile Tal hoch über dem Gemeindegebiet von Terfens. Im Vergleichsslider siehst du eine aktuelle Aufnahme einer Andachtsgrotte am Eingang ins Vomper Loch (2024).",
@@ -92,7 +92,7 @@
     "title": "Badesee Weißlahn im Spätsommer",
     "year": 2009,
     "yearRange": null,
-    "location": "Weißlahn & Mitterhart",
+    "location": "Weißlahn & Forchat",
     "coords": [
       47.3221,
       11.6566
@@ -160,7 +160,7 @@
     "title": "Badesee Weißlahn am Ostufer",
     "year": 2010,
     "yearRange": null,
-    "location": "Weißlahn & Mitterhart",
+    "location": "Weißlahn & Forchat",
     "coords": [
       47.3219,
       11.6584
@@ -309,23 +309,6 @@
     "todayImage": "zeitreise/assets/kriegerdenkmal-2016.webp"
   },
   {
-    "id": "ansitz-mitterhart",
-    "title": "Ansitz Mitterhart nahe Vomperbach",
-    "year": 2011,
-    "yearRange": null,
-    "location": "Weißlahn & Mitterhart",
-    "coords": [
-      47.3282,
-      11.6745
-    ],
-    "hint": "Spätmittelalterlicher Adelssitz am Übergang beim Vomper Bach an der Grenze zu Vomp.",
-    "story": "Der Ansitz Mitterhart liegt direkt jenseits des Vomper Bachs in der Nachbargemeinde Vomp und ist historisch eng mit dem östlichen Gemeindegebiet von Terfens verbunden (Foto: 17. August 2011).",
-    "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ansitz_Mitterhart,_Vomp.JPG",
-    "image": "assets/img/ansitz-mitterhart-1280.webp",
-    "todayImage": null
-  },
-  {
     "id": "christuskirche-vomperbach",
     "title": "Christuskirche in Vomperbach",
     "year": 2011,
@@ -349,8 +332,8 @@
     "yearRange": null,
     "location": "Vomperbach",
     "coords": [
-      47.3292,
-      11.6698
+      47.3344,
+      11.6596
     ],
     "hint": "Verstecktes Kleindenkmal im schattigen Grün am Rand von Vomperbach.",
     "story": "Die Ölberggrotte liegt am nördlichen Ortsrand von Vomperbach und zählt zu den denkmalgeschützten Kleindenkmälern der Gemeinde Terfens (Foto: 17. August 2011).",
@@ -398,10 +381,10 @@
     "title": "Mündung des Vomper Baches in den Inn",
     "year": 2012,
     "yearRange": null,
-    "location": "Weißlahn & Mitterhart",
+    "location": "Weißlahn & Forchat",
     "coords": [
-      47.323,
-      11.6798
+      47.324,
+      11.6788
     ],
     "hint": "Dort, wo klares Karwendelwasser in den Inn fließt – August-Aufnahme aus den Innauen.",
     "story": "Östlich von Terfens-Vomperbach mündet der Vomper Bach in den Inn. Das Foto wurde am 6. August 2012 im ruhigen Mündungsbereich aufgenommen.",
@@ -415,7 +398,7 @@
     "title": "Naturbadesee Weißlahn (Blick von Nordwesten)",
     "year": 2013,
     "yearRange": null,
-    "location": "Weißlahn & Mitterhart",
+    "location": "Weißlahn & Forchat",
     "coords": [
       47.322,
       11.657
@@ -432,7 +415,7 @@
     "title": "Naturbadesee Weißlahn von Westen",
     "year": 2013,
     "yearRange": null,
-    "location": "Weißlahn & Mitterhart",
+    "location": "Weißlahn & Forchat",
     "coords": [
       47.3217,
       11.6558
@@ -451,8 +434,8 @@
     "yearRange": null,
     "location": "Umlberg & Ganalm",
     "coords": [
-      47.3532,
-      11.6175
+      47.3435,
+      11.603
     ],
     "hint": "Sommerliche Almwanderung im Hochkarwendel – jahrhundertealte Naturdenkmäler.",
     "story": "Die alten Eiben bei der Ganalm stehen als Tiroler Naturdenkmal unter besonderem Schutz. Hermann Hammer fotografierte sie auf einer Bergtour am 10. Juli 2014.",
@@ -468,8 +451,8 @@
     "yearRange": null,
     "location": "Umlberg & Ganalm",
     "coords": [
-      47.3534,
-      11.6179
+      47.3436,
+      11.6032
     ],
     "hint": "Typische Hochsommerszene auf der Terfner Alm – Weiderinder im Schatten des Naturdenkmals.",
     "story": "Auf 1.190 m Seehöhe gehört die Ganalm zu den beliebtesten Ausflugszielen rund um Terfens. Das Bild entstand am 10. Juli 2014 mitten in der Almsaison.",
@@ -493,23 +476,6 @@
     "credit": "Hermann Hammer / User:Haneburger (CC0, Wikimedia)",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Linde_bei_der_Kirche_in_Terfens.jpg",
     "image": "zeitreise/assets/linde-kirche-2014.webp",
-    "todayImage": null
-  },
-  {
-    "id": "birnbaumallee-mitterhart-2016",
-    "title": "Birnbaumallee beim Schloss Mitterhart",
-    "year": 2016,
-    "yearRange": null,
-    "location": "Weißlahn & Mitterhart",
-    "coords": [
-      47.3285,
-      11.6749
-    ],
-    "hint": "Frische Mai-Blüte entlang der historischen Allee unmittelbar neben Vomperbach.",
-    "story": "Die geschützte Birnbaumallee führt zum traditionsreichen Ansitz Mitterhart an der Grenze zwischen Terfens und Vomp. Fotografiert am 6. Mai 2016 zur vollen Frühlingsblüte.",
-    "credit": "Simon Legner / User:simon04 (CC BY-SA 4.0, Wikimedia)",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Birnbaumallee_Schloss_Mitterhart_01.JPG",
-    "image": "assets/img/birnbaumallee-mitterhart-1280.webp",
     "todayImage": null
   },
   {
@@ -738,7 +704,7 @@
     "title": "Westportal des Terfner Tunnels",
     "year": 2023,
     "yearRange": null,
-    "location": "Weißlahn & Mitterhart",
+    "location": "Weißlahn & Forchat",
     "coords": [
       47.3198,
       11.635
@@ -774,8 +740,8 @@
     "yearRange": null,
     "location": "Umlberg & Ganalm",
     "coords": [
-      47.3385,
-      11.6625
+      47.3344,
+      11.6596
     ],
     "hint": "Zeitgenössisches Hochformat-Bild nördlich von Vomperbach am Eingang ins Vomper Loch.",
     "story": "Nördlich von Vomperbach liegt diese Andachtsgrotte am Weg ins Vomper Loch. Das Foto stammt aus einer aktuellen Herbstwanderung im Oktober 2024.",
