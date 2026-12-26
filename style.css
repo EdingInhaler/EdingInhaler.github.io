@@ -290,7 +290,7 @@ button {
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 0.48rem 0.78rem;
+  padding: 0.48rem 0.62rem;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   font-size: 0.92rem;
@@ -318,8 +318,8 @@ button {
 .admin-nav a.active::after {
   content: "";
   position: absolute;
-  left: 0.78rem;
-  right: 0.78rem;
+  left: 0.62rem;
+  right: 0.62rem;
   bottom: 0.14rem;
   height: 2px;
   border-radius: 2px;
@@ -3855,14 +3855,14 @@ footer {
   }
 
   .primary-nav a {
-    padding: 0.36rem 0.38rem;
-    font-size: 0.79rem;
+    padding: 0.36rem 0.32rem;
+    font-size: 0.76rem;
   }
 
   .primary-nav a::after,
   .primary-nav a.active::after {
-    left: 0.38rem;
-    right: 0.38rem;
+    left: 0.32rem;
+    right: 0.32rem;
   }
 
   .theme-toggle {
