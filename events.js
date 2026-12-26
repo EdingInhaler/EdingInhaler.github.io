@@ -239,6 +239,13 @@ function initEventsPage(catalog) {
     ui.yearProgress.textContent = `${pctStr} %`;
     ui.yearProgressLabel.textContent = `Jahr ${yp.year} zu ${pctStr} % geschafft`;
 
+    if (ui.jumpSilvester) {
+      ui.jumpSilvester.setAttribute("aria-pressed", String(isSilvester));
+    }
+    if (ui.jumpNext) {
+      ui.jumpNext.textContent = "Nächstes Event →";
+    }
+
     syncSparks();
   }
 
@@ -336,13 +343,13 @@ function initEventsPage(catalog) {
   });
 
   ui.jumpNext?.addEventListener("click", () => {
-    const nextNonSil = upcoming[0];
-    if (nextNonSil) {
-      focusId = nextNonSil.id;
-      renderHero();
-      renderList();
-      updateCountdownTick();
-    }
+    if (!upcoming.length) return;
+    const currentIdx = upcoming.findIndex((e) => e.id === focusId);
+    const nextIdx = currentIdx >= 0 ? (currentIdx + 1) % upcoming.length : 0;
+    focusId = upcoming[nextIdx].id;
+    renderHero();
+    renderList();
+    updateCountdownTick();
   });
 
   ui.focusIcs?.addEventListener("click", () => downloadIcs(getFocusedEvent()));
