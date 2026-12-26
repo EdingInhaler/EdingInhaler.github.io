@@ -1,6 +1,6 @@
 # Smart Sleep Proxy für `*.terfens.me` Homelab-Dienste
 
-Ersetzt die rohe Cloudflare-Fehlerseite **`HTTP 530`**, wenn `johannesserver` ausgeschaltet ist:
+Ersetzt die rohe Cloudflare-Fehlerseite **`HTTP 530`**, wenn dein Terfens-Server ausgeschaltet ist:
 
 - **Browser-Anfragen (HTML):** Zeigt eine schnelle, gebrandete `terfens.me`-Schlafseite (Dark/Light) mit **„Server einschalten anfragen“**-Button (angebunden an `https://terfens.me/api/wake`, 3/Std.-Limit) und automatischem Reconnect-Check alle 15 Sekunden.
 - **API-/WebSocket-Anfragen (`/api/*`, `/socket.io/*`, JSON):** Liefert sauber `503 Service Unavailable` mit `{ "ok": false, "offline": true, "service": "..." }`.

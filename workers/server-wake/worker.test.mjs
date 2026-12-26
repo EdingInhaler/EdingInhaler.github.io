@@ -45,6 +45,9 @@ test("allows first 3 requests per hour, sends German ntfy push, and blocks 4th u
     const res = await handler(makeRequest("POST", { body: { source: i === 2 ? "live-offline" : "projects" } }), env);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("Access-Control-Allow-Origin"), "https://terfens.me");
+    assert.equal(res.headers.get("X-Content-Type-Options"), "nosniff");
+    assert.equal(res.headers.get("Referrer-Policy"), "no-referrer");
+    assert.equal(res.headers.get("X-Frame-Options"), "DENY");
     const json = await res.json();
     assert.equal(json.ok, true);
     assert.equal(json.used, i);
@@ -54,9 +57,9 @@ test("allows first 3 requests per hour, sends German ntfy push, and blocks 4th u
 
   assert.equal(calls.length, 3);
   assert.equal(calls[0].url, "https://ntfy.sh/terfens-wake-secret-1234");
-  assert.equal(calls[0].init.headers.Title, "johannesserver einschalten!");
+  assert.equal(calls[0].init.headers.Title, "Terfens-Server einschalten!");
   assert.equal(calls[0].init.headers.Priority, "4");
-  assert.match(calls[0].init.body, /johannesserver einzuschalten/);
+  assert.match(calls[0].init.body, /deinen Terfens-Server einzuschalten/);
   assert.match(calls[0].init.body, /1\/3 diese Stunde/);
   assert.match(calls[1].init.body, /Live-Status zeigte offline/);
   assert.ok(kv.store.has(KV_KEY));

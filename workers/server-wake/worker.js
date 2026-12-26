@@ -43,6 +43,9 @@ function jsonResponse(payload, status, extraHeaders = {}) {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "X-Frame-Options": "DENY",
       ...extraHeaders
     }
   });
@@ -182,11 +185,11 @@ export function createWakeHandler({ nowFn = () => Date.now(), fetchFn = (...args
             ? serviceHint
             : "";
     const message =
-      `Jemand auf terfens.me möchte spielen und bittet dich, johannesserver einzuschalten` +
+      `Jemand auf terfens.me möchte spielen und bittet dich, deinen Terfens-Server einzuschalten` +
       `${contextHint} (${timeStr} Uhr, ${usedCount}/${MAX_REQUESTS_PER_HOUR} diese Stunde).`;
 
     const ntfyHeaders = {
-      Title: "johannesserver einschalten!",
+      Title: "Terfens-Server einschalten!",
       Priority: "4",
       Tags: "electric_plug,computer",
       Click: "https://terfens.me/#projekte",

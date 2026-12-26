@@ -1,6 +1,6 @@
 # Server-Wecker für `terfens.me` (Cloudflare Worker + ntfy)
 
-Sendet beim Klick auf **„Server einschalten anfragen“** eine Push-Nachricht über **ntfy.sh** direkt auf dein Handy — auch dann, wenn `johannesserver` komplett ausgeschaltet ist.
+Sendet beim Klick auf **„Server einschalten anfragen“** eine Push-Nachricht über **ntfy.sh** direkt auf dein Handy — auch dann, wenn dein Terfens-Server komplett ausgeschaltet ist.
 
 - **Strenges globales Limit:** max. **3 Nachrichten pro Stunde** (für alle Besucher zusammen, gespeichert in Cloudflare KV).
 - **Origin-Schutz:** erlaubt nur `POST` von `https://terfens.me` und `https://www.terfens.me`.
@@ -29,6 +29,17 @@ Sendet beim Klick auf **„Server einschalten anfragen“** eine Push-Nachricht 
 1. Öffne in Cloudflare deine Domain **`terfens.me` → Workers Routes → Add route**.
 2. Route: **`terfens.me/api/wake*`**
 3. Worker: **`terfens-server-wake`** → **Save**.
+
+## GitHub Actions Auto-Deploy (`WAKE_LIMIT_KV_ID`)
+Der Workflow `.github/workflows/deploy-server-wake.yml` läuft automatisch bei Änderungen unter `workers/server-wake/**` (und manuell per `workflow_dispatch`). Damit der bestehende `WAKE_LIMIT` KV-Speicher und das Secret `NTFY_TOPIC` erhalten bleiben, deployt Wrangler immer mit `--keep-vars`.
+
+1. Im Cloudflare-Dashboard **Storage & Databases → Workers KV → `WAKE_LIMIT`** öffnen und die 32-stellige **Namespace ID** kopieren.
+2. Im GitHub-Repository unter **Settings → Secrets and variables → Actions → New repository secret** anlegen:
+   - Name: **`WAKE_LIMIT_KV_ID`**
+   - Secret: die kopierte Namespace ID
+3. Stelle sicher, dass zusätzlich **`CLOUDFLARE_API_TOKEN`** als Repository-Secret hinterlegt ist.
+
+*(Solange `WAKE_LIMIT_KV_ID` beim Push fehlt, laufen alle Unit-Tests und der Deploy wird sauber mit einem Hinweis übersprungen.)*
 
 ## Tests lokal ausführen
 ```bash
