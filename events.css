@@ -1,0 +1,508 @@
+.ev-main {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.ev-root {
+  display: flex;
+  flex-direction: column;
+  gap: 2.25rem;
+}
+
+/* Hero Countdown Stage */
+.ev-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--border-color);
+  background:
+    radial-gradient(ellipse at 85% 15%, var(--accent-soft), transparent 55%),
+    var(--bg-card);
+  box-shadow: var(--shadow-elevated);
+  padding: clamp(1.5rem, 3.5vw, 2.75rem);
+  transition: border-color 0.3s ease, background 0.3s ease;
+}
+
+.ev-hero--silvester {
+  border-color: var(--warm-border);
+  background:
+    radial-gradient(ellipse at 80% 10%, var(--warm-soft), transparent 55%),
+    radial-gradient(ellipse at 15% 90%, var(--accent-soft), transparent 50%),
+    var(--bg-card);
+}
+
+.ev-spark-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.9;
+}
+
+.ev-hero-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.ev-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ev-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.32rem 0.78rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.ev-hero--silvester .ev-badge {
+  background: var(--warm-soft);
+  border-color: var(--warm-border);
+  color: var(--warm-text);
+}
+
+.ev-relative-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.ev-relative-pill--live {
+  background: var(--warm-soft);
+  border-color: var(--warm-border);
+  color: var(--warm-text);
+}
+
+.ev-hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 4.2vw, 3rem);
+  line-height: 1.12;
+  color: var(--text-primary);
+}
+
+.ev-hero-subtitle {
+  max-width: 65ch;
+  color: var(--text-secondary);
+  font-size: 1.02rem;
+  line-height: 1.6;
+}
+
+.ev-celebration-banner {
+  padding: 0.9rem 1.1rem;
+  border-radius: 12px;
+  border: 1px solid var(--warm-border);
+  background: var(--warm-soft);
+  color: var(--warm-text);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.ev-countdown-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-top: 0.35rem;
+}
+
+.ev-cd-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1rem, 2.2vw, 1.5rem) 0.75rem;
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  text-align: center;
+  min-width: 0;
+}
+
+.ev-hero--silvester .ev-cd-tile {
+  border-color: var(--warm-border);
+}
+
+.ev-cd-num {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-hero--silvester .ev-cd-num {
+  color: var(--warm-text);
+}
+
+.ev-cd-label {
+  margin-top: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.ev-focus-meta {
+  font-size: 0.94rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.ev-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.2rem;
+}
+
+.ev-year-progress-wrap {
+  margin-top: 0.6rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.ev-year-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.ev-year-progress-pct {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.ev-year-progress {
+  width: 100%;
+  height: 10px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-secondary);
+  appearance: none;
+}
+
+.ev-year-progress::-webkit-progress-bar {
+  background: var(--bg-secondary);
+  border-radius: 999px;
+}
+
+.ev-year-progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.ev-year-progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.ev-hero--silvester .ev-year-progress::-webkit-progress-value {
+  background: var(--warm-text);
+}
+
+.ev-hero--silvester .ev-year-progress::-moz-progress-bar {
+  background: var(--warm-text);
+}
+
+.ev-status-msg {
+  padding: 0.9rem 1.1rem;
+  border-radius: 12px;
+  border: 1px solid var(--danger);
+  background: var(--bg-card);
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+/* List & Toolbar */
+.ev-list-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.ev-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ev-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.ev-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ev-filter-pill {
+  padding: 0.48rem 0.92rem;
+  border-radius: 999px;
+  border: 1px solid var(--control-border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.ev-filter-pill:hover {
+  border-color: var(--accent-text);
+  color: var(--text-primary);
+  transform: translateY(-1px);
+}
+
+.ev-filter-pill.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #f4f2ec;
+}
+
+.ev-search-wrap {
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+
+.ev-search-input {
+  width: 100%;
+  padding: 0.55rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--control-border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.92rem;
+}
+
+.ev-search-input::placeholder {
+  color: var(--text-muted);
+}
+
+.ev-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+  gap: 1.1rem;
+}
+
+.ev-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1.2rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
+  transition: transform 0.2s var(--ease-out), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ev-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-elevated);
+}
+
+.ev-card--focused {
+  border-color: var(--warm-border);
+}
+
+.ev-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ev-card-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border: 1px solid var(--accent-border);
+}
+
+.ev-card-cat--feiern {
+  background: var(--warm-soft);
+  color: var(--warm-text);
+  border-color: var(--warm-border);
+}
+
+.ev-card-days {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.ev-card-date {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-card-title {
+  font-family: var(--font-display);
+  font-size: 1.24rem;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+.ev-card-loc {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.ev-card-desc {
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  flex: 1 1 auto;
+}
+
+.ev-card-link {
+  color: var(--accent-text);
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ev-card-link:hover {
+  text-decoration: underline;
+}
+
+.ev-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.ev-btn-sm {
+  padding: 0.42rem 0.78rem;
+  font-size: 0.82rem;
+}
+
+.ev-empty-msg {
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--text-secondary);
+  border: 1px dashed var(--border-color);
+  border-radius: 12px;
+}
+
+/* Official Calendar Note */
+.ev-note-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.35rem 1.5rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+}
+
+.ev-note-card h2 {
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  margin-bottom: 0.35rem;
+  color: var(--text-primary);
+}
+
+.ev-note-card p {
+  max-width: 68ch;
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+@media (max-width: 680px) {
+  .ev-countdown-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ev-search-wrap {
+    max-width: 100%;
+  }
+
+  .ev-hero-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ev-card,
+  .ev-filter-pill,
+  .ev-hero {
+    transition: none;
+  }
+
+  .ev-card:hover,
+  .ev-filter-pill:hover {
+    transform: none;
+  }
+}

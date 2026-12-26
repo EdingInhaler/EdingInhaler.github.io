@@ -2614,6 +2614,7 @@ const SITE_SEARCH_INDEX = [
   { title: "TerfensGuessr", desc: "Street-View-Ortsquiz mit Tages-Challenge & Duell", tag: "Spiel", url: "guessr.html" },
   { title: "Terfens Zeitreise", desc: "Jahr historischer Fotos erraten & Damals-vs.-Heute-Entdecker", tag: "Spiel", url: "zeitreise.html" },
   { title: "Terfens Quiz", desc: "15 Fragen zu Terfens – 100 % offline spielbar", tag: "Spiel", url: "quiz.html" },
+  { title: "Events & Silvester-Countdown", desc: "Nächste Termine in Terfens, Silvester, Bergfeuer, Grasausläuten & Feiertage (.ics)", tag: "Live", url: "events.html" },
   { title: "Terfens Chat", desc: "Ende-zu-Ende-verschlüsselter Community-Chat (PWA)", tag: "Projekt", url: "https://chat.terfens.me", external: true },
   { title: "Terfens Schach", desc: "Online-Schach, Bots, 120+ Taktiken & Stockfish WASM", tag: "Projekt", url: "https://schach.terfens.me", external: true },
   { title: "BESI Super Run", desc: "Multiplayer 2D-Jump-&-Run mit Livekurs", tag: "Projekt", url: "https://besirunner.terfens.me", external: true },

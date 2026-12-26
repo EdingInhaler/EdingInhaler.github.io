@@ -10,6 +10,7 @@ const HTML_FILES = [
   "ausfluege.html",
   "geschichte.html",
   "galerie.html",
+  "events.html",
   "guessr.html",
   "zeitreise.html",
   "quiz.html",
@@ -25,6 +26,7 @@ const INDEXABLE_HTML = [
   "ausfluege.html",
   "geschichte.html",
   "galerie.html",
+  "events.html",
   "guessr.html",
   "zeitreise.html",
   "quiz.html",
@@ -32,6 +34,7 @@ const INDEXABLE_HTML = [
   "datenschutz.html"
 ];
 const TRACKER_EXCLUDED_HTML = [
+  "events.html",
   "zeitreise.html",
   "quiz.html",
   "impressum.html",
@@ -64,7 +67,7 @@ function collectIds(html) {
 }
 
 // 1. JS-Syntax prüfen
-const JS_FILES = ["script.js", "sw.js", "theme-init.js", "admin.js", "guessr.js", "zeitreise.js", "quiz.js", "zeitreise/engine.mjs"];
+const JS_FILES = ["script.js", "sw.js", "theme-init.js", "admin.js", "events.js", "guessr.js", "zeitreise.js", "quiz.js", "events/engine.mjs", "zeitreise/engine.mjs"];
 for (const jsFile of JS_FILES) {
   execFileSync(process.execPath, ["--check", jsFile], { stdio: "inherit" });
 }
@@ -280,6 +283,7 @@ for (const expected of [
   "https://terfens.me/ausfluege.html",
   "https://terfens.me/geschichte.html",
   "https://terfens.me/galerie.html",
+  "https://terfens.me/events.html",
   "https://terfens.me/guessr.html",
   "https://terfens.me/zeitreise.html",
   "https://terfens.me/quiz.html",
@@ -330,6 +334,11 @@ if (!precacheMatch) {
     "/index.html",
     "/ortsteile.html",
     "/ausfluege.html",
+    "/events.html",
+    "/events.css",
+    "/events.js",
+    "/events/engine.mjs",
+    "/events/data/events.json",
     "/guessr.html",
     "/guessr.css",
     "/guessr.js",

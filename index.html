@@ -71,6 +71,7 @@
   <link rel="preload" href="assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
+  <script type="module" src="events.js"></script>
 </head>
 <body id="top">
   <a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
@@ -418,6 +419,48 @@
       </div>
     </section>
 
+    <!-- Nächste Events & Live-Countdown -->
+    <section id="events" class="reveal" aria-labelledby="home-events-heading">
+      <div class="section-header-row">
+        <div>
+          <h2 id="home-events-heading">Nächste Events &amp; Countdown</h2>
+          <p class="section-subtitle">Silvester, Tiroler Brauchtum, bewegliche Feiertage &amp; Saisonstarts rund um Terfens &ndash; live in Ortszeit.</p>
+        </div>
+        <a href="events.html" class="section-more-link">Alle Events &amp; .ics &rarr;</a>
+      </div>
+
+      <div class="home-events-card" data-events-home>
+        <div class="home-events-focus">
+          <span class="home-events-kicker">Nächstes Highlight</span>
+          <h3 class="home-events-title" data-ev-home-title>Silvester &amp; Neujahr</h3>
+          <p class="home-events-meta" data-ev-home-meta>Wird live berechnet&hellip;</p>
+          <div class="home-events-countdown" role="timer" aria-live="off" aria-label="Live-Countdown bis zum nächsten Highlight">
+            <div class="home-cd-tile">
+              <span class="home-cd-num" data-ev-home-days>--</span>
+              <span class="home-cd-label">Tage</span>
+            </div>
+            <div class="home-cd-tile">
+              <span class="home-cd-num" data-ev-home-hours>--</span>
+              <span class="home-cd-label">Std</span>
+            </div>
+            <div class="home-cd-tile">
+              <span class="home-cd-num" data-ev-home-minutes>--</span>
+              <span class="home-cd-label">Min</span>
+            </div>
+            <div class="home-cd-tile">
+              <span class="home-cd-num" data-ev-home-seconds>--</span>
+              <span class="home-cd-label">Sek</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="home-events-list-wrap">
+          <ul class="home-events-list" data-ev-home-list aria-label="Die nächsten 3 Termine in Terfens"></ul>
+          <a href="events.html" class="btn btn-primary home-events-cta">Alle Events &amp; Countdowns &rarr;</a>
+        </div>
+      </div>
+    </section>
+
     <!-- Spiele & Web-Projekte -->
     <section id="projekte" class="reveal">
       <div class="section-header-row">
@@ -730,6 +773,7 @@
           <li><a href="ausfluege.html">Ausflüge</a></li>
           <li><a href="geschichte.html">Geschichte</a></li>
           <li><a href="galerie.html">Galerie</a></li>
+          <li><a href="events.html">Events &amp; Countdown</a></li>
           <li><a href="guessr.html">TerfensGuessr</a></li>
           <li><a href="zeitreise.html">Terfens Zeitreise</a></li>
           <li><a href="quiz.html">Terfens Quiz</a></li>

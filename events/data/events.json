@@ -1,0 +1,216 @@
+[
+  {
+    "id": "silvester",
+    "title": "Silvester & Neujahrswechsel",
+    "category": "feiern",
+    "icon": "🎆",
+    "location": "Ganz Terfens & Inntal",
+    "description": "Gemeinsamer Jahreswechsel auf der Sonnenterrasse von Terfens – mit Live-Countdown bis exakt 00:00 Uhr MEZ.",
+    "priority": 100,
+    "featured": true,
+    "rule": { "type": "newyear" }
+  },
+  {
+    "id": "heilige-drei-koenige",
+    "title": "Heilige Drei Könige & Sternsingen",
+    "category": "brauchtum",
+    "icon": "⭐",
+    "location": "Terfens & Vomperbach",
+    "description": "Traditioneller Abschluss der Weihnachtszeit mit dem Sternsingen in den Terfner Ortsteilen.",
+    "priority": 60,
+    "rule": { "type": "fixed", "month": 1, "day": 6 }
+  },
+  {
+    "id": "faschingsdienstag",
+    "title": "Faschingsdienstag",
+    "category": "brauchtum",
+    "icon": "🎭",
+    "location": "Terfens Dorf",
+    "description": "Bunter Ausklang der Tiroler Fasnacht rund um Dorfplatz, Schulen und Vereine vor dem Aschermittwoch.",
+    "priority": 50,
+    "rule": { "type": "easterOffset", "offsetDays": -47 }
+  },
+  {
+    "id": "ostersonntag",
+    "title": "Ostersonntag & Osterbräuche",
+    "category": "feiertag",
+    "icon": "🥚",
+    "location": "Pfarrkirche St. Juliana & Vomperbach",
+    "description": "Höhepunkt des Frühlings mit Speisenweihe und festlichen Ostergottesdiensten in beiden Ortsteilen.",
+    "priority": 70,
+    "rule": { "type": "easterOffset", "offsetDays": 0 }
+  },
+  {
+    "id": "ostermontag",
+    "title": "Ostermontag",
+    "category": "feiertag",
+    "icon": "🌷",
+    "location": "Terfens · Österreich",
+    "description": "Gesetzlicher Feiertag – beliebt für den ersten Frühlingsspaziergang nach Maria Larch oder entlang des Innradwegs.",
+    "priority": 30,
+    "rule": { "type": "easterOffset", "offsetDays": 1 }
+  },
+  {
+    "id": "grasauslaeuten",
+    "title": "Grasausläuten in Terfens",
+    "category": "brauchtum",
+    "icon": "🔔",
+    "location": "Terfens Dorf",
+    "description": "Alter Tiroler Frühlingsbrauch rund um Georgi: Jugendliche ziehen mit großen Kuhglocken durchs Dorf, um den Winter zu verabschieden.",
+    "priority": 90,
+    "featured": true,
+    "rule": { "type": "fixed", "month": 4, "day": 23 },
+    "link": "zeitreise.html",
+    "linkLabel": "Historisches Foto in Zeitreise"
+  },
+  {
+    "id": "maibaum-staatsfeiertag",
+    "title": "Maibaumzeit & Staatsfeiertag",
+    "category": "brauchtum",
+    "icon": "🌲",
+    "location": "Dorfplatz Terfens",
+    "description": "Gesetzlicher Feiertag und klassische Zeit des Maibaumaufstellens – aktuelle Dorffest-Termine veröffentlicht die Gemeinde.",
+    "priority": 55,
+    "rule": { "type": "fixed", "month": 5, "day": 1 }
+  },
+  {
+    "id": "weisslahn-saison",
+    "title": "Start der Weißlahn-Badesaison",
+    "category": "saison",
+    "icon": "🏊",
+    "location": "Naturbadesee Weißlahn",
+    "description": "Richttermin für den Beginn der warmen Badesaison am 4,4 ha großen Naturbadesee (wetterabhängige Öffnungszeiten beachten).",
+    "priority": 80,
+    "featured": true,
+    "rule": { "type": "fixed", "month": 5, "day": 15 },
+    "link": "ausfluege.html",
+    "linkLabel": "Infos zum Badesee Weißlahn"
+  },
+  {
+    "id": "christi-himmelfahrt",
+    "title": "Christi Himmelfahrt",
+    "category": "feiertag",
+    "icon": "⛰️",
+    "location": "Terfens · Tirol",
+    "description": "Gesetzlicher Feiertag 39 Tage nach Ostern – ideal für frühe Berg- und Fahrradtouren im Inntal.",
+    "priority": 35,
+    "rule": { "type": "easterOffset", "offsetDays": 39 }
+  },
+  {
+    "id": "pfingsten",
+    "title": "Pfingstsonntag",
+    "category": "feiertag",
+    "icon": "☀️",
+    "location": "Terfens · Tirol",
+    "description": "Pfingstwochenende im Spätfrühling – oft Startzeit für Ausflüge ins Vomper Loch und auf die umliegenden Almen.",
+    "priority": 40,
+    "rule": { "type": "easterOffset", "offsetDays": 49 }
+  },
+  {
+    "id": "fronleichnam",
+    "title": "Fronleichnam & Prozession",
+    "category": "brauchtum",
+    "icon": "🌿",
+    "location": "Terfens Dorf",
+    "description": "Traditionelle Fronleichnamsprozession durch den Ortskern mit Beteiligung der örtlichen Vereine.",
+    "priority": 65,
+    "rule": { "type": "easterOffset", "offsetDays": 60 }
+  },
+  {
+    "id": "herz-jesu-bergfeuer",
+    "title": "Herz-Jesu-Sonntag & Tiroler Bergfeuer",
+    "category": "brauchtum",
+    "icon": "🔥",
+    "location": "Blick auf Karwendel & Kellerjoch",
+    "description": "Einer der eindrucksvollsten Abende des Jahres in Tirol: Am 3. Sonntag nach Pfingsten leuchten Bergfeuer über den Gipfeln.",
+    "priority": 95,
+    "featured": true,
+    "rule": { "type": "easterOffset", "offsetDays": 70 }
+  },
+  {
+    "id": "sonnwendfeuer",
+    "title": "Sommersonnenwende & Sonnwendfeuer",
+    "category": "saison",
+    "icon": "🌅",
+    "location": "Sonnenterrasse Terfens",
+    "description": "Der längste Tag des Jahres auf der Sonnenterrasse des Inntals – traditionell begleitet von Sonnwendfeuern in den Bergen.",
+    "priority": 75,
+    "rule": { "type": "fixed", "month": 6, "day": 21 }
+  },
+  {
+    "id": "mariae-himmelfahrt",
+    "title": "Mariä Himmelfahrt / Hoher Frauentag",
+    "category": "brauchtum",
+    "icon": "⛪",
+    "location": "Wallfahrtskirche Maria Larch",
+    "description": "Traditioneller Tiroler Feiertag und Patroziniumszeit rund um die barocke Wallfahrtskirche Maria Larch mit Kräuterweihe.",
+    "priority": 85,
+    "featured": true,
+    "rule": { "type": "fixed", "month": 8, "day": 15 },
+    "link": "ortsteile.html",
+    "linkLabel": "Mehr zu Maria Larch"
+  },
+  {
+    "id": "ganalm-herbst",
+    "title": "Almabtriebs- & Herbstzeit auf der Ganalm",
+    "category": "saison",
+    "icon": "🐄",
+    "location": "Umlberg & Ganalm",
+    "description": "Saisonrichtwert für den Wechsel vom Almsommer in den goldenen Tiroler Herbst rund um Umlberg und Ganalm (1.190 m).",
+    "priority": 70,
+    "rule": { "type": "fixed", "month": 9, "day": 20 },
+    "link": "ausfluege.html",
+    "linkLabel": "Wanderung zur Ganalm"
+  },
+  {
+    "id": "nationalfeiertag",
+    "title": "Österreichischer Nationalfeiertag",
+    "category": "feiertag",
+    "icon": "🇦🇹",
+    "location": "Terfens · Österreich",
+    "description": "Gesetzlicher Feiertag – ein Klassiker für gemeinsame Herbstwanderungen im Unterinntal und Karwendel.",
+    "priority": 45,
+    "rule": { "type": "fixed", "month": 10, "day": 26 }
+  },
+  {
+    "id": "allerheiligen",
+    "title": "Allerheiligen",
+    "category": "feiertag",
+    "icon": "🕯️",
+    "location": "Friedhof St. Juliana & Vomperbach",
+    "description": "Stiller Gedenktag im Kerzenlicht auf den Friedhöfen in Terfens Dorf und Vomperbach.",
+    "priority": 40,
+    "rule": { "type": "fixed", "month": 11, "day": 1 }
+  },
+  {
+    "id": "nikolaus-krampus",
+    "title": "Krampus- & Nikolauszeit",
+    "category": "brauchtum",
+    "icon": "🎅",
+    "location": "Terfens & Vomperbach",
+    "description": "Adventliches Tiroler Brauchtum rund um den 5. und 6. Dezember – Termine lokaler Umzüge gibt es direkt bei der Gemeinde.",
+    "priority": 75,
+    "rule": { "type": "fixed", "month": 12, "day": 5 }
+  },
+  {
+    "id": "heiligabend",
+    "title": "Heiligabend & Christmette",
+    "category": "feiern",
+    "icon": "🎄",
+    "location": "St. Juliana & Christuskirche Vomperbach",
+    "description": "Festlicher Weihnachtsabend mit Turmblasen, Familienfeiern und Christmetten in beiden Ortsteilen.",
+    "priority": 90,
+    "featured": true,
+    "rule": { "type": "fixed", "month": 12, "day": 24 }
+  },
+  {
+    "id": "weihnachten",
+    "title": "Christtag & Stefanitag",
+    "category": "feiertag",
+    "icon": "✨",
+    "location": "Terfens · Tirol",
+    "description": "Die beiden Weihnachtsfeiertage am 25. und 26. Dezember – ruhige Wintertage zwischen Inntal und Karwendel.",
+    "priority": 50,
+    "rule": { "type": "fixed", "month": 12, "day": 25 }
+  }
+]

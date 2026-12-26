@@ -27,7 +27,7 @@ export function buildHttpCsp(pathname = "/") {
       "form-action 'self'"
     ].join("; ");
   }
-  if (p === "/zeitreise" || p === "/zeitreise.html" || p === "/quiz" || p === "/quiz.html") {
+  if (p === "/zeitreise" || p === "/zeitreise.html" || p === "/quiz" || p === "/quiz.html" || p === "/events" || p === "/events.html") {
     return [
       "default-src 'self'",
       "script-src 'self'",
