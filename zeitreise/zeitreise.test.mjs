@@ -166,3 +166,20 @@ test("selectDiversePhotos prioritizes distinct locations and years and filterPho
   assert.equal(filterPhotosByLocation(sample, "Terfens Dorf").length, 3);
   assert.equal(filterPhotosByLocation(sample, "Vomperbach").length, 2);
 });
+
+test("photos.json includes at least 12 valid Damals-vs.-Heute comparison pairs", () => {
+  const catalog = JSON.parse(fs.readFileSync(path.join(repoRoot, "zeitreise/data/photos.json"), "utf8"));
+  const pairs = catalog.filter((p) => typeof p.todayImage === "string" && p.todayImage.trim().length > 0);
+  assert.ok(pairs.length >= 12, `expected at least 12 comparison pairs, got ${pairs.length}`);
+
+  for (const pair of pairs) {
+    assert.notEqual(pair.todayImage, pair.image, `${pair.id}: todayImage must differ from image`);
+    const cleanRel = pair.todayImage.split("#")[0].split("?")[0].replace(/^\//, "");
+    assert.equal(
+      fs.existsSync(path.join(repoRoot, cleanRel)),
+      true,
+      `${pair.id}: todayImage file missing (${pair.todayImage})`
+    );
+  }
+});
+

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Watchdog für johannesserver: prüft Docker-Container, SSD-Belegung & Backup-Alter
+# Watchdog für johannesserver: prüft Docker-Container, Cloudflare Tunnel, RAM, SSD & Backup-Alter
 # Konfiguration in /etc/terfens-ops.env (NTFY_TOPIC=...)
 if [[ -f /etc/terfens-ops.env ]]; then
   set -a
@@ -13,8 +13,9 @@ fi
 STATE_FILE="/tmp/terfens-watchdog.last_alert"
 BACKUP_MARKER="${BACKUP_ROOT:-/opt/backups/terfens-all}/.last_success"
 DISK_THRESHOLD="${DISK_THRESHOLD:-85}"
+RAM_THRESHOLD="${RAM_THRESHOLD:-90}"
 MAX_BACKUP_AGE_HOURS="${MAX_BACKUP_AGE_HOURS:-30}"
-CONTAINERS=("terfens-chat" "schach" "besi-super-run-mp" "terfens-guessr-api")
+CONTAINERS=("terfens-chat" "schach" "besi-super-run-mp" "terfens-guessr-api" "odyssey9")
 
 ISSUES=()
 
@@ -48,8 +49,37 @@ if [[ -f "$BACKUP_MARKER" ]]; then
   fi
 fi
 
+# 4. Cloudflare Tunnel (cloudflared) prüfen (falls als systemd-Unit installiert)
+if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files cloudflared.service 2>/dev/null | grep -q cloudflared.service; then
+  if ! systemctl is-active --quiet cloudflared; then
+    ISSUES+=("Cloudflare Tunnel (cloudflared) ist nicht aktiv")
+  fi
+fi
+
+# 5. RAM-Auslastung prüfen
+if [[ -r /proc/meminfo ]]; then
+  ram_pct="$(awk '
+    /^MemTotal:/ { total = $2 }
+    /^MemAvailable:/ { avail = $2 }
+    END { if (total > 0 && avail >= 0) printf "%d", ((total - avail) * 100) / total }
+  ' /proc/meminfo)"
+  if [[ -n "$ram_pct" && "$ram_pct" -ge "$RAM_THRESHOLD" ]]; then
+    ISSUES+=("RAM-Auslastung hoch: ${ram_pct}% (Limit ${RAM_THRESHOLD}%)")
+  fi
+fi
+
 if [[ "${#ISSUES[@]}" -eq 0 ]]; then
-  rm -f "$STATE_FILE"
+  if [[ -f "$STATE_FILE" ]]; then
+    rm -f "$STATE_FILE"
+    if [[ -n "${NTFY_TOPIC:-}" ]]; then
+      curl -fsS -m 8 \
+        -H "Title: johannesserver wieder OK" \
+        -H "Priority: 3" \
+        -H "Tags: white_check_mark" \
+        -d "Alle Watchdog-Prüfungen (Container, Tunnel, RAM, SSD, Backups) sind wieder im grünen Bereich." \
+        "https://ntfy.sh/${NTFY_TOPIC}" >/dev/null 2>&1 || true
+    fi
+  fi
   exit 0
 fi
 

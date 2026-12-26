@@ -1,5 +1,5 @@
 [Unit]
-Description=Terfens Homelab Watchdog (Container, SSD, Backups)
+Description=Terfens Homelab Watchdog (Container, Tunnel, RAM, SSD, Backups)
 After=docker.service network-online.target
 
 [Service]

@@ -3,9 +3,15 @@
     "id": "grasauslaeuten-1930s",
     "title": "Grasausläuten in Terfens",
     "year": 1935,
-    "yearRange": [1930, 1939],
+    "yearRange": [
+      1930,
+      1939
+    ],
     "location": "Terfens Dorf",
-    "coords": [47.3222, 11.6423],
+    "coords": [
+      47.3222,
+      11.6423
+    ],
     "hint": "Schau auf das grobe Schwarz-Weiß-Korn, die Kleidung und den traditionellen Tiroler Frühlingsbrauch mit großen Kuhglocken.",
     "story": "Das Grasausläuten ist ein alter Tiroler Frühlingsbrauch, bei dem Jugendliche mit großen Kuhglocken durch das Dorf ziehen, um den Winter auszutreiben und das Wachstum des Grases anzuregen. Diese historische Aufnahme stammt aus den 1930er-Jahren.",
     "credit": "Unbekannt (CC BY-SA 4.0, Wikimedia Commons)",
@@ -19,7 +25,10 @@
     "year": 1963,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3222, 11.6423],
+    "coords": [
+      47.3222,
+      11.6423
+    ],
     "hint": "Analoger Film-Look, ältere Dächer und weitläufige unbebaute Wiesen am Ortsrand Richtung Inntal.",
     "story": "Historische Aufnahme aus dem Jahr 1963 (Sammlung Risch-Lau): Blick über die Terfner Mittelgebirgsterrasse hinüber zu Kellerjoch und Gilfert. Im Vergleich zu heute fallen die deutlich weitläufigeren Wiesen und die kompaktere Dorfsilhouette auf.",
     "credit": "Sammlung Risch-Lau, Vorarlberger Landesbibliothek (CC BY 4.0)",
@@ -33,7 +42,10 @@
     "year": 1963,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3222, 11.6423],
+    "coords": [
+      47.3222,
+      11.6423
+    ],
     "hint": "Hochformat-Archivfoto mit klassischem Schwarz-Weiß-Kontrast und spärlicher Bebauung rund um den Kirchturm.",
     "story": "Ebenfalls aus der Sammlung Risch-Lau (1963) stammt dieses eindrucksvolle Archivbild der Pfarrkirche hl. Juliana in Terfens. Der Vorher/Nachher-Slider zeigt den Wandel des Kirchplatzes und der Umgebung bis in die Gegenwart.",
     "credit": "Sammlung Risch-Lau, Vorarlberger Landesbibliothek (CC BY 4.0)",
@@ -47,13 +59,16 @@
     "year": 2006,
     "yearRange": null,
     "location": "Umlberg & Ganalm",
-    "coords": [47.3592, 11.6228],
+    "coords": [
+      47.3592,
+      11.6228
+    ],
     "hint": "Eine der frühesten Digitalkamera-Aufnahmen im Archiv – schroffe Karwendel-Wände tief oberhalb von Terfens.",
-    "story": "Das Vomper Loch ist eine der wildesten und eindrucksvollsten Schluchten im Karwendel. Vom Ausblick bei der Ganalm öffnet sich das steile Tal hoch über dem Gemeindegebiet von Terfens.",
+    "story": "Das Vomper Loch ist eine der wildesten und eindrucksvollsten Schluchten im Karwendel. Vom Ausblick bei der Ganalm öffnet sich das steile Tal hoch über dem Gemeindegebiet von Terfens. Im Vergleichsslider siehst du eine aktuelle Aufnahme einer Andachtsgrotte am Eingang ins Vomper Loch (2024).",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Von_der_Ganalm_ins_Vomper_Loch.jpg",
     "image": "assets/img/vomper-loch-1280.webp",
-    "todayImage": null
+    "todayImage": "zeitreise/assets/grotte-vomper-loch-2024.webp"
   },
   {
     "id": "terfens-panoramio-2009",
@@ -61,7 +76,10 @@
     "year": 2009,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3220, 11.6418],
+    "coords": [
+      47.322,
+      11.6418
+    ],
     "hint": "Typische späte 2000er-Digitalaufnahme aus der früheren Google-Maps-Plattform Panoramio.",
     "story": "Im Spätsommer 2009 entstand diese Ortsansicht für den damaligen Fotodienst Panoramio. Mit dem Slider kannst du die Perspektive mit einer weiteren Dorfansicht von der Sonnenterrasse vergleichen.",
     "credit": "Eugen Kalloch (CC BY-SA 3.0, Wikimedia Commons)",
@@ -75,7 +93,10 @@
     "year": 2009,
     "yearRange": null,
     "location": "Weißlahn & Mitterhart",
-    "coords": [47.3221, 11.6566],
+    "coords": [
+      47.3221,
+      11.6566
+    ],
     "hint": "Frühere Spätsommer-Aufnahme des Naherholungsgebiets im Talboden – typischer Kompaktkamera-Look.",
     "story": "Aufgenommen im September 2009 am Naturbadesee Weißlahn. Im Vergleichsslider siehst du das Ufer in einer späteren Aufnahme vom Ostufer.",
     "credit": "Eugen Kalloch (CC BY-SA 3.0, Wikimedia Commons)",
@@ -89,13 +110,16 @@
     "year": 2009,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3222, 11.6423],
+    "coords": [
+      47.3222,
+      11.6423
+    ],
     "hint": "Schlichtes Hochformat-Bild der Dorfkirche aus der Ära der frühen Reise-Webgalerien.",
-    "story": "Diese Aufnahme der Pfarrkirche Terfens stammt vom September 2009 und dokumentiert den charakteristischen Kirchturm inmitten des alten Dorfkerns.",
+    "story": "Diese Aufnahme der Pfarrkirche Terfens stammt vom September 2009 und dokumentiert den charakteristischen Kirchturm inmitten des alten Dorfkerns. Im Vergleichsslider steht derselbe Kirchturm bei Gewitterstimmung im Juli 2016 gegenüber.",
     "credit": "Eugen Kalloch (CC BY-SA 3.0, Wikimedia Commons)",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Kirche_Terfens_-_panoramio.jpg",
     "image": "zeitreise/assets/kirche-panoramio-2009.webp",
-    "todayImage": null
+    "todayImage": "zeitreise/assets/pfarrkirche-gewitter-2016.webp"
   },
   {
     "id": "maria-larch-kirche",
@@ -103,7 +127,10 @@
     "year": 2010,
     "yearRange": null,
     "location": "Maria Larch",
-    "coords": [47.3271, 11.6308],
+    "coords": [
+      47.3271,
+      11.6308
+    ],
     "hint": "Winterliche Aufnahme im Februar – die barocke Wallfahrtskirche am Waldrand oberhalb des Dorfs.",
     "story": "Die barocke Wallfahrtskirche Maria Larch wurde 1698/1699 errichtet und 1718–1723 erweitert. Das Foto wurde am 25. Februar 2010 mit einer Spiegelreflexkamera aufgenommen.",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
@@ -117,7 +144,10 @@
     "year": 2010,
     "yearRange": null,
     "location": "Maria Larch",
-    "coords": [47.3272, 11.6305],
+    "coords": [
+      47.3272,
+      11.6305
+    ],
     "hint": "Spätwinter-Licht am barocken Brunnenhaus neben der Wallfahrtskirche.",
     "story": "Um 1720 entstand das Brunnenhaus mit dem bekannten Gnadenbrunnen gleich neben der Wallfahrtskirche Maria Larch. Pilger und Wanderer schätzen das kühle Quellwasser bis heute.",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
@@ -131,7 +161,10 @@
     "year": 2010,
     "yearRange": null,
     "location": "Weißlahn & Mitterhart",
-    "coords": [47.3219, 11.6584],
+    "coords": [
+      47.3219,
+      11.6584
+    ],
     "hint": "Frühlingshafte Uferböschung und noch ruhige Liegewiese vor Beginn der Badesaison.",
     "story": "Am 16. April 2010 wurde das Ostufer des rund 4,4 Hektar großen Naturbadesees Weißlahn fotografiert – ein beliebtes Naherholungsziel für das gesamte Unterinntal.",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
@@ -145,7 +178,10 @@
     "year": 2010,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3228, 11.6400],
+    "coords": [
+      47.3228,
+      11.64
+    ],
     "hint": "Breitbild-Blick über die Sonnenterrasse von Terfens Ende September – achte auf die Kontraste.",
     "story": "Am 23. September 2010 entstand dieses weite Panorama über den Ortsteil Dorf auf der Sonnenterrasse des Inntals mit der Kirche als Blickfang.",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
@@ -159,7 +195,10 @@
     "year": 2010,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3235, 11.6410],
+    "coords": [
+      47.3235,
+      11.641
+    ],
     "hint": "Klare Spätsommer-Aufnahme des Ortsbilds mit Bergkette im Hintergrund.",
     "story": "Ebenfalls am 23. September 2010 fotografiert: Der Südblick zeigt die Lage von Terfens über dem Talboden des Unterinntals mit direktem Panorama Richtung Kellerjoch und Gilfert.",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
@@ -173,13 +212,16 @@
     "year": 2011,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3221, 11.6365],
+    "coords": [
+      47.3221,
+      11.6365
+    ],
     "hint": "Karge Frühlingslandschaft Anfang März – Blick entlang der Dorfstraße auf die Sonnenterrasse.",
-    "story": "Aufgenommen am 8. März 2011 aus westlicher Richtung: Die noch winterlich-braunen Wiesen geben den klaren Blick auf Kirchturm und Ortskern frei.",
+    "story": "Aufgenommen am 8. März 2011 aus westlicher Richtung: Die noch winterlich-braunen Wiesen geben den klaren Blick auf Kirchturm und Ortskern frei. Der Vergleichsslider zeigt eine sommerliche Ansicht derselben Terfner Bergkulisse aus dem August 2016.",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Terfens_from_west.JPG",
     "image": "zeitreise/assets/terfens-west-2011.webp",
-    "todayImage": null
+    "todayImage": "zeitreise/assets/terfens-landscape-2016.webp"
   },
   {
     "id": "widum-terfens",
@@ -187,7 +229,10 @@
     "year": 2011,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3224, 11.6426],
+    "coords": [
+      47.3224,
+      11.6426
+    ],
     "hint": "Sommerliche Denkmal-Dokumentation nahe der Pfarrkirche St. Juliana im alten Dorfkern.",
     "story": "Das denkmalgeschützte Widum steht direkt im gewachsenen Ortskern von Terfens. Diese Aufnahme entstand am 17. August 2011 im Rahmen einer umfassenden Baudokumentation.",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
@@ -201,7 +246,10 @@
     "year": 2011,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3221, 11.6421],
+    "coords": [
+      47.3221,
+      11.6421
+    ],
     "hint": "Direkt beim Kirchplatz im Ortszentrum – achte auf Fassade, Fenster und warmes Augustlicht.",
     "story": "Das alte Mesnerhaus gehört zu den prägenden historischen Gebäuden rund um die Kirche St. Juliana und wurde am 17. August 2011 für Wikimedia Commons festgehalten.",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
@@ -215,13 +263,16 @@
     "year": 2011,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3223, 11.6428],
+    "coords": [
+      47.3223,
+      11.6428
+    ],
     "hint": "Sommerliches Kirchenensemble im Zentrum – klassische Nikon-DSLR-Farben.",
-    "story": "Der Terfner Friedhof umschließt die Pfarrkirche St. Juliana und bewahrt mit der Totenkapelle ein Stück lokaler Bau- und Erinnerungskultur (Foto: 17. August 2011).",
+    "story": "Der Terfner Friedhof umschließt die Pfarrkirche St. Juliana und bewahrt mit der Totenkapelle ein Stück lokaler Bau- und Erinnerungskultur (Foto: 17. August 2011). Mit dem Vergleichsslider kannst du das Ensemble mit dem Friedhofskreuz bei St. Juliana im Oktober 2024 vergleichen.",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Terfens,_Friedhof_mit_Totenkapelle.JPG",
     "image": "zeitreise/assets/friedhof-totenkapelle-2011.webp",
-    "todayImage": null
+    "todayImage": "zeitreise/assets/friedhofskreuz-terfens-2024.webp"
   },
   {
     "id": "alte-totenkapelle-2011",
@@ -229,7 +280,10 @@
     "year": 2011,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3224, 11.6429],
+    "coords": [
+      47.3224,
+      11.6429
+    ],
     "hint": "Detailaufnahme der denkmalgeschützten Kapelle am alten Friedhof.",
     "story": "Die alte Totenkapelle gehört zu den denkmalgeschützten Objekten im Dorfkern von Terfens. Sie wurde am selben Sommertag im August 2011 dokumentiert wie Widum und Mesnerhaus.",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
@@ -243,7 +297,10 @@
     "year": 2011,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3222, 11.6427],
+    "coords": [
+      47.3222,
+      11.6427
+    ],
     "hint": "Achte auf die Bepflanzung rund um das Denkmal an der Friedhofsmauer.",
     "story": "Aufgenommen im August 2011 am alten Friedhof in Terfens. Mit dem Vergleichsslider kannst du direkt sehen, wie sich das Denkmal und sein Umfeld fünf Jahre später präsentierten.",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
@@ -257,7 +314,10 @@
     "year": 2011,
     "yearRange": null,
     "location": "Weißlahn & Mitterhart",
-    "coords": [47.3282, 11.6745],
+    "coords": [
+      47.3282,
+      11.6745
+    ],
     "hint": "Spätmittelalterlicher Adelssitz am Übergang beim Vomper Bach an der Grenze zu Vomp.",
     "story": "Der Ansitz Mitterhart liegt direkt jenseits des Vomper Bachs in der Nachbargemeinde Vomp und ist historisch eng mit dem östlichen Gemeindegebiet von Terfens verbunden (Foto: 17. August 2011).",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
@@ -271,13 +331,16 @@
     "year": 2011,
     "yearRange": null,
     "location": "Vomperbach",
-    "coords": [47.3265, 11.6696],
+    "coords": [
+      47.3265,
+      11.6696
+    ],
     "hint": "Moderne Kirche am Kirchboden im größten Terfener Ortsteil – klares Sommerlicht.",
-    "story": "Die Christuskirche prägt das Ortsbild von Vomperbach, das sich im 20. Jahrhundert zum bevölkerungsreichsten Ortsteil von Terfens entwickelte (Foto: 17. August 2011).",
+    "story": "Die Christuskirche prägt das Ortsbild von Vomperbach, das sich im 20. Jahrhundert zum bevölkerungsreichsten Ortsteil von Terfens entwickelte (Foto: 17. August 2011). Der Vergleichsslider stellt die Kirche und den Friedhof im schneearmen Jänner 2023 gegenüber.",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Christuskirche_Vomperbach.JPG",
     "image": "assets/img/christuskirche-vomperbach-1280.webp",
-    "todayImage": null
+    "todayImage": "zeitreise/assets/kirche-vomperbach-friedhof-2023.webp"
   },
   {
     "id": "oelberggrotte-vomperbach-2011",
@@ -285,7 +348,10 @@
     "year": 2011,
     "yearRange": null,
     "location": "Vomperbach",
-    "coords": [47.3292, 11.6698],
+    "coords": [
+      47.3292,
+      11.6698
+    ],
     "hint": "Verstecktes Kleindenkmal im schattigen Grün am Rand von Vomperbach.",
     "story": "Die Ölberggrotte liegt am nördlichen Ortsrand von Vomperbach und zählt zu den denkmalgeschützten Kleindenkmälern der Gemeinde Terfens (Foto: 17. August 2011).",
     "credit": "Haneburger (Gemeinfrei / Public Domain, Wikimedia)",
@@ -299,7 +365,10 @@
     "year": 2012,
     "yearRange": null,
     "location": "Vomperbach",
-    "coords": [47.3249, 11.6740],
+    "coords": [
+      47.3249,
+      11.674
+    ],
     "hint": "Überleg dir, wann diese bekannte Attraktion in der Nähe der Autobahn-Abfahrt eröffnet wurde!",
     "story": "Das vollständig eingerichtete „Haus steht Kopf“ in Vomperbach sorgte ab seiner Eröffnung 2012 weit über Tirol hinaus für Aufsehen. Das Foto stammt aus dem Eröffnungssommer (12. Juli 2012).",
     "credit": "Jakob Schroll (CC0, Wikimedia Commons)",
@@ -313,13 +382,16 @@
     "year": 2012,
     "yearRange": null,
     "location": "Vomperbach",
-    "coords": [47.3266, 11.6699],
+    "coords": [
+      47.3266,
+      11.6699
+    ],
     "hint": "Tele-Aufnahme des Ortsteils an einem sonnigen Augustmorgen.",
-    "story": "Vomperbach liegt direkt am Vomper Bach mit Anbindung an Inntalradweg, Autobahn und S-Bahn. Diese Aufnahme entstand am 6. August 2012.",
+    "story": "Vomperbach liegt direkt am Vomper Bach mit Anbindung an Inntalradweg, Autobahn und S-Bahn. Diese Aufnahme entstand am 6. August 2012. Im Vergleichsslider siehst du die neu errichtete Bahnbrücke über den Vomper Bach aus dem Jänner 2023.",
     "credit": "Hermann Hammer / User:Haneburger (CC0, Wikimedia)",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Vomperbach.jpg",
     "image": "assets/img/vomperbach-1280.webp",
-    "todayImage": null
+    "todayImage": "assets/img/bahnbruecke-vomper-bach-1280.webp"
   },
   {
     "id": "muendung-vomper-bach-2012",
@@ -327,7 +399,10 @@
     "year": 2012,
     "yearRange": null,
     "location": "Weißlahn & Mitterhart",
-    "coords": [47.3230, 11.6798],
+    "coords": [
+      47.323,
+      11.6798
+    ],
     "hint": "Dort, wo klares Karwendelwasser in den Inn fließt – August-Aufnahme aus den Innauen.",
     "story": "Östlich von Terfens-Vomperbach mündet der Vomper Bach in den Inn. Das Foto wurde am 6. August 2012 im ruhigen Mündungsbereich aufgenommen.",
     "credit": "Hermann Hammer / User:Haneburger (CC0, Wikimedia)",
@@ -341,7 +416,10 @@
     "year": 2013,
     "yearRange": null,
     "location": "Weißlahn & Mitterhart",
-    "coords": [47.3220, 11.6570],
+    "coords": [
+      47.322,
+      11.657
+    ],
     "hint": "Kühler Frühlingstag Mitte April – noch schneebedeckte Gipfel hinter dem 4,4 ha großen See.",
     "story": "Aufgenommen am 13. April 2013 von Nordwesten mit Blick über den Weißlahner Badesee zum Kellerjoch. Im Vergleichsslider kannst du zwei Perspektiven auf den See nebeneinander legen.",
     "credit": "Hermann Hammer / User:Haneburger (CC0, Wikimedia)",
@@ -355,7 +433,10 @@
     "year": 2013,
     "yearRange": null,
     "location": "Weißlahn & Mitterhart",
-    "coords": [47.3217, 11.6558],
+    "coords": [
+      47.3217,
+      11.6558
+    ],
     "hint": "Frühlingslicht und Schneereste am Kellerjoch – aufgenommen vom Westufer.",
     "story": "Ebenfalls am 13. April 2013 entstand diese Panorama-Ansicht des Badesees Weißlahn vom Westufer aus mit klarem Blick auf die gegenüberliegenden Tuxer Alpen.",
     "credit": "Hermann Hammer / User:Haneburger (CC0, Wikimedia)",
@@ -369,7 +450,10 @@
     "year": 2014,
     "yearRange": null,
     "location": "Umlberg & Ganalm",
-    "coords": [47.3532, 11.6175],
+    "coords": [
+      47.3532,
+      11.6175
+    ],
     "hint": "Sommerliche Almwanderung im Hochkarwendel – jahrhundertealte Naturdenkmäler.",
     "story": "Die alten Eiben bei der Ganalm stehen als Tiroler Naturdenkmal unter besonderem Schutz. Hermann Hammer fotografierte sie auf einer Bergtour am 10. Juli 2014.",
     "credit": "Hermann Hammer / User:Haneburger (CC0, Wikimedia)",
@@ -383,7 +467,10 @@
     "year": 2014,
     "yearRange": null,
     "location": "Umlberg & Ganalm",
-    "coords": [47.3534, 11.6179],
+    "coords": [
+      47.3534,
+      11.6179
+    ],
     "hint": "Typische Hochsommerszene auf der Terfner Alm – Weiderinder im Schatten des Naturdenkmals.",
     "story": "Auf 1.190 m Seehöhe gehört die Ganalm zu den beliebtesten Ausflugszielen rund um Terfens. Das Bild entstand am 10. Juli 2014 mitten in der Almsaison.",
     "credit": "Hermann Hammer / User:Haneburger (CC0, Wikimedia)",
@@ -397,7 +484,10 @@
     "year": 2014,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3223, 11.6422],
+    "coords": [
+      47.3223,
+      11.6422
+    ],
     "hint": "Mächtiges Tiroler Naturdenkmal im vollen Sommerlaub direkt im Ortszentrum.",
     "story": "Die Sommerlinde bei der Kirche in Terfens ist unter der Nummer ND-9-17 als Tiroler Naturdenkmal eingetragen und wurde am 10. Juli 2014 fotografiert.",
     "credit": "Hermann Hammer / User:Haneburger (CC0, Wikimedia)",
@@ -411,7 +501,10 @@
     "year": 2016,
     "yearRange": null,
     "location": "Weißlahn & Mitterhart",
-    "coords": [47.3285, 11.6749],
+    "coords": [
+      47.3285,
+      11.6749
+    ],
     "hint": "Frische Mai-Blüte entlang der historischen Allee unmittelbar neben Vomperbach.",
     "story": "Die geschützte Birnbaumallee führt zum traditionsreichen Ansitz Mitterhart an der Grenze zwischen Terfens und Vomp. Fotografiert am 6. Mai 2016 zur vollen Frühlingsblüte.",
     "credit": "Simon Legner / User:simon04 (CC BY-SA 4.0, Wikimedia)",
@@ -425,7 +518,10 @@
     "year": 2016,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3222, 11.6423],
+    "coords": [
+      47.3222,
+      11.6423
+    ],
     "hint": "Dramatische Abendstimmung im Juli – dunkle Gewitterwolken über dem Kirchturm.",
     "story": "Diese stimmungsvolle Hochformat-Aufnahme der Pfarrkirche hl. Juliana entstand am Abend des 10. Juli 2016 kurz vor einem Sommerguss im Inntal.",
     "credit": "Shikeishu (CC BY-SA 4.0, Wikimedia Commons)",
@@ -439,7 +535,10 @@
     "year": 2016,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3222, 11.6423],
+    "coords": [
+      47.3222,
+      11.6423
+    ],
     "hint": "Gestochen scharfe Morgenaufnahme des Wahrzeichens im Dorfzentrum auf 591 m ü. A.",
     "story": "Bereits 1337 ist eine Kirche in Terfens urkundlich belegt; 1891 wurde Terfens zur eigenständigen Pfarre erhoben. Das Foto entstand im August 2016 im frühen Morgenlicht.",
     "credit": "Braveheart (CC BY-SA 4.0, Wikimedia Commons)",
@@ -453,7 +552,10 @@
     "year": 2016,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3222, 11.6421],
+    "coords": [
+      47.3222,
+      11.6421
+    ],
     "hint": "Detailreiche Architekturaufnahme der Eingangsfassade – Teil einer großen Fototour durch den Ort.",
     "story": "Das Kirchenportal an der Westseite der Pfarrkirche Terfens wurde am 13. August 2016 dokumentiert – am selben Tag entstanden auch Bilder von Gemeindeamt, Dorfbrunnen und Kriegerdenkmal.",
     "credit": "Braveheart (CC BY-SA 4.0, Wikimedia Commons)",
@@ -467,7 +569,10 @@
     "year": 2016,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3219, 11.6422],
+    "coords": [
+      47.3219,
+      11.6422
+    ],
     "hint": "Hochauflösendes Foto aus dem Wettbewerb „WikiDaheim“ – moderne Gemeindearchitektur am Dorfplatz.",
     "story": "Das Gemeindeamt am Dorfplatz 1 ist der Verwaltungssitz von Terfens. Diese Aufnahme entstand im Sommer 2016 im Rahmen des Fotoprojekts WikiDaheim Österreich.",
     "credit": "Braveheart (CC BY-SA 4.0, Wikimedia Commons)",
@@ -481,7 +586,10 @@
     "year": 2016,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3220, 11.6423],
+    "coords": [
+      47.322,
+      11.6423
+    ],
     "hint": "Einer der markanten Dorfbrunnen im Zentrum – scharfe Detailaufnahme am Morgen.",
     "story": "Der denkmalgeschützte Laufbrunnen mit der Statue „Maria mit Kind“ ziert den Terfner Dorfplatz und wurde am 13. August 2016 fotografiert.",
     "credit": "Braveheart (CC BY-SA 4.0, Wikimedia Commons)",
@@ -495,7 +603,10 @@
     "year": 2016,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3222, 11.6427],
+    "coords": [
+      47.3222,
+      11.6427
+    ],
     "hint": "Achte auf die hohe Auflösung und den Vergleich mit der älteren Aufnahme desselben Motivs.",
     "story": "Das Kriegerdenkmal direkt an der Mauer des alten Friedhofs in Terfens erinnert an die Gefallenen beider Weltkriege (Aufnahme: 13. August 2016).",
     "credit": "Braveheart (CC BY-SA 4.0, Wikimedia Commons)",
@@ -509,7 +620,10 @@
     "year": 2016,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3230, 11.6435],
+    "coords": [
+      47.323,
+      11.6435
+    ],
     "hint": "Typische Smartphone-Perspektive auf die Tiroler Bergkulisse im Hochsommer.",
     "story": "Sommerliche Landschaftsaufnahme aus dem Ortsgebiet von Terfens vom 15. August 2016 mit Blick auf die umliegenden Hänge des Unterinntals.",
     "credit": "Taras706ac (CC BY-SA 4.0, Wikimedia Commons)",
@@ -523,7 +637,10 @@
     "year": 2023,
     "yearRange": null,
     "location": "Vomperbach",
-    "coords": [47.3238, 11.6762],
+    "coords": [
+      47.3238,
+      11.6762
+    ],
     "hint": "Achte auf das moderne Brückenbauwerk – der Neubau entstand erst nach einem Unwetter/Umbau in jüngerer Zeit.",
     "story": "Die neu errichtete Brücke der Unterinntalbahn-Bestandsstrecke (seit 2019 in Betrieb) überquert den Vomper Bach. Das Foto wurde am 8. Jänner 2023 aufgenommen.",
     "credit": "Hermann Hammer (CC BY-SA 4.0, Wikimedia Commons)",
@@ -537,7 +654,10 @@
     "year": 2023,
     "yearRange": null,
     "location": "Vomperbach",
-    "coords": [47.3265, 11.6696],
+    "coords": [
+      47.3265,
+      11.6696
+    ],
     "hint": "Moderne Kirchenarchitektur von innen – aufgenommen an einem klaren Wintertag.",
     "story": "Blick auf den Altarraum der Filial- und Christuskirche in Vomperbach. Hermann Hammer fotografierte das Kircheninnere im Jänner 2023.",
     "credit": "Hermann Hammer (CC BY-SA 4.0, Wikimedia Commons)",
@@ -551,7 +671,10 @@
     "year": 2023,
     "yearRange": null,
     "location": "Vomperbach",
-    "coords": [47.3264, 11.6698],
+    "coords": [
+      47.3264,
+      11.6698
+    ],
     "hint": "Schneearmer Jänner-Tag – klare Farben und zeitgenössische Bildschärfe.",
     "story": "Außenansicht der Christuskirche mit angrenzendem Friedhof in Vomperbach, aufgenommen am 8. Jänner 2023.",
     "credit": "Hermann Hammer (CC BY-SA 4.0, Wikimedia Commons)",
@@ -565,7 +688,10 @@
     "year": 2023,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3222, 11.6423],
+    "coords": [
+      47.3222,
+      11.6423
+    ],
     "hint": "Blick Richtung Hochaltar – sehr hohe Detailzeichnung einer neueren Kamera.",
     "story": "Der Innenraum der Pfarrkirche St. Juliana verbindet barocke Elemente mit gepflegter Tiroler Kirchenausstattung. Aufgenommen am 22. April 2023.",
     "credit": "Hermann Hammer (CC BY-SA 4.0, Wikimedia Commons)",
@@ -579,7 +705,10 @@
     "year": 2023,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3222, 11.6423],
+    "coords": [
+      47.3222,
+      11.6423
+    ],
     "hint": "Blick nach hinten zur Orgelempore – sauber ausgeleuchtete Innenaufnahme aus jüngster Zeit.",
     "story": "Die Empore mit der Orgel bildet den musikalischen Gegenpol zum Hochaltar der Terfner Pfarrkirche (Foto: 22. April 2023).",
     "credit": "Hermann Hammer (CC BY-SA 4.0, Wikimedia Commons)",
@@ -593,7 +722,10 @@
     "year": 2023,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3222, 11.6423],
+    "coords": [
+      47.3222,
+      11.6423
+    ],
     "hint": "Prachtvolle Barockmalerei an der Kirchendecke – moderne hochauflösende Aufnahme.",
     "story": "Die barocken Deckenfresken von St. Juliana erstrahlen in dieser detaillierten Aufnahme vom 22. April 2023.",
     "credit": "Hermann Hammer (CC BY-SA 4.0, Wikimedia Commons)",
@@ -607,7 +739,10 @@
     "year": 2023,
     "yearRange": null,
     "location": "Weißlahn & Mitterhart",
-    "coords": [47.3198, 11.6350],
+    "coords": [
+      47.3198,
+      11.635
+    ],
     "hint": "Moderne Hochleistungsbahn im Inntal – abendliches Smartphone-Foto aus jüngerer Vergangenheit.",
     "story": "Der über 15 km lange Terfner Tunnel ist Teil der Neuen Unterinntalbahn. Dieses Abendfoto vom 8. Juni 2023 zeigt das Portal in der typischen Lichtstimmung moderner Mobilkameras.",
     "credit": "Steftirol (CC BY-SA 4.0, Wikimedia Commons)",
@@ -621,7 +756,10 @@
     "year": 2024,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3223, 11.6425],
+    "coords": [
+      47.3223,
+      11.6425
+    ],
     "hint": "Eine der allerjüngsten Smartphone-Aufnahmen im Archiv – Herbststimmung Anfang Oktober.",
     "story": "Aufgenommen im Rahmen einer Kleindenkmal-Tour durch Terfens am 7. Oktober 2024 zeigt das Foto das Friedhofskreuz bei St. Juliana.",
     "credit": "EinEngener (CC0, Wikimedia Commons)",
@@ -635,7 +773,10 @@
     "year": 2024,
     "yearRange": null,
     "location": "Umlberg & Ganalm",
-    "coords": [47.3385, 11.6625],
+    "coords": [
+      47.3385,
+      11.6625
+    ],
     "hint": "Zeitgenössisches Hochformat-Bild nördlich von Vomperbach am Eingang ins Vomper Loch.",
     "story": "Nördlich von Vomperbach liegt diese Andachtsgrotte am Weg ins Vomper Loch. Das Foto stammt aus einer aktuellen Herbstwanderung im Oktober 2024.",
     "credit": "EinEngener (CC0, Wikimedia Commons)",
@@ -649,7 +790,10 @@
     "year": 2024,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3225, 11.6485],
+    "coords": [
+      47.3225,
+      11.6485
+    ],
     "hint": "Moderne Herbstaufnahme mit sattem Grün und knackigem Smartphone-HDR.",
     "story": "Entlang der Felder am östlichen Ortsrand von Terfens steht dieses traditionelle Wegkreuz – festgehalten am 7. Oktober 2024.",
     "credit": "EinEngener (CC0, Wikimedia Commons)",
@@ -663,7 +807,10 @@
     "year": 2024,
     "yearRange": null,
     "location": "Terfens Dorf",
-    "coords": [47.3199, 11.6420],
+    "coords": [
+      47.3199,
+      11.642
+    ],
     "hint": "Aktuelles Hochformat-Foto aus den Wiesen südlich des Ortskerns im Oktober.",
     "story": "Eines der vielen Tiroler Flur- und Wegkreuze rund um die Gemeinde Terfens, aufgenommen am 7. Oktober 2024.",
     "credit": "EinEngener (CC0, Wikimedia Commons)",
