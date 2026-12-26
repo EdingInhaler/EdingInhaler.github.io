@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Watchdog für johannesserver: prüft Docker-Container, Cloudflare Tunnel, RAM, SSD & Backup-Alter
-# Konfiguration in /etc/terfens-ops.env (NTFY_TOPIC=...)
+# Watchdog für den Terfens-Server: prüft Docker-Container, Cloudflare Tunnel, RAM, SSD & Backup-Alter
+# Konfiguration in /etc/terfens-ops.env (NTFY_TOPIC=..., SERVER_LABEL=...)
 if [[ -f /etc/terfens-ops.env ]]; then
   set -a
   # shellcheck source=/dev/null
@@ -10,7 +10,14 @@ if [[ -f /etc/terfens-ops.env ]]; then
   set +a
 fi
 
-STATE_FILE="/tmp/terfens-watchdog.last_alert"
+SERVER_LABEL="${SERVER_LABEL:-Terfens-Server}"
+STATE_DIR="${STATE_DIR:-/var/lib/terfens-watchdog}"
+if ! mkdir -p "$STATE_DIR" 2>/dev/null || [[ ! -w "$STATE_DIR" ]]; then
+  STATE_DIR="/tmp/terfens-watchdog"
+  mkdir -p "$STATE_DIR"
+  chmod 700 "$STATE_DIR" 2>/dev/null || true
+fi
+STATE_FILE="${STATE_DIR}/last_alert"
 BACKUP_MARKER="${BACKUP_ROOT:-/opt/backups/terfens-all}/.last_success"
 DISK_THRESHOLD="${DISK_THRESHOLD:-85}"
 RAM_THRESHOLD="${RAM_THRESHOLD:-90}"
@@ -73,7 +80,7 @@ if [[ "${#ISSUES[@]}" -eq 0 ]]; then
     rm -f "$STATE_FILE"
     if [[ -n "${NTFY_TOPIC:-}" ]]; then
       curl -fsS -m 8 \
-        -H "Title: johannesserver wieder OK" \
+        -H "Title: ${SERVER_LABEL} wieder OK" \
         -H "Priority: 3" \
         -H "Tags: white_check_mark" \
         -d "Alle Watchdog-Prüfungen (Container, Tunnel, RAM, SSD, Backups) sind wieder im grünen Bereich." \
@@ -100,7 +107,7 @@ printf '%s %s\n' "$NOW_SEC" "$SIG" > "$STATE_FILE"
 
 if [[ -n "${NTFY_TOPIC:-}" ]]; then
   curl -fsS -m 8 \
-    -H "Title: johannesserver Watchdog Warnung" \
+    -H "Title: ${SERVER_LABEL} Watchdog Warnung" \
     -H "Priority: 4" \
     -d "$MSG" \
     "https://ntfy.sh/${NTFY_TOPIC}" >/dev/null 2>&1 || true

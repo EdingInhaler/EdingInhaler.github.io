@@ -3,7 +3,7 @@
     "id": "basisdaten",
     "title": "Basisdaten & Lage von Terfens",
     "category": "Überblick",
-    "keywords": ["plz", "postleitzahl", "bezirk", "bezirk schwaz", "flaeche", "hoehe", "seehoehe", "einwohner", "einwohnerzahl", "bevoelkerung", "basisdaten", "fakten", "steckbrief", "gemeindeamt", "dorfplatz", "sonnenterrasse", "lage", "wo liegt", "blumendorf", "entente florale"],
+    "keywords": ["plz", "postleitzahl", "bezirk", "bezirk schwaz", "flaeche", "hoehe", "seehoehe", "einwohner", "einwohnerzahl", "bevoelkerung", "basisdaten", "fakten", "steckbrief", "dorfplatz", "sonnenterrasse", "lage", "wo liegt", "blumendorf", "entente florale"],
     "answer": "Terfens (PLZ 6123) liegt im Bezirk Schwaz in Tirol auf der Sonnenterrasse am Nordufer des Inns (rund 20 km östlich von Innsbruck) und zählt 2.326 Einwohner (Stand 1. Jänner 2026). Der Ortskern (Terfens Dorf) liegt auf 591 m ü. A., die Gemeindefläche beträgt 15,22 km². 1985 wurde Terfens bei „Entente Florale Europe“ zum „Schönsten Blumendorf Europas“ gekürt. Das Gemeindeamt befindet sich am Dorfplatz 1.",
     "links": [
       { "label": "Startseite & Kennzahlen", "url": "index.html" },
@@ -27,7 +27,7 @@
     "id": "terfens-dorf",
     "title": "Terfens Dorf",
     "category": "Ortsteile",
-    "keywords": ["terfens dorf", "ortskern", "zentrum", "dorfplatz", "gemeindeamt", "sonnenterrasse dorf"],
+    "keywords": ["terfens dorf", "ortskern", "zentrum", "dorfplatz", "sonnenterrasse dorf"],
     "answer": "Terfens Dorf bildet den historischen Ortskern auf rund 591 m ü. A. auf der sonnigen Mittelgebirgsterrasse über dem Inntal. Rund um den Dorfplatz liegen die Pfarrkirche St. Juliana, das denkmalgeschützte Widum, das alte Mesnerhaus, der Friedhof mit Kriegerdenkmal, der Laufbrunnen „Maria mit Kind“ sowie das Gemeindeamt.",
     "links": [
       { "label": "Terfens Dorf ansehen", "url": "ortsteile.html#dorf" },
@@ -42,8 +42,7 @@
     "keywords": ["vomperbach", "christuskirche", "oelberggrotte", "bahnbruecke", "groesster ortsteil", "planetenlehrpfad vomperbach"],
     "answer": "Vomperbach ist der größte Ortsteil von Terfens und liegt direkt am Vomper Bach an der Grenze zu Vomp. Hier befinden sich die Christuskirche, die Ölberggrotte, das „Haus steht Kopf“ (nahe der Autobahn-Abfahrt) sowie der Ausgangspunkt des Planetenlehrpfads im Forchat. Zudem ist Vomperbach gut an Innradweg, A12 und die S-Bahn-Haltestelle Pill-Vomperbach angebunden.",
     "links": [
-      { "label": "Ortsteil Vomperbach", "url": "ortsteile.html#vomperbach" },
-      { "label": "Infos zum Haus steht Kopf", "url": "ortsteile.html#vomperbach" }
+      { "label": "Ortsteil Vomperbach & Haus steht Kopf", "url": "ortsteile.html#vomperbach" }
     ],
     "followUps": ["Wann wurde das Haus steht Kopf eröffnet?", "Was ist der Planetenlehrpfad?"]
   },
@@ -92,6 +91,20 @@
       { "label": "Ortsteile im Überblick", "url": "ortsteile.html" }
     ],
     "followUps": ["Welche Ausflüge sind im Winter schön?", "Welche Ortsteile gibt es noch?"]
+  },
+  {
+    "id": "ausfluege-ueberblick",
+    "title": "Ausflüge, Aktivitäten & Schlechtwetter-Tipps",
+    "category": "Ausflüge",
+    "keywords": ["ausfluege", "ausflug", "unternehmen", "aktivitaeten", "familienfreundlich", "freizeit", "sehenswuerdigkeiten", "tipps", "regen", "schlechtwetter", "kinder", "erleben", "machen"],
+    "answer": "Rund um Terfens gibt es viel zu entdecken: Der Naturbadesee Weißlahn (Sommer), der flache Innradweg, die barocke Wallfahrtskirche Maria Larch mit Gnadenbrunnen, der familienfreundliche Planetenlehrpfad im Forchat sowie Wanderungen ab Umlberg Richtung Ganalm und Vomper Loch. Bei Regen oder mit Familie ist das „Haus steht Kopf“ in Vomperbach ein beliebter Indoor-Tipp.",
+    "links": [
+      { "label": "Alle Ausflüge & Touren", "url": "ausfluege.html" },
+      { "label": "Ortsteile entdecken", "url": "ortsteile.html" },
+      { "label": "Interaktive Karte", "url": "index.html#karte" },
+      { "label": "Events & Countdown", "url": "events.html" }
+    ],
+    "followUps": ["Was kann man bei Regen unternehmen?", "Welche Ausflüge sind familienfreundlich?", "Wie komme ich nach Maria Larch?"]
   },
   {
     "id": "maria-larch",
@@ -181,7 +194,7 @@
     "id": "geschichte",
     "title": "Geschichte & Chronik von Terfens",
     "category": "Geschichte",
-    "keywords": ["geschichte", "chronik", "teruanes", "1085", "1097", "urkundlich", "alt", "frueher", "historisch", "tunnel", "terfnertunnel", "unterinntalbahn", "jahreszahlen"],
+    "keywords": ["geschichte", "chronik", "teruanes", "1085", "1097", "urkundlich", "erstmals", "erwaehnt", "alt", "frueher", "historisch", "tunnel", "terfnertunnel", "unterinntalbahn", "jahreszahlen"],
     "answer": "Zwischen 1085 und 1097 wird Terfens erstmals urkundlich als „Teruanes“ erwähnt. Weitere Meilensteine: 1337 erste Nennung einer Kirche, 1698/99 Bau der Wallfahrtskirche Maria Larch (um 1720 Gnadenbrunnen), 1891 Erhebung zur eigenständigen Pfarre und 1975 Verleihung des Gemeindewappens. Moderne Infrastruktur prägen der über 15 km lange Terfner Tunnel der Neuen Unterinntalbahn und die neue Bahnbrücke über den Vomper Bach (seit 2019 in Betrieb).",
     "links": [
       { "label": "Zur kompletten Chronik", "url": "geschichte.html" },
@@ -229,7 +242,7 @@
     "id": "politik-buergermeister",
     "title": "Bürgermeister, Gemeinderat & Gemeindeamt",
     "category": "Gemeinde",
-    "keywords": ["buergermeister", "florian gartlacher", "gartlacher", "vizebuergermeister", "hussl", "gemeinderat", "politik", "gemeindeamt", "oeffnungszeiten", "amtszeiten", "telefon", "kontakt gemeinde", "rathaus"],
+    "keywords": ["buergermeister", "florian gartlacher", "gartlacher", "vizebuergermeister", "hussl", "gemeinderat", "politik", "gemeindeamt", "gemeindeamt offen", "gemeindeamt oeffnet", "gemeindeamt geoeffnet", "oeffnet das gemeindeamt", "parteienverkehr", "oeffnungszeiten", "amtszeiten", "telefon", "kontakt gemeinde", "rathaus"],
     "answer": "Bürgermeister von Terfens ist Florian Gartlacher (Liste FiT – Für insa Terfens), Vizebürgermeister ist Johann Hußl. Der Gemeinderat umfasst 15 Mandatare. Das Gemeindeamt befindet sich am Dorfplatz 1, 6123 Terfens (Tel. +43 5224 68315; Parteienverkehr laut Gemeindewebsite: Mo 08:00–12:00 & 14:00–19:00, Di–Fr 08:00–12:00).",
     "links": [
       { "label": "Gemeinde Terfens (terfens.at)", "url": "https://www.terfens.at", "external": true },
@@ -253,7 +266,7 @@
     "id": "energie-wirtschaft",
     "title": "Erstes Biomasse-Heizwerk Tirols & Wirtschaft",
     "category": "Wirtschaft & Energie",
-    "keywords": ["biomasse", "heizwerk", "nahwaerme", "fernwaerme", "energie", "wirtschaft", "betriebe", "unternehmen", "landwirtschaft", "1992", "klimaneutral"],
+    "keywords": ["biomasse", "heizwerk", "nahwaerme", "fernwaerme", "energie", "wirtschaft", "betriebe", "firmen", "gewerbe", "landwirtschaft", "1992", "klimaneutral"],
     "answer": "Terfens gilt in Tirol als Energie-Pionier: Am 30. November 1992 ging hier die erste Biomasse-Nahwärme-Anlage Tirols in Betrieb, die seither modernisiert und erweitert wurde. Wirtschaftlich prägen Klein- und Mittelbetriebe (vor allem Bau und Holzverarbeitung) in Neu-Terfens und Vomperbach sowie Landwirtschaft auf der Mittelgebirgsterrasse die Gemeinde.",
     "links": [
       { "label": "Ortsteile & Struktur", "url": "ortsteile.html" },

@@ -176,10 +176,12 @@ export function detectWikiAspect(rawQuery) {
     });
     if (!matchedTerm) continue;
 
-    const stripRe = new RegExp(`\\b${escapeRegExp(matchedTerm)}\\b`, "ig");
+    const stripTermRe = new RegExp(`(?:^|[^a-zäöüß])${escapeRegExp(matchedTerm)}(?=$|[^a-zäöüß])`, "ig");
+    const stripPrepRe = /(?:^|[^a-zäöüß])(?:von|in|im|der|die|das|des|dem|zu|zum|zur|ueber|über|und)(?=$|[^a-zäöüß])/ig;
     const stripped = cleaned
-      .replace(stripRe, " ")
-      .replace(/\b(?:von|in|im|der|die|das|des|dem|zu|zum|zur|ueber|über|und)\b/ig, " ")
+      .replace(stripTermRe, " ")
+      .replace(stripPrepRe, " ")
+      .replace(stripPrepRe, " ")
       .replace(/\s+/g, " ")
       .trim();
 
@@ -337,12 +339,13 @@ export function applySecurityHeaders(response, pathname = "/") {
     if (!headers.has(k)) headers.set(k, v);
   }
   const p = String(pathname || "/").toLowerCase();
+  const normPath = p.replace(/\/+$/, "") || "/";
   const contentType = String(headers.get("Content-Type") || "").toLowerCase();
   if (contentType.includes("text/html")) {
     headers.delete("Access-Control-Allow-Origin");
-    headers.set("Content-Security-Policy", buildHttpCsp(p));
+    headers.set("Content-Security-Policy", buildHttpCsp(normPath));
   }
-  if (p === "/admin" || p === "/admin.html") {
+  if (normPath === "/admin" || normPath === "/admin.html") {
     headers.set("Cache-Control", "private, no-store");
     headers.set("X-Robots-Tag", "noindex, nofollow");
   }
@@ -360,6 +363,16 @@ export function createEdgeHandler({ nowFn = () => Date.now(), fetchFn = (...args
 
   return async function handleEdgeRequest(request, env = {}) {
     const url = new URL(request.url);
+
+    if (
+      (url.pathname === "/api/web-search" || url.pathname === "/api/geo" || url.pathname === "/api/status") &&
+      request.method !== "GET"
+    ) {
+      return jsonResponse({ ok: false, error: "Method not allowed" }, 405, {
+        Allow: "GET",
+        "Cache-Control": "no-store"
+      });
+    }
 
     // Free, API-key-free first-party web search (Wikipedia DE + DuckDuckGo) & 24/7 Open-Meteo weather
     if (url.pathname === "/api/web-search" && request.method === "GET") {

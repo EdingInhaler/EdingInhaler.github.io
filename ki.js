@@ -150,19 +150,22 @@ async function boot() {
   let webSearchEnabled = true;
   let history = [];
   let busy = false;
+  let sessionEpoch = 0;
 
-  try {
-    const [kRes, eRes, pRes] = await Promise.all([
-      fetch("ki/knowledge.json"),
-      fetch("events/data/events.json"),
-      fetch("zeitreise/data/photos.json")
-    ]);
-    if (kRes.ok) knowledge = await kRes.json();
-    if (eRes.ok) eventsCatalog = await eRes.json();
-    if (pRes.ok) photosCatalog = await pRes.json();
-  } catch (_) {
-    if (modePill) modePill.textContent = "Eingeschränkt geladen";
-  }
+  const catalogsReady = (async () => {
+    try {
+      const [kRes, eRes, pRes] = await Promise.all([
+        fetch("ki/knowledge.json"),
+        fetch("events/data/events.json"),
+        fetch("zeitreise/data/photos.json")
+      ]);
+      if (kRes.ok) knowledge = await kRes.json();
+      if (eRes.ok) eventsCatalog = await eRes.json();
+      if (pRes.ok) photosCatalog = await pRes.json();
+    } catch (_) {
+      if (modePill) modePill.textContent = "Eingeschränkt geladen";
+    }
+  })();
 
   function syncWebToggle() {
     if (webToggleBtn) {
@@ -406,11 +409,15 @@ async function boot() {
   async function handleQuestion(rawQuery) {
     const q = String(rawQuery || "").trim();
     if (!q || busy) return;
+    const myEpoch = sessionEpoch;
     busy = true;
     if (sendBtn) sendBtn.disabled = true;
     inputEl.value = "";
 
     appendUserMessage(q);
+
+    await catalogsReady;
+    if (myEpoch !== sessionEpoch) return;
 
     const ctx = {
       knowledge,
@@ -434,6 +441,7 @@ async function boot() {
       );
       await ensureLiveData(result.needsLiveFetch);
       loadingNode.remove();
+      if (myEpoch !== sessionEpoch) return;
       result = answerQuestion(q, {
         ...ctx,
         now: new Date(),
@@ -452,6 +460,7 @@ async function boot() {
       );
       const webPayload = await runWebLookup(lookupQuery);
       loadingNode.remove();
+      if (myEpoch !== sessionEpoch) return;
 
       if (webPayload && webPayload.ok) {
         result = formatWebSearchAnswer(lookupQuery, webPayload);
@@ -472,8 +481,24 @@ async function boot() {
           sourceLabel: "Web-Links (Offline-Fallback)"
         };
       }
+    } else if (result.forceWebSearch && !webSearchEnabled) {
+      const lookupQuery = result.webQuery || q;
+      shownQuery = lookupQuery;
+      result = {
+        text: `Die Internet-Suche ist aktuell deaktiviert („Nur lokal / Offline-Modus“). Aktiviere oben „Internet-Suche: AN“ oder schlage „${lookupQuery}“ direkt kostenlos bei Wikipedia oder DuckDuckGo nach.`,
+        links: [
+          { label: "Wikipedia durchsuchen", url: `https://de.wikipedia.org/w/index.php?search=${encodeURIComponent(lookupQuery)}`, external: true },
+          { label: "DuckDuckGo durchsuchen", url: `https://duckduckgo.com/?q=${encodeURIComponent(lookupQuery)}`, external: true }
+        ],
+        followUps: ["Welche Ortsteile gibt es?", "Wie lange noch bis Silvester?"],
+        intent: "web",
+        needsLiveFetch: null,
+        isFallback: false,
+        sourceLabel: "Offline-Modus · Hinweis"
+      };
     }
 
+    if (myEpoch !== sessionEpoch) return;
     appendBotMessage(result, { originalQuery: shownQuery });
     busy = false;
     if (sendBtn) sendBtn.disabled = false;
@@ -515,6 +540,9 @@ async function boot() {
   exportBtn?.addEventListener("click", exportTranscript);
 
   clearBtn?.addEventListener("click", () => {
+    sessionEpoch += 1;
+    busy = false;
+    if (sendBtn) sendBtn.disabled = false;
     history = [];
     clearPersistedState();
     showWelcome();
@@ -523,7 +551,10 @@ async function boot() {
 
   const restored = restoreHistory();
   syncWebToggle();
-  if (!restored) showWelcome();
+  if (!restored) {
+    await catalogsReady;
+    if (history.length === 0) showWelcome();
+  }
 
   const initialQ = new URLSearchParams(window.location.search).get("q");
   if (initialQ && initialQ.trim()) {

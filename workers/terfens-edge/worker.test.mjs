@@ -346,3 +346,34 @@ test("detectWikiAspect, extractWikiSection, and /api/web-search return matching 
   assert.equal(fbData.extract, "Kurzfassung Schwaz.");
 });
 
+test("strips German umlaut aspects, returns 405 for non-GET /api/*, and protects /admin/ trailing slash", async () => {
+  const pers = detectWikiAspect("Persönlichkeiten von Schwaz");
+  assert.ok(pers);
+  assert.equal(pers.id, "persoenlichkeiten");
+  assert.equal(pers.searchQuery, "Schwaz");
+
+  const mayor = detectWikiAspect("Bürgermeister über Schwaz");
+  assert.ok(mayor);
+  assert.equal(mayor.id, "politik");
+  assert.equal(mayor.searchQuery, "Schwaz");
+
+  const handler = createEdgeHandler({
+    fetchFn: async () =>
+      new Response("<!doctype html><html><body>Admin</body></html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" }
+      })
+  });
+
+  for (const endpoint of ["/api/status", "/api/geo", "/api/web-search"]) {
+    const res = await handler(new Request(`https://terfens.me${endpoint}`, { method: "POST" }));
+    assert.equal(res.status, 405, `expected 405 for POST ${endpoint}`);
+    assert.equal(res.headers.get("Allow"), "GET");
+  }
+
+  const adminSlash = await handler(new Request("https://terfens.me/admin/"));
+  assert.equal(adminSlash.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(adminSlash.headers.get("X-Robots-Tag"), "noindex, nofollow");
+});
+
+

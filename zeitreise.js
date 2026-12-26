@@ -194,6 +194,10 @@ function showLoadError(msg) {
   ui.startDaily.disabled = true;
   ui.startClassic.disabled = true;
   ui.startEndless.disabled = true;
+  if (ui.createDuel) ui.createDuel.disabled = true;
+  if (ui.joinDuel) ui.joinDuel.disabled = true;
+  const explorerBtn = document.getElementById("zr-start-explorer");
+  if (explorerBtn) explorerBtn.disabled = true;
 }
 
 function updateLobbyStats() {
@@ -847,25 +851,35 @@ function bindEvents() {
   });
 
   document.addEventListener("keydown", (ev) => {
+    const searchModal = document.getElementById("site-search-modal");
+    if (searchModal && !searchModal.hidden) return;
     if (ev.key === "Escape") {
       closeLightbox();
       return;
     }
     if (!ui.lightbox.classList.contains("hidden")) return;
 
-    const tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : "";
+    const target = ev.target;
+    const tag = target && target.tagName ? target.tagName.toLowerCase() : "";
+    const isFormField =
+      tag === "textarea" ||
+      tag === "select" ||
+      (tag === "input" && target !== ui.yearSlider);
+    if (isFormField) return;
+    const isInteractive = tag === "button" || tag === "a" || tag === "summary";
+
     if (state.view === "play") {
       if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
-        if (tag === "input" && ev.target === ui.yearSlider && !ev.shiftKey) return;
+        if (tag === "input" && target === ui.yearSlider && !ev.shiftKey) return;
         ev.preventDefault();
         const step = ev.shiftKey ? 10 : 1;
         const delta = ev.key === "ArrowLeft" ? -step : step;
         setGuessYear(Number(ui.yearSlider.value) + delta);
-      } else if (ev.key === "Enter" && tag !== "button") {
+      } else if (ev.key === "Enter" && !isInteractive) {
         ev.preventDefault();
         submitGuess();
       }
-    } else if (state.view === "reveal" && ev.key === "Enter" && tag !== "button" && tag !== "a") {
+    } else if (state.view === "reveal" && ev.key === "Enter" && !isInteractive) {
       ev.preventDefault();
       advanceAfterReveal();
     }

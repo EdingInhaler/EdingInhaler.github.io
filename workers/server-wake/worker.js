@@ -94,9 +94,13 @@ export function createWakeHandler({ nowFn = () => Date.now(), fetchFn = (...args
   async function writeTimestamps(env, timestamps) {
     memoryTimestamps = [...timestamps];
     if (env?.WAKE_LIMIT && typeof env.WAKE_LIMIT.put === "function") {
-      await env.WAKE_LIMIT.put(KV_KEY, JSON.stringify(timestamps), {
-        expirationTtl: Math.ceil(WINDOW_MS / 1000)
-      });
+      try {
+        await env.WAKE_LIMIT.put(KV_KEY, JSON.stringify(timestamps), {
+          expirationTtl: Math.ceil(WINDOW_MS / 1000)
+        });
+      } catch (_) {
+        // Keep in-memory timestamps if KV write temporarily fails
+      }
     }
   }
 
@@ -201,14 +205,19 @@ export function createWakeHandler({ nowFn = () => Date.now(), fetchFn = (...args
     }
 
     let upstreamRes;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
     try {
       upstreamRes = await fetchFn(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
         method: "POST",
+        signal: controller.signal,
         headers: ntfyHeaders,
         body: message
       });
     } catch (_) {
       return jsonResponse({ ok: false, error: "upstream_failed" }, 502, corsHeaders);
+    } finally {
+      clearTimeout(timer);
     }
 
     if (!upstreamRes || !upstreamRes.ok) {

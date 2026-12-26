@@ -67,7 +67,6 @@ const SYNONYMS = {
   einwohner: ["basisdaten", "einwohnerzahl"],
   bevoelkerung: ["einwohner", "basisdaten"],
   hoch: ["seehoehe", "hoehe"],
-  groß: ["flaeche", "basisdaten"],
   gross: ["flaeche", "basisdaten"],
   kopf: ["haus", "steht", "kopf"],
   buergermeister: ["buergermeister", "politik", "gemeinderat", "gartlacher"],
@@ -118,7 +117,7 @@ const EVENT_KEYWORDS = [
   { id: "ostermontag", terms: ["ostermontag"] },
   { id: "grasauslaeuten", terms: ["grasauslaeuten", "grasauslauten", "kuhglocken", "georgi"] },
   { id: "maibaum-staatsfeiertag", terms: ["maibaum", "staatsfeiertag", "1. mai", "erster mai"] },
-  { id: "weisslahn-saison", terms: ["badesaison", "saisonstart", "wann oeffnet", "wann startet"] },
+  { id: "weisslahn-saison", terms: ["badesaison", "saisonstart", "badesee oeffnet", "wann oeffnet der see", "wann oeffnet der badesee", "wann oeffnet weisslahn", "wann startet die badesaison"] },
   { id: "christi-himmelfahrt", terms: ["himmelfahrt", "christi himmelfahrt"] },
   { id: "pfingsten", terms: ["pfingsten", "pfingstsonntag", "pfingstmontag"] },
   { id: "fronleichnam", terms: ["fronleichnam", "prozession"] },
@@ -137,7 +136,8 @@ const GREETING_RE = /^(hallo|hi|hey|servus|moin|grias\s*di|gruess\s*gott|gruss\s
 const HELP_RE = /\b(hilfe|was\s+kannst\s+du|themen|woruber|worueber|uebersicht|ubersicht|funktionen)\b/i;
 const TIME_RE = /\b(wie\s+spaet|wie\s+spat|uhrzeit|welcher\s+tag|welches\s+datum|datum\s+heute|wieviel\s+uhr)\b/i;
 const WEATHER_RE = /\b(wetter|temperatur|grad|regen|regnet|schnee|schneit|sonnenuntergang|sonnenaufgang|vorhersage|wetterbericht|wind|kalt|warm|hitze|frost)\b/i;
-const STATUS_RE = /\b(server\s*(status|online|offline|an|aus|laeuft|lauft)|status\s*(der\s+)?(projekte|server)|ist\s+(der\s+)?(server|chat|schach|besi|odyssey)|laeuft\s+(chat|schach|besi|odyssey|server)|online\s+status)\b/i;
+const ACTIVITY_RE = /\b(unternehmen|machen|ausflug|ausfluege|tipps|aktivitaet|aktivitaeten|regenprogramm)\b/i;
+const STATUS_RE = /\b(server\s*(status|online|offline|an|aus|laeuft|lauft)|status\s*(der\s+)?((?:server[\s-]*)?projekte|server)|(?:sind|laeuft|laufen)\s+(?:die\s+)?server[\s-]*projekte?|server[\s-]*projekte?\s+(?:gerade\s+)?(?:online|offline|an|aus|erreichbar)|ist\s+(der\s+)?(server|chat|schach|besi|odyssey)|laeuft\s+(chat|schach|besi|odyssey|server)|online\s+status)\b/i;
 const TRANSIT_RE = /\b(abfahrt|abfahrten|abfahrtsmonitor|fahrplan|oebb|oebb\s*scotty|scotty|vvt|smartride|naechste[rn]?\s+(?:zug|s-?bahn|sbahn|bus)|wann\s+faehrt\s+(?:der|die)?\s*(?:naechste\s+)?(?:zug|s-?bahn|sbahn|bus))\b/i;
 const WEB_FORCE_RE = /^(?:suche\s+(?:bitte\s+)?(?:im\s+internet|im\s+web|online|auf\s+wikipedia|bei\s+google)\s+(?:nach\s+)?|schau\s+(?:bitte\s+)?(?:im\s+internet|im\s+web|online)\s+(?:nach\s+)?|google\s+|wikipedia\s+)(.+)$/i;
 
@@ -255,12 +255,14 @@ export function detectIntent(query) {
   if (GREETING_RE.test(norm)) return "greeting";
   if (HELP_RE.test(norm)) return "help";
   if (TIME_RE.test(norm)) return "time";
-  if (WEATHER_RE.test(norm)) return "weather";
+  if (WEATHER_RE.test(norm) && !ACTIVITY_RE.test(norm)) return "weather";
   if (STATUS_RE.test(norm)) return "status";
   if (TRANSIT_RE.test(norm)) return "transit";
 
   if (
-    /\b(event|events|termin|termine|kalender|countdown|feiertag|feiertage|naechstes\s+event|wann\s+ist|wie\s+lange\s+noch)\b/.test(norm)
+    /\b(event|events|termin|termine|kalender|countdown|feiertag|feiertage|naechstes\s+event|wie\s+lange\s+noch)\b/.test(norm) ||
+    (/\bwann\s+ist\b/.test(norm) &&
+      !/\b(gemeindeamt|rathaus|offen|geoeffnet|oeffnungszeiten|amtszeiten|spar|geschaeft|supermarkt|laden|arzt|apotheke|schule|kindergarten)\b/.test(norm))
   ) {
     return "events";
   }
@@ -652,7 +654,7 @@ export function answerQuestion(query, context = {}) {
     if (overview) {
       return {
         text: overview.answer,
-        links: Array.isArray(overview.links) ? overview.links.slice(0, 4) : [],
+        links: Array.isArray(overview.links) ? overview.links.slice(0, 6) : [],
         followUps: Array.isArray(overview.followUps) && overview.followUps.length
           ? overview.followUps.slice(0, 3)
           : ["Welche Ortsteile gibt es?", "Wann sind die nächsten Events?"],
@@ -692,7 +694,7 @@ export function answerQuestion(query, context = {}) {
   if (ranked.length > 0 && ranked[0].score >= 7) {
     const best = ranked[0].entry;
     let text = best.answer;
-    const links = Array.isArray(best.links) ? best.links.slice(0, 4) : [];
+    const links = Array.isArray(best.links) ? best.links.slice(0, 6) : [];
     const followUps = Array.isArray(best.followUps) ? best.followUps.slice(0, 3) : [];
 
     // Optionally add a concise related note when second result is also strong

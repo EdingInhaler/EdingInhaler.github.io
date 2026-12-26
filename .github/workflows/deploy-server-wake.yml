@@ -73,7 +73,8 @@ jobs:
           workers_dev = false
 
           routes = [
-            { pattern = "terfens.me/api/wake*", zone_name = "terfens.me" }
+            { pattern = "terfens.me/api/wake*", zone_name = "terfens.me" },
+            { pattern = "www.terfens.me/api/wake*", zone_name = "terfens.me" }
           ]
 
           [[kv_namespaces]]

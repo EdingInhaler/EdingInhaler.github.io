@@ -1,4 +1,4 @@
-const CACHE_NAME = "terfens-static-v36";
+const CACHE_NAME = "terfens-static-v37";
 const PRECACHE_URLS = [
   "/index.html",
   "/ortsteile.html",
@@ -128,6 +128,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (/^\/admin(?:\.html)?\/?$/i.test(url.pathname)) return;
+  if (url.pathname.startsWith("/api/")) return;
 
   if (url.pathname.startsWith("/assets/img/")) {
     event.respondWith(

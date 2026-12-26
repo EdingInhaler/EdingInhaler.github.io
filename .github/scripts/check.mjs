@@ -1079,17 +1079,75 @@ if (unitOk) {
 execFileSync(process.execPath, [path.join(ROOT, "zeitreise/scripts/validate-photos.mjs")], { stdio: "inherit" });
 
 // 9. OPSEC-Prüfung (keine internen Hostnamen, Tailscale-IDs, versteckten Admin-Präfixe oder privaten Repo-Links)
-const OPSEC_FORBIDDEN_RE = /johannesserver|tail14cad4|adm-2e68|github\.com\/EdingInhaler\/terfens-chat/i;
+const OPSEC_PATTERNS = [
+  /\btail[0-9a-f]{4,}\b/i,
+  /\badm-[0-9a-f]{3,}\b/i,
+  /\.ts\.net\b/i,
+  /github\.com\/EdingInhaler\/terfens-chat/i
+];
+const extraBlocklist = String(process.env.OPSEC_BLOCKLIST || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+for (const token of extraBlocklist) {
+  OPSEC_PATTERNS.push(new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
+}
+const hasOpsecViolation = (text) => OPSEC_PATTERNS.some((re) => re.test(text));
+
 for (const file of HTML_FILES) {
   const content = htmlByFile.get(file);
-  if (OPSEC_FORBIDDEN_RE.test(content)) {
-    fail(`${file}: OPSEC-Verstoß (interner Hostname, Tailscale-ID, Admin-Präfix oder privates Repo gefunden)`);
+  if (hasOpsecViolation(content)) {
+    fail(`${file}: OPSEC-Verstoß (internes Muster oder privates Repo gefunden)`);
   }
 }
-if (OPSEC_FORBIDDEN_RE.test(scriptSrc)) {
-  fail("script.js: OPSEC-Verstoß (interner Hostname, Tailscale-ID, Admin-Präfix oder privates Repo gefunden)");
+if (hasOpsecViolation(scriptSrc)) {
+  fail("script.js: OPSEC-Verstoß (internes Muster oder privates Repo gefunden)");
 }
-console.log("OK: OPSEC check passed (no internal hostnames, admin prefixes, or private repo links)");
+
+function collectMatchingFiles(dirRel, predicate) {
+  const absDir = path.join(ROOT, dirRel);
+  if (!fs.existsSync(absDir)) return [];
+  const results = [];
+  for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
+    const rel = path.posix.join(dirRel, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectMatchingFiles(rel, predicate));
+    } else if (predicate(rel)) {
+      results.push(rel);
+    }
+  }
+  return results;
+}
+
+const extraOpsecFiles = [
+  ...collectMatchingFiles("ops", (f) => f.endsWith(".sh")),
+  ...collectMatchingFiles("workers", (f) => f.endsWith(".js")),
+  ...(fs.existsSync(path.join(ROOT, "ki/knowledge.json")) ? ["ki/knowledge.json"] : []),
+  ...(fs.existsSync(path.join(ROOT, "schach/README.md")) ? ["schach/README.md"] : [])
+];
+for (const rel of extraOpsecFiles) {
+  const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+  if (hasOpsecViolation(src)) {
+    fail(`${rel}: OPSEC-Verstoß (internes Muster oder privates Repo gefunden)`);
+  }
+}
+
+// 10. Anker-Prüfung: ki/knowledge.json -> ortsteile.html#<id>
+const ortsteileAnchorHtml = htmlByFile.get("ortsteile.html") || "";
+const ortsteileIds = new Set([...ortsteileAnchorHtml.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+const knowledgePath = path.join(ROOT, "ki/knowledge.json");
+if (fs.existsSync(knowledgePath)) {
+  const kb = JSON.parse(fs.readFileSync(knowledgePath, "utf8"));
+  for (const entry of kb) {
+    for (const link of entry.links || []) {
+      const m = String(link?.url || "").match(/^ortsteile\.html#([a-z0-9-]+)$/i);
+      if (m && !ortsteileIds.has(m[1])) {
+        fail(`ki/knowledge.json (${entry.id}): fehlender Anker #${m[1]} in ortsteile.html`);
+      }
+    }
+  }
+}
+console.log("OK: OPSEC check and ki/knowledge.json anchor check passed");
 
 if (process.exitCode) {
   process.exit(process.exitCode);

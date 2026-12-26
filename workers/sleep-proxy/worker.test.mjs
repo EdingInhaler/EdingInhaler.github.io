@@ -70,3 +70,40 @@ test("returns empty 503 on HEAD poll so client can check wake state cheaply", as
   assert.equal(res.status, 503);
   assert.equal(await res.text(), "");
 });
+
+test("treats /ws and websocket upgrades as API requests and emits allowlisted CORS headers", async () => {
+  const handler = createSleepProxyHandler({
+    fetchFn: async () => new Response("down", { status: 530 })
+  });
+
+  const wsRes = await handler(
+    new Request("https://odyssey9.terfens.me/ws", {
+      headers: { Origin: "https://terfens.me", Upgrade: "websocket" }
+    })
+  );
+  assert.equal(wsRes.status, 503);
+  assert.equal(wsRes.headers.get("Access-Control-Allow-Origin"), "https://terfens.me");
+  assert.equal(wsRes.headers.get("Cross-Origin-Resource-Policy"), "cross-origin");
+  assert.equal(wsRes.headers.get("Vary"), "Origin");
+  const wsData = await wsRes.json();
+  assert.deepEqual(wsData, { ok: false, offline: true, service: "Odyssey 9" });
+
+  const optOk = await handler(
+    new Request("https://guessr-api.terfens.me/api/terfens-live", {
+      method: "OPTIONS",
+      headers: { Origin: "https://www.terfens.me" }
+    })
+  );
+  assert.equal(optOk.status, 204);
+  assert.equal(optOk.headers.get("Access-Control-Allow-Origin"), "https://www.terfens.me");
+  assert.equal(optOk.headers.get("Cross-Origin-Resource-Policy"), "cross-origin");
+
+  const foreignRes = await handler(
+    new Request("https://guessr-api.terfens.me/api/terfens-live", {
+      headers: { Origin: "https://evil.example" }
+    })
+  );
+  assert.equal(foreignRes.status, 503);
+  assert.equal(foreignRes.headers.get("Access-Control-Allow-Origin"), null);
+  assert.equal(foreignRes.headers.get("Cross-Origin-Resource-Policy"), "same-origin");
+});

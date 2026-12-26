@@ -34,9 +34,34 @@ function getServiceLabel(hostname) {
   return SERVICE_LABELS[key] || "Terfens Homelab";
 }
 
+const ALLOWED_SUBDOMAIN_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.terfens\.me$/i;
+
+function getAllowedCorsOrigin(request) {
+  const origin = String(request.headers.get("Origin") || "").trim();
+  if (!origin) return null;
+  if (
+    origin === "https://terfens.me" ||
+    origin === "https://www.terfens.me" ||
+    ALLOWED_SUBDOMAIN_ORIGIN_RE.test(origin)
+  ) {
+    return origin;
+  }
+  return null;
+}
+
 function isApiLikeRequest(request, url) {
   const path = url.pathname || "";
-  if (path.startsWith("/api/") || path.startsWith("/socket.io/") || path === "/healthz") {
+  if (
+    path.startsWith("/api/") ||
+    path.startsWith("/socket.io/") ||
+    path === "/ws" ||
+    path.startsWith("/ws/") ||
+    path === "/healthz"
+  ) {
+    return true;
+  }
+  const upgrade = String(request.headers.get("Upgrade") || "").toLowerCase();
+  if (upgrade === "websocket") {
     return true;
   }
   const accept = String(request.headers.get("Accept") || "").toLowerCase();
@@ -239,6 +264,30 @@ export function createSleepProxyHandler({ fetchFn = (...args) => fetch(...args) 
     }
 
     if (isApiLikeRequest(request, url)) {
+      const corsOrigin = getAllowedCorsOrigin(request);
+      const corsHeaders = corsOrigin
+        ? {
+            "Access-Control-Allow-Origin": corsOrigin,
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type",
+            Vary: "Origin",
+            "Cross-Origin-Resource-Policy": "cross-origin"
+          }
+        : {
+            Vary: "Origin",
+            "Cross-Origin-Resource-Policy": "same-origin"
+          };
+
+      if (request.method === "OPTIONS" && corsOrigin) {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "Cache-Control": "no-store",
+            ...corsHeaders
+          }
+        });
+      }
+
       return new Response(
         JSON.stringify({
           ok: false,
@@ -254,8 +303,8 @@ export function createSleepProxyHandler({ fetchFn = (...args) => fetch(...args) 
             "X-Content-Type-Options": "nosniff",
             "X-Robots-Tag": "noindex, nofollow",
             "Cross-Origin-Opener-Policy": "same-origin",
-            "Cross-Origin-Resource-Policy": "same-origin",
-            "X-Permitted-Cross-Domain-Policies": "none"
+            "X-Permitted-Cross-Domain-Policies": "none",
+            ...corsHeaders
           }
         }
       );

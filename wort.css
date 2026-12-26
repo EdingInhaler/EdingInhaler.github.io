@@ -185,6 +185,10 @@
   gap: 0.6rem;
 }
 
+.wort-result[hidden] {
+  display: none !important;
+}
+
 .wort-result-head {
   display: flex;
   flex-wrap: wrap;
@@ -349,6 +353,15 @@
 }
 
 @media (max-width: 520px) {
+  .wort-main {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .wort-shell {
+    padding: 0.9rem 0.75rem;
+  }
+
   .wort-mode-switch {
     width: 100%;
   }
@@ -359,16 +372,18 @@
   }
 
   .wort-kb-row {
-    gap: 0.22rem;
+    gap: 0.2rem;
   }
 
   .wort-key {
     height: 44px;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
+    overflow: hidden;
   }
 
   .wort-key--wide {
-    font-size: 0.7rem;
+    flex: 1.85 1 0;
+    font-size: 0.68rem;
   }
 }
 

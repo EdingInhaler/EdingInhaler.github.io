@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Idempotentes, aussperrsicheres Security-Hardening für johannesserver (Ubuntu 26.04.1)
+# Idempotentes, aussperrsicheres Security-Hardening für den Terfens-Server (Ubuntu 26.04.1)
 # Nutzung: sudo /opt/stacks/ops/harden-server.sh
 # Optional: sudo /opt/stacks/ops/harden-server.sh --disable-password-ssh
 

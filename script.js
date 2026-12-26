@@ -842,7 +842,7 @@ function initMobileNav() {
   };
 
   const syncInert = () => {
-    const isMobile = window.innerWidth <= 960;
+    const isMobile = window.innerWidth <= 1160;
     nav.inert = isMobile && !isOpen;
     setBackgroundInert(isMobile && isOpen);
   };
@@ -898,7 +898,7 @@ function initMobileNav() {
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => document.body.classList.remove("is-resizing"), 150);
 
-    if (window.innerWidth > 960) {
+    if (window.innerWidth > 1160) {
       setOpen(false);
     } else {
       syncInert();
@@ -1835,25 +1835,33 @@ async function probeExtraLiveServices() {
         latencyMs: direct.latencyMs
       };
     }
-    const fallback = await timedHealthFetch("/api/status", { referrerPolicy: "no-referrer" });
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const t0 = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
     let fallbackOnline = false;
-    if (fallback.ok) {
-      try {
-        const res = await fetch("/api/status", { referrerPolicy: "no-referrer" });
-        if (res.ok) {
-          const payload = await res.json();
-          fallbackOnline = Boolean(payload?.serverOnline);
-        }
-      } catch {
-        fallbackOnline = false;
+    let fallbackLatency = null;
+    try {
+      const res = await fetch("/api/status", {
+        referrerPolicy: "no-referrer",
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (res.ok) {
+        const payload = await res.json();
+        fallbackOnline = Boolean(payload?.serverOnline);
+        const t1 = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+        fallbackLatency = Math.max(1, Math.round(t1 - t0));
       }
+    } catch {
+      fallbackOnline = false;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
     return {
       id: "chat",
       name: "Terfens Chat",
       url: "https://chat.terfens.me",
       status: fallbackOnline ? "online" : "degraded",
-      latencyMs: fallbackOnline ? fallback.latencyMs : null
+      latencyMs: fallbackOnline ? fallbackLatency : null
     };
   })();
 
@@ -2061,21 +2069,29 @@ function initWeatherWidgets() {
         loadBtn.textContent = hasLive ? "Aktualisiere …" : "Lade Live-Daten …";
       }
 
+      const fetchJsonWithTimeout = (url, timeoutMs = 4000) => {
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+        return fetch(url, {
+          referrerPolicy: "no-referrer",
+          signal: ctrl ? ctrl.signal : undefined
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .catch(() => null)
+          .finally(() => {
+            if (timer) clearTimeout(timer);
+          });
+      };
+
       const extraPromise = isFullMode ? probeExtraLiveServices() : Promise.resolve([]);
-      const hofPromise = isFullMode ? fetchHallOfFame() : Promise.resolve([]);
-      const primaryPromise = fetch(TERFENS_LIVE_ENDPOINT, { referrerPolicy: "no-referrer" })
-        .then((res) => (res.ok ? res.json() : null))
-        .catch(() => null);
-      const edgePromise = fetch(EDGE_WEATHER_ENDPOINT, { referrerPolicy: "no-referrer" })
-        .then((res) => (res.ok ? res.json() : null))
-        .catch(() => null);
+      const primaryPromise = fetchJsonWithTimeout(TERFENS_LIVE_ENDPOINT, 4000);
+      const edgePromise = fetchJsonWithTimeout(EDGE_WEATHER_ENDPOINT, 4000);
 
       try {
-        const [primaryData, edgeData, extraItems, hofEntries] = await Promise.all([
+        const [primaryData, edgeData, extraItems] = await Promise.all([
           primaryPromise,
           edgePromise,
-          extraPromise,
-          hofPromise
+          extraPromise
         ]);
 
         const primaryValid = Boolean(
@@ -2084,6 +2100,7 @@ function initWeatherWidgets() {
         const edgeValid = Boolean(
           edgeData?.ok && edgeData?.weather?.current && Array.isArray(edgeData?.weather?.forecast)
         );
+        const hofEntries = isFullMode && primaryValid ? await fetchHallOfFame().catch(() => []) : [];
 
         let weather = null;
         let usedEdgeFallback = false;
@@ -2283,7 +2300,7 @@ function formatWakeRetryMinutes(seconds) {
 }
 
 function readLocalWakeTimestamps() {
-  const raw = safeStorageGet(typeof localStorage !== "undefined" ? localStorage : null, SERVER_WAKE_STORAGE_KEY);
+  const raw = safeStorageGet(getStorageSafe("localStorage"), SERVER_WAKE_STORAGE_KEY);
   if (!raw) return [];
   try {
     return pruneWakeTimestamps(JSON.parse(raw));
@@ -2295,7 +2312,7 @@ function readLocalWakeTimestamps() {
 function writeLocalWakeTimestamps(timestamps) {
   const clean = pruneWakeTimestamps(timestamps);
   safeStorageSet(
-    typeof localStorage !== "undefined" ? localStorage : null,
+    getStorageSafe("localStorage"),
     SERVER_WAKE_STORAGE_KEY,
     JSON.stringify(clean)
   );
@@ -2448,7 +2465,9 @@ function bindServerWakeButton(rootEl) {
     btn.dataset.wakeBound = "1";
     btn.addEventListener("click", handleServerWakeClick);
   });
-  syncWakeUIFromLocalState();
+  if (!wakeRequestInFlight) {
+    syncWakeUIFromLocalState();
+  }
 }
 
 function initServerWakeButtons() {
@@ -2752,6 +2771,13 @@ function initLeafletPoiMaps() {
       }).addTo(map);
 
       const bounds = [];
+      const poiIcon = window.L.divIcon({
+        className: "leaflet-poi-pin",
+        html: '<span class="leaflet-poi-pin-dot"></span>',
+        iconSize: [20, 20],
+        iconAnchor: [10, 10],
+        popupAnchor: [0, -12]
+      });
       pois.forEach((poi) => {
         const popup = document.createElement("div");
         const title = document.createElement("strong");
@@ -2759,7 +2785,7 @@ function initLeafletPoiMaps() {
         const meta = document.createElement("div");
         meta.textContent = `${poi.elev} · ${poi.desc}`;
         popup.append(title, meta);
-        const marker = window.L.marker([poi.lat, poi.lon]).addTo(map).bindPopup(popup);
+        const marker = window.L.marker([poi.lat, poi.lon], { icon: poiIcon }).addTo(map).bindPopup(popup);
         bounds.push(marker.getLatLng());
       });
       if (bounds.length > 1) {
@@ -2774,34 +2800,34 @@ function initLeafletPoiMaps() {
    Globale Schnellsuche (100 % lokal & offlinefähig)
    --------------------------------------------------------- */
 const SITE_SEARCH_INDEX = [
-  { title: "Startseite", desc: "Überblick, Kennzahlen, Live-Wetter & Projekte", tag: "Seite", url: "index.html" },
-  { title: "Ortsteile & Wappen", desc: "Dorf, Vomperbach, Neu-Terfens, Umlberg, Forchat & Weißlahn", tag: "Seite", url: "ortsteile.html" },
-  { title: "Ausflüge & Wandern", desc: "Maria Larch, Badesee Weißlahn, Vomper Loch & Ganalm", tag: "Seite", url: "ausfluege.html" },
-  { title: "Geschichte & Chronik", desc: "Von Teruanes (1085) bis zur Gegenwart", tag: "Seite", url: "geschichte.html" },
-  { title: "Fotogalerie", desc: "Impressionen rund um Terfens und das Inntal", tag: "Seite", url: "galerie.html" },
-  { title: "TerfensGuessr", desc: "Street-View-Ortsquiz mit Tages-Challenge & Duell", tag: "Spiel", url: "guessr.html" },
-  { title: "Terfens Zeitreise", desc: "Jahr historischer Fotos erraten & Damals-vs.-Heute-Entdecker", tag: "Spiel", url: "zeitreise.html" },
-  { title: "Terfens Quiz", desc: "20 Fragen zu Terfens – Klassik & Schnellrunde, 100 % offline", tag: "Spiel", url: "quiz.html" },
-  { title: "Terfens-Wort", desc: "Tägliches 5-Buchstaben-Wortspiel rund um Terfens & Tirol (Tiroler Wordle)", tag: "Spiel", url: "wort.html" },
-  { title: "Events & Silvester-Countdown", desc: "Nächste Termine in Terfens, Silvester, Bergfeuer, Grasausläuten & Feiertage (.ics)", tag: "Live", url: "events.html" },
-  { title: "Terfens KI-Assistent (KI-Chat)", desc: "Chatbot für Fragen zu Ortsteilen, Ausflügen, Geschichte, Live-Wetter & Events", tag: "KI", url: "ki.html" },
+  { title: "Startseite", desc: "Überblick, Kennzahlen, Live-Wetter & Projekte", tag: "Seite", url: "/index.html" },
+  { title: "Ortsteile & Wappen", desc: "Dorf, Vomperbach, Neu-Terfens, Umlberg, Forchat & Weißlahn", tag: "Seite", url: "/ortsteile.html" },
+  { title: "Ausflüge & Wandern", desc: "Maria Larch, Badesee Weißlahn, Vomper Loch & Ganalm", tag: "Seite", url: "/ausfluege.html" },
+  { title: "Geschichte & Chronik", desc: "Von Teruanes (1085) bis zur Gegenwart", tag: "Seite", url: "/geschichte.html" },
+  { title: "Fotogalerie", desc: "Impressionen rund um Terfens und das Inntal", tag: "Seite", url: "/galerie.html" },
+  { title: "TerfensGuessr", desc: "Street-View-Ortsquiz mit Tages-Challenge & Duell", tag: "Spiel", url: "/guessr.html" },
+  { title: "Terfens Zeitreise", desc: "Jahr historischer Fotos erraten & Damals-vs.-Heute-Entdecker", tag: "Spiel", url: "/zeitreise.html" },
+  { title: "Terfens Quiz", desc: "20 Fragen zu Terfens – Klassik & Schnellrunde, 100 % offline", tag: "Spiel", url: "/quiz.html" },
+  { title: "Terfens-Wort", desc: "Tägliches 5-Buchstaben-Wortspiel rund um Terfens & Tirol (Tiroler Wordle)", tag: "Spiel", url: "/wort.html" },
+  { title: "Events & Silvester-Countdown", desc: "Nächste Termine in Terfens, Silvester, Bergfeuer, Grasausläuten & Feiertage (.ics)", tag: "Live", url: "/events.html" },
+  { title: "Terfens KI-Assistent (KI-Chat)", desc: "Chatbot für Fragen zu Ortsteilen, Ausflügen, Geschichte, Live-Wetter & Events", tag: "KI", url: "/ki.html" },
   { title: "Terfens Chat", desc: "Ende-zu-Ende-verschlüsselter Community-Chat (PWA)", tag: "Projekt", url: "https://chat.terfens.me", external: true },
   { title: "Terfens Schach", desc: "Online-Schach, Bots, 120+ Taktiken & Stockfish WASM", tag: "Projekt", url: "https://schach.terfens.me", external: true },
   { title: "BESI Super Run", desc: "Multiplayer 2D-Jump-&-Run mit Livekurs", tag: "Projekt", url: "https://besirunner.terfens.me", external: true },
-  { title: "Odyssey 9 – Jupiter Incident", desc: "Interaktives Sci-Fi-Browser-Abenteuer", tag: "Projekt", url: "https://odyssey9.terfens.me", external: true },
-  { title: "Wallfahrtskirche Maria Larch", desc: "Barocke Wallfahrtskirche & Gnadenbrunnen im Lärchenwald", tag: "Ort", url: "ausfluege.html" },
-  { title: "Badesee Weißlahn", desc: "4,4 ha Naturbadesee mit Liegewiese & Innradweg", tag: "Ort", url: "index.html?poi=weisslahn#karte" },
-  { title: "Vomper Loch & Ganalm", desc: "Längstes Karwendeltal & beliebtes Wanderziel", tag: "Ausflug", url: "ausfluege.html" },
-  { title: "Terfens Dorf & St. Juliana", desc: "Ortskern auf 591 m ü. A. mit Pfarrkirche & Gemeindeamt", tag: "Ortsteil", url: "ortsteile.html#dorf" },
-  { title: "Vomperbach", desc: "Größter Ortsteil & Startpunkt des Planetenlehrpfads", tag: "Ortsteil", url: "ortsteile.html#vomperbach" },
-  { title: "Umlberg", desc: "Sonniger Bergweiler auf rund 820 m ü. A.", tag: "Ortsteil", url: "ortsteile.html#umlberg" },
-  { title: "Neu-Terfens", desc: "Wohn- und Freizeitgebiet im Talboden", tag: "Ortsteil", url: "ortsteile.html#neu-terfens" },
-  { title: "S-Bahn Terfens-Weer", desc: "Halbstundentakt nach Innsbruck & Schwaz", tag: "Mobilität", url: "index.html?poi=sbahn-terfens-weer#karte" },
-  { title: "S-Bahn Pill-Vomperbach", desc: "Östliche S-Bahn-Haltestelle Richtung Schwaz", tag: "Mobilität", url: "index.html?poi=sbahn-pill-vomperbach#karte" },
-  { title: "Live-Wetter & Server-Status", desc: "Aktuelles Terfens-Wetter & Projekt-Ampel", tag: "Live", url: "index.html#wetter" },
-  { title: "Server-Wecker", desc: "Betreiber per Push bitten, den Server einzuschalten", tag: "Hilfe", url: "index.html#server-wecker" },
-  { title: "Impressum", desc: "Rechtliche Angaben zu terfens.me", tag: "Info", url: "impressum.html" },
-  { title: "Datenschutz", desc: "Datenschutzhinweise, CSP & Opt-out", tag: "Info", url: "datenschutz.html" }
+  { title: "Odyssey 9 – Jupiter Incident", desc: "Retro-Sci-Fi-FPS mit Handy-Steuerung & Online Co-op/PvP", tag: "Projekt", url: "https://odyssey9.terfens.me", external: true },
+  { title: "Wallfahrtskirche Maria Larch", desc: "Barocke Wallfahrtskirche & Gnadenbrunnen im Lärchenwald", tag: "Ort", url: "/ausfluege.html" },
+  { title: "Badesee Weißlahn", desc: "4,4 ha Naturbadesee mit Liegewiese & Innradweg", tag: "Ort", url: "/index.html?poi=weisslahn#karte" },
+  { title: "Vomper Loch & Ganalm", desc: "Längstes Karwendeltal & beliebtes Wanderziel", tag: "Ausflug", url: "/ausfluege.html" },
+  { title: "Terfens Dorf & St. Juliana", desc: "Ortskern auf 591 m ü. A. mit Pfarrkirche & Gemeindeamt", tag: "Ortsteil", url: "/ortsteile.html#dorf" },
+  { title: "Vomperbach", desc: "Größter Ortsteil & Startpunkt des Planetenlehrpfads", tag: "Ortsteil", url: "/ortsteile.html#vomperbach" },
+  { title: "Umlberg", desc: "Sonniger Bergweiler auf rund 820 m ü. A.", tag: "Ortsteil", url: "/ortsteile.html#umlberg" },
+  { title: "Neu-Terfens", desc: "Wohn- und Freizeitgebiet im Talboden", tag: "Ortsteil", url: "/ortsteile.html#neu-terfens" },
+  { title: "S-Bahn Terfens-Weer", desc: "Halbstundentakt nach Innsbruck & Schwaz", tag: "Mobilität", url: "/index.html?poi=sbahn-terfens-weer#karte" },
+  { title: "S-Bahn Pill-Vomperbach", desc: "Östliche S-Bahn-Haltestelle Richtung Schwaz", tag: "Mobilität", url: "/index.html?poi=sbahn-pill-vomperbach#karte" },
+  { title: "Live-Wetter & Server-Status", desc: "Aktuelles Terfens-Wetter & Projekt-Ampel", tag: "Live", url: "/index.html#wetter" },
+  { title: "Server-Wecker", desc: "Betreiber per Push bitten, den Server einzuschalten", tag: "Hilfe", url: "/index.html#server-wecker" },
+  { title: "Impressum", desc: "Rechtliche Angaben zu terfens.me", tag: "Info", url: "/impressum.html" },
+  { title: "Datenschutz", desc: "Datenschutzhinweise, CSP & Opt-out", tag: "Info", url: "/datenschutz.html" }
 ];
 
 function initGlobalSearch() {
@@ -3047,7 +3073,7 @@ const VISITED_PAGES_STORAGE_KEY = "terfens_visited_pages_v1";
 
 function trackVisitedPage() {
   const path = String(window.location?.pathname || "").toLowerCase();
-  const slug = path.replace(/^\/+/, "").replace(/\.html$/, "") || "index";
+  const slug = path.replace(/^\/+|\/+$/g, "").replace(/\.html$/, "") || "index";
   if (slug === "admin" || slug === "404" || slug === "offline") return;
   const store = getStorageSafe("localStorage");
   let list = [];

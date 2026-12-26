@@ -343,6 +343,7 @@ function boot() {
     if (searchModal && !searchModal.hidden) return;
 
     if (evt.key === "Enter" && status === "playing") {
+      if (evt.target && evt.target.closest && evt.target.closest("a, summary, button:not(.wort-key)")) return;
       evt.preventDefault();
       handleKey("ENTER");
     } else if (evt.key === "Backspace" && status === "playing") {

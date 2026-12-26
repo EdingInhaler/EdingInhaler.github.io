@@ -17,7 +17,7 @@ export const WORD_BANK = [
   { word: "NEBEL", category: "Wetter", fact: "Im Herbst und Winter liegt manchmal Hochnebel im Inntal, während Umlberg schon in der Sonne liegt." },
   { word: "FROST", category: "Winter", fact: "In klaren Winternächten sinken die Temperaturen im Talboden rund um die Innauen unter den Gefrierpunkt." },
   { word: "STURM", category: "Wetter", fact: "Föhn- und Westwetterlagen bringen gelegentlich kräftige Böen durch das Inntal." },
-  { word: "WOLKE", category: "Wetter", fact: "Quellwolken über dem Kellerjoch kündigen im Sommer oft rasche Alpengwitter an." },
+  { word: "WOLKE", category: "Wetter", fact: "Quellwolken über dem Kellerjoch kündigen im Sommer oft rasche Alpengewitter an." },
   { word: "BLUME", category: "Auszeichnung", fact: "1985 wurde Terfens bei „Entente Florale Europe“ zum „Schönsten Blumendorf Europas“ gekürt." },
   { word: "EICHE", category: "Wappen", fact: "Das Gemeindewappen (1975) zeigt fünf goldene Eicheln – Verweis auf den keltischen Namen „Eichat“." },
   { word: "TANNE", category: "Wald", fact: "Fichten, Tannen, Lärchen und Föhren prägen die Bergwälder bis hinauf Richtung Ganalm." },

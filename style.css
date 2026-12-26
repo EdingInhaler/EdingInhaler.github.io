@@ -146,6 +146,10 @@ button {
   outline-offset: 2px;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .is-hidden {
   display: none !important;
 }
@@ -1811,13 +1815,12 @@ h2 {
 .weather-error {
   padding: 1.4rem;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.9rem;
 }
 
-.weather-error p {
+.weather-error > p:not(.server-wake-status) {
   font-size: 0.92rem;
   color: var(--danger-text);
   font-weight: 550;
@@ -3627,7 +3630,7 @@ footer {
   background: var(--bg-secondary);
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1160px) {
   .search-toggle-label,
   .search-kbd {
     display: none;
@@ -4055,11 +4058,60 @@ footer {
 
 /* Interactive 2-Click Leaflet POI Maps */
 .leaflet-poi-box {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius);
   overflow: hidden;
   box-shadow: var(--shadow-card);
+}
+
+.leaflet-poi-pin {
+  background: transparent;
+  border: 0;
+}
+
+.leaflet-poi-pin-dot {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--accent, #226b44);
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
+}
+
+.section-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.section-header-row .section-header {
+  margin-bottom: 0;
+}
+
+.section-more-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.92rem;
+  font-weight: 650;
+  color: var(--accent-text);
+  white-space: nowrap;
+  padding-bottom: 0.15rem;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.18s ease, color 0.18s ease;
+}
+
+.section-more-link:hover {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent-text);
 }
 
 .leaflet-poi-canvas {
@@ -4118,7 +4170,7 @@ footer {
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1160px) {
   .nav-container {
     flex-direction: row;
     flex-wrap: nowrap;
@@ -4135,12 +4187,6 @@ footer {
 
   .header-utilities {
     order: 1;
-  }
-
-  .admin-nav a {
-    min-height: 44px;
-    padding: 0.4rem 0.65rem;
-    font-size: 0.85rem;
   }
 
   .nav-toggle {
@@ -4208,7 +4254,9 @@ footer {
   .primary-nav a.active::after {
     display: none;
   }
+}
 
+@media (max-width: 960px) {
   .stats-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.75rem 0.85rem;

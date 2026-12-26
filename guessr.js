@@ -118,6 +118,20 @@ function formatDateKeyReadable(dateKey) {
 
 function getLocalDateKeyDe(nowDate = new Date()) {
   const d = nowDate instanceof Date && !Number.isNaN(nowDate.getTime()) ? nowDate : new Date();
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Vienna",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(d);
+    const y = parts.find((p) => p.type === "year")?.value;
+    const m = parts.find((p) => p.type === "month")?.value;
+    const day = parts.find((p) => p.type === "day")?.value;
+    if (y && m && day) return `${y}-${m}-${day}`;
+  } catch (_) {
+    // fallback to local date below
+  }
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
@@ -1048,7 +1062,9 @@ function initTerfensGuessr() {
     const actualPin = L.marker([spot.lat, spot.lng], {
       icon: createDivPin("guessr-pin-actual", "★")
     }).addTo(resultLayerGroup);
-    actualPin.bindPopup(`<strong>${spot.label}</strong>`);
+    const actualPopupEl = document.createElement("strong");
+    actualPopupEl.textContent = String(spot.label || "");
+    actualPin.bindPopup(actualPopupEl);
 
     const fitPoints = [[spot.lat, spot.lng]];
     if (guess) {
@@ -1278,9 +1294,14 @@ function initTerfensGuessr() {
           totalDistanceM
         })
       });
-      const json = await res.json();
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || "Konnte Score nicht speichern.");
+      let json = null;
+      try {
+        json = await res.json();
+      } catch (_) {
+        json = null;
+      }
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error || "Server gerade nicht erreichbar – dein Score bleibt lokal gespeichert.");
       }
       dailySubmittedForKey = game.dateKey;
       if (dailySubmitStatusEl) {
@@ -1644,7 +1665,9 @@ function initTerfensGuessr() {
       const actual = L.marker([r.spot.lat, r.spot.lng], {
         icon: createDivPin("guessr-pin-actual", String(roundNum))
       }).addTo(summaryLayerGroup);
-      actual.bindPopup(`<strong>Runde ${roundNum}: ${r.spot.label}</strong>`);
+      const popupEl = document.createElement("strong");
+      popupEl.textContent = `Runde ${roundNum}: ${r.spot.label}`;
+      actual.bindPopup(popupEl);
       fitPoints.push([r.spot.lat, r.spot.lng]);
 
       if (r.guess) {

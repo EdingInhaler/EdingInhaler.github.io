@@ -3,7 +3,7 @@
 Sendet beim Klick auf **„Server einschalten anfragen“** eine Push-Nachricht über **ntfy.sh** direkt auf dein Handy — auch dann, wenn dein Terfens-Server komplett ausgeschaltet ist.
 
 - **Strenges globales Limit:** max. **3 Nachrichten pro Stunde** (für alle Besucher zusammen, gespeichert in Cloudflare KV).
-- **Origin-Schutz:** erlaubt nur `POST` von `https://terfens.me` und `https://www.terfens.me`.
+- **Origin-Schutz:** erlaubt nur `POST` von `https://terfens.me`, `https://www.terfens.me`, `https://chat.terfens.me`, `https://schach.terfens.me`, `https://besirunner.terfens.me`, `https://odyssey9.terfens.me` und `https://guessr-api.terfens.me`.
 - **Datensparsam:** keine personenbezogenen Daten, kein Klartext-Topic im Frontend-Code.
 
 ## Einrichtung in 3 Schritten (ca. 2 Minuten)
@@ -15,7 +15,7 @@ Sendet beim Klick auf **„Server einschalten anfragen“** eine Push-Nachricht 
 
 ### 2. Cloudflare Worker & KV anlegen
 1. Öffne das Cloudflare-Dashboard → **Storage & Databases → KV** → **Create namespace**: Name **`WAKE_LIMIT`**.
-2. Öffne **Workers & Pages → Create → Create Worker**: Name **`terfens-server-wake`**, dann **Deploy**.
+2. Öffne **Workers & Pages → Create → Create Worker**: deployed wird er per GitHub Actions als **`odd-poetry-b95e`**.
 3. Klicke auf **Edit code**, ersetze den gesamten Code durch [`worker.js`](./worker.js) und klicke **Deploy**.
 4. Unter **Settings → Bindings → Add binding → KV namespace**:
    - Variable name: **`WAKE_LIMIT`**
@@ -27,8 +27,8 @@ Sendet beim Klick auf **„Server einschalten anfragen“** eine Push-Nachricht 
 
 ### 3. Route unter `terfens.me` verbinden
 1. Öffne in Cloudflare deine Domain **`terfens.me` → Workers Routes → Add route**.
-2. Route: **`terfens.me/api/wake*`**
-3. Worker: **`terfens-server-wake`** → **Save**.
+2. Routen: **`terfens.me/api/wake*`** und **`www.terfens.me/api/wake*`**
+3. Worker: **`odd-poetry-b95e`** → **Save**.
 
 ## GitHub Actions Auto-Deploy (`WAKE_LIMIT_KV_ID`)
 Der Workflow `.github/workflows/deploy-server-wake.yml` läuft automatisch bei Änderungen unter `workers/server-wake/**` (und manuell per `workflow_dispatch`). Damit der bestehende `WAKE_LIMIT` KV-Speicher und das Secret `NTFY_TOPIC` erhalten bleiben, deployt Wrangler immer mit `--keep-vars`.

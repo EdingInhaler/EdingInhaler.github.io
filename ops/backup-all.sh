@@ -10,6 +10,7 @@ if [[ -f /etc/terfens-ops.env ]]; then
   set +a
 fi
 
+SERVER_LABEL="${SERVER_LABEL:-Terfens-Server}"
 BACKUP_ROOT="${BACKUP_ROOT:-/opt/backups/terfens-all}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -22,7 +23,7 @@ notify_failure() {
   echo "[backup-all] FEHLER: $msg" >&2
   if [[ -n "${NTFY_TOPIC:-}" ]]; then
     curl -fsS -m 8 \
-      -H "Title: johannesserver Backup fehlgeschlagen" \
+      -H "Title: ${SERVER_LABEL} Backup fehlgeschlagen" \
       -H "Priority: 4" \
       -d "$msg" \
       "https://ntfy.sh/${NTFY_TOPIC}" >/dev/null 2>&1 || true

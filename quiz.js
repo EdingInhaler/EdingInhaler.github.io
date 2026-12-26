@@ -289,9 +289,7 @@
   }
 
   function showResults() {
-    if (mode === "classic") {
-      writeBest(score);
-    }
+    writeBest(score);
     updateStartBest();
     playSec.hidden = true;
     resultSec.hidden = false;
@@ -337,6 +335,7 @@
   }
 
   function advanceQuiz() {
+    if (!answered) return;
     if (index < deck.length - 1) {
       index += 1;
       renderQuestion();
@@ -365,12 +364,20 @@
   document.getElementById("quiz-start-btn")?.addEventListener("click", () => startQuiz("classic"));
   document.getElementById("quiz-start-quick-btn")?.addEventListener("click", () => startQuiz("quick"));
   document.getElementById("quiz-retry-btn")?.addEventListener("click", () => startQuiz(mode));
+  document.getElementById("quiz-mode-btn")?.addEventListener("click", () => {
+    playSec.hidden = true;
+    resultSec.hidden = true;
+    startSec.hidden = false;
+    updateStartBest();
+  });
   document.getElementById("quiz-share-btn")?.addEventListener("click", shareResults);
   nextBtn?.addEventListener("click", advanceQuiz);
 
   document.addEventListener("keydown", (evt) => {
     if (!playSec || playSec.hidden) return;
     if (evt.metaKey || evt.ctrlKey || evt.altKey) return;
+    const searchModal = document.getElementById("site-search-modal");
+    if (searchModal && !searchModal.hidden) return;
     const tag = evt.target && evt.target.tagName ? evt.target.tagName.toLowerCase() : "";
     if (tag === "input" || tag === "textarea" || tag === "select") return;
 
@@ -382,6 +389,7 @@
         handleAnswer(idxMap[key]);
       }
     } else if (key === "enter" || key === " ") {
+      if (evt.target && evt.target.closest && evt.target.closest("a, button, summary") && evt.target !== nextBtn) return;
       evt.preventDefault();
       advanceQuiz();
     }

@@ -31,12 +31,22 @@ function jsonResp(payload, status, origin) {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
       ...corsHeaders(origin)
     }
   });
 }
 
 function checkRateLimit(ip, nowMs) {
+  if (ipHits.size > 200) {
+    for (const [k, list] of ipHits.entries()) {
+      const alive = list.filter((ts) => nowMs - ts < RATE_LIMIT_WINDOW_MS);
+      if (alive.length === 0) ipHits.delete(k);
+      else ipHits.set(k, alive);
+    }
+  }
   const key = ip || "unknown";
   const recent = (ipHits.get(key) || []).filter((ts) => nowMs - ts < RATE_LIMIT_WINDOW_MS);
   if (recent.length >= RATE_LIMIT_MAX) {
@@ -97,22 +107,40 @@ export default {
       ? `Aktueller Kontext (Live-Daten & Datum):\n${liveContext}\n\nFrage: ${question}`
       : question;
 
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
-    const upstream = await fetch(apiUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-        contents: [{ role: "user", parts: [{ text: promptText }] }],
-        generationConfig: { temperature: 0.4, maxOutputTokens: 320 }
-      })
-    });
+    const apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
+    let upstream;
+    try {
+      upstream = await fetch(apiUrl, {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": String(env.GEMINI_API_KEY)
+        },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+          contents: [{ role: "user", parts: [{ text: promptText }] }],
+          generationConfig: { temperature: 0.4, maxOutputTokens: 320 }
+        })
+      });
+    } catch {
+      return jsonResp({ ok: false, error: "Upstream Gemini unavailable" }, 502, origin);
+    } finally {
+      clearTimeout(timer);
+    }
 
-    if (!upstream.ok) {
+    if (!upstream || !upstream.ok) {
       return jsonResp({ ok: false, error: "Upstream Gemini error" }, 502, origin);
     }
 
-    const data = await upstream.json();
+    let data;
+    try {
+      data = await upstream.json();
+    } catch {
+      return jsonResp({ ok: false, error: "Invalid upstream JSON" }, 502, origin);
+    }
     const answer = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
     if (!answer) {
       return jsonResp({ ok: false, error: "Empty model response" }, 502, origin);

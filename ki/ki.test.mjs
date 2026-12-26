@@ -186,3 +186,32 @@ test("answers server status accurately with and without live payload", () => {
   assert.equal(edgeOff.needsLiveFetch, null);
   assert.ok(edgeOff.text.includes("Ruhezustand"));
 });
+
+test("routes activity, Gemeindeamt, rain-activity, server-projects, and first-mention queries correctly", () => {
+  const act = ask("Was kann man rund um Terfens unternehmen?");
+  assert.equal(act.intent, "knowledge");
+  assert.ok(act.sourceLabel.includes("Ausflüge"), `expected Ausflüge, got ${act.sourceLabel}`);
+  assert.ok(act.text.includes("Weißlahn"));
+  assert.ok(act.text.includes("Maria Larch"));
+
+  const amt1 = ask("Wann öffnet das Gemeindeamt?");
+  assert.equal(amt1.intent, "knowledge");
+  assert.ok(amt1.text.includes("Parteienverkehr") || amt1.text.includes("Dorfplatz 1"));
+
+  const amt2 = ask("Wann ist das Gemeindeamt offen?");
+  assert.equal(amt2.intent, "knowledge");
+  assert.ok(amt2.text.includes("Parteienverkehr") || amt2.text.includes("Dorfplatz 1"));
+
+  const rain = ask("Was kann man bei Regen unternehmen?");
+  assert.equal(rain.intent, "knowledge");
+  assert.ok(rain.text.includes("Haus steht Kopf"));
+
+  const proj = ask("Sind die Server-Projekte gerade online?");
+  assert.equal(proj.intent, "status");
+  assert.equal(proj.needsLiveFetch, "status");
+
+  const first = ask("Wann wurde Terfens erstmals erwähnt?");
+  assert.equal(first.intent, "knowledge");
+  assert.ok(first.text.includes("1085") && first.text.includes("Teruanes"));
+});
+

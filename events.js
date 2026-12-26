@@ -408,7 +408,7 @@ function initEventsPage(baseCatalog) {
     const now = new Date();
     const refreshed = getUpcomingEvents(combinedCatalog(), now);
     const first = refreshed[0];
-    const dayKey = first ? `${first.id}:${first.targetYear}:${first.targetMonth}:${first.targetDay}:${first.isLiveCelebration}:${refreshed.length}` : "";
+    const dayKey = first ? `${first.id}:${first.targetYear}:${first.targetMonth}:${first.targetDay}:${first.daysUntil}:${first.isLiveCelebration}:${refreshed.length}` : "";
     if (dayKey !== currentDayKey) {
       currentDayKey = dayKey;
       upcoming = refreshed;
@@ -798,13 +798,23 @@ function initEventsPage(baseCatalog) {
       ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.fillText("6123 TERFENS · TIROL", w / 2, 114);
 
+      const getNyYear = () => {
+        const sil = upcoming.find((e) => e.id === "silvester");
+        if (sil && sil.targetYear) return sil.targetYear;
+        return new Date().getFullYear() + 1;
+      };
+      const nyYear = getNyYear();
+      if (ui.cardMsg && /2027/.test(ui.cardMsg.value)) {
+        ui.cardMsg.value = ui.cardMsg.value.replace(/2027/g, String(nyYear));
+      }
+
       // Fixed festive headline
       ctx.fillStyle = t.text;
       ctx.font = '700 56px Fraunces, Georgia, serif';
-      ctx.fillText("Prosit Neujahr 2027!", w / 2, 192);
+      ctx.fillText(`Prosit Neujahr ${nyYear}!`, w / 2, 192);
 
       // Custom wrapped message
-      const rawMsg = (ui.cardMsg?.value || "").trim() || "Prosit Neujahr 2027 aus Terfens!";
+      const rawMsg = (ui.cardMsg?.value || "").trim() || `Prosit Neujahr ${nyYear} aus Terfens!`;
       ctx.fillStyle = t.sub;
       ctx.font = '500 28px "Plus Jakarta Sans", system-ui, sans-serif';
       const lines = wrapLines(rawMsg, w - 180, 2);
@@ -836,15 +846,17 @@ function initEventsPage(baseCatalog) {
 
     ui.cardDownload?.addEventListener("click", () => {
       drawCard();
+      const nyYear = upcoming.find((e) => e.id === "silvester")?.targetYear || new Date().getFullYear() + 1;
+      const filename = `terfens-neujahr-${nyYear}.png`;
       const finish = (href, revoke) => {
         const a = document.createElement("a");
         a.href = href;
-        a.download = "terfens-neujahr-2027.png";
+        a.download = filename;
         document.body.appendChild(a);
         a.click();
         a.remove();
         if (revoke) setTimeout(() => URL.revokeObjectURL(href), 1200);
-        if (ui.cardFeedback) ui.cardFeedback.textContent = "Grußkarte gespeichert (terfens-neujahr-2027.png)!";
+        if (ui.cardFeedback) ui.cardFeedback.textContent = `Grußkarte gespeichert (${filename})!`;
       };
       if (typeof canvas.toBlob === "function") {
         canvas.toBlob((blob) => {
@@ -864,7 +876,8 @@ function initEventsPage(baseCatalog) {
     });
 
     ui.cardCopy?.addEventListener("click", async () => {
-      const msg = (ui.cardMsg?.value || "").trim() || "Prosit Neujahr 2027 aus Terfens!";
+      const nyYear = upcoming.find((e) => e.id === "silvester")?.targetYear || new Date().getFullYear() + 1;
+      const msg = (ui.cardMsg?.value || "").trim() || `Prosit Neujahr ${nyYear} aus Terfens!`;
       const sender = (ui.cardSender?.value || "").trim();
       const text = `${msg}${sender ? `\n— ${sender}` : ""}\nhttps://terfens.me/events.html?event=silvester`;
       try {
@@ -997,7 +1010,7 @@ function initHomeWidget(catalog) {
     const focus = pickDefaultFocus(fresh);
     if (!focus) return;
 
-    const key = `${focus.id}:${focus.targetYear}:${focus.targetMonth}:${focus.targetDay}:${focus.isLiveCelebration}`;
+    const key = `${focus.id}:${focus.targetYear}:${focus.targetMonth}:${focus.targetDay}:${focus.daysUntil}:${focus.isLiveCelebration}`;
     if (key !== lastKey) {
       lastKey = key;
       upcoming = fresh;

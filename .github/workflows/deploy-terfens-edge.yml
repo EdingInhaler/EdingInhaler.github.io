@@ -43,4 +43,4 @@ jobs:
       - name: Deploy terfens-edge via Wrangler
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@latest deploy --config workers/terfens-edge/wrangler.toml
+        run: npx --yes wrangler@latest deploy --keep-vars --config workers/terfens-edge/wrangler.toml

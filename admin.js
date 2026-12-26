@@ -127,8 +127,16 @@ document.addEventListener("DOMContentLoaded", () => {
     tableContainer.classList.toggle("is-hidden", !visible);
   }
 
+  function getAdminStorage(kind) {
+    try {
+      return window[kind] || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function updateIgnoreBtn() {
-    const ignored = getStore(window.localStorage, "terfens-ignore-tracking") === "true";
+    const ignored = getStore(getAdminStorage("localStorage"), "terfens-ignore-tracking") === "true";
     ignoreSelfBtn.setAttribute("aria-pressed", String(ignored));
     ignoreSelfBtn.textContent = ignored
       ? "Eigenes Gerät: Ignoriert (Aktivieren)"
@@ -137,11 +145,13 @@ document.addEventListener("DOMContentLoaded", () => {
   updateIgnoreBtn();
 
   ignoreSelfBtn.addEventListener("click", () => {
-    const next = getStore(window.localStorage, "terfens-ignore-tracking") !== "true";
-    setStore(window.localStorage, "terfens-ignore-tracking", String(next));
+    const ls = getAdminStorage("localStorage");
+    const ss = getAdminStorage("sessionStorage");
+    const next = getStore(ls, "terfens-ignore-tracking") !== "true";
+    setStore(ls, "terfens-ignore-tracking", String(next));
     if (next) {
-      removeStore(window.sessionStorage, "terfens-geo-cache");
-      removeStore(window.sessionStorage, "terfens-banner-dismissed");
+      removeStore(ss, "terfens-geo-cache");
+      removeStore(ss, "terfens-banner-dismissed");
     }
     updateIgnoreBtn();
   });

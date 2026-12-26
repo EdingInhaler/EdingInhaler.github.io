@@ -881,29 +881,30 @@
     width: 100%;
     min-width: 0;
     max-width: 100%;
-    min-height: 104px;
-    padding: 0.65rem 0.9rem;
+    min-height: 98px;
+    padding: 0.6rem 0.85rem;
     border-right: 0;
     border-bottom-right-radius: 0;
   }
 
   .sv-controls {
-    top: 7.05rem;
+    top: 7.4rem;
     left: 0.6rem;
     right: 0.6rem;
     bottom: auto;
     justify-content: flex-start;
+    flex-wrap: wrap;
     gap: 0.35rem;
   }
 
   .sv-ctrl-btn {
     min-height: 34px;
-    padding: 0.3rem 0.68rem;
-    font-size: 0.77rem;
+    padding: 0.3rem 0.62rem;
+    font-size: 0.76rem;
   }
 
   .sv-hint-banner {
-    top: 9.75rem;
+    top: 10.6rem;
     left: 0.6rem;
     right: 0.6rem;
     max-width: none;
@@ -1313,5 +1314,15 @@
   .guessr-choice-btn:active,
   .guessr-rank-item:hover {
     transform: none !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .sv-controls {
+    top: 8.6rem;
+  }
+
+  .sv-hint-banner {
+    top: 13.4rem;
   }
 }

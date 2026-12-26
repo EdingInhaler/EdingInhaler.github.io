@@ -20,7 +20,7 @@ npm run dev
 
 ---
 
-## Docker-Deployment auf `johannesserver` (`/opt/stacks/schach/`)
+## Docker-Deployment auf dem `Terfens-Server` (`/opt/stacks/schach/`)
 
 ### 1. Stack hochladen & starten
 
@@ -54,7 +54,7 @@ cloudflared tunnel route dns <TUNNEL_NAME> schach.terfens.me
 sudo systemctl restart cloudflared
 ```
 
-### 3. Backup-Ergänzung (`/usr/local/sbin/johannesserver-backup.sh`)
+### 3. Backup-Ergänzung (`/opt/stacks/ops/backup-all.sh`)
 
 ```bash
 # Terfens Schach SQLite-Backup (konsistent via SQLite backup API / Volume-Kopie)
