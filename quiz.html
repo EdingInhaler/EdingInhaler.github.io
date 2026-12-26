@@ -7,13 +7,13 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Terfens Quiz – Wie gut kennst du Terfens? | terfens.me</title>
-  <meta name="description" content="15 spannende Fragen rund um Terfens in Tirol: Geschichte, Ortsteile, Maria Larch, Weißlahn, Wappen und das Karwendel. 100 % offline spielbar.">
+  <meta name="description" content="20 spannende Fragen rund um Terfens in Tirol: Geschichte, Ortsteile, Maria Larch, Weißlahn, Brauchtum und das Karwendel. 100 % offline spielbar.">
   <link rel="canonical" href="https://terfens.me/quiz.html">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <meta property="og:site_name" content="terfens.me">
   <meta property="og:title" content="Terfens Quiz – Wie gut kennst du Terfens?">
-  <meta property="og:description" content="Teste dein Wissen über Terfens im Tiroler Inntal: 15 Fragen mit sofortiger Erklärung, Highscore & Teilen-Funktion.">
+  <meta property="og:description" content="Teste dein Wissen über Terfens im Tiroler Inntal: 20 Fragen (Klassik &amp; Schnellrunde) mit sofortiger Erklärung, Serie &amp; Teilen-Funktion.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://terfens.me/quiz.html">
   <meta property="og:locale" content="de_AT">
@@ -95,24 +95,28 @@
       <span class="badge">6123 Terfens &middot; Wissens-Quiz</span>
       <h1>Wie gut kennst du Terfens?</h1>
       <p class="quiz-lead">
-        15 Fragen quer durch Geschichte, Ortsteile, Maria Larch, Badesee Weißlahn, Wappen und das Karwendel &ndash;
+        20 Fragen quer durch Geschichte, Ortsteile, Maria Larch, Badesee Weißlahn, Brauchtum und das Karwendel &ndash;
         komplett offline spielbar, ganz ohne Server oder Anmeldung.
       </p>
       <ul class="quiz-meta-strip" aria-label="Quiz-Eckdaten">
-        <li><span class="stat-label">Fragen</span><span class="stat-value">15</span></li>
+        <li><span class="stat-label">Fragen</span><span class="stat-value">20 / 10</span></li>
         <li><span class="stat-label">Modus</span><span class="stat-value">100&nbsp;% offline</span></li>
         <li><span class="stat-label">Dein Bestwert</span><span class="stat-value" id="quiz-best-start">&ndash;</span></li>
       </ul>
       <div class="hero-actions">
-        <button type="button" id="quiz-start-btn" class="btn btn-primary">Quiz starten &rarr;</button>
+        <button type="button" id="quiz-start-btn" class="btn btn-primary">Klassik (20 Fragen) &rarr;</button>
+        <button type="button" id="quiz-start-quick-btn" class="btn btn-secondary">Schnellrunde (10 Fragen)</button>
         <a href="geschichte.html" class="btn btn-secondary">Erst nachlesen</a>
       </div>
     </section>
 
     <section id="quiz-play" class="quiz-card" hidden aria-live="polite">
       <div class="quiz-hud">
-        <span id="quiz-progress-label" class="quiz-progress-label">Frage 1 von 15</span>
-        <span id="quiz-score-label" class="quiz-score-pill">0 Punkte</span>
+        <span id="quiz-progress-label" class="quiz-progress-label">Frage 1 von 20</span>
+        <div class="quiz-hud-pills">
+          <span id="quiz-streak-label" class="quiz-streak-pill" hidden>Serie: 0</span>
+          <span id="quiz-score-label" class="quiz-score-pill">0 Punkte</span>
+        </div>
       </div>
       <div class="quiz-progress-track" aria-hidden="true">
         <div id="quiz-progress-fill" class="quiz-progress-fill"></div>
@@ -125,6 +129,7 @@
         <p id="quiz-feedback-text" class="quiz-feedback-text"></p>
       </div>
       <div class="quiz-actions">
+        <p class="quiz-kbd-hint">Tipp: Tasten 1&ndash;4 (oder A&ndash;D) zum Antworten, Enter für Weiter.</p>
         <button type="button" id="quiz-next-btn" class="btn btn-primary" hidden>Nächste Frage &rarr;</button>
       </div>
     </section>

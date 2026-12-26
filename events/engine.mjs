@@ -288,6 +288,24 @@ export function formatRelativeDays(daysUntil, isToday = false, isLiveCelebration
   return `In ${daysUntil} Tagen`;
 }
 
+/**
+ * Human-readable countdown pill matching live countdown tiles exactly.
+ * @param {{ days: number, hours: number, minutes: number, seconds: number, finished: boolean }} parts
+ * @param {boolean} [isLiveCelebration]
+ * @returns {string}
+ */
+export function formatCountdownSummary(parts, isLiveCelebration = false) {
+  if (isLiveCelebration) return "Jetzt live!";
+  if (!parts || parts.finished) return "Heute";
+  if (parts.days >= 1) {
+    return `Noch ${parts.days} ${parts.days === 1 ? "Tag" : "Tage"} · ${parts.hours} Std.`;
+  }
+  if (parts.hours >= 1) {
+    return `Noch ${parts.hours} Std. · ${parts.minutes} Min.`;
+  }
+  return `Noch ${parts.minutes} Min. · ${parts.seconds} Sek.`;
+}
+
 function escapeIcsText(val) {
   return String(val ?? "")
     .replace(/\\/g, "\\\\")
@@ -314,32 +332,25 @@ function formatUtcIcsStamp(ms) {
   );
 }
 
-/**
- * Generate an RFC 5545 .ics calendar file string for a resolved event occurrence.
- * @param {object} resolvedEvent
- * @param {Date | number} [nowDate]
- * @returns {string}
- */
-export function buildIcsFile(resolvedEvent, nowDate = new Date()) {
-  const now = nowDate instanceof Date ? nowDate : new Date(nowDate);
+function buildVeventLines(resolvedEvent, stamp) {
   const ymd = `${resolvedEvent.targetYear}${pad2(resolvedEvent.targetMonth)}${pad2(resolvedEvent.targetDay)}`;
   const nextDay = addDaysToYmd(resolvedEvent.targetYear, resolvedEvent.targetMonth, resolvedEvent.targetDay, 1);
   const nextYmd = `${nextDay.year}${pad2(nextDay.month)}${pad2(nextDay.day)}`;
   const uid = `${resolvedEvent.id}-${ymd}@terfens.me`;
   const isNewYear = resolvedEvent.rule && resolvedEvent.rule.type === "newyear";
+  const hasTimedRule = Boolean(
+    resolvedEvent.rule &&
+    resolvedEvent.rule.type === "once" &&
+    (resolvedEvent.targetHour > 0 || resolvedEvent.targetMinute > 0)
+  );
 
   const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//terfens.me//Events & Countdown//DE",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
     "BEGIN:VEVENT",
     `UID:${uid}`,
-    `DTSTAMP:${formatUtcIcsStamp(now.getTime())}`
+    `DTSTAMP:${stamp}`
   ];
 
-  if (isNewYear) {
+  if (isNewYear || hasTimedRule) {
     lines.push(`DTSTART:${formatUtcIcsStamp(resolvedEvent.targetMs)}`);
     lines.push(`DTEND:${formatUtcIcsStamp(resolvedEvent.targetMs + 3600000)}`);
   } else {
@@ -347,13 +358,59 @@ export function buildIcsFile(resolvedEvent, nowDate = new Date()) {
     lines.push(`DTEND;VALUE=DATE:${nextYmd}`);
   }
 
+  const loc = resolvedEvent.location || "Terfens";
+  const desc = resolvedEvent.description || "Persönlicher Countdown auf terfens.me";
   lines.push(`SUMMARY:${escapeIcsText(resolvedEvent.title)}`);
-  lines.push(`LOCATION:${escapeIcsText(`${resolvedEvent.location}, 6123 Terfens, Tirol`)}`);
-  lines.push(`DESCRIPTION:${escapeIcsText(`${resolvedEvent.description}\n\nQuelle: https://terfens.me/events.html`)}`);
+  lines.push(`LOCATION:${escapeIcsText(`${loc}, 6123 Terfens, Tirol`)}`);
+  lines.push(`DESCRIPTION:${escapeIcsText(`${desc}\n\nQuelle: https://terfens.me/events.html`)}`);
   lines.push("URL:https://terfens.me/events.html");
   lines.push("END:VEVENT");
-  lines.push("END:VCALENDAR");
+  return lines;
+}
 
+/**
+ * Generate an RFC 5545 .ics calendar file string for a single resolved event occurrence.
+ * @param {object} resolvedEvent
+ * @param {Date | number} [nowDate]
+ * @returns {string}
+ */
+export function buildIcsFile(resolvedEvent, nowDate = new Date()) {
+  const now = nowDate instanceof Date ? nowDate : new Date(nowDate);
+  const stamp = formatUtcIcsStamp(now.getTime());
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//terfens.me//Events & Countdown//DE",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    ...buildVeventLines(resolvedEvent, stamp),
+    "END:VCALENDAR"
+  ];
+  return lines.join("\r\n") + "\r\n";
+}
+
+/**
+ * Generate a combined RFC 5545 .ics annual calendar file containing all resolved events.
+ * @param {object[]} resolvedEvents
+ * @param {Date | number} [nowDate]
+ * @returns {string}
+ */
+export function buildAnnualIcsFile(resolvedEvents, nowDate = new Date()) {
+  const now = nowDate instanceof Date ? nowDate : new Date(nowDate);
+  const stamp = formatUtcIcsStamp(now.getTime());
+  const list = Array.isArray(resolvedEvents) ? resolvedEvents : [];
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//terfens.me//Events & Jahreskalender//DE",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "X-WR-CALNAME:Terfens Events & Feiertage"
+  ];
+  for (const ev of list) {
+    lines.push(...buildVeventLines(ev, stamp));
+  }
+  lines.push("END:VCALENDAR");
   return lines.join("\r\n") + "\r\n";
 }
 

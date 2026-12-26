@@ -54,8 +54,15 @@
     {
       "name": "Terfens Quiz",
       "short_name": "Quiz",
-      "description": "15 Fragen rund um Terfens – 100 % offline",
+      "description": "20 Fragen rund um Terfens – 100 % offline",
       "url": "/quiz.html",
+      "icons": [{ "src": "/assets/img/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Events & Countdown",
+      "short_name": "Events",
+      "description": "Silvester-Countdown, Tiroler Brauchtum & Feiertage",
+      "url": "/events.html",
       "icons": [{ "src": "/assets/img/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {

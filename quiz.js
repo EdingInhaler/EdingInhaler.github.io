@@ -107,11 +107,46 @@
       explanation: "Der Planetenlehrpfad startet in Vomperbach und vermittelt anschaulich die Dimensionen unseres Sonnensystems."
     },
     {
-      category: "Brauchtum",
+      category: "Postleitzahl",
       question: "Welche Postleitzahl hat die Gemeinde Terfens?",
       options: ["6112", "6123", "6130", "6142"],
       answer: 1,
       explanation: "Terfens trägt die Postleitzahl 6123."
+    },
+    {
+      category: "Brauchtum",
+      question: "Welcher traditionelle Tiroler Frühlingsbrauch wird in Terfens rund um den 23. April mit großen Kuhglocken gefeiert?",
+      options: ["Grasausläuten", "Törggelen", "Almabtrieb", "Krampuslauf"],
+      answer: 0,
+      explanation: "Beim Grasausläuten ziehen Jugendliche mit großen Kuhglocken durch das Dorf, um den Winter zu verabschieden."
+    },
+    {
+      category: "Tiroler Brauchtum",
+      question: "An welchem Sonntag leuchten traditionell die berühmten Tiroler Bergfeuer über dem Inntal?",
+      options: ["Palmsonntag", "Herz-Jesu-Sonntag", "Erntedanksonntag", "1. Adventsonntag"],
+      answer: 1,
+      explanation: "Am Herz-Jesu-Sonntag (3. Sonntag nach Pfingsten) erhellen Bergfeuer die Hänge rund um Karwendel und Kellerjoch."
+    },
+    {
+      category: "Almwelt",
+      question: "Auf welcher Seehöhe liegt die beliebte Ganalm oberhalb von Terfens ungefähr?",
+      options: ["760 m ü. A.", "1.190 m ü. A.", "1.850 m ü. A.", "2.340 m ü. A."],
+      answer: 1,
+      explanation: "Die Ganalm liegt auf rund 1.190 m ü. A. am Eingang ins wilde Vomper Loch."
+    },
+    {
+      category: "Panorama",
+      question: "Welche markanten Gipfel liegen südlich gegenüber von Terfens in den Tuxer Alpen?",
+      options: ["Kellerjoch & Gilfert", "Zugspitze & Ehrwalder Sonnenspitze", "Großglockner & Hochkönig", "Wildspitze & Similaun"],
+      answer: 0,
+      explanation: "Von der Terfner Sonnenterrasse blickt man direkt über den Inn hinüber zu Kellerjoch und Gilfert."
+    },
+    {
+      category: "Denkmäler",
+      question: "Welcher geschützte Baumweg führt unmittelbar an der Ostgrenze bei Vomperbach zum Ansitz Mitterhart?",
+      options: ["Kastanienallee", "Birnbaumallee", "Lindenweg", "Platanenpfad"],
+      answer: 1,
+      explanation: "Die geschützte Birnbaumallee beim Schloss/Ansitz Mitterhart ist vor allem zur Frühlingsblüte ein beliebtes Fotomotiv."
     }
   ];
 
@@ -120,6 +155,7 @@
   const resultSec = document.getElementById("quiz-result");
   const bestStartEl = document.getElementById("quiz-best-start");
   const progressLabelEl = document.getElementById("quiz-progress-label");
+  const streakLabelEl = document.getElementById("quiz-streak-label");
   const scoreLabelEl = document.getElementById("quiz-score-label");
   const progressFillEl = document.getElementById("quiz-progress-fill");
   const categoryEl = document.getElementById("quiz-category");
@@ -135,10 +171,25 @@
   const resultEmojiEl = document.getElementById("quiz-result-emoji");
   const shareStatusEl = document.getElementById("quiz-share-status");
 
+  let deck = QUESTIONS.slice();
+  let mode = "classic"; // "classic" | "quick"
   let index = 0;
   let score = 0;
+  let streak = 0;
+  let bestStreak = 0;
   let answered = false;
   let results = [];
+
+  function shuffle(arr) {
+    const out = arr.slice();
+    for (let i = out.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
 
   function readBest() {
     try {
@@ -165,18 +216,29 @@
     }
   }
 
+  function updateStreakPill() {
+    if (!streakLabelEl) return;
+    if (streak >= 2) {
+      streakLabelEl.hidden = false;
+      streakLabelEl.textContent = `Serie: ${streak}`;
+    } else {
+      streakLabelEl.hidden = true;
+    }
+  }
+
   function renderQuestion() {
     answered = false;
-    const q = QUESTIONS[index];
-    progressLabelEl.textContent = `Frage ${index + 1} von ${QUESTIONS.length}`;
+    const q = deck[index];
+    progressLabelEl.textContent = `Frage ${index + 1} von ${deck.length}`;
     scoreLabelEl.textContent = `${score} ${score === 1 ? "Punkt" : "Punkte"}`;
-    progressFillEl.style.width = `${((index) / QUESTIONS.length) * 100}%`;
+    progressFillEl.style.width = `${(index / deck.length) * 100}%`;
+    updateStreakPill();
     categoryEl.textContent = q.category;
     questionEl.textContent = q.question;
     feedbackEl.hidden = true;
     feedbackEl.className = "quiz-feedback";
     nextBtn.hidden = true;
-    nextBtn.textContent = index === QUESTIONS.length - 1 ? "Ergebnis anzeigen →" : "Nächste Frage →";
+    nextBtn.textContent = index === deck.length - 1 ? "Ergebnis anzeigen →" : "Nächste Frage →";
 
     optionsEl.textContent = "";
     q.options.forEach((opt, optIdx) => {
@@ -197,9 +259,15 @@
   function handleAnswer(selectedIdx) {
     if (answered) return;
     answered = true;
-    const q = QUESTIONS[index];
+    const q = deck[index];
     const isCorrect = selectedIdx === q.answer;
-    if (isCorrect) score += 1;
+    if (isCorrect) {
+      score += 1;
+      streak += 1;
+      if (streak > bestStreak) bestStreak = streak;
+    } else {
+      streak = 0;
+    }
     results.push(isCorrect);
 
     const buttons = optionsEl.querySelectorAll(".quiz-option-btn");
@@ -210,8 +278,9 @@
     });
 
     scoreLabelEl.textContent = `${score} ${score === 1 ? "Punkt" : "Punkte"}`;
-    progressFillEl.style.width = `${((index + 1) / QUESTIONS.length) * 100}%`;
-    feedbackTitleEl.textContent = isCorrect ? "Richtig!" : "Leider nicht ganz.";
+    progressFillEl.style.width = `${((index + 1) / deck.length) * 100}%`;
+    updateStreakPill();
+    feedbackTitleEl.textContent = isCorrect ? (streak >= 3 ? `Richtig! (Serie: ${streak})` : "Richtig!") : "Leider nicht ganz.";
     feedbackTextEl.textContent = q.explanation;
     feedbackEl.className = `quiz-feedback ${isCorrect ? "is-correct" : "is-wrong"}`;
     feedbackEl.hidden = false;
@@ -220,34 +289,46 @@
   }
 
   function showResults() {
-    writeBest(score);
+    if (mode === "classic") {
+      writeBest(score);
+    }
     updateStartBest();
     playSec.hidden = true;
     resultSec.hidden = false;
     shareStatusEl.textContent = "";
 
+    const ratio = deck.length > 0 ? score / deck.length : 0;
     let title = "Guter Start!";
     let summary = "Schau gerne bei Geschichte & Ortsteilen vorbei und versuch es gleich nochmal.";
-    if (score >= 14) {
+    if (ratio >= 0.9) {
       title = "Echter Terfens-Profi!";
       summary = "Hervorragend – du kennst die Gemeinde wie deine Westentasche.";
-    } else if (score >= 11) {
+    } else if (ratio >= 0.7) {
       title = "Richtig stark!";
       summary = "Fast perfekt – nur wenige Details haben gefehlt.";
-    } else if (score >= 7) {
+    } else if (ratio >= 0.45) {
       title = "Solides Terfens-Wissen!";
       summary = "Du weißt schon einiges über die Sonnenterrasse des Inntals.";
     }
 
+    if (bestStreak >= 3) {
+      summary += ` Beste Antwort-Serie: ${bestStreak} in Folge.`;
+    }
+
     resultTitleEl.textContent = title;
-    resultScoreEl.textContent = `${score} / ${QUESTIONS.length}`;
+    resultScoreEl.textContent = `${score} / ${deck.length}`;
     resultSummaryEl.textContent = summary;
     resultEmojiEl.textContent = results.map((ok) => (ok ? "🟩" : "⬜")).join("");
   }
 
-  function startQuiz() {
+  function startQuiz(selectedMode = "classic") {
+    mode = selectedMode === "quick" ? "quick" : "classic";
+    const shuffled = shuffle(QUESTIONS);
+    deck = mode === "quick" ? shuffled.slice(0, 10) : shuffled;
     index = 0;
     score = 0;
+    streak = 0;
+    bestStreak = 0;
     results = [];
     startSec.hidden = true;
     resultSec.hidden = true;
@@ -255,9 +336,19 @@
     renderQuestion();
   }
 
+  function advanceQuiz() {
+    if (index < deck.length - 1) {
+      index += 1;
+      renderQuestion();
+    } else {
+      showResults();
+    }
+  }
+
   async function shareResults() {
     const grid = results.map((ok) => (ok ? "🟩" : "⬜")).join("");
-    const text = `Terfens Quiz: ${score}/${QUESTIONS.length} Punkte!\n${grid}\nhttps://terfens.me/quiz.html`;
+    const modeLabel = mode === "quick" ? "Schnellrunde" : "Klassik";
+    const text = `Terfens Quiz (${modeLabel}): ${score}/${deck.length} Punkte!\n${grid}\nhttps://terfens.me/quiz.html`;
     try {
       if (navigator.share) {
         await navigator.share({ title: "Terfens Quiz", text });
@@ -271,15 +362,28 @@
     }
   }
 
-  document.getElementById("quiz-start-btn")?.addEventListener("click", startQuiz);
-  document.getElementById("quiz-retry-btn")?.addEventListener("click", startQuiz);
+  document.getElementById("quiz-start-btn")?.addEventListener("click", () => startQuiz("classic"));
+  document.getElementById("quiz-start-quick-btn")?.addEventListener("click", () => startQuiz("quick"));
+  document.getElementById("quiz-retry-btn")?.addEventListener("click", () => startQuiz(mode));
   document.getElementById("quiz-share-btn")?.addEventListener("click", shareResults);
-  nextBtn?.addEventListener("click", () => {
-    if (index < QUESTIONS.length - 1) {
-      index += 1;
-      renderQuestion();
-    } else {
-      showResults();
+  nextBtn?.addEventListener("click", advanceQuiz);
+
+  document.addEventListener("keydown", (evt) => {
+    if (!playSec || playSec.hidden) return;
+    if (evt.metaKey || evt.ctrlKey || evt.altKey) return;
+    const tag = evt.target && evt.target.tagName ? evt.target.tagName.toLowerCase() : "";
+    if (tag === "input" || tag === "textarea" || tag === "select") return;
+
+    const key = evt.key.toLowerCase();
+    if (!answered) {
+      const idxMap = { "1": 0, "2": 1, "3": 2, "4": 3, a: 0, b: 1, c: 2, d: 3 };
+      if (Object.prototype.hasOwnProperty.call(idxMap, key)) {
+        evt.preventDefault();
+        handleAnswer(idxMap[key]);
+      }
+    } else if (key === "enter" || key === " ") {
+      evt.preventDefault();
+      advanceQuiz();
     }
   });
 

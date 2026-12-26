@@ -4,7 +4,9 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  buildAnnualIcsFile,
   buildIcsFile,
+  formatCountdownSummary,
   formatRelativeDays,
   getCountdownParts,
   getEasterSunday,
@@ -96,7 +98,16 @@ test("getYearProgress reports sane Vienna year percentage", () => {
   assert.ok(p.permille > 980 && p.permille < 990);
 });
 
-test("buildIcsFile produces valid RFC 5545 VCALENDAR with proper escaping", () => {
+test("formatCountdownSummary aligns pill text precisely with live countdown parts", () => {
+  assert.equal(formatCountdownSummary({ days: 5, hours: 12, minutes: 3, seconds: 1, finished: false }), "Noch 5 Tage · 12 Std.");
+  assert.equal(formatCountdownSummary({ days: 1, hours: 2, minutes: 0, seconds: 0, finished: false }), "Noch 1 Tag · 2 Std.");
+  assert.equal(formatCountdownSummary({ days: 0, hours: 4, minutes: 15, seconds: 0, finished: false }), "Noch 4 Std. · 15 Min.");
+  assert.equal(formatCountdownSummary({ days: 0, hours: 0, minutes: 7, seconds: 42, finished: false }), "Noch 7 Min. · 42 Sek.");
+  assert.equal(formatCountdownSummary({ days: 0, hours: 0, minutes: 0, seconds: 0, finished: true }), "Heute");
+  assert.equal(formatCountdownSummary({ days: 0, hours: 0, minutes: 0, seconds: 0, finished: true }, true), "Jetzt live!");
+});
+
+test("buildIcsFile and buildAnnualIcsFile produce valid RFC 5545 VCALENDAR output", () => {
   const now = new Date("2026-12-26T10:00:00+01:00");
   const silvester = resolveEventOccurrence(catalog.find((e) => e.id === "silvester"), now);
   const ics = buildIcsFile(silvester, now);
@@ -106,6 +117,12 @@ test("buildIcsFile produces valid RFC 5545 VCALENDAR with proper escaping", () =
   assert.ok(ics.includes("SUMMARY:Silvester & Neujahrswechsel\r\n"));
   assert.ok(ics.includes("END:VEVENT\r\n"));
   assert.ok(ics.includes("END:VCALENDAR\r\n"));
+
+  const allUpcoming = getUpcomingEvents(catalog, now);
+  const annualIcs = buildAnnualIcsFile(allUpcoming, now);
+  assert.equal((annualIcs.match(/BEGIN:VEVENT/g) || []).length, allUpcoming.length);
+  assert.equal((annualIcs.match(/END:VEVENT/g) || []).length, allUpcoming.length);
+  assert.ok(annualIcs.includes("X-WR-CALNAME:Terfens Events & Feiertage\r\n"));
 
   const escapedEvent = resolveEventOccurrence({
     id: "test-esc",

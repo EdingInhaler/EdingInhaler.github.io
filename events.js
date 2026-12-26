@@ -1,12 +1,15 @@
 import {
   CATEGORY_LABELS,
+  buildAnnualIcsFile,
   buildIcsFile,
+  formatCountdownSummary,
   formatRelativeDays,
   getCountdownParts,
   getUpcomingEvents,
   getYearProgress
 } from "./events/engine.mjs";
 
+const CUSTOM_EVENTS_KEY = "terfens_custom_events_v1";
 const pad2 = (n) => String(n).padStart(2, "0");
 
 function prefersReducedMotion() {
@@ -17,18 +20,51 @@ function prefersReducedMotion() {
   }
 }
 
-function downloadIcs(ev) {
-  if (!ev) return;
-  const content = buildIcsFile(ev, new Date());
+function triggerDownload(content, filename) {
   const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `terfens-${ev.id}-${ev.targetYear}.ics`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadIcs(ev) {
+  if (!ev) return;
+  triggerDownload(buildIcsFile(ev, new Date()), `terfens-${ev.id}-${ev.targetYear}.ics`);
+}
+
+function loadCustomEvents() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_EVENTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item) =>
+        item &&
+        typeof item.id === "string" &&
+        /^custom-[a-z0-9-]+$/.test(item.id) &&
+        typeof item.title === "string" &&
+        item.title.trim().length > 0 &&
+        item.rule &&
+        item.rule.type === "once" &&
+        Number.isInteger(item.rule.year) &&
+        Number.isInteger(item.rule.month) &&
+        Number.isInteger(item.rule.day)
+    );
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveCustomEvents(list) {
+  try {
+    localStorage.setItem(CUSTOM_EVENTS_KEY, JSON.stringify(list));
+  } catch (_) {}
 }
 
 function pickDefaultFocus(upcoming) {
@@ -145,7 +181,7 @@ function createSparkController(canvas) {
 /* ---------------------------------------------------------
    Full events.html page
    --------------------------------------------------------- */
-function initEventsPage(catalog) {
+function initEventsPage(baseCatalog) {
   const root = document.getElementById("ev-root");
   if (!root) return;
 
@@ -163,16 +199,27 @@ function initEventsPage(catalog) {
     seconds: document.getElementById("ev-cd-seconds"),
     meta: document.getElementById("ev-focus-meta"),
     jumpSilvester: document.getElementById("ev-jump-silvester"),
+    jumpPrev: document.getElementById("ev-jump-prev"),
     jumpNext: document.getElementById("ev-jump-next"),
     focusIcs: document.getElementById("ev-focus-ics"),
+    focusShare: document.getElementById("ev-focus-share"),
+    shareStatus: document.getElementById("ev-share-status"),
     sparkToggle: document.getElementById("ev-spark-toggle"),
     yearProgress: document.getElementById("ev-year-progress"),
     yearProgressLabel: document.getElementById("ev-year-progress-label"),
+    downloadAllIcs: document.getElementById("ev-download-all-ics"),
     countLabel: document.getElementById("ev-count-label"),
     filterWrap: document.getElementById("ev-category-filters"),
     search: document.getElementById("ev-search"),
     grid: document.getElementById("ev-grid"),
-    empty: document.getElementById("ev-empty-msg")
+    empty: document.getElementById("ev-empty-msg"),
+    customForm: document.getElementById("ev-custom-form"),
+    customTitle: document.getElementById("ev-custom-title"),
+    customDate: document.getElementById("ev-custom-date"),
+    customTime: document.getElementById("ev-custom-time"),
+    customLocation: document.getElementById("ev-custom-location"),
+    customFeedback: document.getElementById("ev-custom-feedback"),
+    customList: document.getElementById("ev-custom-list")
   };
 
   const sparks = createSparkController(ui.sparkCanvas);
@@ -180,9 +227,14 @@ function initEventsPage(catalog) {
   let activeCategory = "all";
   let searchQuery = "";
   let currentDayKey = "";
+  let customDefs = loadCustomEvents();
+
+  function combinedCatalog() {
+    return [...baseCatalog, ...customDefs];
+  }
 
   const urlEventParam = new URLSearchParams(window.location.search).get("event");
-  let upcoming = getUpcomingEvents(catalog, new Date());
+  let upcoming = getUpcomingEvents(combinedCatalog(), new Date());
   let initialFocus = urlEventParam ? upcoming.find((e) => e.id === urlEventParam) : null;
   if (!initialFocus) initialFocus = pickDefaultFocus(upcoming);
   let focusId = initialFocus ? initialFocus.id : null;
@@ -214,7 +266,7 @@ function initEventsPage(catalog) {
     const isSilvester = ev.id === "silvester";
     ui.hero.classList.toggle("ev-hero--silvester", isSilvester);
 
-    const catLabel = CATEGORY_LABELS[ev.category] || "Highlight";
+    const catLabel = ev.isCustom ? "Eigener Countdown" : CATEGORY_LABELS[ev.category] || "Highlight";
     ui.badge.textContent = `${ev.icon ? ev.icon + " " : ""}${catLabel} · ${ev.targetYear}`;
     ui.title.textContent = isSilvester
       ? ev.isLiveCelebration
@@ -222,10 +274,14 @@ function initEventsPage(catalog) {
         : `Silvester-Countdown ${ev.targetYear}`
       : ev.title;
     ui.subtitle.textContent = ev.description;
-    ui.meta.textContent = `${ev.weekday}, ${ev.displayDate} · ${ev.location}`;
+    const timeSuffix =
+      ev.isCustom && (ev.targetHour > 0 || ev.targetMinute > 0)
+        ? ` um ${pad2(ev.targetHour)}:${pad2(ev.targetMinute)} Uhr`
+        : "";
+    ui.meta.textContent = `${ev.weekday}, ${ev.displayDate}${timeSuffix} · ${ev.location}`;
 
-    const rel = formatRelativeDays(ev.daysUntil, ev.isToday, ev.isLiveCelebration);
-    ui.relative.textContent = rel;
+    const parts = getCountdownParts(ev.targetMs, now.getTime());
+    ui.relative.textContent = formatCountdownSummary(parts, ev.isLiveCelebration);
     ui.relative.classList.toggle("ev-relative-pill--live", Boolean(ev.isLiveCelebration || ev.isToday));
 
     ui.celebration.hidden = !ev.isLiveCelebration;
@@ -242,23 +298,87 @@ function initEventsPage(catalog) {
     if (ui.jumpSilvester) {
       ui.jumpSilvester.setAttribute("aria-pressed", String(isSilvester));
     }
-    if (ui.jumpNext) {
-      ui.jumpNext.textContent = "Nächstes Event →";
+    if (ui.shareStatus) {
+      ui.shareStatus.textContent = "";
     }
 
     syncSparks();
   }
 
+  function renderCustomList() {
+    if (!ui.customList) return;
+    ui.customList.textContent = "";
+    if (!customDefs.length) return;
+
+    const now = new Date();
+    const frag = document.createDocumentFragment();
+    for (const def of customDefs) {
+      const resolved = upcoming.find((e) => e.id === def.id);
+      const item = createEl("div", "ev-custom-item");
+
+      const info = createEl("div", "ev-custom-item-info");
+      info.appendChild(createEl("span", "ev-custom-item-title", `📌 ${def.title}`));
+      const metaText = resolved
+        ? `${resolved.weekday}, ${resolved.displayDate} · ${formatCountdownSummary(getCountdownParts(resolved.targetMs, now.getTime()))}`
+        : `${pad2(def.rule.day)}.${pad2(def.rule.month)}.${def.rule.year} (vergangen)`;
+      info.appendChild(createEl("span", "ev-custom-item-meta", metaText));
+      item.appendChild(info);
+
+      const btns = createEl("div", "ev-custom-item-btns");
+      if (resolved) {
+        const useBtn = createEl("button", "btn btn-primary ev-btn-sm", focusId === def.id ? "Aktiv" : "Anzeigen");
+        useBtn.type = "button";
+        useBtn.disabled = focusId === def.id;
+        useBtn.addEventListener("click", () => {
+          focusId = def.id;
+          renderHero();
+          renderList();
+          renderCustomList();
+          updateCountdownTick();
+          ui.hero.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+        });
+        btns.appendChild(useBtn);
+
+        const icsBtn = createEl("button", "btn btn-secondary ev-btn-sm", ".ics");
+        icsBtn.type = "button";
+        icsBtn.addEventListener("click", () => downloadIcs(resolved));
+        btns.appendChild(icsBtn);
+      }
+
+      const delBtn = createEl("button", "btn btn-secondary ev-btn-sm", "Löschen");
+      delBtn.type = "button";
+      delBtn.addEventListener("click", () => {
+        customDefs = customDefs.filter((c) => c.id !== def.id);
+        saveCustomEvents(customDefs);
+        upcoming = getUpcomingEvents(combinedCatalog(), new Date());
+        if (focusId === def.id) {
+          const fallback = pickDefaultFocus(upcoming);
+          focusId = fallback ? fallback.id : null;
+        }
+        renderHero();
+        renderList();
+        renderCustomList();
+        updateCountdownTick();
+      });
+      btns.appendChild(delBtn);
+
+      item.appendChild(btns);
+      frag.appendChild(item);
+    }
+    ui.customList.appendChild(frag);
+  }
+
   function updateCountdownTick() {
     const now = new Date();
-    const refreshed = getUpcomingEvents(catalog, now);
+    const refreshed = getUpcomingEvents(combinedCatalog(), now);
     const first = refreshed[0];
-    const dayKey = first ? `${first.id}:${first.targetYear}:${first.targetMonth}:${first.targetDay}:${first.isLiveCelebration}` : "";
+    const dayKey = first ? `${first.id}:${first.targetYear}:${first.targetMonth}:${first.targetDay}:${first.isLiveCelebration}:${refreshed.length}` : "";
     if (dayKey !== currentDayKey) {
       currentDayKey = dayKey;
       upcoming = refreshed;
       renderHero();
       renderList();
+      renderCustomList();
     }
 
     const ev = getFocusedEvent();
@@ -268,9 +388,10 @@ function initEventsPage(catalog) {
     ui.hours.textContent = pad2(parts.hours);
     ui.minutes.textContent = pad2(parts.minutes);
     ui.seconds.textContent = pad2(parts.seconds);
+    ui.relative.textContent = formatCountdownSummary(parts, ev.isLiveCelebration);
 
     if (ev.id === "silvester" && !ev.isLiveCelebration && parts.finished) {
-      upcoming = getUpcomingEvents(catalog, new Date());
+      upcoming = getUpcomingEvents(combinedCatalog(), new Date());
       renderHero();
       renderList();
     }
@@ -295,7 +416,8 @@ function initEventsPage(catalog) {
 
       const top = createEl("div", "ev-card-top");
       const catCls = ev.category === "feiern" ? "ev-card-cat ev-card-cat--feiern" : "ev-card-cat";
-      top.appendChild(createEl("span", catCls, `${ev.icon ? ev.icon + " " : ""}${CATEGORY_LABELS[ev.category] || ev.category}`));
+      const label = ev.isCustom ? "Eigener Termin" : CATEGORY_LABELS[ev.category] || ev.category;
+      top.appendChild(createEl("span", catCls, `${ev.icon ? ev.icon + " " : ""}${label}`));
       top.appendChild(createEl("span", "ev-card-days", formatRelativeDays(ev.daysUntil, ev.isToday, ev.isLiveCelebration)));
       card.appendChild(top);
 
@@ -318,6 +440,7 @@ function initEventsPage(catalog) {
         focusId = ev.id;
         renderHero();
         renderList();
+        renderCustomList();
         updateCountdownTick();
         ui.hero.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
       });
@@ -335,24 +458,59 @@ function initEventsPage(catalog) {
     ui.grid.appendChild(frag);
   }
 
+  function stepFocus(delta) {
+    if (!upcoming.length) return;
+    const currentIdx = upcoming.findIndex((e) => e.id === focusId);
+    const nextIdx = currentIdx >= 0 ? (currentIdx + delta + upcoming.length) % upcoming.length : 0;
+    focusId = upcoming[nextIdx].id;
+    renderHero();
+    renderList();
+    renderCustomList();
+    updateCountdownTick();
+  }
+
   ui.jumpSilvester?.addEventListener("click", () => {
     focusId = "silvester";
     renderHero();
     renderList();
+    renderCustomList();
     updateCountdownTick();
   });
 
-  ui.jumpNext?.addEventListener("click", () => {
-    if (!upcoming.length) return;
-    const currentIdx = upcoming.findIndex((e) => e.id === focusId);
-    const nextIdx = currentIdx >= 0 ? (currentIdx + 1) % upcoming.length : 0;
-    focusId = upcoming[nextIdx].id;
-    renderHero();
-    renderList();
-    updateCountdownTick();
-  });
-
+  ui.jumpPrev?.addEventListener("click", () => stepFocus(-1));
+  ui.jumpNext?.addEventListener("click", () => stepFocus(1));
   ui.focusIcs?.addEventListener("click", () => downloadIcs(getFocusedEvent()));
+
+  ui.focusShare?.addEventListener("click", async () => {
+    const ev = getFocusedEvent();
+    if (!ev) return;
+    const parts = getCountdownParts(ev.targetMs, Date.now());
+    const summary = formatCountdownSummary(parts, ev.isLiveCelebration);
+    const shareUrl = ev.isCustom
+      ? "https://terfens.me/events.html"
+      : `https://terfens.me/events.html?event=${encodeURIComponent(ev.id)}`;
+    const text = `${ev.title} (${ev.displayDate}): ${summary}\n${shareUrl}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: ev.title, text });
+        if (ui.shareStatus) ui.shareStatus.textContent = "Countdown geteilt!";
+        return;
+      }
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(text);
+        if (ui.shareStatus) ui.shareStatus.textContent = "Link & Countdown in die Zwischenablage kopiert!";
+        return;
+      }
+      throw new Error("unavailable");
+    } catch (_) {
+      if (ui.shareStatus) ui.shareStatus.textContent = "Teilen abgebrochen oder nicht verfügbar.";
+    }
+  });
+
+  ui.downloadAllIcs?.addEventListener("click", () => {
+    const baseOnly = getUpcomingEvents(baseCatalog, new Date());
+    triggerDownload(buildAnnualIcsFile(baseOnly, new Date()), "terfens-jahreskalender.ics");
+  });
 
   ui.sparkToggle?.addEventListener("click", () => {
     manualSparkPreview = !manualSparkPreview;
@@ -376,8 +534,50 @@ function initEventsPage(catalog) {
     renderList();
   });
 
+  ui.customForm?.addEventListener("submit", (evt) => {
+    evt.preventDefault();
+    const title = (ui.customTitle?.value || "").trim();
+    const dateVal = ui.customDate?.value || "";
+    const timeVal = ui.customTime?.value || "00:00";
+    const location = (ui.customLocation?.value || "").trim() || "Persönlicher Termin";
+    if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+      if (ui.customFeedback) ui.customFeedback.textContent = "Bitte Titel und gültiges Datum eingeben.";
+      return;
+    }
+    const [year, month, day] = dateVal.split("-").map(Number);
+    const [hour, minute] = timeVal.split(":").map((v) => Number(v) || 0);
+    const newDef = {
+      id: `custom-${Date.now().toString(36)}`,
+      title,
+      category: "feiern",
+      icon: "📌",
+      location,
+      description: "Dein persönlicher, lokal gespeicherter Wunsch-Countdown.",
+      priority: 10,
+      isCustom: true,
+      rule: { type: "once", year, month, day, hour, minute }
+    };
+    const nextUpcomingCheck = getUpcomingEvents([newDef], new Date());
+    if (!nextUpcomingCheck.length) {
+      if (ui.customFeedback) ui.customFeedback.textContent = "Bitte ein heutiges oder zukünftiges Datum wählen.";
+      return;
+    }
+    customDefs.push(newDef);
+    saveCustomEvents(customDefs);
+    upcoming = getUpcomingEvents(combinedCatalog(), new Date());
+    focusId = newDef.id;
+    ui.customForm.reset();
+    if (ui.customTime) ui.customTime.value = "00:00";
+    if (ui.customFeedback) ui.customFeedback.textContent = `„${title}“ gespeichert & im Countdown aktiv!`;
+    renderHero();
+    renderList();
+    renderCustomList();
+    updateCountdownTick();
+  });
+
   renderHero();
   renderList();
+  renderCustomList();
   updateCountdownTick();
   window.setInterval(updateCountdownTick, 1000);
 }

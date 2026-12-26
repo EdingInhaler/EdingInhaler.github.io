@@ -132,10 +132,13 @@
 
           <div class="ev-hero-actions">
             <button type="button" id="ev-jump-silvester" class="btn btn-primary">Silvester-Countdown</button>
+            <button type="button" id="ev-jump-prev" class="btn btn-secondary">&larr; Vorheriges</button>
             <button type="button" id="ev-jump-next" class="btn btn-secondary">Nächstes Event &rarr;</button>
             <button type="button" id="ev-focus-ics" class="btn btn-secondary">In Kalender (.ics)</button>
+            <button type="button" id="ev-focus-share" class="btn btn-secondary">Countdown teilen</button>
             <button type="button" id="ev-spark-toggle" class="btn btn-secondary" aria-pressed="false">Feuerwerk-Vorschau</button>
           </div>
+          <p id="ev-share-status" class="ev-share-status" role="status" aria-live="polite"></p>
 
           <div class="ev-year-progress-wrap">
             <div class="ev-year-progress-head">
@@ -146,6 +149,41 @@
           </div>
         </div>
       </section>
+
+      <!-- 1b. Personal Custom Countdowns (100 % localStorage) -->
+      <details id="ev-custom-details" class="ev-custom-card reveal">
+        <summary class="ev-custom-summary">+ Eigenen Wunsch-Countdown hinzufügen (nur lokal gespeichert)</summary>
+        <div class="ev-custom-body">
+          <p class="ev-custom-hint">
+            Speichere eigene Geburtstage, Ausflüge oder Vereinsfeste als Live-Countdown – ausschließlich lokal in deinem Browser (keine Serverübermittlung).
+          </p>
+          <form id="ev-custom-form" class="ev-custom-form">
+            <div class="ev-custom-grid">
+              <label class="ev-field">
+                <span>Titel</span>
+                <input type="text" id="ev-custom-title" class="ev-search-input" maxlength="60" placeholder="z. B. Sommerurlaub, Geburtstag" required>
+              </label>
+              <label class="ev-field">
+                <span>Datum</span>
+                <input type="date" id="ev-custom-date" class="ev-search-input" required>
+              </label>
+              <label class="ev-field">
+                <span>Uhrzeit</span>
+                <input type="time" id="ev-custom-time" class="ev-search-input" value="00:00">
+              </label>
+              <label class="ev-field">
+                <span>Ort (optional)</span>
+                <input type="text" id="ev-custom-location" class="ev-search-input" maxlength="50" placeholder="z. B. Terfens Dorf">
+              </label>
+            </div>
+            <div class="ev-custom-actions">
+              <button type="submit" class="btn btn-primary ev-btn-sm">Countdown speichern</button>
+              <span id="ev-custom-feedback" class="ev-share-status" role="status" aria-live="polite"></span>
+            </div>
+          </form>
+          <div id="ev-custom-list" class="ev-custom-list"></div>
+        </div>
+      </details>
 
       <p id="ev-status-msg" class="ev-status-msg" hidden role="alert"></p>
 
@@ -158,7 +196,10 @@
               Chronologisch nach „als Nächstes“ sortiert. Vergangene Termine springen automatisch auf das Folgejahr.
             </p>
           </div>
-          <span id="ev-count-label" class="ev-count-pill">20 Termine</span>
+          <div class="ev-list-head-actions">
+            <button type="button" id="ev-download-all-ics" class="btn btn-secondary ev-btn-sm">Alle als Jahreskalender (.ics)</button>
+            <span id="ev-count-label" class="ev-count-pill">20 Termine</span>
+          </div>
         </div>
 
         <div class="ev-toolbar">
