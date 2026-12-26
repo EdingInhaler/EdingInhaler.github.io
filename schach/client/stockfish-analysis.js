@@ -105,7 +105,7 @@ export const analyzePgnLocally = async (
   if (moves.length > 400) throw new Error('Das PGN überschreitet das Limit von 400 Halbzügen.');
 
   const headers = parsePgnHeaders(normalizedPgn);
-  const replay = new Chess();
+  const replay = headers.FEN ? new Chess(headers.FEN) : new Chess();
   const positions = [{ fen: replay.fen(), search: null }];
   const moveSnapshots = [];
 

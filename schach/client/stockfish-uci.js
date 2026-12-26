@@ -256,6 +256,7 @@ export class StockfishWorkerController {
         lines: new Map(),
         timer: setTimeout(() => {
           if (this.activeSearch !== search) return;
+          this.stop();
           this.activeSearch = null;
           reject(new Error('Stockfish-Suche hat das Zeitlimit überschritten.'));
         }, this.searchTimeoutMs)

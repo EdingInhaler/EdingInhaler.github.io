@@ -54,6 +54,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Engine manifest: network-first so updated WASM asset names are always discovered
+  if (url.pathname === '/engine/manifest.json') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
   // Stockfish WASM/JS engine assets & icons: cache-first for offline play/bots/analysis
   if (url.pathname.startsWith('/engine/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/vendor/')) {
     event.respondWith(

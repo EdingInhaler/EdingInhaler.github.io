@@ -14,6 +14,7 @@ import {
   buildSessionCookie,
   clearSessionCookie,
   createRateLimiter,
+  getClientIp,
   isAllowedHttpMutation,
   isAllowedOrigin,
   parseCookies,
@@ -37,6 +38,8 @@ export const createServerApp = ({
   allowedOrigins = parseExtraOrigins(process.env.ALLOWED_ORIGINS),
   nodeEnv = process.env.NODE_ENV || 'development'
 } = {}) => {
+  const allowLocalhost = nodeEnv !== 'production';
+  const originOpts = { allowLocalhost };
   const configuredGrace = Number.parseInt(String(reconnectGraceMs ?? process.env.RECONNECT_GRACE_MS ?? '60000'), 10);
   const safeGraceMs = Number.isInteger(configuredGrace) ? Math.min(300000, Math.max(10000, configuredGrace)) : 60000;
   const configuredRooms = Number.parseInt(String(maxRooms ?? process.env.MAX_ROOMS ?? '100'), 10);
@@ -50,12 +53,12 @@ export const createServerApp = ({
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '250kb' }));
+  app.use(express.json({ limit: '100kb' }));
 
   app.use((request, response, next) => {
     response.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' ws: wss:; font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     );
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('X-Frame-Options', 'DENY');
@@ -71,7 +74,7 @@ export const createServerApp = ({
   });
 
   app.use('/api', (request, response, next) => {
-    if (!isAllowedHttpMutation(request, allowedOrigins)) {
+    if (!isAllowedHttpMutation(request, allowedOrigins, originOpts)) {
       response.status(403).json({ error: 'Ungültige Anfrage-Herkunft.' });
       return;
     }
@@ -80,9 +83,11 @@ export const createServerApp = ({
 
   const authLimiter = createRateLimiter({ windowMs: 60000, max: 20 });
   const apiLimiter = createRateLimiter({ windowMs: 60000, max: 120 });
+  const botSaveLimiter = createRateLimiter({ windowMs: 60000, max: 15 });
+  const rushSubmitLimiter = createRateLimiter({ windowMs: 60000, max: 10 });
 
   const requireRateLimit = (limiter) => (request, response, next) => {
-    const key = request.ip || request.socket.remoteAddress || 'unknown';
+    const key = getClientIp(request);
     const check = limiter.check(key);
     if (!check.allowed) {
       response.setHeader('Retry-After', String(check.retryAfterSec));
@@ -105,13 +110,13 @@ export const createServerApp = ({
     pingTimeout: 20000,
     cors: {
       origin(origin, callback) {
-        callback(null, isAllowedOrigin(origin, allowedOrigins));
+        callback(null, isAllowedOrigin(origin, allowedOrigins, originOpts));
       },
       credentials: true
     },
     allowRequest(request, callback) {
       const origin = request.headers.origin;
-      if (!isAllowedOrigin(origin, allowedOrigins)) {
+      if (!isAllowedOrigin(origin, allowedOrigins, originOpts)) {
         callback('Origin not allowed', false);
         return;
       }
@@ -123,6 +128,7 @@ export const createServerApp = ({
     const cookies = parseCookies(socket.handshake.headers?.cookie);
     const token = cookies[SESSION_COOKIE_NAME];
     socket.data.user = token ? db.getUserBySessionToken(token) : null;
+    socket.data.clientIp = getClientIp(socket.request);
     next();
   });
 
@@ -148,28 +154,34 @@ export const createServerApp = ({
     response.json({ user: user || null });
   });
 
-  app.post('/api/auth/register', requireRateLimit(authLimiter), (request, response) => {
+  app.post('/api/auth/register', requireRateLimit(authLimiter), async (request, response) => {
     try {
       const { username, password } = request.body || {};
-      const user = db.registerUser(username, password);
+      const user = await db.registerUserAsync(username, password);
       const session = db.createSession(user.id);
       response.setHeader('Set-Cookie', buildSessionCookie(session.token, { secure: isSecureRequest(request) }));
       response.status(201).json({ user });
     } catch (error) {
-      response.status(error.status || 400).json({ error: error.message || 'Registrierung fehlgeschlagen.' });
+      const status = Number.isInteger(error?.status) ? error.status : 500;
+      const message = status < 500 && error?.message ? error.message : 'Registrierung fehlgeschlagen.';
+      response.status(status).json({ error: message });
     }
   });
 
-  app.post('/api/auth/login', requireRateLimit(authLimiter), (request, response) => {
-    const { username, password } = request.body || {};
-    const user = db.authenticateUser(username, password);
-    if (!user) {
-      response.status(401).json({ error: 'Benutzername oder Passwort ist falsch.' });
-      return;
+  app.post('/api/auth/login', requireRateLimit(authLimiter), async (request, response) => {
+    try {
+      const { username, password } = request.body || {};
+      const user = await db.authenticateUserAsync(username, password);
+      if (!user) {
+        response.status(401).json({ error: 'Benutzername oder Passwort ist falsch.' });
+        return;
+      }
+      const session = db.createSession(user.id);
+      response.setHeader('Set-Cookie', buildSessionCookie(session.token, { secure: isSecureRequest(request) }));
+      response.json({ user });
+    } catch {
+      response.status(500).json({ error: 'Anmeldung fehlgeschlagen.' });
     }
-    const session = db.createSession(user.id);
-    response.setHeader('Set-Cookie', buildSessionCookie(session.token, { secure: isSecureRequest(request) }));
-    response.json({ user });
   });
 
   app.post('/api/auth/logout', requireRateLimit(authLimiter), (request, response) => {
@@ -184,6 +196,7 @@ export const createServerApp = ({
     if (origin === 'https://terfens.me' || origin === 'https://www.terfens.me') {
       response.setHeader('Access-Control-Allow-Origin', origin);
       response.setHeader('Vary', 'Origin');
+      response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     }
     const rawCat = String(request.query.category || 'blitz').toLowerCase();
     const category = VALID_CATEGORIES.includes(rawCat) ? rawCat : 'blitz';
@@ -214,7 +227,7 @@ export const createServerApp = ({
     response.json({ game });
   });
 
-  app.post('/api/games/bot', requireRateLimit(apiLimiter), (request, response) => {
+  app.post('/api/games/bot', requireRateLimit(botSaveLimiter), (request, response) => {
     const { user } = sessionUserFromRequest(request);
     if (!user) {
       response.status(401).json({ error: 'Bitte melde dich an, um Bot-Partien zu archivieren.' });
@@ -224,7 +237,7 @@ export const createServerApp = ({
     const playerColor = body.playerColor === 'b' ? 'b' : 'w';
     const botName = sanitizeText(body.botName || 'Bot', 32) || 'Bot';
     const botElo = Number.isFinite(Number(body.botElo)) ? Math.max(100, Math.min(3000, Math.round(Number(body.botElo)))) : null;
-    const pgn = String(body.pgn || '').slice(0, 200000);
+    const pgn = String(body.pgn || '').slice(0, 32768);
     if (!pgn.trim()) {
       response.status(400).json({ error: 'PGN fehlt.' });
       return;
@@ -244,7 +257,7 @@ export const createServerApp = ({
       reason: sanitizeText(body.reason || 'finished', 24) || 'finished',
       pgn,
       opening: sanitizeText(body.opening || '', 120),
-      movesCount: Number(body.movesCount) || 0,
+      movesCount: Math.max(0, Math.min(600, Math.floor(Number(body.movesCount) || 0))),
       mode: 'bot'
     });
     response.status(201).json({ game: saved });
@@ -267,8 +280,9 @@ export const createServerApp = ({
       response.status(401).json({ error: 'Nicht angemeldet.' });
       return;
     }
-    const dateStr = String(request.body?.date || new Date().toISOString().slice(0, 10));
-    const updated = db.recordDailyPuzzleSolve(user.id, dateStr);
+    // Always use server-side UTC date so clients cannot farm daily streaks
+    const serverDate = new Date().toISOString().slice(0, 10);
+    const updated = db.recordDailyPuzzleSolve(user.id, serverDate);
     response.json({ user: updated });
   });
 
@@ -278,15 +292,18 @@ export const createServerApp = ({
     response.json({ mode, items });
   });
 
-  app.post('/api/puzzle-rush/score', requireRateLimit(authLimiter), (request, response) => {
+  app.post('/api/puzzle-rush/score', requireRateLimit(rushSubmitLimiter), (request, response) => {
     const { user } = sessionUserFromRequest(request);
     const mode = request.body?.mode === 'survival' ? 'survival' : '3min';
     const score = Number(request.body?.score);
-    if (!Number.isFinite(score) || score < 0 || score > 500) {
+    if (!Number.isFinite(score) || score < 0 || score > 150) {
       response.status(400).json({ error: 'Ungültiger Score.' });
       return;
     }
-    const playerName = user?.username || sanitizeText(request.body?.playerName || 'Gast', 24) || 'Gast';
+    let playerName = user?.username || sanitizeText(request.body?.playerName || 'Gast', 24) || 'Gast';
+    if (!user && db.getUserByUsername(playerName)) {
+      playerName = `${playerName.slice(0, 17)} (Gast)`;
+    }
     const saved = db.recordPuzzleRush({
       userId: user?.id ?? null,
       playerName,
@@ -324,6 +341,14 @@ export const createServerApp = ({
   }));
   app.use('/engine', (_request, response) => response.status(404).json({ error: 'Stockfish assets are missing. Run npm run build.' }));
 
+  if (nodeEnv !== 'production') {
+    app.get('/sw.js', (_request, response) => {
+      response.type('application/javascript');
+      response.setHeader('Cache-Control', 'no-store');
+      response.send('self.addEventListener("install",()=>self.skipWaiting());self.addEventListener("activate",(e)=>e.waitUntil(self.clients.claim()));');
+    });
+  }
+
   app.use(express.static(clientDirectory, {
     index: 'index.html',
     etag: true,
@@ -358,6 +383,8 @@ export const createServerApp = ({
     games.dispose();
     authLimiter.dispose();
     apiLimiter.dispose();
+    botSaveLimiter.dispose();
+    rushSubmitLimiter.dispose();
     db.close();
   };
 

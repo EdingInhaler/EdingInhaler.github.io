@@ -16,6 +16,9 @@ CPUWeight=20
 MemoryMax=1G
 NoNewPrivileges=true
 PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/schach/data
 
 [Install]
 WantedBy=multi-user.target

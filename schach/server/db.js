@@ -1,14 +1,19 @@
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { randomBytes, scrypt, scryptSync, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { VALID_CATEGORIES, categoryForTimeControl, updateRatings } from './elo.js';
 
+const scryptAsync = promisify(scrypt);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const USERNAME_RE = /^[A-Za-z0-9_-]{3,20}$/;
 
 const hashPassword = (password, saltHex) => scryptSync(String(password), saltHex, 64).toString('hex');
+const hashPasswordAsync = async (password, saltHex) => (await scryptAsync(String(password), saltHex, 64)).toString('hex');
+const DUMMY_SALT = '00112233445566778899aabbccddeeff';
+const DUMMY_HASH_HEX = hashPassword('invalid-dummy-password', DUMMY_SALT);
 
 const toPublicUser = (row) => {
   if (!row) return null;
@@ -189,19 +194,50 @@ export class SchachDatabase {
       throw Object.assign(new Error('Passwort muss zwischen 6 und 128 Zeichen lang sein.'), { status: 400 });
     }
     const lower = cleanName.toLowerCase();
+    const salt = randomBytes(16).toString('hex');
+    const hash = hashPassword(rawPass, salt);
+    return this._insertUserTx(cleanName, lower, hash, salt);
+  }
+
+  async registerUserAsync(username, password) {
+    const cleanName = String(username || '').trim();
+    if (!USERNAME_RE.test(cleanName)) {
+      throw Object.assign(new Error('Benutzername: 3–20 Zeichen (Buchstaben, Zahlen, _ oder -).'), { status: 400 });
+    }
+    const rawPass = String(password || '');
+    if (rawPass.length < 6 || rawPass.length > 128) {
+      throw Object.assign(new Error('Passwort muss zwischen 6 und 128 Zeichen lang sein.'), { status: 400 });
+    }
+    const lower = cleanName.toLowerCase();
     const existing = this.db.prepare('SELECT id FROM users WHERE username_lower = ?').get(lower);
     if (existing) {
       throw Object.assign(new Error('Dieser Benutzername ist bereits vergeben.'), { status: 409 });
     }
     const salt = randomBytes(16).toString('hex');
-    const hash = hashPassword(rawPass, salt);
-    const result = this.db.prepare(
-      'INSERT INTO users (username, username_lower, password_hash, password_salt) VALUES (?, ?, ?, ?)'
-    ).run(cleanName, lower, hash, salt);
-    const newId = Number(result.lastInsertRowid);
-    const insHist = this.db.prepare('INSERT INTO rating_history (user_id, category, elo) VALUES (?, ?, ?)');
-    for (const cat of VALID_CATEGORIES) {
-      insHist.run(newId, cat, 1200);
+    const hash = await hashPasswordAsync(rawPass, salt);
+    return this._insertUserTx(cleanName, lower, hash, salt);
+  }
+
+  _insertUserTx(cleanName, lower, hash, salt) {
+    let newId = 0;
+    this.db.exec('BEGIN IMMEDIATE;');
+    try {
+      const existing = this.db.prepare('SELECT id FROM users WHERE username_lower = ?').get(lower);
+      if (existing) {
+        throw Object.assign(new Error('Dieser Benutzername ist bereits vergeben.'), { status: 409 });
+      }
+      const result = this.db.prepare(
+        'INSERT INTO users (username, username_lower, password_hash, password_salt) VALUES (?, ?, ?, ?)'
+      ).run(cleanName, lower, hash, salt);
+      newId = Number(result.lastInsertRowid);
+      const insHist = this.db.prepare('INSERT INTO rating_history (user_id, category, elo) VALUES (?, ?, ?)');
+      for (const cat of VALID_CATEGORIES) {
+        insHist.run(newId, cat, 1200);
+      }
+      this.db.exec('COMMIT;');
+    } catch (err) {
+      try { this.db.exec('ROLLBACK;'); } catch {}
+      throw err;
     }
     return this.getUserPublicById(newId);
   }
@@ -211,12 +247,35 @@ export class SchachDatabase {
     const rawPass = String(password || '');
     if (!cleanName || !rawPass) return null;
     const row = this.db.prepare('SELECT * FROM users WHERE username_lower = ?').get(cleanName);
-    if (!row) return null;
-    const candidateHex = hashPassword(rawPass, row.password_salt);
-    const expectedBuf = Buffer.from(row.password_hash, 'hex');
+    const salt = row ? row.password_salt : DUMMY_SALT;
+    const expectedHex = row ? row.password_hash : DUMMY_HASH_HEX;
+    const candidateHex = hashPassword(rawPass, salt);
+    const expectedBuf = Buffer.from(expectedHex, 'hex');
     const candidateBuf = Buffer.from(candidateHex, 'hex');
-    if (expectedBuf.length !== candidateBuf.length) return null;
+    if (!row || expectedBuf.length !== candidateBuf.length) return null;
     if (!timingSafeEqual(expectedBuf, candidateBuf)) return null;
+    return toPublicUser(row);
+  }
+
+  async authenticateUserAsync(username, password) {
+    const cleanName = String(username || '').trim().toLowerCase();
+    const rawPass = String(password || '');
+    if (!cleanName || !rawPass) return null;
+    const row = this.db.prepare('SELECT * FROM users WHERE username_lower = ?').get(cleanName);
+    const salt = row ? row.password_salt : DUMMY_SALT;
+    const expectedHex = row ? row.password_hash : DUMMY_HASH_HEX;
+    const candidateHex = await hashPasswordAsync(rawPass, salt);
+    const expectedBuf = Buffer.from(expectedHex, 'hex');
+    const candidateBuf = Buffer.from(candidateHex, 'hex');
+    if (!row || expectedBuf.length !== candidateBuf.length) return null;
+    if (!timingSafeEqual(expectedBuf, candidateBuf)) return null;
+    return toPublicUser(row);
+  }
+
+  getUserByUsername(username) {
+    const lower = String(username || '').trim().toLowerCase();
+    if (!lower) return null;
+    const row = this.db.prepare('SELECT * FROM users WHERE username_lower = ?').get(lower);
     return toPublicUser(row);
   }
 
@@ -268,8 +327,6 @@ export class SchachDatabase {
   recordGame(record) {
     const id = String(record.id || '').trim();
     if (!id) throw new Error('Game ID is required.');
-    const existing = this.db.prepare('SELECT * FROM games WHERE id = ?').get(id);
-    if (existing) return toPublicGame(existing);
 
     const category = VALID_CATEGORIES.includes(record.category)
       ? record.category
@@ -287,6 +344,11 @@ export class SchachDatabase {
 
     this.db.exec('BEGIN IMMEDIATE;');
     try {
+      const existing = this.db.prepare('SELECT * FROM games WHERE id = ?').get(id);
+      if (existing) {
+        this.db.exec('COMMIT;');
+        return toPublicGame(existing);
+      }
       const whiteRow = whiteUserId ? this.db.prepare('SELECT * FROM users WHERE id = ?').get(whiteUserId) : null;
       const blackRow = blackUserId ? this.db.prepare('SELECT * FROM users WHERE id = ?').get(blackUserId) : null;
 
@@ -433,9 +495,9 @@ export class SchachDatabase {
   }
 
   updatePuzzleStats(userId, { puzzleElo, puzzleStreak, puzzleBestStreak }) {
-    const elo = Math.max(100, Math.min(3500, Math.round(Number(puzzleElo) || 1200)));
-    const streak = Math.max(0, Math.min(10000, Math.floor(Number(puzzleStreak) || 0)));
-    const best = Math.max(streak, Math.min(10000, Math.floor(Number(puzzleBestStreak) || 0)));
+    const elo = Math.max(400, Math.min(2800, Math.round(Number(puzzleElo) || 1200)));
+    const streak = Math.max(0, Math.min(500, Math.floor(Number(puzzleStreak) || 0)));
+    const best = Math.max(streak, Math.min(500, Math.floor(Number(puzzleBestStreak) || 0)));
     this.db.prepare(
       'UPDATE users SET puzzle_elo = ?, puzzle_streak = ?, puzzle_best_streak = MAX(puzzle_best_streak, ?) WHERE id = ?'
     ).run(elo, streak, best, userId);
@@ -444,7 +506,7 @@ export class SchachDatabase {
 
   recordPuzzleRush({ userId = null, playerName = 'Gast', mode = '3min', score = 0 }) {
     const safeMode = mode === 'survival' ? 'survival' : '3min';
-    const safeScore = Math.max(0, Math.min(500, Math.floor(Number(score) || 0)));
+    const safeScore = Math.max(0, Math.min(150, Math.floor(Number(score) || 0)));
     const safeName = String(playerName || 'Gast').trim().slice(0, 24) || 'Gast';
 
     this.db.prepare(
@@ -469,10 +531,21 @@ export class SchachDatabase {
     const safeMode = mode === 'survival' ? 'survival' : '3min';
     const safeLimit = Math.max(1, Math.min(100, Math.floor(Number(limit) || 20)));
     const rows = this.db.prepare(`
-      SELECT player_name, MAX(score) AS best_score, MIN(created_at) AS achieved_at, user_id
-      FROM puzzle_rush_scores
-      WHERE mode = ?
-      GROUP BY LOWER(player_name), COALESCE(user_id, 0)
+      SELECT player_name, score AS best_score, created_at AS achieved_at, user_id
+      FROM (
+        SELECT
+          player_name,
+          score,
+          created_at,
+          user_id,
+          ROW_NUMBER() OVER (
+            PARTITION BY LOWER(player_name), COALESCE(user_id, 0)
+            ORDER BY score DESC, created_at ASC, id ASC
+          ) AS rn
+        FROM puzzle_rush_scores
+        WHERE mode = ?
+      )
+      WHERE rn = 1
       ORDER BY best_score DESC, achieved_at ASC
       LIMIT ?
     `).all(safeMode, safeLimit);
@@ -509,10 +582,10 @@ export class SchachDatabase {
   getPlayerProfile(identifier) {
     const raw = String(identifier || '').trim();
     if (!raw) return null;
-    const isId = /^\d+$/.test(raw);
-    const row = isId
-      ? this.db.prepare('SELECT * FROM users WHERE id = ?').get(Number(raw))
-      : this.db.prepare('SELECT * FROM users WHERE username_lower = ?').get(raw.toLowerCase());
+    let row = this.db.prepare('SELECT * FROM users WHERE username_lower = ?').get(raw.toLowerCase());
+    if (!row && /^\d+$/.test(raw)) {
+      row = this.db.prepare('SELECT * FROM users WHERE id = ?').get(Number(raw));
+    }
     if (!row) return null;
     const user = toPublicUser(row);
 

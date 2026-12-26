@@ -12,7 +12,11 @@ export const parseExtraOrigins = (raw) => {
     .filter(Boolean);
 };
 
-export const isAllowedOrigin = (origin, extraOrigins = []) => {
+export const isAllowedOrigin = (
+  origin,
+  extraOrigins = [],
+  { allowLocalhost = process.env.NODE_ENV !== 'production' } = {}
+) => {
   if (!origin || typeof origin !== 'string') return true;
   const normalized = origin.trim().replace(/\/+$/, '');
   if (!normalized) return true;
@@ -22,22 +26,24 @@ export const isAllowedOrigin = (origin, extraOrigins = []) => {
     if (normalized === extra.trim().replace(/\/+$/, '')) return true;
   }
 
-  try {
-    const parsed = new URL(normalized);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]') {
-        return true;
+  if (allowLocalhost) {
+    try {
+      const parsed = new URL(normalized);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]') {
+          return true;
+        }
       }
+    } catch {
+      return false;
     }
-  } catch {
-    return false;
   }
   return false;
 };
 
 const SAFE_HTTP_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-export const isAllowedHttpMutation = (request, extraOrigins = []) => {
+export const isAllowedHttpMutation = (request, extraOrigins = [], options = {}) => {
   const method = String(request?.method || 'GET').toUpperCase();
   if (SAFE_HTTP_METHODS.has(method)) return true;
 
@@ -46,21 +52,38 @@ export const isAllowedHttpMutation = (request, extraOrigins = []) => {
 
   const originHeader = String(request?.headers?.origin || '').trim();
   if (originHeader) {
-    return isAllowedOrigin(originHeader, extraOrigins);
+    return isAllowedOrigin(originHeader, extraOrigins, options);
   }
 
   const refererHeader = String(request?.headers?.referer || '').trim();
   if (refererHeader) {
     try {
-      return isAllowedOrigin(new URL(refererHeader).origin, extraOrigins);
+      return isAllowedOrigin(new URL(refererHeader).origin, extraOrigins, options);
     } catch {
       return false;
     }
   }
 
-  if (secFetchSite === 'same-origin') return true;
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+    return false;
+  }
   // Preserve compatibility for non-browser API clients without Origin/Referer/Sec-Fetch-Site
   return true;
+};
+
+export const getClientIp = (request) => {
+  const remote = String(request?.socket?.remoteAddress || '').trim();
+  const normRemote = remote.startsWith('::ffff:') ? remote.slice(7) : remote;
+  if (normRemote === '127.0.0.1' || normRemote === '::1') {
+    const cfIp = String(request?.headers?.['cf-connecting-ip'] || '').trim();
+    if (cfIp) return cfIp;
+    const xff = String(request?.headers?.['x-forwarded-for'] || '').trim();
+    if (xff) {
+      const parts = xff.split(',').map((p) => p.trim()).filter(Boolean);
+      if (parts.length > 0) return parts[parts.length - 1];
+    }
+  }
+  return String(request?.ip || remote || 'unknown');
 };
 
 export const sanitizeText = (input, maxLen = 24) => {
@@ -113,17 +136,19 @@ export const clearSessionCookie = ({ secure = false } = {}) => {
   return parts.join('; ');
 };
 
-export const createRateLimiter = ({ windowMs = 10000, max = 30 } = {}) => {
+export const createRateLimiter = ({ windowMs = 10000, max = 30, maxKeys = 10000 } = {}) => {
   const hits = new Map();
 
-  const cleanupTimer = setInterval(() => {
-    const cutoff = Date.now() - windowMs;
+  const prune = (now) => {
+    const cutoff = now - windowMs;
     for (const [key, timestamps] of hits.entries()) {
       const kept = timestamps.filter((t) => t > cutoff);
       if (kept.length === 0) hits.delete(key);
       else hits.set(key, kept);
     }
-  }, Math.max(windowMs, 15000));
+  };
+
+  const cleanupTimer = setInterval(() => prune(Date.now()), Math.max(windowMs, 15000));
   cleanupTimer.unref?.();
 
   return {
@@ -131,6 +156,13 @@ export const createRateLimiter = ({ windowMs = 10000, max = 30 } = {}) => {
       const id = String(key || 'anon');
       const now = Date.now();
       const cutoff = now - windowMs;
+      if (!hits.has(id) && hits.size >= maxKeys) {
+        prune(now);
+        if (hits.size >= maxKeys) {
+          const oldestKey = hits.keys().next().value;
+          if (oldestKey !== undefined) hits.delete(oldestKey);
+        }
+      }
       const list = (hits.get(id) || []).filter((t) => t > cutoff);
       if (list.length >= max) {
         const retryAfterSec = Math.max(1, Math.ceil((list[0] + windowMs - now) / 1000));

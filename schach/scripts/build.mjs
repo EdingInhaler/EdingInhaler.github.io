@@ -207,6 +207,8 @@ for (const name of clientFiles) {
   hasher.update(name);
   hasher.update(await readFile(resolve(clientDir, name)));
 }
+hasher.update(engineAssets.worker.name);
+hasher.update(await readFile(chessModule));
 const buildHash = hasher.digest('hex').slice(0, 8);
 
 const indexPath = resolve(output, 'index.html');

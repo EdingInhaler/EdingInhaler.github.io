@@ -42,15 +42,38 @@ const deviceProfile = detectDeviceProfile();
 const botEngine = new BotEngine();
 const premoveQueue = new PremoveQueue({ maxLength: 10 });
 
+const storageGet = (key, fallback = null) => {
+  try {
+    const val = localStorage.getItem(key);
+    return val === null ? fallback : val;
+  } catch {
+    return fallback;
+  }
+};
+const storageSet = (key, value) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage quota or private-mode access errors.
+  }
+};
+const storageRemove = (key) => {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Ignore private-mode access errors.
+  }
+};
+
 const state = {
   user: null,
-  token: localStorage.getItem('schach-session'),
-  name: localStorage.getItem('schach-name') || '',
-  soundEnabled: localStorage.getItem('schach-sound') !== 'off',
-  hapticsEnabled: localStorage.getItem('schach-haptics') !== 'off',
-  premovesEnabled: localStorage.getItem('schach-premoves') !== 'off',
-  premoveAutoQueen: localStorage.getItem('schach-premove-autoqueen') !== 'off',
-  theme: localStorage.getItem('schach-board-theme') || 'green',
+  token: storageGet('schach-session'),
+  name: storageGet('schach-name', ''),
+  soundEnabled: storageGet('schach-sound') !== 'off',
+  hapticsEnabled: storageGet('schach-haptics') !== 'off',
+  premovesEnabled: storageGet('schach-premoves') !== 'off',
+  premoveAutoQueen: storageGet('schach-premove-autoqueen') !== 'off',
+  theme: storageGet('schach-board-theme', 'green'),
   lang: getLang(),
   selectedTimeControl: '3+2',
   playTab: 'play',
@@ -58,10 +81,12 @@ const state = {
   // Active game (online, watch, or bot)
   mode: null, // 'online' | 'watch' | 'bot' | null
   game: null,
+  watchId: null,
   botChess: null,
   botStartFen: null,
   activeBot: null,
   botThinking: false,
+  botRunId: 0,
   color: 'w',
   flipped: false,
   browsePly: null,
@@ -88,10 +113,12 @@ const state = {
   analysisController: null,
   analysisRunId: 0,
   linePlaybackTimer: null,
+  linePlaybackEndTimer: null,
   retryActive: false,
   exploreChess: null,
   exploreController: null,
   exploreRunId: 0,
+  exploreSearchPromise: null,
   threatActive: false,
   threatArrow: null,
   threatSan: '',
@@ -102,6 +129,7 @@ const state = {
   sandboxEngineOn: true,
   sandboxController: null,
   sandboxRunId: 0,
+  sandboxSearchPromise: null,
   sandboxLastLines: [],
   sandboxPreviewArrow: null,
   sandboxThreatActive: false,
@@ -120,18 +148,20 @@ const state = {
   puzzlePlayedMoves: [],
   puzzleBadge: null,
   puzzleBadgeTimer: null,
+  puzzleActionTimer: null,
+  puzzleRunId: 0,
   puzzleLastDelta: null,
   puzzleWrongState: false,
-  puzzleElo: Number(localStorage.getItem('schach-puzzle-elo') || 1200),
-  puzzleStreak: Number(localStorage.getItem('schach-puzzle-streak') || 0),
-  puzzleBest: Number(localStorage.getItem('schach-puzzle-best') || 0),
-  dailyStreak: Number(localStorage.getItem('schach-daily-streak') || 0),
-  dailySolvedDate: localStorage.getItem('schach-daily-solved-date') || '',
+  puzzleElo: Number(storageGet('schach-puzzle-elo', 1200)),
+  puzzleStreak: Number(storageGet('schach-puzzle-streak', 0)),
+  puzzleBest: Number(storageGet('schach-puzzle-best', 0)),
+  dailyStreak: Number(storageGet('schach-daily-streak', 0)),
+  dailySolvedDate: storageGet('schach-daily-solved-date', ''),
   rushMode: '3min',
   rushSession: null,
   rushTimerId: null,
-  rushBest3m: Number(localStorage.getItem('schach-rush-best-3min') || 0),
-  rushBestSurvival: Number(localStorage.getItem('schach-rush-best-survival') || 0),
+  rushBest3m: Number(storageGet('schach-rush-best-3min', 0)),
+  rushBestSurvival: Number(storageGet('schach-rush-best-survival', 0)),
 
   // Leaderboard / Archive / Profile Modal
   lbCategory: 'blitz',
@@ -180,7 +210,7 @@ const updateProfileChip = () => {
 const setName = (value) => {
   const clean = String(value || '').trim().slice(0, 24);
   state.name = clean;
-  localStorage.setItem('schach-name', clean);
+  storageSet('schach-name', clean);
   if ($('#player-name')) $('#player-name').value = clean;
   if ($('#settings-name')) $('#settings-name').value = clean;
   updateProfileChip();
@@ -190,7 +220,7 @@ const applyTheme = (theme) => {
   const valid = ['green', 'wood', 'slate', 'blue'].includes(theme) ? theme : 'green';
   state.theme = valid;
   document.documentElement.dataset.boardTheme = valid;
-  localStorage.setItem('schach-board-theme', valid);
+  storageSet('schach-board-theme', valid);
   if ($('#board-theme')) $('#board-theme').value = valid;
 };
 
@@ -387,14 +417,21 @@ const renderHomeGames = () => {
     const myName = state.user?.username?.toLowerCase();
     const whiteName = g.whiteName || 'Weiß';
     const blackName = g.blackName || 'Schwarz';
-    const isBlack = myName && blackName.toLowerCase() === myName;
-    const oppName = isBlack ? whiteName : blackName;
+    const isWhite = Boolean(myName && whiteName.toLowerCase() === myName);
+    const isBlack = Boolean(myName && blackName.toLowerCase() === myName);
+    const oppName = isBlack ? whiteName : (isWhite ? blackName : `${whiteName} – ${blackName}`);
 
     let resLabel = state.lang === 'en' ? 'Draw' : 'Remis';
-    if (g.result === '1-0') {
-      resLabel = isBlack ? (state.lang === 'en' ? 'Loss' : 'Niederlage') : (state.lang === 'en' ? 'Win' : 'Sieg');
-    } else if (g.result === '0-1') {
-      resLabel = isBlack ? (state.lang === 'en' ? 'Win' : 'Sieg') : (state.lang === 'en' ? 'Loss' : 'Niederlage');
+    if (isWhite || isBlack) {
+      if (g.result === '1-0') {
+        resLabel = isBlack ? (state.lang === 'en' ? 'Loss' : 'Niederlage') : (state.lang === 'en' ? 'Win' : 'Sieg');
+      } else if (g.result === '0-1') {
+        resLabel = isBlack ? (state.lang === 'en' ? 'Win' : 'Sieg') : (state.lang === 'en' ? 'Loss' : 'Niederlage');
+      }
+    } else if (g.result === '1-0' || g.result === '0-1') {
+      resLabel = g.result;
+    } else if (g.result === '1/2-1/2') {
+      resLabel = '½-½';
     }
 
     cards.push({
@@ -443,7 +480,7 @@ const renderHomeGames = () => {
 
 const loadHomeGames = async () => {
   try {
-    const res = await fetch('/api/games');
+    const res = await fetch(state.user ? '/api/games?mine=1' : '/api/games');
     if (!res.ok) return;
     const data = await res.json();
     state.homeGames = data.items || [];
@@ -1257,6 +1294,7 @@ const startBotGame = (botId, { customStartFen = null, variant = null } = {}) => 
 
   premoveQueue.clear();
   closeGameOverModal();
+  state.botRunId += 1;
   state.gameoverShownFor = null;
   state.mode = 'bot';
   state.activeBot = bot;
@@ -1301,6 +1339,7 @@ const startBotGame = (botId, { customStartFen = null, variant = null } = {}) => 
 
 const finishBotGame = (result, reason) => {
   if (!state.game || state.game.status === 'finished') return;
+  state.botRunId += 1;
   premoveQueue.clear();
   updatePremoveBar();
   state.game.status = 'finished';
@@ -1398,6 +1437,7 @@ const triggerBotTurn = async () => {
   const botColor = state.color === 'w' ? 'b' : 'w';
   if (state.botChess.turn() !== botColor) return;
 
+  const runId = ++state.botRunId;
   state.botThinking = true;
   renderLiveDetails();
   const thinkStart = Date.now();
@@ -1405,7 +1445,7 @@ const triggerBotTurn = async () => {
     const choice = await botEngine.pickMove(new Chess(state.botChess.fen()), bot);
     const elapsed = Date.now() - thinkStart;
     if (elapsed < 380) await new Promise((r) => setTimeout(r, 380 - elapsed));
-    if (!state.game || state.game.status !== 'active' || state.mode !== 'bot') return;
+    if (runId !== state.botRunId || !state.game || state.game.status !== 'active' || state.mode !== 'bot') return;
     if (!choice) return;
 
     const moved = state.botChess.move({ from: choice.from, to: choice.to, promotion: choice.promotion || 'q' });
@@ -1430,6 +1470,7 @@ const triggerBotTurn = async () => {
     // Execute queued premove immediately (0 ms delay)
     executeQueuedPremoveIfReady(state.botChess, submitBotPlayerMove);
   } catch (err) {
+    if (runId !== state.botRunId) return;
     state.botThinking = false;
     renderLiveDetails();
     showToast(err.message || 'Bot-Fehler');
@@ -1516,6 +1557,10 @@ const formatPvSan = (fen, pvUcis, lang = state.lang, maxPlies = 6) => {
 };
 
 const stopLinePlayback = () => {
+  if (state.linePlaybackEndTimer) {
+    clearTimeout(state.linePlaybackEndTimer);
+    state.linePlaybackEndTimer = null;
+  }
   if (state.linePlaybackTimer) {
     clearInterval(state.linePlaybackTimer);
     state.linePlaybackTimer = null;
@@ -1523,10 +1568,15 @@ const stopLinePlayback = () => {
   }
 };
 
-const stopExploreEngine = () => {
+const stopExploreEngine = ({ terminate = true } = {}) => {
   state.exploreRunId += 1;
-  state.exploreController?.terminate();
-  state.exploreController = null;
+  if (terminate) {
+    state.exploreController?.terminate();
+    state.exploreController = null;
+    state.exploreSearchPromise = null;
+  } else {
+    state.exploreController?.stop();
+  }
 };
 
 const stopThreatEngine = () => {
@@ -1564,7 +1614,7 @@ const activeReviewChess = () => {
     return new Chess(state.review.moves[state.reviewIndex - 1].fenBefore);
   }
   if (!state.review) return new Chess();
-  const c = new Chess();
+  const c = state.review.headers?.FEN ? new Chess(state.review.headers.FEN) : new Chess();
   for (let i = 0; i < state.reviewIndex; i += 1) {
     const uci = state.review.moves[i].uci;
     c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
@@ -2061,7 +2111,7 @@ const renderExploreLines = (fen, lines, toWhiteScore) => {
 };
 
 const runLiveExplore = async (fen) => {
-  stopExploreEngine();
+  stopExploreEngine({ terminate: false });
   const runId = state.exploreRunId;
   const posChess = new Chess(fen);
   const turn = posChess.turn();
@@ -2087,11 +2137,19 @@ const runLiveExplore = async (fen) => {
 
   $('#explore-depth').textContent = t('starting_short');
   $('#explore-lines').replaceChildren();
-  const ctrl = new StockfishWorkerController();
-  state.exploreController = ctrl;
+  if (state.exploreSearchPromise) {
+    try { await state.exploreSearchPromise; } catch { /* ignore */ }
+    if (runId !== state.exploreRunId) return;
+  }
+  if (!state.exploreController || state.exploreController.cancelled || state.exploreController.activeSearch) {
+    state.exploreController?.terminate();
+    state.exploreController = new StockfishWorkerController();
+  }
+  const ctrl = state.exploreController;
   const liveLines = new Map();
-  try {
+  const task = (async () => {
     await ctrl.initialize({ hashMb: 16, multiPv: 3 });
+    if (runId !== state.exploreRunId) return;
     const res = await ctrl.search(fen, {
       depth: 12,
       multiPv: 3,
@@ -2108,20 +2166,23 @@ const runLiveExplore = async (fen) => {
     if (runId !== state.exploreRunId) return;
     if (res.lines?.[0]?.score) updateEvalBar(toWhiteScore(res.lines[0].score));
     if (res.lines?.length) renderExploreLines(fen, res.lines, toWhiteScore);
+  })();
+  state.exploreSearchPromise = task;
+  try {
+    await task;
   } catch (err) {
     if (runId === state.exploreRunId && !(err instanceof AnalysisCancelledError)) {
       $('#explore-depth').textContent = err.message || t('engine_error');
+      ctrl.terminate();
+      if (state.exploreController === ctrl) state.exploreController = null;
     }
   } finally {
-    if (runId === state.exploreRunId) {
-      ctrl.terminate();
-      state.exploreController = null;
-    }
+    if (state.exploreSearchPromise === task) state.exploreSearchPromise = null;
   }
 };
 
 const playBestLineAnimation = () => {
-  if (state.linePlaybackTimer) {
+  if (state.linePlaybackTimer || state.linePlaybackEndTimer) {
     stopLinePlayback();
     renderReview();
     return;
@@ -2135,7 +2196,15 @@ const playBestLineAnimation = () => {
 
   const tick = () => {
     if (step >= line.length) {
-      setTimeout(() => { stopLinePlayback(); renderReview(); }, 900);
+      if (state.linePlaybackTimer) {
+        clearInterval(state.linePlaybackTimer);
+        state.linePlaybackTimer = null;
+      }
+      state.linePlaybackEndTimer = setTimeout(() => {
+        state.linePlaybackEndTimer = null;
+        stopLinePlayback();
+        renderReview();
+      }, 900);
       return;
     }
     const uci = line[step];
@@ -2162,10 +2231,15 @@ const playBestLineAnimation = () => {
 // -------------------- Free Analysis Sandbox (MultiPV=3) --------------------
 const SANDBOX_LINE_COLORS = ['#81b64c', '#1baca6', '#f28c28'];
 
-const stopSandboxEngine = () => {
+const stopSandboxEngine = ({ terminate = true } = {}) => {
   state.sandboxRunId += 1;
-  state.sandboxController?.terminate();
-  state.sandboxController = null;
+  if (terminate) {
+    state.sandboxController?.terminate();
+    state.sandboxController = null;
+    state.sandboxSearchPromise = null;
+  } else {
+    state.sandboxController?.stop();
+  }
 };
 
 const setAnalysisMode = (mode) => {
@@ -2352,7 +2426,7 @@ const toggleSandboxThreat = async () => {
 };
 
 const runSandboxEngine = async () => {
-  stopSandboxEngine();
+  stopSandboxEngine({ terminate: false });
   state.sandboxPreviewArrow = null;
   if (!state.sandboxEngineOn || state.analysisMode !== 'sandbox') {
     if ($('#sandbox-depth-pill')) $('#sandbox-depth-pill').textContent = state.sandboxEngineOn ? `${t('depth_word')} —` : t('off_word');
@@ -2383,14 +2457,22 @@ const runSandboxEngine = async () => {
     return;
   }
 
-  const ctrl = new StockfishWorkerController();
-  state.sandboxController = ctrl;
-  const liveLines = new Map();
   if (depthEl) depthEl.textContent = t('starting_short');
   if (statusEl) statusEl.textContent = 'Stockfish WASM · MultiPV=3';
 
-  try {
+  if (state.sandboxSearchPromise) {
+    try { await state.sandboxSearchPromise; } catch { /* ignore */ }
+    if (runId !== state.sandboxRunId) return;
+  }
+  if (!state.sandboxController || state.sandboxController.cancelled || state.sandboxController.activeSearch) {
+    state.sandboxController?.terminate();
+    state.sandboxController = new StockfishWorkerController();
+  }
+  const ctrl = state.sandboxController;
+  const liveLines = new Map();
+  const task = (async () => {
     await ctrl.initialize({ hashMb: deviceProfile.isMobile ? 16 : 32, multiPv: 3 });
+    if (runId !== state.sandboxRunId) return;
     const res = await ctrl.search(fen, {
       depth: deviceProfile.isMobile ? 11 : 13,
       multiPv: 3,
@@ -2405,15 +2487,18 @@ const runSandboxEngine = async () => {
     });
     if (runId !== state.sandboxRunId) return;
     if (res.lines?.length) renderSandboxLines(res.lines, turn, fen);
+  })();
+  state.sandboxSearchPromise = task;
+  try {
+    await task;
   } catch (err) {
     if (runId === state.sandboxRunId && !(err instanceof AnalysisCancelledError)) {
       if (statusEl) statusEl.textContent = err.message || t('engine_error');
+      ctrl.terminate();
+      if (state.sandboxController === ctrl) state.sandboxController = null;
     }
   } finally {
-    if (runId === state.sandboxRunId) {
-      ctrl.terminate();
-      state.sandboxController = null;
-    }
+    if (state.sandboxSearchPromise === task) state.sandboxSearchPromise = null;
   }
 };
 
@@ -2515,10 +2600,10 @@ const finishRushRun = (reason = null) => {
   const bestKey = snap.mode === 'survival' ? 'schach-rush-best-survival' : 'schach-rush-best-3min';
   if (snap.mode === 'survival' && snap.score > state.rushBestSurvival) {
     state.rushBestSurvival = snap.score;
-    localStorage.setItem(bestKey, String(snap.score));
+    storageSet(bestKey, String(snap.score));
   } else if (snap.mode === '3min' && snap.score > state.rushBest3m) {
     state.rushBest3m = snap.score;
-    localStorage.setItem(bestKey, String(snap.score));
+    storageSet(bestKey, String(snap.score));
   }
   if ($('#rush-best')) {
     $('#rush-best').textContent = String(snap.mode === 'survival' ? state.rushBestSurvival : state.rushBest3m);
@@ -2590,9 +2675,18 @@ const loadRushLeaderboard = async () => {
   }
 };
 
+const clearPuzzleActionTimer = () => {
+  if (state.puzzleActionTimer) {
+    clearTimeout(state.puzzleActionTimer);
+    state.puzzleActionTimer = null;
+  }
+};
+
 const loadCurrentRushPuzzle = () => {
   const p = state.rushSession?.currentPuzzle();
   if (!p) return;
+  state.puzzleRunId += 1;
+  clearPuzzleActionTimer();
   clearPuzzleBadge();
   state.puzzlePlayedMoves = [];
   state.puzzleLastDelta = null;
@@ -2699,6 +2793,8 @@ const loadPuzzle = (idx) => {
   if (state.puzzleMode !== 'daily') {
     state.puzzleIndex = ((idx % pool.length) + pool.length) % pool.length;
   }
+  state.puzzleRunId += 1;
+  clearPuzzleActionTimer();
   clearPuzzleBadge();
   state.puzzleLastDelta = null;
   state.puzzlePlayedMoves = [];
@@ -2769,9 +2865,9 @@ const syncPuzzleStats = (solved, puzzleRating) => {
   } else {
     state.puzzleStreak = 0;
   }
-  localStorage.setItem('schach-puzzle-elo', String(state.puzzleElo));
-  localStorage.setItem('schach-puzzle-streak', String(state.puzzleStreak));
-  localStorage.setItem('schach-puzzle-best', String(state.puzzleBest));
+  storageSet('schach-puzzle-elo', String(state.puzzleElo));
+  storageSet('schach-puzzle-streak', String(state.puzzleStreak));
+  storageSet('schach-puzzle-best', String(state.puzzleBest));
   if (state.user) {
     fetch('/api/puzzles/stats', {
       method: 'POST',
@@ -2795,8 +2891,8 @@ const markDailySolved = () => {
     const yesterday = getDailyDateKey(yesterdayDate);
     state.dailyStreak = state.dailySolvedDate === yesterday ? (state.dailyStreak || 0) + 1 : 1;
     state.dailySolvedDate = today;
-    localStorage.setItem('schach-daily-streak', String(state.dailyStreak));
-    localStorage.setItem('schach-daily-solved-date', today);
+    storageSet('schach-daily-streak', String(state.dailyStreak));
+    storageSet('schach-daily-solved-date', today);
   }
   if (state.user) {
     fetch('/api/puzzles/daily-complete', {
@@ -2820,6 +2916,7 @@ const markDailySolved = () => {
 const handlePuzzleMove = (from, to, promotion = 'q') => {
   const p = activePuzzleObj();
   if (!p || !state.puzzleChess || state.puzzleCompleted) return;
+  const runId = state.puzzleRunId;
 
   const evalRes = evaluatePuzzleMove(
     state.puzzleChess,
@@ -2831,6 +2928,7 @@ const handlePuzzleMove = (from, to, promotion = 'q') => {
   if (evalRes.status === 'illegal') return;
 
   if (evalRes.status === 'solved' || evalRes.status === 'correct_step') {
+    clearPuzzleActionTimer();
     clearPuzzleBadge();
     const m = state.puzzleChess.move({ from, to, promotion });
     state.puzzlePlayedMoves.push(evalRes.uci);
@@ -2852,8 +2950,9 @@ const handlePuzzleMove = (from, to, promotion = 'q') => {
         state.rushSession.recordSolve();
         renderRushHud();
         renderPuzzle();
-        setTimeout(() => {
-          if (state.rushSession?.status === 'active') loadCurrentRushPuzzle();
+        state.puzzleActionTimer = setTimeout(() => {
+          state.puzzleActionTimer = null;
+          if (runId === state.puzzleRunId && state.rushSession?.status === 'active') loadCurrentRushPuzzle();
         }, 320);
         return;
       }
@@ -2865,8 +2964,9 @@ const handlePuzzleMove = (from, to, promotion = 'q') => {
 
     const reply = evalRes.reply || p.solution[state.puzzleStep];
     renderPuzzle();
-    setTimeout(() => {
-      if (!state.puzzleChess || state.puzzleCompleted || !reply) return;
+    state.puzzleActionTimer = setTimeout(() => {
+      state.puzzleActionTimer = null;
+      if (runId !== state.puzzleRunId || !state.puzzleChess || state.puzzleCompleted || !reply) return;
       state.puzzleBadge = null;
       state.puzzleChess.move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: reply[4] || 'q' });
       state.puzzlePlayedMoves.push(reply);
@@ -2878,6 +2978,7 @@ const handlePuzzleMove = (from, to, promotion = 'q') => {
   }
 
   // Wrong move: flash red ✕ badge on target square + gentle shake (piece stays on original square)
+  clearPuzzleActionTimer();
   clearPuzzleBadge();
   state.puzzleWrongState = true;
   state.puzzleBadge = {
@@ -2897,8 +2998,9 @@ const handlePuzzleMove = (from, to, promotion = 'q') => {
     if (snap.status === 'finished') {
       finishRushRun('strikes');
     } else {
-      setTimeout(() => {
-        if (state.rushSession?.status === 'active') loadCurrentRushPuzzle();
+      state.puzzleActionTimer = setTimeout(() => {
+        state.puzzleActionTimer = null;
+        if (runId === state.puzzleRunId && state.rushSession?.status === 'active') loadCurrentRushPuzzle();
       }, 340);
     }
     return;
@@ -2907,6 +3009,7 @@ const handlePuzzleMove = (from, to, promotion = 'q') => {
   syncPuzzleStats(false, p.rating);
   renderPuzzle();
   state.puzzleBadgeTimer = setTimeout(() => {
+    if (runId !== state.puzzleRunId) return;
     state.puzzleBadge = null;
     state.puzzleWrongState = false;
     state.puzzleBadgeTimer = null;
@@ -2992,7 +3095,7 @@ const renderChallengesList = () => {
   const el = $('#lobby-challenges-list');
   if (!el) return;
   const items = state.openChallenges || [];
-  const mine = items.find((c) => c.creatorName === playerDisplayName());
+  const mine = state.myChallengeId ? items.find((c) => c.id === state.myChallengeId) : null;
   if ($('#create-challenge-btn')) $('#create-challenge-btn').hidden = Boolean(mine);
   if ($('#cancel-challenge-btn')) $('#cancel-challenge-btn').hidden = !mine;
 
@@ -3017,7 +3120,7 @@ const renderChallengesList = () => {
     meta.append(st, sm);
     const btn = document.createElement('button');
     btn.type = 'button';
-    const isMine = ch.creatorName === playerDisplayName();
+    const isMine = Boolean(state.myChallengeId && ch.id === state.myChallengeId);
     btn.className = isMine ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
     btn.textContent = isMine ? t('cancel') : t('accept_challenge');
     btn.addEventListener('click', () => {
@@ -3260,6 +3363,8 @@ const submitAuth = async (mode) => {
       return;
     }
     state.user = data.user;
+    state.token = null;
+    storageRemove('schach-session');
     renderAccountState();
     $('#auth-password').value = '';
     showToast(mode === 'register' ? 'Konto erstellt und angemeldet!' : 'Erfolgreich angemeldet!');
@@ -3308,6 +3413,7 @@ $$('.rating-card').forEach((card) => card.addEventListener('click', () => {
   if (cat === 'puzzles') setView('puzzles');
   else {
     state.lbCategory = ['bullet', 'blitz', 'rapid'].includes(cat) ? cat : 'blitz';
+    $$('[data-lb-cat]').forEach((b) => b.classList.toggle('active', b.dataset.lbCat === state.lbCategory));
     setView('leaderboard');
   }
 }));
@@ -3383,20 +3489,20 @@ $('#lang-select').addEventListener('change', (e) => {
 $('#board-theme').addEventListener('change', (e) => applyTheme(e.target.value));
 $('#sound-toggle').addEventListener('change', (e) => {
   state.soundEnabled = e.target.checked;
-  localStorage.setItem('schach-sound', state.soundEnabled ? 'on' : 'off');
+  storageSet('schach-sound', state.soundEnabled ? 'on' : 'off');
 });
 $('#haptics-toggle')?.addEventListener('change', (e) => {
   state.hapticsEnabled = e.target.checked;
-  localStorage.setItem('schach-haptics', state.hapticsEnabled ? 'on' : 'off');
+  storageSet('schach-haptics', state.hapticsEnabled ? 'on' : 'off');
 });
 $('#premoves-toggle').addEventListener('change', (e) => {
   state.premovesEnabled = e.target.checked;
-  localStorage.setItem('schach-premoves', state.premovesEnabled ? 'on' : 'off');
+  storageSet('schach-premoves', state.premovesEnabled ? 'on' : 'off');
   if (!state.premovesEnabled) clearAllPremoves({ silent: true });
 });
 $('#premove-autoqueen-toggle').addEventListener('change', (e) => {
   state.premoveAutoQueen = e.target.checked;
-  localStorage.setItem('schach-premove-autoqueen', state.premoveAutoQueen ? 'on' : 'off');
+  storageSet('schach-premove-autoqueen', state.premoveAutoQueen ? 'on' : 'off');
 });
 $('#player-name').addEventListener('change', (e) => setName(e.target.value));
 $('#settings-name').addEventListener('change', (e) => setName(e.target.value));
@@ -3410,7 +3516,10 @@ $('#create-challenge-btn')?.addEventListener('click', () => {
     name: playerDisplayName()
   });
 });
-$('#cancel-challenge-btn')?.addEventListener('click', () => socket.emit('challenge:cancel'));
+$('#cancel-challenge-btn')?.addEventListener('click', () => {
+  state.myChallengeId = null;
+  socket.emit('challenge:cancel');
+});
 
 // Friend rooms
 $('#create-room').addEventListener('click', () => {
@@ -3431,6 +3540,7 @@ $('#join-room').addEventListener('click', () => {
 $('#watch-room').addEventListener('click', () => {
   const code = $('#invite-code').value.trim();
   if (!code) return showToast('Bitte Raum-Code eingeben.');
+  state.watchId = code.toUpperCase();
   socket.emit('room:watch', { gameId: code });
 });
 
@@ -3483,6 +3593,10 @@ $('#rematch').addEventListener('click', () => {
   else socket.emit('game:rematch');
 });
 $('#back-lobby').addEventListener('click', () => {
+  if (state.mode === 'online' && state.game) socket.emit('room:leave');
+  else if (state.mode === 'watch') socket.emit('watch:leave');
+  state.botRunId += 1;
+  state.watchId = null;
   closeGameOverModal();
   premoveQueue.clear();
   state.game = null;
@@ -3631,7 +3745,7 @@ $('#review-copy-pgn')?.addEventListener('click', async () => {
     await navigator.clipboard.writeText(state.review.pgn);
     showToast(t('pgn_copied'));
   } catch {
-    showToast(t('pgn_copied'));
+    showToast(state.lang === 'en' ? 'Could not copy PGN.' : 'PGN konnte nicht kopiert werden.');
   }
 });
 $('#review-play-bot')?.addEventListener('click', () => {
@@ -3712,6 +3826,7 @@ $$('[data-review-tab]').forEach((btn) => btn.addEventListener('click', () => {
 // Keyboard navigation & Escape cancels premoves / closes drawer or modals
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if ($('#openings-modal') && !$('#openings-modal').hidden) { $('#openings-modal').hidden = true; return; }
     if ($('#gameover-modal') && !$('#gameover-modal').hidden) { closeGameOverModal(); return; }
     if ($('#profile-modal') && !$('#profile-modal').hidden) { closePlayerProfile(); return; }
     if ($('#tc-dropdown-menu') && !$('#tc-dropdown-menu').hidden) {
@@ -3779,6 +3894,8 @@ $('#auth-register-btn').addEventListener('click', () => submitAuth('register'));
 $('#auth-logout-btn').addEventListener('click', async () => {
   await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
   state.user = null;
+  state.token = null;
+  storageRemove('schach-session');
   renderAccountState();
   showToast('Abgemeldet.');
   socket.disconnect().connect();
@@ -3794,11 +3911,16 @@ socket.on('connect', () => {
   updateConnection(t('online'), true);
   socket.emit('lobby:stats:request');
   socket.emit('lobby:challenges:request');
+  if (state.mode === 'watch' && state.watchId) {
+    socket.emit('room:watch', { gameId: state.watchId });
+    return;
+  }
   const params = new URLSearchParams(location.search);
   const roomId = params.get('room');
   const watchId = params.get('watch');
   if (watchId && !state.autoWatchedRoom) {
     state.autoWatchedRoom = true;
+    state.watchId = watchId.toUpperCase();
     socket.emit('room:watch', { gameId: watchId });
     return;
   }
@@ -3810,20 +3932,30 @@ socket.on('connect', () => {
     socket.emit('room:join', { gameId: roomId, name: playerDisplayName() });
   }
 });
-socket.on('disconnect', () => updateConnection(t('reconnecting'), false));
+socket.on('disconnect', () => {
+  state.myChallengeId = null;
+  updateConnection(t('reconnecting'), false);
+});
 socket.on('connect_error', () => updateConnection(t('connection_issue'), false));
 socket.on('lobby:stats', ({ onlinePlayers, activeGames }) => {
   $('#lobby-live-stats').textContent = `${onlinePlayers} Online · ${activeGames} Partien`;
   if ($('#play-online-pill')) $('#play-online-pill').textContent = `${onlinePlayers} ${t('online_now')}`;
 });
+socket.on('challenge:created', ({ id }) => {
+  state.myChallengeId = id || null;
+  renderChallengesList();
+});
 socket.on('lobby:challenges', ({ items }) => {
   state.openChallenges = Array.isArray(items) ? items : [];
+  if (state.myChallengeId && !state.openChallenges.some((c) => c.id === state.myChallengeId)) {
+    state.myChallengeId = null;
+  }
   renderChallengesList();
 });
 socket.on('session:ready', ({ token, game, color, queued }) => {
   if (token) {
     state.token = token;
-    localStorage.setItem('schach-session', token);
+    storageSet('schach-session', token);
   }
   if (color) state.color = color;
   if (game && state.mode !== 'bot') loadOnlineGame(game, color, 'online');
@@ -3839,7 +3971,7 @@ socket.on('session:ready', ({ token, game, color, queued }) => {
   }
 });
 socket.on('session:expired', ({ message }) => {
-  localStorage.removeItem('schach-session');
+  storageRemove('schach-session');
   state.token = null;
   if (message) showToast(message);
 });
@@ -3849,6 +3981,7 @@ socket.on('queue:status', ({ status }) => {
 });
 socket.on('match:found', ({ game }) => {
   state.queueing = false;
+  state.myChallengeId = null;
   $('#queue-notice').hidden = true;
   loadOnlineGame(game, state.color, 'online');
   showToast('Gegner gefunden! Viel Erfolg.');
@@ -3859,11 +3992,12 @@ socket.on('room:created', ({ gameId, inviteUrl, color }) => {
   copyText(new URL(inviteUrl, location.origin).href, `Raum ${gameId} bereit – Link kopiert!`);
 });
 socket.on('watch:joined', ({ game }) => {
+  state.watchId = game?.id || state.watchId;
   loadOnlineGame(game, 'w', 'watch');
   showToast(t('spectator_mode'));
 });
 socket.on('game:update', ({ game }) => {
-  if (state.mode === 'bot') return;
+  if (!game || state.mode === 'bot' || !state.game || state.game.id !== game.id) return;
   loadOnlineGame(game, state.mode === 'watch' ? 'w' : state.color, state.mode || 'online');
 });
 socket.on('game:over', ({ result, game }) => {
@@ -3933,7 +4067,6 @@ socket.on('rematch:started', ({ game }) => {
   premoveQueue.clear();
   closeGameOverModal();
   state.gameoverShownFor = null;
-  state.color = state.color === 'w' ? 'b' : 'w';
   loadOnlineGame(game, state.color, 'online');
   showToast('Revanche gestartet!');
 });
@@ -3946,7 +4079,17 @@ socket.on('chat:message', ({ gameId, message }) => {
 socket.on('game:pgn', ({ pgn }) => downloadPgn(pgn));
 
 setInterval(() => {
-  if (state.game?.status === 'active' && !state.game.noClock) renderLiveDetails();
+  if (state.game?.status !== 'active' || state.game.noClock) return;
+  if (state.mode === 'bot' && state.game.turn) {
+    const turn = state.game.turn;
+    const rem = Math.max(0, (state.game.clocks?.[turn] ?? 0) - (Date.now() - state.clockReceivedAt));
+    if (rem <= 0) {
+      state.game.clocks[turn] = 0;
+      finishBotGame(turn === 'w' ? '0-1' : '1-0', 'timeout');
+      return;
+    }
+  }
+  renderLiveDetails();
 }, 250);
 setInterval(() => {
   if (socket.connected) {
@@ -3977,9 +4120,9 @@ $('#sound-toggle').checked = state.soundEnabled;
 if ($('#haptics-toggle')) $('#haptics-toggle').checked = state.hapticsEnabled;
 $('#premoves-toggle').checked = state.premovesEnabled;
 $('#premove-autoqueen-toggle').checked = state.premoveAutoQueen;
-const storedPreset = localStorage.getItem('schach-analysis-strength');
+const storedPreset = storageGet('schach-analysis-strength');
 $('#analysis-strength').value = ['mobile', 'balanced', 'deep'].includes(storedPreset) ? storedPreset : deviceProfile.defaultPreset;
-$('#analysis-strength').addEventListener('change', (e) => localStorage.setItem('schach-analysis-strength', e.target.value));
+$('#analysis-strength').addEventListener('change', (e) => storageSet('schach-analysis-strength', e.target.value));
 
 setName(state.name);
 applyI18n();

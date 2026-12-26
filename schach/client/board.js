@@ -86,6 +86,7 @@ export class ChessBoard {
     this.boardEl.addEventListener('pointerdown', (event) => this.handlePointerDown(event));
     window.addEventListener('pointermove', (event) => this.handlePointerMove(event));
     window.addEventListener('pointerup', (event) => this.handlePointerUp(event));
+    window.addEventListener('pointercancel', (event) => this.handlePointerCancel(event));
     this.boardEl.addEventListener('click', (event) => this.handleClick(event));
   }
 
@@ -209,7 +210,7 @@ export class ChessBoard {
   }
 
   handlePointerMove(event) {
-    if (!this.dragState) return;
+    if (!this.dragState || event.pointerId !== this.dragState.pointerId) return;
     const dx = event.clientX - this.dragState.startX;
     const dy = event.clientY - this.dragState.startY;
     if (!this.dragState.moved && Math.hypot(dx, dy) < 6) return;
@@ -237,6 +238,19 @@ export class ChessBoard {
     }
   }
 
+  handlePointerCancel(event) {
+    if (!this.dragState || event.pointerId !== this.dragState.pointerId) return;
+    this.dragState = null;
+    if (this.ghostEl) {
+      this.ghostEl.remove();
+      this.ghostEl = null;
+    }
+    if (this.chess) {
+      this.skipNextAnimation = true;
+      this.render(this.chess, this.lastOptions || {});
+    }
+  }
+
   handlePointerUp(event) {
     // Handle right-click release (instant premove cancel or arrow/mark)
     if (this.rightDragStart) {
@@ -261,7 +275,7 @@ export class ChessBoard {
       return;
     }
 
-    if (!this.dragState) return;
+    if (!this.dragState || event.pointerId !== this.dragState.pointerId) return;
     const { from, moved } = this.dragState;
     this.dragState = null;
 
@@ -271,8 +285,7 @@ export class ChessBoard {
     }
 
     if (!moved) return;
-    this.suppressNextClick = true;
-    setTimeout(() => { this.suppressNextClick = false; }, 0);
+    this.suppressClickUntil = Date.now() + 300;
 
     const target = this.squareFromEvent(event);
     if (!target || target === from) {
@@ -285,7 +298,7 @@ export class ChessBoard {
   }
 
   handleClick(event) {
-    if (this.suppressNextClick) return;
+    if (this.suppressClickUntil && Date.now() < this.suppressClickUntil) return;
     if (!this.interactive || !this.chess) return;
     if (!this.promoEl.hidden) return;
     const square = event.target.closest('.square')?.dataset?.square;
@@ -314,11 +327,21 @@ export class ChessBoard {
       return;
     }
 
-    // Castling premove by clicking own rook while king is selected
-    if (!turnNow && this.premovesEnabled() && this.isOwnCastlingRookClick(this.selected, square)) {
-      const from = this.selected;
-      this.attemptMove(from, square);
-      return;
+    // Castling by clicking own rook while king is selected (own turn or premove)
+    if (this.isOwnCastlingRookClick(this.selected, square)) {
+      if (turnNow) {
+        const castleTarget = { h1: 'g1', a1: 'c1', h8: 'g8', a8: 'c8' }[square];
+        const canCastle = castleTarget && this.chess.moves({ square: this.selected, verbose: true }).some((m) => m.to === castleTarget);
+        if (canCastle) {
+          const from = this.selected;
+          this.attemptMove(from, square);
+          return;
+        }
+      } else if (this.premovesEnabled()) {
+        const from = this.selected;
+        this.attemptMove(from, square);
+        return;
+      }
     }
 
     if (piece && this.canDragPiece(piece, square)) {
@@ -367,7 +390,10 @@ export class ChessBoard {
       return;
     }
 
-    const legal = this.chess.moves({ square: from, verbose: true }).filter((m) => m.to === to);
+    const targetTo = this.isOwnCastlingRookClick(from, to)
+      ? ({ h1: 'g1', a1: 'c1', h8: 'g8', a8: 'c8' }[to] || to)
+      : to;
+    const legal = this.chess.moves({ square: from, verbose: true }).filter((m) => m.to === targetTo);
     if (legal.length === 0) {
       this.selected = null;
       this.render(this.chess, this.lastOptions || {});
@@ -376,10 +402,10 @@ export class ChessBoard {
 
     this.selected = null;
     if (legal.some((m) => m.promotion)) {
-      this.showInlinePromotion(from, to, fromPiece.color, false);
+      this.showInlinePromotion(from, targetTo, fromPiece.color, false);
       return;
     }
-    this.onMove({ from, to, promotion: 'q' });
+    this.onMove({ from, to: targetTo, promotion: 'q' });
   }
 
   applyMarkClasses() {

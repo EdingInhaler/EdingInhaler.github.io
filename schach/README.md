@@ -20,14 +20,14 @@ npm run dev
 
 ---
 
-## Docker-Deployment auf dem `Terfens-Server` (`/opt/stacks/schach/`)
+## Deployment (Docker & Reverse Proxy)
 
-### 1. Stack hochladen & starten
+### 1. Stack starten
 
 ```bash
-sudo mkdir -p /opt/stacks/schach
-sudo tar -xzf /tmp/schach-server.tar.gz -C /opt/stacks/schach
-cd /opt/stacks/schach
+cd schach
+cp .env.example .env
+# ALLOWED_ORIGINS, DATA_DIR, MAX_ROOMS bei Bedarf anpassen
 docker compose up -d --build
 docker compose ps
 curl -s http://127.0.0.1:3050/api/health
@@ -38,43 +38,15 @@ Erwartete Antwort:
 {"status":"ok","dbOk":true,"activeRooms":0,"uptimeSec":...}
 ```
 
-### 2. Cloudflare Tunnel (`schach.terfens.me -> http://127.0.0.1:3050`)
+### 2. Reverse Proxy / Tunnel
 
-In `/etc/cloudflared/config.yml` (vor dem Catch-All `http_status:404`) ergänzen:
+Den Hostname `schach.terfens.me` per Reverse Proxy oder Tunnel auf `http://127.0.0.1:3050` weiterleiten und WebSockets (`/socket.io/`) aktivieren.
 
-```yaml
-  - hostname: schach.terfens.me
-    service: http://127.0.0.1:3050
-```
+### 3. SQLite-Backup
 
-Danach DNS-Route setzen und Tunnel neu laden:
+Das SQLite-Datenverzeichnis (`DATA_DIR` / Docker-Volume) regelmäßig mit einem konsistenten Backup sichern.
 
-```bash
-cloudflared tunnel route dns <TUNNEL_NAME> schach.terfens.me
-sudo systemctl restart cloudflared
-```
-
-### 3. Backup-Ergänzung (`/opt/stacks/ops/backup-all.sh`)
-
-```bash
-# Terfens Schach SQLite-Backup (konsistent via SQLite backup API / Volume-Kopie)
-docker run --rm \
-  -v schach_schach_data:/data:ro \
-  -v "$BACKUP_DIR":/backup \
-  alpine sh -c 'cp /data/schach.sqlite* /backup/ 2>/dev/null || true'
-```
-
-### 4. Homepage-Dashboard (`services.yaml`)
-
-```yaml
-    - Terfens Schach:
-        href: https://schach.terfens.me
-        description: Online-Schach & lokale Stockfish-WASM Game Review
-        icon: mdi-chess-knight
-        siteMonitor: https://schach.terfens.me/api/health
-```
-
-### 5. Uptime-Kuma-Monitor
+### 4. Healthcheck-Monitor
 
 - **Typ:** HTTP(s) – Keyword
 - **URL:** `https://schach.terfens.me/api/health`
