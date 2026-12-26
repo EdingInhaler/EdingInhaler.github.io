@@ -493,12 +493,32 @@
             <span class="daily-hub-value" data-daily-status="quiz">20 Fragen</span>
             <span class="daily-hub-meta" data-daily-meta="quiz">Bestwert: &ndash;</span>
           </a>
+          <a href="wort.html" class="daily-hub-item" data-daily-item="wort">
+            <span class="daily-hub-name">Terfens-Wort</span>
+            <span class="daily-hub-value" data-daily-status="wort">Offen</span>
+            <span class="daily-hub-meta" data-daily-meta="wort">Streak: 0</span>
+          </a>
           <a href="https://schach.terfens.me" target="_blank" rel="noopener noreferrer" class="daily-hub-item" data-daily-item="schach">
             <span class="daily-hub-name">Terfens Schach</span>
             <span class="daily-hub-value">Tagespuzzle</span>
             <span class="daily-hub-meta">120+ Taktiken &rarr;</span>
           </a>
         </div>
+      </aside>
+      <aside id="entdecker-pass" class="explorer-pass" aria-label="Terfens Entdecker-Pass">
+        <div class="explorer-pass-head">
+          <div>
+            <span class="tip-kicker">Terfens-Entdecker-Pass &middot; 100&nbsp;% lokal</span>
+            <h3 id="explorer-rank-title">Dein Sammelpass</h3>
+          </div>
+          <div class="explorer-pass-actions">
+            <span id="explorer-progress-pill" class="explorer-pill">0 / 8 Abzeichen</span>
+            <button type="button" id="explorer-share-btn" class="btn btn-secondary explorer-share-btn">Pass teilen</button>
+          </div>
+        </div>
+        <progress id="explorer-progress-bar" class="explorer-progress" max="8" value="0">0 von 8</progress>
+        <div id="explorer-badges-grid" class="explorer-badges-grid"></div>
+        <p id="explorer-share-status" class="explorer-share-status" role="status" aria-live="polite"></p>
       </aside>
       <div class="projects-grid">
         <article class="tip-card">
@@ -532,6 +552,17 @@
           </p>
           <div class="project-card-actions">
             <a href="quiz.html" class="btn btn-primary">Quiz starten &rarr;</a>
+          </div>
+        </article>
+        <article class="tip-card">
+          <span class="tip-kicker">Tages-Wortspiel &middot; 100 % offline</span>
+          <h3>Terfens-Wort</h3>
+          <p>
+            Errate täglich ein neues 5-Buchstaben-Wort rund um Terfens &amp; Tirol in 6 Versuchen &ndash;
+            mit Streak, Freiem Spiel, Fakten und Emoji-Teilen.
+          </p>
+          <div class="project-card-actions">
+            <a href="wort.html" class="btn btn-primary">Wortspiel starten &rarr;</a>
           </div>
         </article>
         <article class="tip-card">
@@ -791,6 +822,7 @@
           <li><a href="guessr.html">TerfensGuessr</a></li>
           <li><a href="zeitreise.html">Terfens Zeitreise</a></li>
           <li><a href="quiz.html">Terfens Quiz</a></li>
+          <li><a href="wort.html">Terfens-Wort</a></li>
         </ul>
       </nav>
       <div class="footer-meta-col">

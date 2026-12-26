@@ -54,6 +54,10 @@ test("applies route-aware CSP and strict /admin.html cache/robots headers", asyn
   assert.ok(quiz.headers.get("Content-Security-Policy")?.includes("connect-src 'self'"));
   assert.ok(quiz.headers.get("Content-Security-Policy")?.includes("frame-src 'none'"));
 
+  const wort = await handler(new Request("https://terfens.me/wort.html"));
+  assert.ok(wort.headers.get("Content-Security-Policy")?.includes("connect-src 'self'"));
+  assert.ok(wort.headers.get("Content-Security-Policy")?.includes("frame-src 'none'"));
+
   const ausfluege = await handler(new Request("https://terfens.me/ausfluege.html"));
   assert.ok(ausfluege.headers.get("Content-Security-Policy")?.includes("https://tile.openstreetmap.org"));
 
@@ -128,6 +132,12 @@ test("/api/web-search?type=weather normalizes Open-Meteo and caches for 5 min", 
       return new Response(
         JSON.stringify({
           current: { temperature_2m: 4.8, apparent_temperature: 2.7, weather_code: 45, wind_speed_10m: 4.8 },
+          hourly: {
+            time: ["2026-12-26T13:00", "2026-12-26T14:00", "2026-12-26T15:00", "2026-12-26T16:00"],
+            temperature_2m: [4.8, 5.1, 4.3, 2.9],
+            precipitation_probability: [10, 15, 25, 40],
+            weather_code: [45, 3, 61, 61]
+          },
           daily: {
             time: ["2026-12-26", "2026-12-27", "2026-12-28"],
             weather_code: [45, 3, 0],
@@ -151,6 +161,10 @@ test("/api/web-search?type=weather normalizes Open-Meteo and caches for 5 min", 
   assert.equal(d1.weather.current.temperature, 4.8);
   assert.equal(d1.weather.today.sunrise, "2026-12-26T07:58");
   assert.equal(d1.weather.forecast.length, 3);
+  assert.equal(d1.weather.hourly.length, 4);
+  assert.equal(d1.weather.hourly[0].hour, "13:00");
+  assert.equal(d1.weather.hourly[3].precipitationProbability, 40);
+  assert.equal(d1.weather.hourly[3].weatherCode, 61);
   assert.equal(calls, 1);
 
   now += 60_000;

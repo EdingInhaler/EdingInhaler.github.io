@@ -277,12 +277,13 @@
     "id": "terfens-spiele-projekte",
     "title": "Spiele & Projekte auf terfens.me",
     "category": "Projekte",
-    "keywords": ["spiele", "projekte", "game", "guessr", "terfensguessr", "zeitreise", "quiz", "chat", "schach", "besi", "odyssey", "odyssey9", "app", "vergleichspaare", "fotos"],
-    "answer": "Auf terfens.me warten mehrere interaktive Projekte: TerfensGuessr (Street-View-Ortsquiz mit Tages-Challenge & Duell), Terfens Zeitreise (46 historische/aktuelle Fotos inkl. 12 Damals-vs.-Heute-Vergleichen), Terfens Quiz (20 Fragen, Klassik & Schnellrunde, 100 % offline) und der Event-Kalender mit Silvester-Countdown (.ics). Zusätzlich laufen auf dem Homelab-Server Terfens Chat (E2EE-PWA), Terfens Schach (Bots & Stockfish), BESI Super Run (Multiplayer) und Odyssey 9.",
+    "keywords": ["spiele", "projekte", "game", "guessr", "terfensguessr", "zeitreise", "quiz", "wort", "wordle", "terfens-wort", "chat", "schach", "besi", "odyssey", "odyssey9", "app", "vergleichspaare", "fotos"],
+    "answer": "Auf terfens.me warten mehrere interaktive Projekte: TerfensGuessr (Street-View-Ortsquiz mit Tages-Challenge & Duell), Terfens Zeitreise (46 historische/aktuelle Fotos inkl. 12 Damals-vs.-Heute-Vergleichen), Terfens Quiz (20 Fragen, Klassik & Schnellrunde, 100 % offline), Terfens-Wort (tägliches 5-Buchstaben-Wortspiel rund um Terfens & Tirol, 100 % offline) und der Event-Kalender mit Silvester-Countdown (.ics). Zusätzlich laufen auf dem Homelab-Server Terfens Chat (E2EE-PWA), Terfens Schach (Bots & Stockfish), BESI Super Run (Multiplayer) und Odyssey 9.",
     "links": [
       { "label": "TerfensGuessr", "url": "guessr.html" },
       { "label": "Terfens Zeitreise", "url": "zeitreise.html" },
       { "label": "Terfens Quiz", "url": "quiz.html" },
+      { "label": "Terfens-Wort", "url": "wort.html" },
       { "label": "Events & Countdown", "url": "events.html" }
     ],
     "followUps": ["Sind die Server-Projekte gerade online?", "Wann sind die nächsten Events?"]

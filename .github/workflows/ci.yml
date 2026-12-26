@@ -24,8 +24,8 @@ jobs:
       - name: Run Cloudflare Worker unit tests
         run: node --test workers/server-wake/worker.test.mjs workers/terfens-edge/worker.test.mjs workers/terfens-ai/worker.test.mjs workers/sleep-proxy/worker.test.mjs
 
-      - name: Run Terfens Events and KI unit tests
-        run: node --test events/events.test.mjs ki/ki.test.mjs
+      - name: Run Terfens Events, KI, and Wort unit tests
+        run: node --test events/events.test.mjs ki/ki.test.mjs wort/wort.test.mjs
 
       - name: Validate Terfens Zeitreise catalog and run unit tests
         run: |

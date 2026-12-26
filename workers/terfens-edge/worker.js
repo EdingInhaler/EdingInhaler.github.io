@@ -27,7 +27,7 @@ export function buildHttpCsp(pathname = "/") {
       "form-action 'self'"
     ].join("; ");
   }
-  if (p === "/zeitreise" || p === "/zeitreise.html" || p === "/quiz" || p === "/quiz.html" || p === "/events" || p === "/events.html") {
+  if (p === "/zeitreise" || p === "/zeitreise.html" || p === "/quiz" || p === "/quiz.html" || p === "/wort" || p === "/wort.html" || p === "/events" || p === "/events.html") {
     return [
       "default-src 'self'",
       "script-src 'self'",
@@ -99,7 +99,7 @@ const WEB_SEARCH_CACHE_TTL_MS = 600_000;
 const WEB_SEARCH_CACHE_MAX = 100;
 const WEB_SEARCH_TIMEOUT_MS = 4_000;
 const OPEN_METEO_URL =
-  "https://api.open-meteo.com/v1/forecast?latitude=47.3222&longitude=11.6423&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FVienna&forecast_days=3";
+  "https://api.open-meteo.com/v1/forecast?latitude=47.3222&longitude=11.6423&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FVienna&forecast_days=3&forecast_hours=24";
 const WIKI_USER_AGENT = "terfens-me-bot/1.0 (https://terfens.me)";
 
 function cleanSearchQuery(raw) {
@@ -259,6 +259,19 @@ function normalizeOpenMeteo(data) {
     tempMin: daily?.temperature_2m_min?.[idx] ?? cur.temperature_2m,
     precipitationProbability: daily?.precipitation_probability_max?.[idx] ?? null
   }));
+  const hourlyRaw = data && data.hourly;
+  const hourlyTimes = Array.isArray(hourlyRaw?.time) ? hourlyRaw.time : [];
+  const hourly = hourlyTimes.slice(0, 24).map((time, idx) => {
+    const timeStr = String(time || "");
+    const m = timeStr.match(/T(\d{2}:\d{2})/);
+    return {
+      time: timeStr,
+      hour: m ? m[1] : timeStr.slice(-5),
+      temperature: typeof hourlyRaw?.temperature_2m?.[idx] === "number" ? hourlyRaw.temperature_2m[idx] : cur.temperature_2m,
+      precipitationProbability: typeof hourlyRaw?.precipitation_probability?.[idx] === "number" ? hourlyRaw.precipitation_probability[idx] : null,
+      weatherCode: typeof hourlyRaw?.weather_code?.[idx] === "number" ? hourlyRaw.weather_code[idx] : cur.weather_code ?? 0
+    };
+  });
   return {
     current: {
       temperature: cur.temperature_2m,
@@ -270,7 +283,8 @@ function normalizeOpenMeteo(data) {
       sunrise: daily?.sunrise?.[0] || null,
       sunset: daily?.sunset?.[0] || null
     },
-    forecast
+    forecast,
+    hourly
   };
 }
 

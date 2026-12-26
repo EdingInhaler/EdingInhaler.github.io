@@ -1,0 +1,46 @@
+name: Deploy terfens-sleep-proxy Worker
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "workers/sleep-proxy/**"
+      - ".github/workflows/deploy-sleep-proxy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-terfens-sleep-proxy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run sleep-proxy unit tests
+        run: node --test workers/sleep-proxy/worker.test.mjs
+
+      - name: Check Cloudflare API token secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN fehlt. Bitte im GitHub-Repository unter Settings -> Secrets and variables -> Actions anlegen."
+            exit 1
+          fi
+
+      - name: Deploy terfens-sleep-proxy via Wrangler
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@latest deploy --config workers/sleep-proxy/wrangler.toml

@@ -15,6 +15,7 @@ const HTML_FILES = [
   "guessr.html",
   "zeitreise.html",
   "quiz.html",
+  "wort.html",
   "impressum.html",
   "datenschutz.html",
   "404.html",
@@ -32,6 +33,7 @@ const INDEXABLE_HTML = [
   "guessr.html",
   "zeitreise.html",
   "quiz.html",
+  "wort.html",
   "impressum.html",
   "datenschutz.html"
 ];
@@ -40,6 +42,7 @@ const TRACKER_EXCLUDED_HTML = [
   "ki.html",
   "zeitreise.html",
   "quiz.html",
+  "wort.html",
   "impressum.html",
   "datenschutz.html",
   "404.html",
@@ -70,7 +73,7 @@ function collectIds(html) {
 }
 
 // 1. JS-Syntax prüfen
-const JS_FILES = ["script.js", "sw.js", "theme-init.js", "admin.js", "events.js", "ki.js", "guessr.js", "zeitreise.js", "quiz.js", "events/engine.mjs", "ki/engine.mjs", "zeitreise/engine.mjs"];
+const JS_FILES = ["script.js", "sw.js", "theme-init.js", "admin.js", "events.js", "ki.js", "guessr.js", "zeitreise.js", "quiz.js", "wort.js", "events/engine.mjs", "ki/engine.mjs", "zeitreise/engine.mjs", "wort/engine.mjs"];
 for (const jsFile of JS_FILES) {
   execFileSync(process.execPath, ["--check", jsFile], { stdio: "inherit" });
 }
@@ -291,6 +294,7 @@ for (const expected of [
   "https://terfens.me/guessr.html",
   "https://terfens.me/zeitreise.html",
   "https://terfens.me/quiz.html",
+  "https://terfens.me/wort.html",
   "https://terfens.me/impressum.html",
   "https://terfens.me/datenschutz.html"
 ]) {
@@ -356,6 +360,10 @@ if (!precacheMatch) {
     "/zeitreise.js",
     "/zeitreise/engine.mjs",
     "/zeitreise/data/photos.json",
+    "/wort.html",
+    "/wort.css",
+    "/wort.js",
+    "/wort/engine.mjs",
     "/assets/vendor/leaflet/leaflet.css",
     "/assets/vendor/leaflet/leaflet.js",
     "/offline.html",
@@ -637,6 +645,40 @@ const unitOk = vm.runInContext(`(() => {
   ]);
   if (!hofHtml.includes("hall-of-fame") || !hofHtml.includes("Max") || !hofHtml.includes("Anna")) {
     throw new Error("renderHallOfFameHtml fehlerhaft");
+  }
+  if (renderHourlyChartHtml([]) !== "" || renderHourlyChartHtml([{ hour: "12:00", temperature: 2 }]) !== "") {
+    throw new Error("renderHourlyChartHtml muss bei < 4 Einträgen leer zurückgeben");
+  }
+  const hourlySampleHtml = renderHourlyChartHtml([
+    { hour: "12:00", temperature: 2, precipitationProbability: 10, weatherCode: 2 },
+    { hour: "15:00", temperature: 3, precipitationProbability: 25, weatherCode: 3 },
+    { hour: "18:00", temperature: 0, precipitationProbability: 45, weatherCode: 61 },
+    { hour: "21:00", temperature: -1, precipitationProbability: 60, weatherCode: 71 },
+    { hour: "00:00", temperature: -2, precipitationProbability: 50, weatherCode: 71 },
+    { hour: "03:00", temperature: -2, precipitationProbability: 20, weatherCode: 3 }
+  ]);
+  if (
+    !hourlySampleHtml.includes("weather-hourly") ||
+    !hourlySampleHtml.includes("<polyline") ||
+    !hourlySampleHtml.includes("<circle") ||
+    !hourlySampleHtml.includes("Schnee") ||
+    !hourlySampleHtml.includes("Frost")
+  ) {
+    throw new Error("renderHourlyChartHtml SVG/Warn-Badge fehlerhaft: " + hourlySampleHtml);
+  }
+  const emptyPass = computeExplorerPass({});
+  if (emptyPass.unlockedCount !== 0 || emptyPass.totalCount !== 8 || emptyPass.rank !== "Neugieriger Gast") {
+    throw new Error("computeExplorerPass(leer) fehlerhaft: " + JSON.stringify(emptyPass));
+  }
+  const fullPass = computeExplorerPass({
+    visitedPages: ["index", "ortsteile", "ausfluege", "geschichte", "events", "ki"],
+    guessrDailyDone: true,
+    zeitreiseStats: { bestClassic: 18000 },
+    quizBest: 15,
+    wortStats: { won: 1 }
+  });
+  if (fullPass.unlockedCount !== 8 || fullPass.totalCount !== 8 || fullPass.rank !== "Terfens-Legende") {
+    throw new Error("computeExplorerPass(voll) fehlerhaft: " + JSON.stringify(fullPass));
   }
 
   // CSV Formula Injection Tests

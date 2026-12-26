@@ -23,6 +23,8 @@ document.addEventListener("DOMContentLoaded", () => {
   initLeafletPoiMaps();
   initGlobalSearch();
   initDailyHub();
+  trackVisitedPage();
+  initExplorerPass();
   initProjectStatusBadges();
   initWeatherWidgets();
   initServerWakeButtons();
@@ -1627,6 +1629,124 @@ function formatNumberDe(val, decimals = 1) {
 }
 
 const TERFENS_LIVE_ENDPOINT = "https://guessr-api.terfens.me/api/terfens-live";
+const EDGE_WEATHER_ENDPOINT = "/api/web-search?type=weather";
+
+function renderHourlyChartHtml(hourly) {
+  if (!Array.isArray(hourly)) return "";
+  const valid = hourly
+    .slice(0, 24)
+    .map((item) => {
+      const temp = Number(item?.temperature);
+      if (!Number.isFinite(temp)) return null;
+      const rawHour = String(item?.hour || "").trim();
+      const match = String(item?.time || "").match(/T(\d{2}:\d{2})/);
+      const hour = rawHour || (match ? match[1] : "");
+      const rain = item?.precipitationProbability === null || item?.precipitationProbability === undefined
+        ? null
+        : Number(item.precipitationProbability);
+      const code = Number(item?.weatherCode) || 0;
+      return {
+        hour: hour || "–",
+        temperature: temp,
+        precipitationProbability: Number.isFinite(rain) ? rain : null,
+        weatherCode: code
+      };
+    })
+    .filter(Boolean);
+
+  if (valid.length < 4) return "";
+
+  const temps = valid.map((p) => p.temperature);
+  const minTemp = Math.min(...temps);
+  const maxTemp = Math.max(...temps);
+  const span = Math.max(1, maxTemp - minTemp);
+
+  const hasFrost = minTemp <= 0;
+  const hasSnow = valid.some((p) => (p.weatherCode >= 71 && p.weatherCode <= 77) || (p.weatherCode >= 85 && p.weatherCode <= 86));
+  const maxRain = valid.reduce((acc, p) => Math.max(acc, p.precipitationProbability || 0), 0);
+
+  let pillText = "Trocken & ruhig";
+  let pillWarn = false;
+  if (hasSnow) {
+    pillText = hasFrost ? "Schnee & Frost" : "Schnee möglich";
+    pillWarn = true;
+  } else if (hasFrost) {
+    pillText = maxRain >= 30 ? `Frost · Regen ${Math.round(maxRain)} %` : "Frostgefahr";
+    pillWarn = true;
+  } else if (maxRain >= 30) {
+    pillText = `Niederschlag bis ${Math.round(maxRain)} %`;
+    pillWarn = true;
+  }
+
+  const w = 600;
+  const h = 120;
+  const padX = 20;
+  const padTop = 18;
+  const padBot = 18;
+  const usableW = w - padX * 2;
+  const usableH = h - padTop - padBot;
+
+  const coords = valid.map((p, idx) => {
+    const x = padX + (valid.length === 1 ? usableW / 2 : (idx / (valid.length - 1)) * usableW);
+    const y = padTop + (1 - (p.temperature - minTemp) / span) * usableH;
+    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), item: p };
+  });
+
+  const linePoints = coords.map((c) => `${c.x},${c.y}`).join(" ");
+  const firstX = coords[0].x;
+  const lastX = coords[coords.length - 1].x;
+  const areaPoints = `${firstX},${h - 4} ${linePoints} ${lastX},${h - 4}`;
+
+  const tickCount = Math.min(6, coords.length);
+  const tickIndices = [];
+  for (let i = 0; i < tickCount; i += 1) {
+    const idx = tickCount === 1 ? 0 : Math.round((i * (coords.length - 1)) / (tickCount - 1));
+    if (!tickIndices.includes(idx)) tickIndices.push(idx);
+  }
+
+  const dotsSvg = tickIndices
+    .map((idx) => {
+      const c = coords[idx];
+      return `<circle class="weather-hourly-dot" cx="${c.x}" cy="${c.y}" r="4.5" />`;
+    })
+    .join("");
+
+  const ticksHtml = tickIndices
+    .map((idx) => {
+      const item = coords[idx].item;
+      const rainLabel = Number.isFinite(item.precipitationProbability) && item.precipitationProbability >= 20
+        ? ` · ${Math.round(item.precipitationProbability)}%`
+        : "";
+      return `
+        <li class="weather-hourly-tick">
+          <span class="weather-hourly-time">${escapeHtml(item.hour)}</span>
+          <span class="weather-hourly-temp">${escapeHtml(formatNumberDe(item.temperature, 0))}&nbsp;&deg;C</span>
+          <span class="weather-hourly-rain">${escapeHtml(rainLabel ? rainLabel.slice(3) : "–")}</span>
+        </li>
+      `;
+    })
+    .join("");
+
+  const pillCls = pillWarn ? "weather-hourly-pill is-warn" : "weather-hourly-pill";
+  const ariaLabel = `24-Stunden-Temperaturverlauf zwischen ${formatNumberDe(minTemp, 0)} und ${formatNumberDe(maxTemp, 0)} Grad Celsius`;
+
+  return `
+    <div class="weather-hourly" aria-label="24-Stunden-Wetterverlauf für Terfens">
+      <div class="weather-hourly-head">
+        <span class="live-services-title">24-Stunden-Verlauf (${escapeHtml(formatNumberDe(minTemp, 0))}&ndash;${escapeHtml(formatNumberDe(maxTemp, 0))}&nbsp;&deg;C)</span>
+        <span class="${pillCls}">${escapeHtml(pillText)}</span>
+      </div>
+      <svg class="weather-hourly-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeHtml(ariaLabel)}">
+        <polygon class="weather-hourly-area" points="${areaPoints}" />
+        <polyline class="weather-hourly-line" points="${linePoints}" />
+        ${dotsSvg}
+      </svg>
+      <ol class="weather-hourly-ticks">
+        ${ticksHtml}
+      </ol>
+    </div>
+  `;
+}
 
 function formatSunTime(isoStr) {
   const match = String(isoStr || "").match(/T(\d{2}:\d{2})/);
@@ -1931,7 +2051,6 @@ function initWeatherWidgets() {
 
   widgets.forEach((widget) => {
     const isFullMode = widget.dataset.liveMode === "full";
-    const defaultLabel = isFullMode ? "Live-Wetter & Status laden" : "Live-Wetter laden";
 
     const loadWeather = async () => {
       const loadBtn = widget.querySelector("[data-weather-load]");
@@ -1944,29 +2063,56 @@ function initWeatherWidgets() {
 
       const extraPromise = isFullMode ? probeExtraLiveServices() : Promise.resolve([]);
       const hofPromise = isFullMode ? fetchHallOfFame() : Promise.resolve([]);
+      const primaryPromise = fetch(TERFENS_LIVE_ENDPOINT, { referrerPolicy: "no-referrer" })
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null);
+      const edgePromise = fetch(EDGE_WEATHER_ENDPOINT, { referrerPolicy: "no-referrer" })
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null);
 
       try {
-        const [res, extraItems, hofEntries] = await Promise.all([
-          fetch(TERFENS_LIVE_ENDPOINT, { referrerPolicy: "no-referrer" }),
+        const [primaryData, edgeData, extraItems, hofEntries] = await Promise.all([
+          primaryPromise,
+          edgePromise,
           extraPromise,
           hofPromise
         ]);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const weather = data?.weather;
-        const cur = weather?.current;
-        const forecast = weather?.forecast;
-        if (!data?.ok || !cur || !Array.isArray(forecast)) {
+
+        const primaryValid = Boolean(
+          primaryData?.ok && primaryData?.weather?.current && Array.isArray(primaryData?.weather?.forecast)
+        );
+        const edgeValid = Boolean(
+          edgeData?.ok && edgeData?.weather?.current && Array.isArray(edgeData?.weather?.forecast)
+        );
+
+        let weather = null;
+        let usedEdgeFallback = false;
+        let dataServices = null;
+
+        if (primaryValid) {
+          weather = { ...primaryData.weather };
+          dataServices = primaryData.services;
+          if ((!Array.isArray(weather.hourly) || weather.hourly.length < 4) && Array.isArray(edgeData?.weather?.hourly)) {
+            weather.hourly = edgeData.weather.hourly;
+          }
+        } else if (edgeValid) {
+          weather = edgeData.weather;
+          usedEdgeFallback = true;
+        } else {
           throw new Error("Ungültige Live-Daten");
         }
 
+        const cur = weather.current;
+        const forecast = weather.forecast;
         const curInfo = describeWeatherCode(cur.weatherCode);
         const updatedStr = timeFmt.format(new Date());
         const sunriseStr = formatSunTime(weather.today?.sunrise);
         const sunsetStr = formatSunTime(weather.today?.sunset);
         const staleBadge = weather.stale
           ? `<span class="weather-stale-badge">Zwischenspeicher (Fallback)</span>`
-          : "";
+          : usedEdgeFallback
+            ? `<span class="weather-stale-badge">24/7 Edge-Wetter</span>`
+            : "";
 
         const forecastHtml = forecast
           .slice(0, 3)
@@ -1991,9 +2137,27 @@ function initWeatherWidgets() {
           })
           .join("");
 
+        const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+        const hourlyHtml = renderHourlyChartHtml(weather.hourly);
         const weisslahnHtml = isFullMode ? renderWeisslahnHtml(cur, forecast[0]) : "";
-        const servicesHtml = isFullMode ? renderLiveServicesHtml(mergeLiveServices(data.services, extraItems)) : "";
-        const hofHtml = isFullMode ? renderHallOfFameHtml(hofEntries) : "";
+        const mergedServices = usedEdgeFallback
+          ? { items: extraItems }
+          : mergeLiveServices(dataServices, extraItems);
+        const servicesHtml = isFullMode ? renderLiveServicesHtml(mergedServices) : "";
+        const hofHtml = isFullMode && !usedEdgeFallback ? renderHallOfFameHtml(hofEntries) : "";
+        const sleepNoteHtml = usedEdgeFallback && isFullMode && !isOffline
+          ? `
+            <div class="weather-sleep-note" role="status" aria-live="polite">
+              <span>Wetter läuft 24/7 über Cloudflare Edge. Der Homelab-Server für Chat, Schach &amp; Ranglisten ist gerade im Ruhemodus.</span>
+              <button type="button" class="btn btn-primary" data-server-wake-btn data-wake-source="live-offline">Server einschalten anfragen</button>
+              <p class="server-wake-status" data-server-wake-status role="status" aria-live="polite"></p>
+            </div>
+          `
+          : "";
+
+        const sourceHtml = usedEdgeFallback
+          ? `24/7-First-Party-Abruf über Cloudflare Edge (Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, 15&nbsp;Min. zwischengespeichert).`
+          : `First-Party-Abruf über <code>guessr-api.terfens.me</code> &amp; Cloudflare Edge (Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, serverseitig zwischengespeichert).`;
 
         widget.innerHTML = `
           <div class="weather-live">
@@ -2015,24 +2179,28 @@ function initWeatherWidgets() {
             <ul class="weather-forecast" aria-label="3-Tage-Wettervorschau für Terfens">
               ${forecastHtml}
             </ul>
+            ${hourlyHtml}
             ${weisslahnHtml}
+            ${sleepNoteHtml}
             ${servicesHtml}
             ${hofHtml}
             <p class="weather-source">
-              First-Party-Abruf über <code>guessr-api.terfens.me</code> &amp; direkte Health-Checks (Wetterdaten:
-              <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, serverseitig zwischengespeichert).
+              ${sourceHtml}
             </p>
           </div>
         `;
 
         const refreshBtn = widget.querySelector("[data-weather-load]");
         refreshBtn?.addEventListener("click", loadWeather);
+        if (usedEdgeFallback && isFullMode && !isOffline) {
+          bindServerWakeButton(widget);
+        }
         refreshBtn?.focus();
       } catch (_) {
         const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
         const offlineMsg = isOffline
           ? "Du bist aktuell offline. Sobald wieder eine Verbindung besteht, kannst du die Live-Daten erneut laden."
-          : "Die Live-Daten für Terfens konnten gerade nicht über guessr-api.terfens.me geladen werden. Bitte versuche es in einem Moment erneut.";
+          : "Die Live-Wetterdaten für Terfens konnten gerade weder über guessr-api.terfens.me noch über den Edge-Fallback geladen werden. Bitte versuche es in einem Moment erneut.";
 
         const inlineErr = widget.querySelector(".weather-inline-error");
         if (hasLive && inlineErr) {
@@ -2614,6 +2782,7 @@ const SITE_SEARCH_INDEX = [
   { title: "TerfensGuessr", desc: "Street-View-Ortsquiz mit Tages-Challenge & Duell", tag: "Spiel", url: "guessr.html" },
   { title: "Terfens Zeitreise", desc: "Jahr historischer Fotos erraten & Damals-vs.-Heute-Entdecker", tag: "Spiel", url: "zeitreise.html" },
   { title: "Terfens Quiz", desc: "20 Fragen zu Terfens – Klassik & Schnellrunde, 100 % offline", tag: "Spiel", url: "quiz.html" },
+  { title: "Terfens-Wort", desc: "Tägliches 5-Buchstaben-Wortspiel rund um Terfens & Tirol (Tiroler Wordle)", tag: "Spiel", url: "wort.html" },
   { title: "Events & Silvester-Countdown", desc: "Nächste Termine in Terfens, Silvester, Bergfeuer, Grasausläuten & Feiertage (.ics)", tag: "Live", url: "events.html" },
   { title: "Terfens KI-Assistent (KI-Chat)", desc: "Chatbot für Fragen zu Ortsteilen, Ausflügen, Geschichte, Live-Wetter & Events", tag: "KI", url: "ki.html" },
   { title: "Terfens Chat", desc: "Ende-zu-Ende-verschlüsselter Community-Chat (PWA)", tag: "Projekt", url: "https://chat.terfens.me", external: true },
@@ -2841,6 +3010,266 @@ function initDailyHub() {
   if (qMeta && Number.isFinite(qBest) && qBest >= 0) {
     qMeta.textContent = `Bestwert: ${qBest} / 20`;
   }
+
+  // Terfens-Wort
+  const wDaily = readJson("terfens_wort_daily_v1");
+  const wStats = readJson("terfens_wort_stats_v1");
+  const wStatus = hub.querySelector('[data-daily-status="wort"]');
+  const wMeta = hub.querySelector('[data-daily-meta="wort"]');
+  const wItem = hub.querySelector('[data-daily-item="wort"]');
+  let viennaKey = todayKey;
+  try {
+    viennaKey = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Vienna",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(now);
+  } catch (_) {}
+  if (wStatus && wDaily && (wDaily.dateKey === viennaKey || wDaily.dateKey === todayKey)) {
+    if (wDaily.status === "won" || wDaily.won === true) {
+      const tries = Number(wDaily.attempts) || (Array.isArray(wDaily.guesses) ? wDaily.guesses.length : 0);
+      wStatus.textContent = tries > 0 ? `${tries} / 6 Vers.` : "Gelöst";
+      wItem?.classList.add("is-done");
+    } else if (wDaily.status === "lost") {
+      wStatus.textContent = "Gespielt";
+      wItem?.classList.add("is-done");
+    } else if (Array.isArray(wDaily.guesses) && wDaily.guesses.length > 0) {
+      wStatus.textContent = `${wDaily.guesses.length} / 6 offen`;
+    }
+  }
+  if (wMeta && wStats) {
+    wMeta.textContent = `Streak: ${Number(wStats.currentStreak) || 0}`;
+  }
+}
+
+const VISITED_PAGES_STORAGE_KEY = "terfens_visited_pages_v1";
+
+function trackVisitedPage() {
+  const path = String(window.location?.pathname || "").toLowerCase();
+  const slug = path.replace(/^\/+/, "").replace(/\.html$/, "") || "index";
+  if (slug === "admin" || slug === "404" || slug === "offline") return;
+  const store = getStorageSafe("localStorage");
+  let list = [];
+  try {
+    const raw = safeStorageGet(store, VISITED_PAGES_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(parsed)) {
+      list = parsed.filter((s) => typeof s === "string" && /^[a-z0-9_-]{1,32}$/.test(s));
+    }
+  } catch (_) {
+    list = [];
+  }
+  if (!list.includes(slug)) {
+    list.push(slug);
+    safeStorageSet(store, VISITED_PAGES_STORAGE_KEY, JSON.stringify(list.slice(0, 40)));
+  }
+}
+
+function computeExplorerPass(state = {}) {
+  const visited = new Set(Array.isArray(state.visitedPages) ? state.visitedPages.map((v) => String(v || "").toLowerCase()) : []);
+  const infoPages = ["ortsteile", "ausfluege", "geschichte", "galerie"];
+  const visitedInfoCount = infoPages.filter((p) => visited.has(p)).length;
+
+  const guessrStats = state.guessrStats && typeof state.guessrStats === "object" ? state.guessrStats : {};
+  const zeitreiseStats = state.zeitreiseStats && typeof state.zeitreiseStats === "object" ? state.zeitreiseStats : {};
+  const wortStats = state.wortStats && typeof state.wortStats === "object" ? state.wortStats : {};
+  const quizBest = Number.isFinite(Number(state.quizBest)) ? Number(state.quizBest) : -1;
+  const customEventsCount = Math.max(0, Number(state.customEventsCount) || 0);
+  const kiHistoryCount = Math.max(0, Number(state.kiHistoryCount) || 0);
+
+  const hasGuessr =
+    Number(guessrStats.gamesPlayed || guessrStats.roundsPlayed || guessrStats.dailyStreak || 0) > 0 ||
+    Number(guessrStats.bestScore || guessrStats.highScore || 0) > 0 ||
+    Boolean(state.guessrDailyDone);
+  const hasZeitreise =
+    Number(zeitreiseStats.gamesPlayed || zeitreiseStats.dailyStreak || 0) > 0 ||
+    Number(zeitreiseStats.bestClassic || 0) > 0 ||
+    Boolean(state.zeitreiseDailyDone);
+  const hasQuiz = quizBest >= 10;
+  const hasWort =
+    Number(wortStats.won || wortStats.played || wortStats.currentStreak || 0) > 0 ||
+    Boolean(state.wortDailyDone);
+  const hasEvents = visited.has("events") || customEventsCount > 0;
+  const hasKi = visited.has("ki") || kiHistoryCount > 0;
+  const hasStammgast =
+    visited.size >= 5 ||
+    Number(guessrStats.dailyStreak || 0) >= 2 ||
+    Number(zeitreiseStats.dailyStreak || 0) >= 2 ||
+    Number(wortStats.currentStreak || 0) >= 2;
+
+  const badges = [
+    {
+      id: "ortskenner",
+      icon: "🏔",
+      name: "Ortskenner",
+      hint: `${visitedInfoCount} / 4 Info-Seiten besucht`,
+      unlocked: visitedInfoCount >= 3
+    },
+    {
+      id: "guessr",
+      icon: "📍",
+      name: "Guessr-Spürhund",
+      hint: hasGuessr ? "Runde abgeschlossen" : "TerfensGuessr spielen",
+      unlocked: hasGuessr
+    },
+    {
+      id: "zeitreise",
+      icon: "🕰",
+      name: "Zeitreise-Archivar",
+      hint: hasZeitreise ? "Zeitreise gespielt" : "Zeitreise starten",
+      unlocked: hasZeitreise
+    },
+    {
+      id: "quiz",
+      icon: "🎓",
+      name: "Quiz-Profi",
+      hint: quizBest >= 0 ? `Bestwert: ${quizBest} / 20` : "10+ Punkte im Quiz",
+      unlocked: hasQuiz
+    },
+    {
+      id: "wort",
+      icon: "🔤",
+      name: "Wort-Meister",
+      hint: hasWort ? "Terfens-Wort gespielt" : "Wortspiel starten",
+      unlocked: hasWort
+    },
+    {
+      id: "events",
+      icon: "🎆",
+      name: "Event-Planer",
+      hint: hasEvents ? "Countdowns entdeckt" : "Events-Seite öffnen",
+      unlocked: hasEvents
+    },
+    {
+      id: "ki",
+      icon: "🤖",
+      name: "KI-Entdecker",
+      hint: hasKi ? "KI-Chat ausprobiert" : "KI-Chat besuchen",
+      unlocked: hasKi
+    },
+    {
+      id: "stammgast",
+      icon: "⭐",
+      name: "Stammgast",
+      hint: `${visited.size} Seiten erkundet`,
+      unlocked: hasStammgast
+    }
+  ];
+
+  const unlockedCount = badges.filter((b) => b.unlocked).length;
+  const totalCount = badges.length;
+  let rank = "Neugieriger Gast";
+  if (unlockedCount >= 8) rank = "Terfens-Legende";
+  else if (unlockedCount >= 6) rank = "Heimat-Profi";
+  else if (unlockedCount >= 4) rank = "Dorf-Entdecker";
+  else if (unlockedCount >= 2) rank = "Inntal-Wanderer";
+
+  return { unlockedCount, totalCount, rank, badges };
+}
+
+function initExplorerPass() {
+  const passEl = document.getElementById("entdecker-pass");
+  if (!passEl) return;
+
+  const store = getStorageSafe("localStorage");
+  const readJson = (key) => {
+    try {
+      const raw = safeStorageGet(store, key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  };
+
+  const visitedRaw = readJson(VISITED_PAGES_STORAGE_KEY);
+  const visitedPages = Array.isArray(visitedRaw) ? visitedRaw : [];
+  const guessrStats = readJson("terfens-guessr-stats-v1");
+  const guessrDaily = readJson("terfens-guessr-daily-v1");
+  const zeitreiseStats = readJson("terfens_zeitreise_stats_v1");
+  const zeitreiseDaily = readJson("terfens_zeitreise_daily_v1");
+  const wortStats = readJson("terfens_wort_stats_v1");
+  const wortDaily = readJson("terfens_wort_daily_v1");
+  const customEvents = readJson("terfens_custom_events_v1");
+  const kiHistory = readJson("terfens_ki_history_v1");
+  const qBestRaw = safeStorageGet(store, "terfens_quiz_best_v1");
+  const quizBest = qBestRaw !== null ? Number.parseInt(qBestRaw, 10) : NaN;
+
+  const state = {
+    visitedPages,
+    guessrStats,
+    guessrDailyDone: Boolean(guessrDaily && guessrDaily.dateKey),
+    zeitreiseStats,
+    zeitreiseDailyDone: Boolean(zeitreiseDaily && zeitreiseDaily.dateKey),
+    wortStats,
+    wortDailyDone: Boolean(wortDaily && (wortDaily.status === "won" || wortDaily.status === "lost" || wortDaily.won)),
+    quizBest,
+    customEventsCount: Array.isArray(customEvents) ? customEvents.length : 0,
+    kiHistoryCount: Array.isArray(kiHistory?.messages) ? kiHistory.messages.length : (Array.isArray(kiHistory) ? kiHistory.length : 0)
+  };
+
+  const result = computeExplorerPass(state);
+  const rankTitle = document.getElementById("explorer-rank-title");
+  const pill = document.getElementById("explorer-progress-pill");
+  const bar = document.getElementById("explorer-progress-bar");
+  const grid = document.getElementById("explorer-badges-grid");
+  const shareBtn = document.getElementById("explorer-share-btn");
+  const shareStatus = document.getElementById("explorer-share-status");
+
+  if (rankTitle) rankTitle.textContent = `Rang: ${result.rank}`;
+  if (pill) pill.textContent = `${result.unlockedCount} / ${result.totalCount} Abzeichen`;
+  if (bar) {
+    bar.max = result.totalCount;
+    bar.value = result.unlockedCount;
+    bar.textContent = `${result.unlockedCount} von ${result.totalCount}`;
+  }
+
+  if (grid) {
+    grid.textContent = "";
+    const frag = document.createDocumentFragment();
+    result.badges.forEach((b) => {
+      const card = document.createElement("div");
+      card.className = b.unlocked ? "explorer-badge-card is-unlocked" : "explorer-badge-card";
+      card.setAttribute("aria-label", `${b.name}: ${b.unlocked ? "freigeschaltet" : "noch offen"} (${b.hint})`);
+
+      const icon = document.createElement("span");
+      icon.className = "explorer-badge-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = b.unlocked ? b.icon : "○";
+
+      const title = document.createElement("span");
+      title.className = "explorer-badge-name";
+      title.textContent = b.name;
+
+      const hint = document.createElement("span");
+      hint.className = "explorer-badge-hint";
+      hint.textContent = b.hint;
+
+      card.append(icon, title, hint);
+      frag.appendChild(card);
+    });
+    grid.appendChild(frag);
+  }
+
+  shareBtn?.addEventListener("click", async () => {
+    const boxes = result.badges.map((b) => (b.unlocked ? "🟩" : "⬜")).join("");
+    const text = `Terfens-Entdecker-Pass: ${result.unlockedCount}/${result.totalCount} (${result.rank})\n${boxes}\nhttps://terfens.me`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Terfens-Entdecker-Pass", text });
+        if (shareStatus) shareStatus.textContent = "Entdecker-Pass geteilt!";
+        return;
+      }
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(text);
+        if (shareStatus) shareStatus.textContent = "Pass-Status in die Zwischenablage kopiert!";
+        return;
+      }
+      throw new Error("unavailable");
+    } catch (_) {
+      if (shareStatus) shareStatus.textContent = "Teilen abgebrochen oder nicht verfügbar.";
+    }
+  });
 }
 
 function initProjectStatusBadges() {
@@ -2856,13 +3285,18 @@ function initProjectStatusBadges() {
   })
     .then((res) => (res.ok ? res.json() : null))
     .then((data) => {
-      if (!data || typeof data.online !== "boolean") return;
+      const online = typeof data?.serverOnline === "boolean"
+        ? data.serverOnline
+        : typeof data?.online === "boolean"
+          ? data.online
+          : null;
+      if (online === null) return;
       badges.forEach((badge) => {
         badge.hidden = false;
-        badge.classList.toggle("is-online", data.online);
-        badge.classList.toggle("is-offline", !data.online);
-        badge.textContent = data.online ? "Online" : "Ruhemodus";
-        badge.title = data.online
+        badge.classList.toggle("is-online", online);
+        badge.classList.toggle("is-offline", !online);
+        badge.textContent = online ? "Online" : "Ruhemodus";
+        badge.title = online
           ? "Server ist erreichbar"
           : "Server schläft gerade – unten auf „Server einschalten anfragen“ tippen";
       });

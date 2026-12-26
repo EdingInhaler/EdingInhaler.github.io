@@ -138,6 +138,7 @@
             <button type="button" id="ev-focus-ics" class="btn btn-secondary">In Kalender (.ics)</button>
             <button type="button" id="ev-focus-share" class="btn btn-secondary">Countdown teilen</button>
             <button type="button" id="ev-spark-toggle" class="btn btn-secondary" aria-pressed="false">Feuerwerk-Vorschau</button>
+            <button type="button" id="ev-launch-rocket" class="btn btn-secondary">Rakete zünden</button>
           </div>
           <p id="ev-share-status" class="ev-share-status" role="status" aria-live="polite"></p>
 
@@ -183,6 +184,40 @@
             </div>
           </form>
           <div id="ev-custom-list" class="ev-custom-list"></div>
+        </div>
+      </details>
+
+      <!-- 1c. Silvester-2027 Neujahrs-Grußkarte (100 % lokal via Canvas) -->
+      <details id="ev-greeting-details" class="ev-custom-card reveal">
+        <summary class="ev-custom-summary">🎆 Silvester-Grußkarte aus Terfens erstellen (PNG, 100&nbsp;% lokal)</summary>
+        <div class="ev-custom-body">
+          <p class="ev-custom-hint">
+            Erstelle eine fertige Neujahrs-Grußkarte mit Karwendel-Silhouette und Kirchturm St. Juliana direkt auf deinem Gerät &ndash; ideal für WhatsApp oder Terfens Chat.
+          </p>
+          <div class="ev-custom-grid">
+            <label class="ev-field">
+              <span>Grußtext</span>
+              <input type="text" id="ev-card-msg" class="ev-search-input" maxlength="90" value="Prosit Neujahr 2027 aus Terfens!">
+            </label>
+            <label class="ev-field">
+              <span>Absender (optional)</span>
+              <input type="text" id="ev-card-sender" class="ev-search-input" maxlength="36" placeholder="z. B. Familie / Dein Name">
+            </label>
+            <label class="ev-field">
+              <span>Farbstil</span>
+              <select id="ev-card-theme" class="ev-search-input">
+                <option value="night">Terfens Nachthimmel</option>
+                <option value="gold">Karwendel-Gold</option>
+                <option value="alpine">Alpengrün</option>
+              </select>
+            </label>
+          </div>
+          <canvas id="ev-card-canvas" class="ev-card-canvas" width="960" height="504" aria-label="Vorschau der Terfens Neujahrs-Grußkarte"></canvas>
+          <div class="ev-custom-actions">
+            <button type="button" id="ev-card-download" class="btn btn-primary ev-btn-sm">Als Bild speichern (.png)</button>
+            <button type="button" id="ev-card-copy" class="btn btn-secondary ev-btn-sm">Grußtext kopieren</button>
+            <span id="ev-card-feedback" class="ev-share-status" role="status" aria-live="polite"></span>
+          </div>
         </div>
       </details>
 
@@ -267,6 +302,7 @@
           <li><a href="guessr.html">TerfensGuessr</a></li>
           <li><a href="zeitreise.html">Terfens Zeitreise</a></li>
           <li><a href="quiz.html">Terfens Quiz</a></li>
+          <li><a href="wort.html">Terfens-Wort</a></li>
         </ul>
       </nav>
       <div class="footer-meta-col">

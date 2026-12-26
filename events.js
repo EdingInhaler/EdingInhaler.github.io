@@ -109,31 +109,34 @@ function createSparkController(canvas) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function burst() {
-    const cx = width * (0.18 + Math.random() * 0.64);
-    const cy = height * (0.16 + Math.random() * 0.4);
+  function burstAt(cx, cy, count = 24) {
     const color = colors[Math.floor(Math.random() * colors.length)];
-    const count = 22;
     for (let i = 0; i < count; i += 1) {
-      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
-      const spd = 0.7 + Math.random() * 1.9;
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.22;
+      const spd = 0.7 + Math.random() * 2.1;
       particles.push({
         x: cx,
         y: cy,
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 0.35,
+        vy: Math.sin(ang) * spd - 0.4,
         life: 1,
         decay: 0.011 + Math.random() * 0.012,
-        r: 1.5 + Math.random() * 1.8,
+        r: 1.5 + Math.random() * 1.9,
         color
       });
     }
   }
 
+  function burst() {
+    burstAt(width * (0.18 + Math.random() * 0.64), height * (0.16 + Math.random() * 0.4), 22);
+  }
+
+  let autoBursts = true;
+
   function frame(ts) {
     if (!running) return;
     ctx.clearRect(0, 0, width, height);
-    if (ts >= nextBurstAt && particles.length < 120) {
+    if (autoBursts && ts >= nextBurstAt && particles.length < 140) {
       burst();
       nextBurstAt = ts + 950 + Math.random() * 900;
     }
@@ -152,11 +155,17 @@ function createSparkController(canvas) {
       return true;
     });
     ctx.globalAlpha = 1;
+    if (!autoBursts && particles.length === 0) {
+      stop();
+      return;
+    }
     rafId = window.requestAnimationFrame(frame);
   }
 
-  function start() {
-    if (running || prefersReducedMotion()) return;
+  function start(enableAuto = true) {
+    if (prefersReducedMotion()) return;
+    autoBursts = enableAuto;
+    if (running) return;
     running = true;
     resize();
     nextBurstAt = 0;
@@ -164,8 +173,23 @@ function createSparkController(canvas) {
     window.addEventListener("resize", resize);
   }
 
+  function launchAt(x, y) {
+    if (prefersReducedMotion()) return;
+    if (!running) {
+      start(false);
+    } else {
+      resize();
+    }
+    const safeX = Number.isFinite(x) ? Math.max(24, Math.min(width - 24, x)) : width * (0.25 + Math.random() * 0.5);
+    const safeY = Number.isFinite(y) ? Math.max(24, Math.min(height * 0.72, y)) : height * (0.2 + Math.random() * 0.35);
+    if (particles.length < 180) {
+      burstAt(safeX, safeY, 26);
+    }
+  }
+
   function stop() {
     running = false;
+    autoBursts = false;
     if (rafId) {
       window.cancelAnimationFrame(rafId);
       rafId = 0;
@@ -175,7 +199,7 @@ function createSparkController(canvas) {
     window.removeEventListener("resize", resize);
   }
 
-  return { start, stop, isRunning: () => running };
+  return { start, stop, launchAt, isRunning: () => running };
 }
 
 /* ---------------------------------------------------------
@@ -205,6 +229,15 @@ function initEventsPage(baseCatalog) {
     focusShare: document.getElementById("ev-focus-share"),
     shareStatus: document.getElementById("ev-share-status"),
     sparkToggle: document.getElementById("ev-spark-toggle"),
+    launchRocket: document.getElementById("ev-launch-rocket"),
+    greetingDetails: document.getElementById("ev-greeting-details"),
+    cardCanvas: document.getElementById("ev-card-canvas"),
+    cardMsg: document.getElementById("ev-card-msg"),
+    cardSender: document.getElementById("ev-card-sender"),
+    cardTheme: document.getElementById("ev-card-theme"),
+    cardDownload: document.getElementById("ev-card-download"),
+    cardCopy: document.getElementById("ev-card-copy"),
+    cardFeedback: document.getElementById("ev-card-feedback"),
     yearProgress: document.getElementById("ev-year-progress"),
     yearProgressLabel: document.getElementById("ev-year-progress-label"),
     downloadAllIcs: document.getElementById("ev-download-all-ics"),
@@ -255,6 +288,9 @@ function initEventsPage(baseCatalog) {
       ui.sparkToggle.setAttribute("aria-pressed", String(manualSparkPreview));
       ui.sparkToggle.textContent = manualSparkPreview ? "Feuerwerk stoppen" : "Feuerwerk-Vorschau";
       ui.sparkToggle.hidden = prefersReducedMotion();
+    }
+    if (ui.launchRocket) {
+      ui.launchRocket.hidden = prefersReducedMotion();
     }
   }
 
@@ -517,6 +553,335 @@ function initEventsPage(baseCatalog) {
     syncSparks();
   });
 
+  ui.launchRocket?.addEventListener("click", () => {
+    if (prefersReducedMotion()) return;
+    const rect = ui.hero?.getBoundingClientRect();
+    const w = rect ? rect.width : 640;
+    const h = rect ? rect.height : 360;
+    sparks.launchAt(w * (0.24 + Math.random() * 0.24), h * (0.18 + Math.random() * 0.2));
+    window.setTimeout(() => {
+      if (!prefersReducedMotion()) {
+        sparks.launchAt(w * (0.52 + Math.random() * 0.26), h * (0.16 + Math.random() * 0.22));
+      }
+    }, 260);
+  });
+
+  ui.hero?.addEventListener("click", (evt) => {
+    if (prefersReducedMotion()) return;
+    const target = evt.target;
+    if (
+      target &&
+      typeof target.closest === "function" &&
+      target.closest("button, a, input, select, textarea, label, summary, details, .ev-year-progress-wrap")
+    ) {
+      return;
+    }
+    const ev = getFocusedEvent();
+    const isSilvester = Boolean(ev && ev.id === "silvester");
+    if (!manualSparkPreview && !isSilvester) return;
+    const rect = ui.hero.getBoundingClientRect();
+    sparks.launchAt(evt.clientX - rect.left, evt.clientY - rect.top);
+  });
+
+  function initGreetingCard() {
+    const canvas = ui.cardCanvas;
+    if (!canvas || !canvas.getContext) return;
+    const ctx = canvas.getContext("2d");
+
+    const THEMES = {
+      night: {
+        top: "#090f1d",
+        mid: "#112036",
+        bot: "#1a2f40",
+        glow: "rgba(224, 178, 98, 0.16)",
+        accent: "#f6dc9b",
+        accent2: "#5cd390",
+        mountainBack: "#101b29",
+        mountainFront: "#0a111a",
+        text: "#f6f5f0",
+        sub: "#c9d4dd"
+      },
+      gold: {
+        top: "#1c120d",
+        mid: "#3a2216",
+        bot: "#251812",
+        glow: "rgba(246, 200, 108, 0.24)",
+        accent: "#f6d88e",
+        accent2: "#e8a855",
+        mountainBack: "#22150e",
+        mountainFront: "#120b07",
+        text: "#fff8ec",
+        sub: "#ead9bf"
+      },
+      alpine: {
+        top: "#081713",
+        mid: "#103227",
+        bot: "#0f241e",
+        glow: "rgba(92, 211, 144, 0.20)",
+        accent: "#7fe3aa",
+        accent2: "#f6dc9b",
+        mountainBack: "#0c211a",
+        mountainFront: "#071410",
+        text: "#f2faf5",
+        sub: "#c1dfd0"
+      }
+    };
+
+    function wrapLines(text, maxWidth, maxLines) {
+      const words = String(text || "").trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return ["Prosit Neujahr 2027 aus Terfens!"];
+      const lines = [];
+      let line = "";
+      for (const word of words) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (ctx.measureText(candidate).width <= maxWidth || !line) {
+          line = candidate;
+        } else {
+          lines.push(line);
+          line = word;
+          if (lines.length === maxLines - 1) break;
+        }
+      }
+      const consumed = lines.join(" ").split(/\s+/).filter(Boolean).length;
+      const rest = words.slice(consumed).join(" ");
+      if (rest) {
+        let finalLine = rest;
+        while (ctx.measureText(finalLine).width > maxWidth && finalLine.length > 4) {
+          finalLine = `${finalLine.slice(0, -2).trim()}…`;
+        }
+        lines.push(finalLine);
+      } else if (line) {
+        lines.push(line);
+      }
+      return lines.slice(0, maxLines);
+    }
+
+    function drawStarburst(cx, cy, radius, color, rays) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineCap = "round";
+      for (let i = 0; i < rays; i += 1) {
+        const a = (Math.PI * 2 * i) / rays;
+        const inner = radius * (i % 2 === 0 ? 0.24 : 0.38);
+        const outer = radius * (i % 2 === 0 ? 1 : 0.72);
+        ctx.globalAlpha = i % 2 === 0 ? 0.85 : 0.55;
+        ctx.lineWidth = i % 2 === 0 ? 2.6 : 1.7;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+        ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer, i % 2 === 0 ? 2.6 : 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    function drawCard() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const themeKey = ui.cardTheme?.value || "night";
+      const t = THEMES[themeKey] || THEMES.night;
+
+      // Sky gradient
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, t.top);
+      grad.addColorStop(0.58, t.mid);
+      grad.addColorStop(1, t.bot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Soft horizon glow
+      const glow = ctx.createRadialGradient(w * 0.5, h * 0.42, 20, w * 0.5, h * 0.42, w * 0.52);
+      glow.addColorStop(0, t.glow);
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      // Deterministic stars
+      let seed = 20270101;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < 64; i += 1) {
+        const sx = rand() * w;
+        const sy = rand() * (h * 0.68);
+        const sr = 0.8 + rand() * 1.9;
+        ctx.globalAlpha = 0.25 + rand() * 0.6;
+        ctx.fillStyle = i % 5 === 0 ? t.accent : "#ffffff";
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Stylized firework arcs
+      drawStarburst(150, 128, 62, t.accent, 14);
+      drawStarburst(805, 118, 72, t.accent2, 16);
+      drawStarburst(258, 76, 36, t.accent2, 10);
+      drawStarburst(702, 204, 34, t.accent, 12);
+
+      // Back Karwendel ridge
+      ctx.fillStyle = t.mountainBack;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, h - 130);
+      ctx.lineTo(118, h - 196);
+      ctx.lineTo(222, h - 150);
+      ctx.lineTo(356, h - 228);
+      ctx.lineTo(492, h - 148);
+      ctx.lineTo(618, h - 210);
+      ctx.lineTo(758, h - 156);
+      ctx.lineTo(862, h - 200);
+      ctx.lineTo(w, h - 134);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Front ridge + subtle village terrace + St. Juliana church spire
+      ctx.fillStyle = t.mountainFront;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, h - 78);
+      ctx.lineTo(148, h - 102);
+      ctx.lineTo(310, h - 76);
+      ctx.lineTo(445, h - 92);
+      ctx.lineTo(612, h - 82);
+      ctx.lineTo(768, h - 106);
+      ctx.lineTo(w, h - 74);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Church spire (Pfarrkirche St. Juliana silhouette)
+      const cx = 480;
+      const base = h - 78;
+      ctx.fillStyle = t.mountainFront;
+      ctx.fillRect(cx - 26, base - 30, 52, 34);
+      ctx.fillRect(cx - 10, base - 72, 20, 44);
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, base - 72);
+      ctx.lineTo(cx, base - 126);
+      ctx.lineTo(cx + 12, base - 72);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle warm village windows
+      ctx.fillStyle = t.accent;
+      ctx.globalAlpha = 0.72;
+      for (const [wx, wy] of [
+        [cx - 3, base - 58],
+        [cx + 11, base - 18],
+        [cx - 18, base - 18],
+        [cx - 72, base - 12],
+        [cx + 58, base - 10],
+        [cx + 96, base - 14],
+        [cx - 118, base - 15]
+      ]) {
+        ctx.fillRect(wx, wy, 4, 6);
+      }
+      ctx.globalAlpha = 1;
+
+      // Subtle editorial frame
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(24, 24, w - 48, h - 48);
+
+      // Kicker
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = t.accent;
+      ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText("6123 TERFENS · TIROL", w / 2, 114);
+
+      // Fixed festive headline
+      ctx.fillStyle = t.text;
+      ctx.font = '700 56px Fraunces, Georgia, serif';
+      ctx.fillText("Prosit Neujahr 2027!", w / 2, 192);
+
+      // Custom wrapped message
+      const rawMsg = (ui.cardMsg?.value || "").trim() || "Prosit Neujahr 2027 aus Terfens!";
+      ctx.fillStyle = t.sub;
+      ctx.font = '500 28px "Plus Jakarta Sans", system-ui, sans-serif';
+      const lines = wrapLines(rawMsg, w - 180, 2);
+      const startY = lines.length === 1 ? 268 : 254;
+      lines.forEach((ln, idx) => {
+        ctx.fillText(ln, w / 2, startY + idx * 36);
+      });
+
+      // Optional sender
+      const sender = (ui.cardSender?.value || "").trim();
+      if (sender) {
+        ctx.fillStyle = t.accent;
+        ctx.font = '600 22px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText(`— ${sender}`, w / 2, startY + lines.length * 36 + 18);
+      }
+
+      // Footer
+      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.font = '600 16px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText("6123 Terfens · terfens.me", w / 2, h - 38);
+    }
+
+    ui.cardMsg?.addEventListener("input", drawCard);
+    ui.cardSender?.addEventListener("input", drawCard);
+    ui.cardTheme?.addEventListener("change", drawCard);
+    ui.greetingDetails?.addEventListener("toggle", () => {
+      if (ui.greetingDetails.open) drawCard();
+    });
+
+    ui.cardDownload?.addEventListener("click", () => {
+      drawCard();
+      const finish = (href, revoke) => {
+        const a = document.createElement("a");
+        a.href = href;
+        a.download = "terfens-neujahr-2027.png";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (revoke) setTimeout(() => URL.revokeObjectURL(href), 1200);
+        if (ui.cardFeedback) ui.cardFeedback.textContent = "Grußkarte gespeichert (terfens-neujahr-2027.png)!";
+      };
+      if (typeof canvas.toBlob === "function") {
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            if (ui.cardFeedback) ui.cardFeedback.textContent = "Bild-Export im Browser nicht verfügbar.";
+            return;
+          }
+          finish(URL.createObjectURL(blob), true);
+        }, "image/png");
+      } else {
+        try {
+          finish(canvas.toDataURL("image/png"), false);
+        } catch (_) {
+          if (ui.cardFeedback) ui.cardFeedback.textContent = "Bild-Export im Browser nicht verfügbar.";
+        }
+      }
+    });
+
+    ui.cardCopy?.addEventListener("click", async () => {
+      const msg = (ui.cardMsg?.value || "").trim() || "Prosit Neujahr 2027 aus Terfens!";
+      const sender = (ui.cardSender?.value || "").trim();
+      const text = `${msg}${sender ? `\n— ${sender}` : ""}\nhttps://terfens.me/events.html?event=silvester`;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          await navigator.clipboard.writeText(text);
+          if (ui.cardFeedback) ui.cardFeedback.textContent = "Grußtext & Link in die Zwischenablage kopiert!";
+          return;
+        }
+        throw new Error("unavailable");
+      } catch (_) {
+        if (ui.cardFeedback) ui.cardFeedback.textContent = "Kopieren nicht verfügbar – bitte Text manuell markieren.";
+      }
+    });
+
+    drawCard();
+  }
+
   ui.filterWrap?.addEventListener("click", (evt) => {
     const btn = evt.target.closest(".ev-filter-pill");
     if (!btn) return;
@@ -575,6 +940,7 @@ function initEventsPage(baseCatalog) {
     updateCountdownTick();
   });
 
+  initGreetingCard();
   renderHero();
   renderList();
   renderCustomList();

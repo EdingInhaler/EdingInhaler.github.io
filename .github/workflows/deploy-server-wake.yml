@@ -1,0 +1,62 @@
+name: Deploy terfens-server-wake Worker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-terfens-server-wake
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run server-wake unit tests
+        run: node --test workers/server-wake/worker.test.mjs
+
+      - name: Check Cloudflare secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WAKE_LIMIT_KV_ID: ${{ secrets.WAKE_LIMIT_KV_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN fehlt. Bitte unter Settings -> Secrets and variables -> Actions hinterlegen."
+            exit 1
+          fi
+          if [ -z "$WAKE_LIMIT_KV_ID" ]; then
+            echo "::error::WAKE_LIMIT_KV_ID fehlt. Bitte die KV-Namespace-ID von WAKE_LIMIT als Repository-Secret WAKE_LIMIT_KV_ID hinterlegen, damit der KV-Speicher erhalten bleibt."
+            exit 1
+          fi
+
+      - name: Deploy terfens-server-wake via Wrangler (keep-vars)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WAKE_LIMIT_KV_ID: ${{ secrets.WAKE_LIMIT_KV_ID }}
+        run: |
+          cat <<EOF > /tmp/server-wake-wrangler.toml
+          name = "terfens-server-wake"
+          main = "${{ github.workspace }}/workers/server-wake/worker.js"
+          compatibility_date = "2026-01-01"
+          workers_dev = false
+
+          routes = [
+            { pattern = "terfens.me/api/wake*", zone_name = "terfens.me" }
+          ]
+
+          [[kv_namespaces]]
+          binding = "WAKE_LIMIT"
+          id = "${WAKE_LIMIT_KV_ID}"
+          EOF
+          npx --yes wrangler@latest deploy --keep-vars --config /tmp/server-wake-wrangler.toml
+          rm -f /tmp/server-wake-wrangler.toml

@@ -602,6 +602,16 @@
   gap: 0.4rem;
 }
 
+.ev-card-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  margin-top: 0.75rem;
+  background: #101311;
+}
+
 @media (max-width: 680px) {
   .ev-countdown-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
