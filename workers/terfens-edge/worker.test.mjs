@@ -227,3 +227,37 @@ test("/api/web-search?q= queries German Wikipedia, falls back to DuckDuckGo, and
   assert.ok(ddgData.extract.includes("Alpental"));
 });
 
+test("/api/web-search filters out unrelated fuzzy Wikipedia hits for Terfens queries", async () => {
+  const handlerFuzzy = createEdgeHandler({
+    fetchFn: async (url) => {
+      const s = String(url);
+      if (s.includes("w/api.php")) {
+        return new Response(
+          JSON.stringify({
+            query: {
+              search: [
+                {
+                  title: "Alice Schwarzer",
+                  snippet: "Mine Wenzel: <span class=\"searchmatch\">TERFs</span> Falsche Freundinnen"
+                }
+              ]
+            }
+          }),
+          { status: 200 }
+        );
+      }
+      if (s.includes("api.duckduckgo.com")) {
+        return new Response(JSON.stringify({ AbstractText: "", RelatedTopics: [] }), { status: 200 });
+      }
+      return new Response("unexpected summary call", { status: 500 });
+    }
+  });
+
+  const res = await handlerFuzzy(
+    new Request("https://terfens.me/api/web-search?q=ber%C3%BChmteste+Person+in+Terfens")
+  );
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.found, false);
+});

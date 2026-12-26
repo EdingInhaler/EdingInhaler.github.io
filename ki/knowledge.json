@@ -3,8 +3,8 @@
     "id": "basisdaten",
     "title": "Basisdaten & Lage von Terfens",
     "category": "Überblick",
-    "keywords": ["terfens", "gemeinde", "plz", "postleitzahl", "bezirk", "schwaz", "tirol", "flaeche", "hoehe", "seehoehe", "einwohner", "basisdaten", "fakten", "steckbrief", "gemeindeamt", "dorfplatz", "sonnenterrasse", "inntal"],
-    "answer": "Terfens (PLZ 6123) liegt im Bezirk Schwaz in Tirol auf der Sonnenterrasse am Nordufer des Inns. Der Ortskern (Terfens Dorf) befindet sich auf rund 591 m ü. A., die gesamte Gemeindefläche beträgt 15,22 km². Das Gemeindeamt steht am Dorfplatz 1. Offizielle Gemeindemitteilungen findest du direkt bei der Gemeinde Terfens (terfens.tirol.gv.at).",
+    "keywords": ["plz", "postleitzahl", "bezirk", "bezirk schwaz", "flaeche", "hoehe", "seehoehe", "einwohner", "einwohnerzahl", "bevoelkerung", "basisdaten", "fakten", "steckbrief", "gemeindeamt", "dorfplatz", "sonnenterrasse", "lage", "wo liegt", "blumendorf", "entente florale"],
+    "answer": "Terfens (PLZ 6123) liegt im Bezirk Schwaz in Tirol auf der Sonnenterrasse am Nordufer des Inns (rund 20 km östlich von Innsbruck) und zählt 2.326 Einwohner (Stand 1. Jänner 2026). Der Ortskern (Terfens Dorf) liegt auf 591 m ü. A., die Gemeindefläche beträgt 15,22 km². 1985 wurde Terfens bei „Entente Florale Europe“ zum „Schönsten Blumendorf Europas“ gekürt. Das Gemeindeamt befindet sich am Dorfplatz 1.",
     "links": [
       { "label": "Startseite & Kennzahlen", "url": "index.html" },
       { "label": "Gemeinde Terfens (offiziell)", "url": "https://www.terfens.tirol.gv.at", "external": true }
@@ -16,7 +16,7 @@
     "title": "Die sechs Siedlungsräume & Ortsteile",
     "category": "Ortsteile",
     "keywords": ["ortsteile", "siedlungsraeume", "welche ortsteile", "dorf", "vomperbach", "neu-terfens", "umlberg", "weisslahn", "eggen", "schloegelsbach", "mairbach", "forchat", "groesster ortsteil"],
-    "answer": "Terfens gliedert sich in sechs Siedlungsräume: Terfens Dorf (Ortskern auf 591 m ü. A.), Neu-Terfens (Wohn- und Freizeitgebiet im Talboden), Vomperbach (bevölkerungsreichster Ortsteil im Osten), Umlberg (sonniger Bergweiler auf rund 820 m ü. A.), Eggen / Schlögelsbach / Mairbach sowie den Bereich Weißlahn am Naturbadesee.",
+    "answer": "Terfens gliedert sich in sechs Siedlungsräume bzw. acht Ortschaften (Einwohner Stand 1. Jänner 2026): Vomperbach (983, bevölkerungsreichster Ortsteil im Osten), Neu-Terfens (612, Talboden), Terfens Dorf (406, Ortskern auf 591 m ü. A.), Umlberg (151, Bergweiler auf rund 820 m ü. A.), Schlögelsbach (79), Eggen (71) und Mairbach (24) sowie das Naherholungsgebiet Weißlahn am Naturbadesee.",
     "links": [
       { "label": "Alle Ortsteile im Detail", "url": "ortsteile.html" },
       { "label": "Karte auf der Startseite", "url": "index.html#karte" }
@@ -230,12 +230,48 @@
     "title": "Vereine, Musik & Feuerwehr",
     "category": "Kultur",
     "keywords": ["vereine", "musikkapelle", "feuerwehr", "freiwillige feuerwehr", "kultur", "blasmusik", "dorfgemeinschaft"],
-    "answer": "Das Dorfleben in Terfens wird stark von Vereinen getragen – darunter die Musikkapelle Terfens und die Freiwillige Feuerwehr Terfens, die Feste, Prozessionen und Veranstaltungen im Jahreslauf aktiv mitgestalten. Aktuelle Termine der Vereine veröffentlicht die Gemeinde unter terfens.tirol.gv.at.",
+    "answer": "Das Dorfleben in Terfens wird stark von Vereinen getragen – darunter die Musikkapelle Terfens (erstmals 1796 urkundlich erwähnt, drittälteste Kapelle im Bezirk Schwaz) und die Freiwillige Feuerwehr Terfens (gegründet 1895), die Feste, Prozessionen und Veranstaltungen im Jahreslauf aktiv mitgestalten. Aktuelle Termine der Vereine veröffentlicht die Gemeinde unter terfens.tirol.gv.at.",
     "links": [
       { "label": "Vereine & Brauchtum", "url": "ortsteile.html" },
       { "label": "Gemeinde Terfens", "url": "https://www.terfens.tirol.gv.at", "external": true }
     ],
     "followUps": ["Welches Brauchtum gibt es in Terfens?", "Wann sind die nächsten Events?"]
+  },
+  {
+    "id": "politik-buergermeister",
+    "title": "Bürgermeister, Gemeinderat & Gemeindeamt",
+    "category": "Gemeinde",
+    "keywords": ["buergermeister", "florian gartlacher", "gartlacher", "vizebuergermeister", "hussl", "gemeinderat", "politik", "gemeindeamt", "oeffnungszeiten", "amtszeiten", "telefon", "kontakt gemeinde", "rathaus"],
+    "answer": "Bürgermeister von Terfens ist Florian Gartlacher (Liste FiT – Für insa Terfens), Vizebürgermeister ist Johann Hußl. Der Gemeinderat umfasst 15 Mandatare. Das Gemeindeamt befindet sich am Dorfplatz 1, 6123 Terfens (Tel. +43 5224 68315; Parteienverkehr laut Gemeindewebsite: Mo 08:00–12:00 & 14:00–19:00, Di–Fr 08:00–12:00).",
+    "links": [
+      { "label": "Gemeinde Terfens (terfens.at)", "url": "https://www.terfens.at", "external": true },
+      { "label": "Startseite", "url": "index.html" }
+    ],
+    "followUps": ["Welche bekannten Persönlichkeiten gibt es in Terfens?", "Wie viele Einwohner hat Terfens?", "Wann sind die nächsten Events?"]
+  },
+  {
+    "id": "persoenlichkeiten",
+    "title": "Bekannte Persönlichkeiten mit Bezug zu Terfens",
+    "category": "Persönlichkeiten",
+    "keywords": ["persoenlichkeiten", "beruehmte", "beruehmteste", "beruehmt", "bekannte personen", "prominente", "promis", "ehrenring", "ehrenbuerger", "hermann gahr", "gahr", "hubert hussl", "erich rinner", "gottfried koechler"],
+    "answer": "Es gibt nicht die eine weltweit berühmte Einzelperson aus Terfens, wohl aber überregional bekannte und verdiente Persönlichkeiten mit engem Bezug zur Gemeinde:\n• Hermann Gahr (ÖVP) – war 25 Jahre Abgeordneter zum österreichischen Nationalrat (1999–2024), Gemeinderat in Terfens (2004–2010) und erhielt 2025 den Ehrenring der Gemeinde Terfens.\n• Altbürgermeister Hubert Hußl – langjähriger Bürgermeister, Ehrenringträger der Gemeinde Terfens (2025) und Träger des Verdienstkreuzes des Landes Tirol (2026).\n• Prof. Erich Rinner (Musikpädagoge/Trompeter) und Gottfried Köchler (Tiroler Blasmusik/Vereinswesen) – 2026 vom Land Tirol für ihre kulturellen Verdienste geehrt.",
+    "links": [
+      { "label": "Wikipedia-Artikel Terfens", "url": "https://de.wikipedia.org/wiki/Terfens", "external": true },
+      { "label": "Gemeinde Terfens", "url": "https://www.terfens.at", "external": true }
+    ],
+    "followUps": ["Wer ist Bürgermeister von Terfens?", "Erzähl mir von der Geschichte von Terfens", "Suche im Internet nach Hermann Gahr"]
+  },
+  {
+    "id": "energie-wirtschaft",
+    "title": "Erstes Biomasse-Heizwerk Tirols & Wirtschaft",
+    "category": "Wirtschaft & Energie",
+    "keywords": ["biomasse", "heizwerk", "nahwaerme", "fernwaerme", "energie", "wirtschaft", "betriebe", "unternehmen", "landwirtschaft", "1992", "klimaneutral"],
+    "answer": "Terfens gilt in Tirol als Energie-Pionier: Am 30. November 1992 ging hier die erste Biomasse-Nahwärme-Anlage Tirols in Betrieb, die seither modernisiert und erweitert wurde. Wirtschaftlich prägen Klein- und Mittelbetriebe (vor allem Bau und Holzverarbeitung) in Neu-Terfens und Vomperbach sowie Landwirtschaft auf der Mittelgebirgsterrasse die Gemeinde.",
+    "links": [
+      { "label": "Ortsteile & Struktur", "url": "ortsteile.html" },
+      { "label": "Geschichte & Chronik", "url": "geschichte.html" }
+    ],
+    "followUps": ["Welche Ortsteile gibt es?", "Erzähl mir von der Geschichte von Terfens"]
   },
   {
     "id": "brauchtum-feste",

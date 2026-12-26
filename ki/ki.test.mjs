@@ -91,6 +91,28 @@ test("answers Terfens facts, synonyms, Zeitreise landmarks, and honest fallback"
   const unknown = ask("Wer war der dritte Bürgermeister von Innsbruck 1812?");
   assert.equal(unknown.isFallback, true);
   assert.ok(unknown.text.includes("keine sichere Antwort"));
+
+  const person = ask("Wer ist die berühmteste Person in terfens");
+  assert.equal(person.isFallback, undefined);
+  assert.ok(person.sourceLabel.includes("Persönlichkeiten"), `expected Persönlichkeiten, got ${person.sourceLabel}`);
+  assert.ok(person.text.includes("Hermann Gahr"));
+
+  const mayor = ask("Wer ist Bürgermeister von Terfens?");
+  assert.ok(mayor.text.includes("Florian Gartlacher"));
+
+  const pizza = ask("Wo gibt es die beste Pizza in Terfens?");
+  assert.equal(pizza.isFallback, true);
+
+  const spar = ask("Wann hat der Spar in Terfens offen?");
+  assert.equal(spar.isFallback, true);
+
+  const pure = ask("Was ist Terfens?");
+  assert.ok(pure.sourceLabel.includes("Überblick"));
+  assert.ok(pure.text.includes("2.326"));
+
+  const pop = ask("Wie viele Einwohner hat Terfens?");
+  assert.ok(pop.sourceLabel.includes("Überblick"));
+  assert.ok(pop.text.includes("2.326"));
 });
 
 test("handles forced web search and formats Wikipedia/miss payloads cleanly", () => {
@@ -128,4 +150,12 @@ test("answers server status accurately with and without live payload", () => {
 
   const off = ask("Ist der Server online?", { statusData: { online: false } });
   assert.ok(off.text.includes("Ruhezustand"));
+
+  const edgeOn = ask("Ist der Server online?", { statusData: { serverOnline: true } });
+  assert.equal(edgeOn.needsLiveFetch, null);
+  assert.ok(edgeOn.text.includes("online"));
+
+  const edgeOff = ask("Ist der Server online?", { statusData: { serverOnline: false } });
+  assert.equal(edgeOff.needsLiveFetch, null);
+  assert.ok(edgeOff.text.includes("Ruhezustand"));
 });

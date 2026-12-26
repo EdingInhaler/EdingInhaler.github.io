@@ -170,12 +170,12 @@ async function boot() {
         if (liveFresh && liveFresh.ok) {
           liveCache = { data: liveFresh, ts: now };
         }
-        if (statusFresh && typeof statusFresh.online === "boolean") {
+        if (statusFresh && (typeof statusFresh.serverOnline === "boolean" || typeof statusFresh.online === "boolean")) {
           statusCache = { data: statusFresh, ts: now };
         }
       } else if (!statusCache.data || now - statusCache.ts > LIVE_CACHE_TTL_MS) {
         const statusFresh = await fetchWithTimeout(STATUS_ENDPOINT, 3500);
-        if (statusFresh && typeof statusFresh.online === "boolean") {
+        if (statusFresh && (typeof statusFresh.serverOnline === "boolean" || typeof statusFresh.online === "boolean")) {
           statusCache = { data: statusFresh, ts: now };
         }
       }

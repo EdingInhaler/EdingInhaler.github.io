@@ -254,7 +254,15 @@ export function createEdgeHandler({ nowFn = () => Date.now(), fetchFn = (...args
       const wikiSearchUrl =
         `https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleaned)}&srlimit=3&utf8=1&format=json`;
       const wikiSearch = await fetchJsonWithAbort(fetchFn, wikiSearchUrl, { "User-Agent": WIKI_USER_AGENT });
-      const hits = Array.isArray(wikiSearch?.query?.search) ? wikiSearch.query.search : [];
+      const rawHits = Array.isArray(wikiSearch?.query?.search) ? wikiSearch.query.search : [];
+      const qLower = cleaned.toLowerCase();
+      const hits = qLower.includes("terfens")
+        ? rawHits.filter((h) => {
+            const title = String(h?.title || "").toLowerCase();
+            const snippet = String(h?.snippet || "").toLowerCase();
+            return title.includes("terfens") || snippet.includes("terfens");
+          })
+        : rawHits;
       if (hits.length > 0 && hits[0]?.title) {
         const topTitle = String(hits[0].title);
         const summaryUrl = `https://de.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topTitle.replace(/\s+/g, "_"))}`;

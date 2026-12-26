@@ -19,6 +19,10 @@ const STOP_WORDS = new Set([
   "alle", "erzaehl", "sag", "zeige", "zeig", "info", "infos"
 ]);
 
+const UMBRELLA_TOKENS = new Set([
+  "terfens", "terfner", "terfener", "tirol", "tiroler", "gemeinde", "ort"
+]);
+
 const SYNONYMS = {
   see: ["badesee", "weisslahn"],
   baden: ["badesee", "weisslahn", "badesaison"],
@@ -60,11 +64,23 @@ const SYNONYMS = {
   schnee: ["wetter", "temperatur"],
   sonne: ["wetter", "sonnenuntergang"],
   grad: ["wetter", "temperatur"],
-  einwohner: ["basisdaten", "terfens"],
+  einwohner: ["basisdaten", "einwohnerzahl"],
+  bevoelkerung: ["einwohner", "basisdaten"],
   hoch: ["seehoehe", "hoehe"],
   groß: ["flaeche", "basisdaten"],
   gross: ["flaeche", "basisdaten"],
-  kopf: ["haus", "steht", "kopf"]
+  kopf: ["haus", "steht", "kopf"],
+  buergermeister: ["buergermeister", "politik", "gemeinderat", "gartlacher"],
+  politik: ["buergermeister", "gemeinderat", "politik"],
+  person: ["persoenlichkeiten", "bekannte", "beruehmt"],
+  personen: ["persoenlichkeiten", "bekannte", "beruehmt"],
+  beruehmt: ["persoenlichkeiten", "bekannte"],
+  beruehmteste: ["persoenlichkeiten", "bekannte"],
+  prominent: ["persoenlichkeiten", "bekannte"],
+  menschen: ["persoenlichkeiten", "einwohner"],
+  heizwerk: ["biomasse", "nahwaerme", "wirtschaft"],
+  fernwaerme: ["biomasse", "nahwaerme", "wirtschaft"],
+  blumen: ["blumendorf", "basisdaten"]
 };
 
 const WEATHER_CODES = {
@@ -248,35 +264,42 @@ export function detectIntent(query) {
   return "knowledge";
 }
 
-function scoreKnowledgeEntry(entry, rawNorm, tokens, expandedTokens) {
+function scoreKnowledgeEntry(entry, rawNorm, specificTokens, expandedTokens) {
   let score = 0;
+  let kwOrTitleHits = 0;
   const titleNorm = normalizeDe(entry.title);
   const ansNorm = normalizeDe(entry.answer);
   const kws = (entry.keywords || []).map(normalizeDe);
 
   for (const kw of kws) {
-    if (!kw) continue;
+    if (!kw || UMBRELLA_TOKENS.has(kw)) continue;
     if (rawNorm.includes(kw) && kw.length >= 4) {
       score += kw.includes(" ") ? 14 : 9;
-    } else if (tokens.includes(kw)) {
+      kwOrTitleHits += 1;
+    } else if (specificTokens.includes(kw)) {
       score += 8;
+      kwOrTitleHits += 1;
     }
   }
 
   for (const t of expandedTokens) {
+    if (!t || UMBRELLA_TOKENS.has(t)) continue;
     if (kws.some((kw) => kw === t)) {
       score += 5;
-    } else if (kws.some((kw) => kw.length >= 4 && (kw.startsWith(t) || t.startsWith(kw)))) {
+      kwOrTitleHits += 1;
+    } else if (kws.some((kw) => kw.length >= 4 && t.length >= 4 && (kw.startsWith(t) || t.startsWith(kw)))) {
       score += 3;
+      kwOrTitleHits += 1;
     }
-    if (titleNorm.includes(t)) {
+    if (t.length >= 4 && titleNorm.includes(t)) {
       score += 4;
-    } else if (ansNorm.includes(t)) {
+      kwOrTitleHits += 1;
+    } else if (t.length >= 4 && ansNorm.includes(t)) {
       score += 1.5;
     }
   }
 
-  return score;
+  return kwOrTitleHits > 0 ? score : 0;
 }
 
 function formatWeatherAnswer(liveData) {
@@ -346,8 +369,14 @@ function formatStatusAnswer(liveData, statusData) {
     };
   }
 
-  if (statusData && typeof statusData.online === "boolean") {
-    const msg = statusData.online
+  const statusOnline =
+    statusData && typeof statusData.serverOnline === "boolean"
+      ? statusData.serverOnline
+      : statusData && typeof statusData.online === "boolean"
+        ? statusData.online
+        : null;
+  if (statusOnline !== null) {
+    const msg = statusOnline
       ? "Der Terfens-Homelab-Server ist aktuell 🟢 online. Terfens Chat, Schach, BESI Super Run & Odyssey 9 sollten erreichbar sein."
       : "Der Terfens-Homelab-Server ist aktuell 🟡 im Ruhezustand oder offline. Die statischen Seiten (Startseite, Quiz, Zeitreise, Events & dieser KI-Chat) funktionieren trotzdem normal – über den Server-Wecker kannst du den Betreiber benachrichtigen.";
     return {
@@ -542,7 +571,9 @@ export function answerQuestion(query, context = {}) {
   if (intent === "status") {
     const res = formatStatusAnswer(liveData, statusData);
     const hasServices = liveData && liveData.services && Array.isArray(liveData.services.items) && liveData.services.items.length > 0;
-    if (!hasServices && !statusData) {
+    const hasStatusBool =
+      statusData && (typeof statusData.serverOnline === "boolean" || typeof statusData.online === "boolean");
+    if (!hasServices && !hasStatusBool) {
       res.needsLiveFetch = "status";
     }
     return res;
@@ -567,25 +598,53 @@ export function answerQuestion(query, context = {}) {
     };
   }
 
-  // Knowledge base retrieval with synonym expansion
+  // Knowledge base retrieval with synonym expansion (ignore bare umbrella words)
   const tokens = tokenize(query);
-  const expanded = new Set(tokens);
-  for (const t of tokens) {
+  const specificTokens = tokens.filter((t) => !UMBRELLA_TOKENS.has(t));
+
+  if (specificTokens.length === 0 && tokens.length > 0) {
+    const overview = knowledge.find((e) => e.id === "basisdaten");
+    if (overview) {
+      return {
+        text: overview.answer,
+        links: Array.isArray(overview.links) ? overview.links.slice(0, 4) : [],
+        followUps: Array.isArray(overview.followUps) && overview.followUps.length
+          ? overview.followUps.slice(0, 3)
+          : ["Welche Ortsteile gibt es?", "Wann sind die nächsten Events?"],
+        intent: "knowledge",
+        needsLiveFetch: null,
+        sourceLabel: `Terfens-Wissen · ${overview.category}`
+      };
+    }
+  }
+
+  const expanded = new Set(specificTokens);
+  for (const t of specificTokens) {
     if (SYNONYMS[t]) {
-      for (const s of SYNONYMS[t]) expanded.add(normalizeDe(s));
+      for (const s of SYNONYMS[t]) {
+        const sn = normalizeDe(s);
+        if (sn && !UMBRELLA_TOKENS.has(sn)) expanded.add(sn);
+      }
     }
   }
   const expandedList = Array.from(expanded);
 
-  const ranked = knowledge
-    .map((entry) => ({
-      entry,
-      score: scoreKnowledgeEntry(entry, norm, tokens, expandedList)
-    }))
-    .filter((r) => r.score > 0)
-    .sort((a, b) => b.score - a.score);
+  const mentionsOtherCity =
+    /\b(innsbruck|wien|salzburg|graz|linz|klagenfurt|bregenz|muenchen|berlin|zuerich)\b/.test(norm) &&
+    !/\bterfens\b/.test(norm) &&
+    !/\bnach innsbruck\b/.test(norm);
 
-  if (ranked.length > 0 && ranked[0].score >= 5) {
+  const ranked = mentionsOtherCity
+    ? []
+    : knowledge
+        .map((entry) => ({
+          entry,
+          score: scoreKnowledgeEntry(entry, norm, specificTokens, expandedList)
+        }))
+        .filter((r) => r.score > 0)
+        .sort((a, b) => b.score - a.score);
+
+  if (ranked.length > 0 && ranked[0].score >= 7) {
     const best = ranked[0].entry;
     let text = best.answer;
     const links = Array.isArray(best.links) ? best.links.slice(0, 4) : [];
@@ -607,7 +666,7 @@ export function answerQuestion(query, context = {}) {
   }
 
   // Fallback check against the 48 Zeitreise archive photos (e.g. Widum, Mesnerhaus, Terfner Tunnel)
-  const photoMatch = searchZeitreisePhotos(photosCatalog, tokens);
+  const photoMatch = searchZeitreisePhotos(photosCatalog, specificTokens);
   if (photoMatch) {
     const yr = Array.isArray(photoMatch.yearRange)
       ? `${photoMatch.yearRange[0]}–${photoMatch.yearRange[1]}`
