@@ -117,6 +117,136 @@ function cleanSearchQuery(raw) {
   return stripped.length >= 2 ? stripped : trimmed;
 }
 
+const WIKI_ASPECTS = [
+  {
+    id: "geschichte",
+    terms: ["geschichte", "chronik", "historisch", "entstehung", "vergangenheit"],
+    headingRe: /geschichte|chronik|histor/i
+  },
+  {
+    id: "geografie",
+    terms: ["geografie", "geographie", "lage", "nachbargemeinden", "gliederung"],
+    headingRe: /geografi|geographi|lage|gliederung/i
+  },
+  {
+    id: "politik",
+    terms: ["politik", "buergermeister", "bürgermeister", "gemeinderat", "wappen"],
+    headingRe: /politik|bürgermeister|gemeinderat|wappen/i
+  },
+  {
+    id: "wirtschaft",
+    terms: ["wirtschaft", "infrastruktur", "verkehr", "bahn", "unternehmen"],
+    headingRe: /wirtschaft|infrastruktur|verkehr/i
+  },
+  {
+    id: "kultur",
+    terms: ["kultur", "sehenswuerdigkeiten", "sehenswürdigkeiten", "bauwerke", "brauchtum"],
+    headingRe: /kultur|sehenswürdigkeiten|bauwerke|brauchtum/i
+  },
+  {
+    id: "persoenlichkeiten",
+    terms: ["persoenlichkeiten", "persönlichkeiten", "beruehmte", "berühmte", "ehrenbuerger", "ehrenbürger"],
+    headingRe: /persönlichkeiten|ehrenbürger|söhne/i
+  },
+  {
+    id: "bevoelkerung",
+    terms: ["einwohner", "bevoelkerung", "bevölkerung"],
+    headingRe: /bevölkerung|einwohner|demografi/i
+  },
+  {
+    id: "klima",
+    terms: ["klima", "tourismus", "sport", "freizeit"],
+    headingRe: /klima|tourismus|sport|freizeit/i
+  }
+];
+
+function escapeRegExp(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function detectWikiAspect(rawQuery) {
+  const cleaned = String(rawQuery || "").trim();
+  const lower = cleaned.toLowerCase();
+  if (!lower) return null;
+
+  for (const aspect of WIKI_ASPECTS) {
+    const matchedTerm = aspect.terms.find((term) => {
+      const re = new RegExp(`(?:^|[^a-zäöüß])${escapeRegExp(term)}(?:$|[^a-zäöüß])`, "i");
+      return re.test(lower);
+    });
+    if (!matchedTerm) continue;
+
+    const stripRe = new RegExp(`\\b${escapeRegExp(matchedTerm)}\\b`, "ig");
+    const stripped = cleaned
+      .replace(stripRe, " ")
+      .replace(/\b(?:von|in|im|der|die|das|des|dem|zu|zum|zur|ueber|über|und)\b/ig, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    return {
+      id: aspect.id,
+      headingRe: aspect.headingRe,
+      searchQuery: stripped.length >= 2 ? stripped : cleaned
+    };
+  }
+
+  return null;
+}
+
+export function extractWikiSection(plainExtract, headingRe, maxLen = 620) {
+  const text = String(plainExtract || "");
+  if (!text || !(headingRe instanceof RegExp)) return null;
+
+  const headingPattern = /^(={2,4})\s*([^=]+?)\s*\1\s*$/gm;
+  const sections = [];
+  let match;
+  while ((match = headingPattern.exec(text)) !== null) {
+    sections.push({
+      level: match[1].length,
+      title: match[2].trim(),
+      headerStart: match.index,
+      bodyStart: match.index + match[0].length
+    });
+  }
+
+  for (let i = 0; i < sections.length; i += 1) {
+    const sec = sections[i];
+    if (!headingRe.test(sec.title)) continue;
+
+    let bodyEnd = text.length;
+    for (let j = i + 1; j < sections.length; j += 1) {
+      if (sections[j].level <= sec.level) {
+        bodyEnd = sections[j].headerStart;
+        break;
+      }
+    }
+
+    const rawBody = text
+      .slice(sec.bodyStart, bodyEnd)
+      .replace(/^(={2,4})\s*([^=]+?)\s*\1\s*$/gm, "\n$2:\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+
+    if (rawBody.replace(/\s+/g, "").length < 40) continue;
+
+    let trimmed = rawBody;
+    if (trimmed.length > maxLen) {
+      const slice = trimmed.slice(0, maxLen);
+      const lastPeriod = Math.max(slice.lastIndexOf(". "), slice.lastIndexOf(".\n"));
+      if (lastPeriod >= Math.floor(maxLen * 0.55)) {
+        trimmed = slice.slice(0, lastPeriod + 1).trim();
+      } else {
+        const lastSpace = slice.lastIndexOf(" ");
+        trimmed = `${(lastSpace > 40 ? slice.slice(0, lastSpace) : slice).trim()}…`;
+      }
+    }
+
+    return { sectionTitle: sec.title, text: trimmed };
+  }
+
+  return null;
+}
+
 function normalizeOpenMeteo(data) {
   const cur = data && data.current;
   const daily = data && data.daily;
@@ -250,9 +380,11 @@ export function createEdgeHandler({ nowFn = () => Date.now(), fetchFn = (...args
 
       let payload = null;
 
-      // 1. German Wikipedia search + REST summary
+      // 1. German Wikipedia search + optional section extraction + REST summary fallback
+      const aspect = detectWikiAspect(cleaned);
+      const searchTerm = aspect?.searchQuery || cleaned;
       const wikiSearchUrl =
-        `https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleaned)}&srlimit=3&utf8=1&format=json`;
+        `https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(searchTerm)}&srlimit=3&utf8=1&format=json`;
       const wikiSearch = await fetchJsonWithAbort(fetchFn, wikiSearchUrl, { "User-Agent": WIKI_USER_AGENT });
       const rawHits = Array.isArray(wikiSearch?.query?.search) ? wikiSearch.query.search : [];
       const qLower = cleaned.toLowerCase();
@@ -265,19 +397,47 @@ export function createEdgeHandler({ nowFn = () => Date.now(), fetchFn = (...args
         : rawHits;
       if (hits.length > 0 && hits[0]?.title) {
         const topTitle = String(hits[0].title);
-        const summaryUrl = `https://de.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topTitle.replace(/\s+/g, "_"))}`;
-        const summary = await fetchJsonWithAbort(fetchFn, summaryUrl, { "User-Agent": WIKI_USER_AGENT });
-        const extract = typeof summary?.extract === "string" ? summary.extract.trim() : "";
-        if (extract) {
-          payload = {
-            ok: true,
-            found: true,
-            source: "Wikipedia (DE)",
-            title: String(summary.title || topTitle),
-            extract,
-            url: summary?.content_urls?.desktop?.page || `https://de.wikipedia.org/wiki/${encodeURIComponent(topTitle.replace(/\s+/g, "_"))}`,
-            related: hits.slice(1, 3).map((h) => String(h.title || "")).filter(Boolean)
-          };
+        const related = hits.slice(1, 3).map((h) => String(h.title || "")).filter(Boolean);
+        const fallbackWikiUrl = `https://de.wikipedia.org/wiki/${encodeURIComponent(topTitle.replace(/\s+/g, "_"))}`;
+
+        if (aspect) {
+          const fullExtractUrl =
+            `https://de.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(topTitle)}&prop=extracts&explaintext=1&format=json`;
+          const fullData = await fetchJsonWithAbort(fetchFn, fullExtractUrl, { "User-Agent": WIKI_USER_AGENT });
+          const pages = fullData?.query?.pages && typeof fullData.query.pages === "object"
+            ? Object.values(fullData.query.pages)
+            : [];
+          const pageExtract = typeof pages[0]?.extract === "string" ? pages[0].extract : "";
+          const section = extractWikiSection(pageExtract, aspect.headingRe);
+          if (section) {
+            payload = {
+              ok: true,
+              found: true,
+              source: "Wikipedia (DE)",
+              title: String(pages[0]?.title || topTitle),
+              sectionTitle: section.sectionTitle,
+              extract: section.text,
+              url: fallbackWikiUrl,
+              related
+            };
+          }
+        }
+
+        if (!payload) {
+          const summaryUrl = `https://de.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topTitle.replace(/\s+/g, "_"))}`;
+          const summary = await fetchJsonWithAbort(fetchFn, summaryUrl, { "User-Agent": WIKI_USER_AGENT });
+          const extract = typeof summary?.extract === "string" ? summary.extract.trim() : "";
+          if (extract) {
+            payload = {
+              ok: true,
+              found: true,
+              source: "Wikipedia (DE)",
+              title: String(summary.title || topTitle),
+              extract,
+              url: summary?.content_urls?.desktop?.page || fallbackWikiUrl,
+              related
+            };
+          }
         }
       }
 

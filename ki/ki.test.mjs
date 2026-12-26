@@ -135,9 +135,36 @@ test("handles forced web search and formats Wikipedia/miss payloads cleanly", ()
   assert.equal(hit.links[0].url, "https://de.wikipedia.org/wiki/Kellerjoch");
   assert.ok(hit.followUps[0].includes("Schwaz"));
 
+  const sectionHit = formatWebSearchAnswer("Geschichte von Schwaz", {
+    ok: true,
+    found: true,
+    source: "Wikipedia (DE)",
+    title: "Schwaz",
+    sectionTitle: "Geschichte",
+    extract: "Die Stadt wurde 930 erstmals urkundlich erwähnt.",
+    url: "https://de.wikipedia.org/wiki/Schwaz",
+    related: []
+  });
+  assert.equal(sectionHit.sourceLabel, "Internet-Suche · Wikipedia (DE) · Geschichte");
+  assert.ok(sectionHit.text.startsWith("Schwaz – Geschichte\n\n"));
+
   const miss = formatWebSearchAnswer("xyz123", { ok: true, found: false });
   assert.ok(miss.text.includes("keinen direkten Kurz-Treffer"));
   assert.ok(miss.links.some((l) => l.url.includes("duckduckgo.com")));
+});
+
+test("answers transit timetable queries with ÖBB Scotty and VVT SmartRide links", () => {
+  assert.equal(detectIntent("Wann fährt die nächste S-Bahn ab Terfens-Weer?"), "transit");
+  assert.equal(detectIntent("Fahrplan Pill-Vomperbach"), "transit");
+
+  const ans = ask("Fahrplan Pill-Vomperbach");
+  assert.equal(ans.intent, "transit");
+  assert.equal(ans.needsLiveFetch, null);
+  assert.ok(ans.sourceLabel.includes("Fahrplan"));
+  assert.ok(ans.text.includes("Pill-Vomperbach"));
+  assert.ok(ans.text.includes("Terfens-Weer"));
+  assert.ok(ans.links.some((l) => l.url === "https://fahrplan.oebb.at/"));
+  assert.ok(ans.links.some((l) => l.url === "https://smartride.vvt.at/"));
 });
 
 test("answers server status accurately with and without live payload", () => {

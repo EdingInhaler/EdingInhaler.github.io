@@ -87,6 +87,7 @@
 }
 
 .ki-clear-btn,
+.ki-export-btn,
 .ki-web-toggle {
   flex-shrink: 0;
   padding: 0.45rem 0.85rem;
@@ -170,12 +171,47 @@
   align-items: flex-start;
 }
 
+.ki-msg-header {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
 .ki-msg-meta {
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.03em;
   color: var(--text-muted);
   text-transform: uppercase;
+}
+
+.ki-copy-btn {
+  padding: 0.14rem 0.52rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.ki-copy-btn:hover {
+  border-color: var(--accent-text);
+  color: var(--text-primary);
+}
+
+.ki-copy-btn:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.ki-copy-btn.is-copied {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .ki-bubble {
@@ -316,6 +352,7 @@
   }
 
   .ki-chip,
+  .ki-copy-btn,
   .ki-followup-btn,
   .ki-link-btn {
     transition: none;

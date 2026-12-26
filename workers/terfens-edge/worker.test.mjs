@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEdgeHandler } from "./worker.js";
+import { createEdgeHandler, detectWikiAspect, extractWikiSection } from "./worker.js";
 
 test("applies strict HTTP security headers and strips wildcard CORS on HTML", async () => {
   const handler = createEdgeHandler({
@@ -261,3 +261,74 @@ test("/api/web-search filters out unrelated fuzzy Wikipedia hits for Terfens que
   assert.equal(data.ok, true);
   assert.equal(data.found, false);
 });
+
+test("detectWikiAspect, extractWikiSection, and /api/web-search return matching section or fall back to summary", async () => {
+  const aspect = detectWikiAspect("Geschichte von Schwaz");
+  assert.ok(aspect);
+  assert.equal(aspect.id, "geschichte");
+  assert.equal(aspect.searchQuery, "Schwaz");
+
+  const sampleExtract = [
+    "Schwaz ist eine Bezirkshauptstadt in Tirol.",
+    "",
+    "== Geografie ==",
+    "Die Stadt liegt im mittleren Unterinntal am Fuß des Kellerjochs.",
+    "",
+    "== Geschichte ==",
+    "Der Raum um Schwaz war bereits in der Jungsteinzeit besiedelt. Die Örtlichkeit wurde 930 erstmals urkundlich erwähnt und im 15. Jahrhundert durch den Silberbergbau bekannt.",
+    "",
+    "== Kultur ==",
+    "Sehenswert sind Burg Freundsberg und die Pfarrkirche."
+  ].join("\n");
+
+  const sec = extractWikiSection(sampleExtract, aspect.headingRe);
+  assert.ok(sec);
+  assert.equal(sec.sectionTitle, "Geschichte");
+  assert.ok(sec.text.includes("930 erstmals"));
+
+  const handlerSection = createEdgeHandler({
+    fetchFn: async (url) => {
+      const s = String(url);
+      if (s.includes("list=search")) {
+        return new Response(JSON.stringify({ query: { search: [{ title: "Schwaz" }, { title: "Tirol" }] } }), { status: 200 });
+      }
+      if (s.includes("prop=extracts")) {
+        return new Response(
+          JSON.stringify({
+            query: {
+              pages: {
+                123: { title: "Schwaz", extract: sampleExtract }
+              }
+            }
+          }),
+          { status: 200 }
+        );
+      }
+      if (s.includes("rest_v1/page/summary")) {
+        return new Response(
+          JSON.stringify({ title: "Schwaz", extract: "Kurzfassung Schwaz." }),
+          { status: 200 }
+        );
+      }
+      return new Response("not found", { status: 404 });
+    }
+  });
+
+  const secRes = await handlerSection(new Request("https://terfens.me/api/web-search?q=Geschichte+von+Schwaz"));
+  assert.equal(secRes.status, 200);
+  const secData = await secRes.json();
+  assert.equal(secData.ok, true);
+  assert.equal(secData.found, true);
+  assert.equal(secData.sectionTitle, "Geschichte");
+  assert.ok(secData.extract.includes("Silberbergbau"));
+  assert.deepEqual(secData.related, ["Tirol"]);
+
+  const fbRes = await handlerSection(new Request("https://terfens.me/api/web-search?q=Tourismus+in+Schwaz"));
+  assert.equal(fbRes.status, 200);
+  const fbData = await fbRes.json();
+  assert.equal(fbData.ok, true);
+  assert.equal(fbData.found, true);
+  assert.equal(fbData.sectionTitle, undefined);
+  assert.equal(fbData.extract, "Kurzfassung Schwaz.");
+});
+

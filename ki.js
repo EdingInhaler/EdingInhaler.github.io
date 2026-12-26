@@ -4,6 +4,8 @@ const LIVE_WEATHER_ENDPOINT = "https://guessr-api.terfens.me/api/terfens-live";
 const STATUS_ENDPOINT = "/api/status";
 const WEB_SEARCH_ENDPOINT = "/api/web-search";
 const LIVE_CACHE_TTL_MS = 120_000;
+const HISTORY_STORAGE_KEY = "terfens_ki_history_v1";
+const MAX_HISTORY_ITEMS = 30;
 
 function createEl(tag, className, text) {
   const el = document.createElement(tag);
@@ -35,11 +37,105 @@ async function fetchWithTimeout(url, timeoutMs = 4500) {
   }
 }
 
+async function copyTextSafe(text) {
+  const value = String(text || "");
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch (_) {
+      // Fallback below
+    }
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = value;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return Boolean(ok);
+  } catch (_) {
+    return false;
+  }
+}
+
+function sanitizeHistoryEntry(entry) {
+  if (!entry || typeof entry !== "object") return null;
+  if (entry.role !== "user" && entry.role !== "bot") return null;
+  if (typeof entry.text !== "string" || !entry.text.trim()) return null;
+
+  if (entry.role === "user") {
+    return { role: "user", text: entry.text.slice(0, 400) };
+  }
+
+  const links = Array.isArray(entry.links)
+    ? entry.links
+        .filter((l) => l && typeof l.label === "string" && isSafeLink(l.url))
+        .slice(0, 6)
+        .map((l) => ({
+          label: l.label.slice(0, 80),
+          url: l.url,
+          external: Boolean(l.external)
+        }))
+    : [];
+
+  return {
+    role: "bot",
+    text: entry.text.slice(0, 4000),
+    sourceLabel: typeof entry.sourceLabel === "string" ? entry.sourceLabel.slice(0, 120) : "Terfens KI-Assistent",
+    links,
+    originalQuery: typeof entry.originalQuery === "string" ? entry.originalQuery.slice(0, 280) : ""
+  };
+}
+
+function loadPersistedState() {
+  try {
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    const messages = Array.isArray(parsed.messages)
+      ? parsed.messages.map(sanitizeHistoryEntry).filter(Boolean).slice(-MAX_HISTORY_ITEMS)
+      : [];
+    return {
+      webSearchEnabled: typeof parsed.webSearchEnabled === "boolean" ? parsed.webSearchEnabled : true,
+      messages
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+function savePersistedState(state) {
+  try {
+    const payload = {
+      webSearchEnabled: Boolean(state.webSearchEnabled),
+      messages: state.messages.slice(-MAX_HISTORY_ITEMS)
+    };
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(payload));
+  } catch (_) {
+    // Ignore storage quota / private mode restrictions
+  }
+}
+
+function clearPersistedState() {
+  try {
+    localStorage.removeItem(HISTORY_STORAGE_KEY);
+  } catch (_) {
+    // Ignore
+  }
+}
+
 async function boot() {
   const messagesEl = document.getElementById("ki-messages");
   const formEl = document.getElementById("ki-form");
   const inputEl = document.getElementById("ki-input");
   const sendBtn = document.getElementById("ki-send-btn");
+  const exportBtn = document.getElementById("ki-export-btn");
   const clearBtn = document.getElementById("ki-clear-btn");
   const webToggleBtn = document.getElementById("ki-web-toggle");
   const startersEl = document.getElementById("ki-starters");
@@ -52,6 +148,7 @@ async function boot() {
   let liveCache = { data: null, ts: 0 };
   let statusCache = { data: null, ts: 0 };
   let webSearchEnabled = true;
+  let history = [];
   let busy = false;
 
   try {
@@ -80,6 +177,10 @@ async function boot() {
     }
   }
 
+  function persist() {
+    savePersistedState({ webSearchEnabled, messages: history });
+  }
+
   function scrollBottom() {
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
@@ -90,25 +191,52 @@ async function boot() {
     }
   }
 
-  function appendUserMessage(text) {
+  function appendUserMessage(text, { record = true } = {}) {
     clearOldFollowUps();
     const wrap = createEl("div", "ki-msg ki-msg--user");
     wrap.appendChild(createEl("span", "ki-msg-meta", "Du"));
     wrap.appendChild(createEl("div", "ki-bubble", text));
     messagesEl.appendChild(wrap);
+    if (record) {
+      history.push({ role: "user", text });
+      if (history.length > MAX_HISTORY_ITEMS) history = history.slice(-MAX_HISTORY_ITEMS);
+      persist();
+    }
     scrollBottom();
   }
 
-  function appendBotMessage(result, { isLoading = false, originalQuery = "" } = {}) {
+  function appendBotMessage(result, { isLoading = false, originalQuery = "", record = true } = {}) {
     const wrap = createEl("div", "ki-msg ki-msg--bot");
-    wrap.appendChild(createEl("span", "ki-msg-meta", result.sourceLabel || "Terfens KI-Assistent"));
+    const headerRow = createEl("div", "ki-msg-header");
+    const sourceLabel = result.sourceLabel || "Terfens KI-Assistent";
+    headerRow.appendChild(createEl("span", "ki-msg-meta", sourceLabel));
+
+    if (!isLoading) {
+      const copyBtn = createEl("button", "ki-copy-btn", "Kopieren");
+      copyBtn.type = "button";
+      copyBtn.setAttribute("aria-label", "Antwort kopieren");
+      copyBtn.addEventListener("click", async () => {
+        const ok = await copyTextSafe(result.text);
+        copyBtn.textContent = ok ? "Kopiert ✓" : "Fehler";
+        copyBtn.classList.toggle("is-copied", ok);
+        setTimeout(() => {
+          copyBtn.textContent = "Kopieren";
+          copyBtn.classList.remove("is-copied");
+        }, 1800);
+      });
+      headerRow.appendChild(copyBtn);
+    }
+
+    wrap.appendChild(headerRow);
     const bubble = createEl("div", isLoading ? "ki-bubble ki-bubble--loading" : "ki-bubble", result.text);
     wrap.appendChild(bubble);
 
+    const safeLinks = [];
     if (!isLoading && Array.isArray(result.links) && result.links.length > 0) {
       const linksRow = createEl("div", "ki-links");
       for (const l of result.links) {
         if (!isSafeLink(l.url)) continue;
+        safeLinks.push({ label: l.label, url: l.url, external: Boolean(l.external) });
         const a = createEl("a", "ki-link-btn", `${l.label} →`);
         a.href = l.url;
         if (l.external) {
@@ -138,6 +266,18 @@ async function boot() {
           followRow.appendChild(btn);
         }
         wrap.appendChild(followRow);
+      }
+
+      if (record) {
+        history.push({
+          role: "bot",
+          text: String(result.text || ""),
+          sourceLabel,
+          links: safeLinks,
+          originalQuery
+        });
+        if (history.length > MAX_HISTORY_ITEMS) history = history.slice(-MAX_HISTORY_ITEMS);
+        persist();
       }
     }
 
@@ -185,8 +325,7 @@ async function boot() {
   async function runWebLookup(queryText) {
     const q = String(queryText || "").trim();
     if (q.length < 2) return null;
-    const payload = await fetchWithTimeout(`${WEB_SEARCH_ENDPOINT}?q=${encodeURIComponent(q)}`, 5000);
-    return payload;
+    return await fetchWithTimeout(`${WEB_SEARCH_ENDPOINT}?q=${encodeURIComponent(q)}`, 5000);
   }
 
   function showWelcome() {
@@ -198,7 +337,70 @@ async function boot() {
       now: new Date()
     });
     welcome.sourceLabel = "Terfens KI-Assistent";
-    appendBotMessage(welcome);
+    appendBotMessage(welcome, { record: false });
+  }
+
+  function restoreHistory() {
+    const saved = loadPersistedState();
+    if (!saved) return false;
+    webSearchEnabled = saved.webSearchEnabled;
+    if (!saved.messages.length) return false;
+    history = saved.messages;
+    messagesEl.textContent = "";
+    for (const item of history) {
+      if (item.role === "user") {
+        appendUserMessage(item.text, { record: false });
+      } else {
+        appendBotMessage(
+          {
+            text: item.text,
+            sourceLabel: item.sourceLabel,
+            links: item.links,
+            followUps: []
+          },
+          { originalQuery: item.originalQuery || "", record: false }
+        );
+      }
+    }
+    return true;
+  }
+
+  function exportTranscript() {
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const items = history.length
+      ? history
+      : [
+          {
+            role: "bot",
+            sourceLabel: "Terfens KI-Assistent",
+            text: messagesEl.querySelector(".ki-bubble")?.textContent || "Terfens KI-Chat"
+          }
+        ];
+
+    const lines = [`Terfens KI-Assistent – Chat-Export (${dateStr})`, "=".repeat(48), ""];
+    for (const m of items) {
+      if (m.role === "user") {
+        lines.push(`DU:\n${m.text}\n`);
+      } else {
+        lines.push(`${(m.sourceLabel || "KI").toUpperCase()}:\n${m.text}`);
+        if (Array.isArray(m.links) && m.links.length > 0) {
+          for (const l of m.links) {
+            lines.push(`- ${l.label}: ${l.url}`);
+          }
+        }
+        lines.push("");
+      }
+    }
+
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `terfens-ki-chat-${dateStr}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function handleQuestion(rawQuery) {
@@ -228,7 +430,7 @@ async function boot() {
           text: result.needsLiveFetch === "weather" ? "Rufe aktuelles Wetter für Terfens ab …" : "Prüfe Live-Status der Terfens-Projekte …",
           sourceLabel: "Live-Abruf"
         },
-        { isLoading: true }
+        { isLoading: true, record: false }
       );
       await ensureLiveData(result.needsLiveFetch);
       loadingNode.remove();
@@ -246,7 +448,7 @@ async function boot() {
           text: "Schau kostenlos im Internet nach (Wikipedia / DuckDuckGo) …",
           sourceLabel: "Internet-Suche"
         },
-        { isLoading: true }
+        { isLoading: true, record: false }
       );
       const webPayload = await runWebLookup(lookupQuery);
       loadingNode.remove();
@@ -254,7 +456,6 @@ async function boot() {
       if (webPayload && webPayload.ok) {
         result = formatWebSearchAnswer(lookupQuery, webPayload);
       } else {
-        // Offline or worker not yet redeployed: graceful clickable search links
         result = {
           text: result.forceWebSearch
             ? `Die direkte Internet-Suche ist gerade nicht erreichbar (offline oder kurz pausiert). Über die Links unten kannst du „${lookupQuery}“ direkt kostenlos nachschlagen.`
@@ -284,6 +485,21 @@ async function boot() {
     handleQuestion(inputEl.value);
   });
 
+  inputEl.addEventListener("keydown", (evt) => {
+    if (evt.key === "ArrowUp" && inputEl.value.trim() === "") {
+      for (let i = history.length - 1; i >= 0; i -= 1) {
+        if (history[i].role === "user") {
+          evt.preventDefault();
+          inputEl.value = history[i].text;
+          inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+          break;
+        }
+      }
+    } else if (evt.key === "Escape") {
+      inputEl.value = "";
+    }
+  });
+
   startersEl?.addEventListener("click", (evt) => {
     const btn = evt.target.closest("[data-ki-prompt]");
     if (!btn) return;
@@ -293,15 +509,21 @@ async function boot() {
   webToggleBtn?.addEventListener("click", () => {
     webSearchEnabled = !webSearchEnabled;
     syncWebToggle();
+    persist();
   });
 
+  exportBtn?.addEventListener("click", exportTranscript);
+
   clearBtn?.addEventListener("click", () => {
+    history = [];
+    clearPersistedState();
     showWelcome();
     inputEl.focus();
   });
 
+  const restored = restoreHistory();
   syncWebToggle();
-  showWelcome();
+  if (!restored) showWelcome();
 
   const initialQ = new URLSearchParams(window.location.search).get("q");
   if (initialQ && initialQ.trim()) {

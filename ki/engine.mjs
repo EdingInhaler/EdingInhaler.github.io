@@ -138,6 +138,7 @@ const HELP_RE = /\b(hilfe|was\s+kannst\s+du|themen|woruber|worueber|uebersicht|u
 const TIME_RE = /\b(wie\s+spaet|wie\s+spat|uhrzeit|welcher\s+tag|welches\s+datum|datum\s+heute|wieviel\s+uhr)\b/i;
 const WEATHER_RE = /\b(wetter|temperatur|grad|regen|regnet|schnee|schneit|sonnenuntergang|sonnenaufgang|vorhersage|wetterbericht|wind|kalt|warm|hitze|frost)\b/i;
 const STATUS_RE = /\b(server\s*(status|online|offline|an|aus|laeuft|lauft)|status\s*(der\s+)?(projekte|server)|ist\s+(der\s+)?(server|chat|schach|besi|odyssey)|laeuft\s+(chat|schach|besi|odyssey|server)|online\s+status)\b/i;
+const TRANSIT_RE = /\b(abfahrt|abfahrten|abfahrtsmonitor|fahrplan|oebb|oebb\s*scotty|scotty|vvt|smartride|naechste[rn]?\s+(?:zug|s-?bahn|sbahn|bus)|wann\s+faehrt\s+(?:der|die)?\s*(?:naechste\s+)?(?:zug|s-?bahn|sbahn|bus))\b/i;
 const WEB_FORCE_RE = /^(?:suche\s+(?:bitte\s+)?(?:im\s+internet|im\s+web|online|auf\s+wikipedia|bei\s+google)\s+(?:nach\s+)?|schau\s+(?:bitte\s+)?(?:im\s+internet|im\s+web|online)\s+(?:nach\s+)?|google\s+|wikipedia\s+)(.+)$/i;
 
 function extractForcedWebQuery(query) {
@@ -156,7 +157,14 @@ export function formatWebSearchAnswer(originalQuery, payload) {
   const wikiSearchUrl = `https://de.wikipedia.org/w/index.php?search=${encodeURIComponent(q)}`;
 
   if (payload && payload.ok && payload.found && payload.extract) {
-    const title = payload.title ? `${payload.title}\n\n` : "";
+    const sectionTitle = typeof payload.sectionTitle === "string" && payload.sectionTitle.trim()
+      ? payload.sectionTitle.trim()
+      : "";
+    const title = payload.title
+      ? sectionTitle
+        ? `${payload.title} – ${sectionTitle}\n\n`
+        : `${payload.title}\n\n`
+      : "";
     const links = [];
     if (payload.url) {
       links.push({
@@ -169,6 +177,7 @@ export function formatWebSearchAnswer(originalQuery, payload) {
     const followUps = Array.isArray(payload.related) && payload.related.length > 0
       ? payload.related.slice(0, 2).map((r) => `Suche im Internet nach ${r}`)
       : ["Welche Ortsteile gibt es?", "Wie lange noch bis Silvester?"];
+    const sourceBase = `Internet-Suche · ${payload.source || "Web"}`;
     return {
       text: `${title}${payload.extract}`,
       links,
@@ -176,7 +185,7 @@ export function formatWebSearchAnswer(originalQuery, payload) {
       intent: "web",
       needsLiveFetch: null,
       isFallback: false,
-      sourceLabel: `Internet-Suche · ${payload.source || "Web"}`
+      sourceLabel: sectionTitle ? `${sourceBase} · ${sectionTitle}` : sourceBase
     };
   }
 
@@ -237,7 +246,7 @@ function formatSunClock(isoStr) {
 /**
  * Detect primary intent of a German Terfens question.
  * @param {string} query
- * @returns {"greeting" | "help" | "time" | "weather" | "status" | "events" | "web" | "knowledge"}
+ * @returns {"greeting" | "help" | "time" | "weather" | "status" | "transit" | "events" | "web" | "knowledge"}
  */
 export function detectIntent(query) {
   if (extractForcedWebQuery(query)) return "web";
@@ -248,6 +257,7 @@ export function detectIntent(query) {
   if (TIME_RE.test(norm)) return "time";
   if (WEATHER_RE.test(norm)) return "weather";
   if (STATUS_RE.test(norm)) return "status";
+  if (TRANSIT_RE.test(norm)) return "transit";
 
   if (
     /\b(event|events|termin|termine|kalender|countdown|feiertag|feiertage|naechstes\s+event|wann\s+ist|wie\s+lange\s+noch)\b/.test(norm)
@@ -402,6 +412,37 @@ function formatStatusAnswer(liveData, statusData) {
     intent: "status",
     needsLiveFetch: "status",
     sourceLabel: "Offline-Hinweis"
+  };
+}
+
+function formatTransitAnswer(norm) {
+  const mentionsPill = /pill|vomperbach/.test(norm);
+  const mentionsWeer = /terfens\s*weer|neu\s*terfens|\bweer\b/.test(norm);
+
+  let intro = "Die nächsten Live-Abfahrten für Terfens findest du direkt im offiziellen Abfahrtsmonitor (S-Bahn Tirol & VVT-Regiobusse):";
+  if (mentionsPill && !mentionsWeer) {
+    intro = "Die nächsten Live-Abfahrten ab **Pill-Vomperbach** (Osten / Ortsteil Vomperbach) findest du direkt bei ÖBB Scotty & VVT SmartRide:";
+  } else if (mentionsWeer && !mentionsPill) {
+    intro = "Die nächsten Live-Abfahrten ab **Terfens-Weer** (Westen / Neu-Terfens) findest du direkt bei ÖBB Scotty & VVT SmartRide:";
+  }
+
+  return {
+    text:
+      `${intro.replace(/\*\*/g, "")}\n` +
+      "• Terfens-Weer (Westen / Neu-Terfens) – S-Bahn Tirol tagsüber im Halbstundentakt Richtung Innsbruck Hbf sowie Schwaz / Jenbach / Wörgl\n" +
+      "• Pill-Vomperbach (Osten / Vomperbach) – S-Bahn Tirol tagsüber im Halbstundentakt + direkte Nähe zu A12 & Innradweg\n" +
+      "• Ergänzend fahren VVT-Regiobusse zwischen Dorf, Vomperbach, Schwaz und Innsbruck.\n\n" +
+      "Tipp: Im Abfahrtsmonitor einfach „Terfens-Weer“ oder „Pill-Vomperbach“ eingeben.",
+    links: [
+      { label: "ÖBB Scotty Abfahrten", url: "https://fahrplan.oebb.at/", external: true },
+      { label: "VVT SmartRide Fahrplan", url: "https://smartride.vvt.at/", external: true },
+      { label: "S-Bahn auf Terfens-Karte", url: "index.html?poi=sbahn-terfens-weer#karte" }
+    ],
+    followUps: ["Wie komme ich mit dem Auto nach Terfens?", "Wie ist das Wetter in Terfens?", "Wann sind die nächsten Events?"],
+    intent: "transit",
+    needsLiveFetch: null,
+    isFallback: false,
+    sourceLabel: "Fahrplan & ÖPNV · Terfens"
   };
 }
 
@@ -577,6 +618,10 @@ export function answerQuestion(query, context = {}) {
       res.needsLiveFetch = "status";
     }
     return res;
+  }
+
+  if (intent === "transit") {
+    return formatTransitAnswer(norm);
   }
 
   if (intent === "events") {
