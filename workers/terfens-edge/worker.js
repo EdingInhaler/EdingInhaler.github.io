@@ -43,6 +43,22 @@ export function buildHttpCsp(pathname = "/") {
       "form-action 'self'"
     ].join("; ");
   }
+  if (p === "/ki" || p === "/ki.html") {
+    return [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self'",
+      "img-src 'self' data:",
+      "connect-src 'self' https://guessr-api.terfens.me",
+      "frame-src 'none'",
+      "worker-src 'self'",
+      "manifest-src 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'"
+    ].join("; ");
+  }
   if (p === "/ausfluege" || p === "/ausfluege.html" || p === "/ortsteile" || p === "/ortsteile.html") {
     return [
       "default-src 'self'",

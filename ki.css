@@ -1,0 +1,316 @@
+.ki-main {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 1.75rem 1.25rem 3.5rem;
+}
+
+.ki-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  border-radius: 18px;
+  border: 1px solid var(--border-color);
+  background:
+    radial-gradient(ellipse at 85% 5%, var(--accent-soft), transparent 55%),
+    var(--bg-card);
+  box-shadow: var(--shadow-elevated);
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.ki-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ki-header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-width: 62ch;
+}
+
+.ki-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ki-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.ki-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.26rem 0.68rem;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.ki-header h1 {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3.6vw, 2.45rem);
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.ki-subtitle {
+  font-size: 0.96rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.ki-clear-btn {
+  flex-shrink: 0;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.84rem;
+}
+
+/* Starter chips */
+.ki-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.ki-chip {
+  padding: 0.42rem 0.82rem;
+  border-radius: 999px;
+  border: 1px solid var(--control-border);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+}
+
+.ki-chip:hover {
+  border-color: var(--accent-text);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  transform: translateY(-1px);
+}
+
+/* Messages area */
+.ki-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-height: 320px;
+  max-height: 58vh;
+  overflow-y: auto;
+  padding: 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  scroll-behavior: smooth;
+}
+
+.ki-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: min(86%, 640px);
+  animation: kiPop 0.2s var(--ease-out) both;
+}
+
+@keyframes kiPop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ki-msg--user {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.ki-msg--bot {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+
+.ki-msg-meta {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.ki-bubble {
+  padding: 0.85rem 1.05rem;
+  border-radius: 14px;
+  line-height: 1.55;
+  font-size: 0.95rem;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.ki-msg--user .ki-bubble {
+  background: var(--accent);
+  color: #f4f2ec;
+  border-bottom-right-radius: 4px;
+}
+
+.ki-msg--bot .ki-bubble {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-bottom-left-radius: 4px;
+}
+
+.ki-bubble--loading {
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.ki-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+}
+
+.ki-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.68rem;
+  border-radius: 8px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.16s ease;
+}
+
+.ki-link-btn:hover {
+  text-decoration: underline;
+}
+
+.ki-followups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  margin-top: 0.15rem;
+}
+
+.ki-followup-btn {
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.ki-followup-btn:hover {
+  border-color: var(--accent-text);
+  color: var(--text-primary);
+}
+
+/* Composer */
+.ki-composer {
+  display: flex;
+  gap: 0.65rem;
+  align-items: stretch;
+}
+
+.ki-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.78rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--control-border);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.96rem;
+}
+
+.ki-input::placeholder {
+  color: var(--text-muted);
+}
+
+.ki-input:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.ki-send-btn {
+  flex-shrink: 0;
+  padding-inline: 1.25rem;
+}
+
+.ki-privacy-note {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .ki-msg {
+    max-width: 94%;
+  }
+
+  .ki-composer {
+    flex-direction: column;
+  }
+
+  .ki-send-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ki-msg {
+    animation: none;
+  }
+
+  .ki-chip,
+  .ki-followup-btn,
+  .ki-link-btn {
+    transition: none;
+  }
+
+  .ki-chip:hover {
+    transform: none;
+  }
+
+  .ki-messages {
+    scroll-behavior: auto;
+  }
+}

@@ -840,7 +840,7 @@ function initMobileNav() {
   };
 
   const syncInert = () => {
-    const isMobile = window.innerWidth <= 720;
+    const isMobile = window.innerWidth <= 960;
     nav.inert = isMobile && !isOpen;
     setBackgroundInert(isMobile && isOpen);
   };
@@ -896,7 +896,7 @@ function initMobileNav() {
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => document.body.classList.remove("is-resizing"), 150);
 
-    if (window.innerWidth > 720) {
+    if (window.innerWidth > 960) {
       setOpen(false);
     } else {
       syncInert();
@@ -2615,6 +2615,7 @@ const SITE_SEARCH_INDEX = [
   { title: "Terfens Zeitreise", desc: "Jahr historischer Fotos erraten & Damals-vs.-Heute-Entdecker", tag: "Spiel", url: "zeitreise.html" },
   { title: "Terfens Quiz", desc: "20 Fragen zu Terfens – Klassik & Schnellrunde, 100 % offline", tag: "Spiel", url: "quiz.html" },
   { title: "Events & Silvester-Countdown", desc: "Nächste Termine in Terfens, Silvester, Bergfeuer, Grasausläuten & Feiertage (.ics)", tag: "Live", url: "events.html" },
+  { title: "Terfens KI-Assistent (KI-Chat)", desc: "Chatbot für Fragen zu Ortsteilen, Ausflügen, Geschichte, Live-Wetter & Events", tag: "KI", url: "ki.html" },
   { title: "Terfens Chat", desc: "Ende-zu-Ende-verschlüsselter Community-Chat (PWA)", tag: "Projekt", url: "https://chat.terfens.me", external: true },
   { title: "Terfens Schach", desc: "Online-Schach, Bots, 120+ Taktiken & Stockfish WASM", tag: "Projekt", url: "https://schach.terfens.me", external: true },
   { title: "BESI Super Run", desc: "Multiplayer 2D-Jump-&-Run mit Livekurs", tag: "Projekt", url: "https://besirunner.terfens.me", external: true },

@@ -1,0 +1,279 @@
+[
+  {
+    "id": "basisdaten",
+    "title": "Basisdaten & Lage von Terfens",
+    "category": "Überblick",
+    "keywords": ["terfens", "gemeinde", "plz", "postleitzahl", "bezirk", "schwaz", "tirol", "flaeche", "hoehe", "seehoehe", "einwohner", "basisdaten", "fakten", "steckbrief", "gemeindeamt", "dorfplatz", "sonnenterrasse", "inntal"],
+    "answer": "Terfens (PLZ 6123) liegt im Bezirk Schwaz in Tirol auf der Sonnenterrasse am Nordufer des Inns. Der Ortskern (Terfens Dorf) befindet sich auf rund 591 m ü. A., die gesamte Gemeindefläche beträgt 15,22 km². Das Gemeindeamt steht am Dorfplatz 1. Offizielle Gemeindemitteilungen findest du direkt bei der Gemeinde Terfens (terfens.tirol.gv.at).",
+    "links": [
+      { "label": "Startseite & Kennzahlen", "url": "index.html" },
+      { "label": "Gemeinde Terfens (offiziell)", "url": "https://www.terfens.tirol.gv.at", "external": true }
+    ],
+    "followUps": ["Welche Ortsteile gibt es?", "Wie komme ich mit der S-Bahn hin?", "Was zeigt das Gemeindewappen?"]
+  },
+  {
+    "id": "ortsteile-ueberblick",
+    "title": "Die sechs Siedlungsräume & Ortsteile",
+    "category": "Ortsteile",
+    "keywords": ["ortsteile", "siedlungsraeume", "welche ortsteile", "dorf", "vomperbach", "neu-terfens", "umlberg", "weisslahn", "eggen", "schloegelsbach", "mairbach", "forchat", "groesster ortsteil"],
+    "answer": "Terfens gliedert sich in sechs Siedlungsräume: Terfens Dorf (Ortskern auf 591 m ü. A.), Neu-Terfens (Wohn- und Freizeitgebiet im Talboden), Vomperbach (bevölkerungsreichster Ortsteil im Osten), Umlberg (sonniger Bergweiler auf rund 820 m ü. A.), Eggen / Schlögelsbach / Mairbach sowie den Bereich Weißlahn am Naturbadesee.",
+    "links": [
+      { "label": "Alle Ortsteile im Detail", "url": "ortsteile.html" },
+      { "label": "Karte auf der Startseite", "url": "index.html#karte" }
+    ],
+    "followUps": ["Erzähl mir mehr über Vomperbach", "Was ist in Terfens Dorf?", "Wie komme ich nach Umlberg?"]
+  },
+  {
+    "id": "terfens-dorf",
+    "title": "Terfens Dorf",
+    "category": "Ortsteile",
+    "keywords": ["terfens dorf", "ortskern", "zentrum", "dorfplatz", "gemeindeamt", "sonnenterrasse dorf"],
+    "answer": "Terfens Dorf bildet den historischen Ortskern auf rund 591 m ü. A. auf der sonnigen Mittelgebirgsterrasse über dem Inntal. Rund um den Dorfplatz liegen die Pfarrkirche St. Juliana, das denkmalgeschützte Widum, das alte Mesnerhaus, der Friedhof mit Kriegerdenkmal, der Laufbrunnen „Maria mit Kind“ sowie das Gemeindeamt.",
+    "links": [
+      { "label": "Terfens Dorf ansehen", "url": "ortsteile.html#dorf" },
+      { "label": "Pfarrkirche in Zeitreise", "url": "zeitreise.html" }
+    ],
+    "followUps": ["Was gibt es über die Pfarrkirche St. Juliana?", "Welche Ausflüge starten im Dorf?"]
+  },
+  {
+    "id": "vomperbach",
+    "title": "Ortsteil Vomperbach",
+    "category": "Ortsteile",
+    "keywords": ["vomperbach", "christuskirche", "oelberggrotte", "bahnbruecke", "groesster ortsteil", "planetenlehrpfad vomperbach"],
+    "answer": "Vomperbach ist der größte Ortsteil von Terfens und liegt direkt am Vomper Bach an der Grenze zu Vomp. Hier befinden sich die Christuskirche, die Ölberggrotte, das „Haus steht Kopf“ (nahe der Autobahn-Abfahrt) sowie der Ausgangspunkt des Planetenlehrpfads im Forchat. Zudem ist Vomperbach gut an Innradweg, A12 und die S-Bahn-Haltestelle Pill-Vomperbach angebunden.",
+    "links": [
+      { "label": "Ortsteil Vomperbach", "url": "ortsteile.html#vomperbach" },
+      { "label": "Infos zum Haus steht Kopf", "url": "ortsteile.html#vomperbach" }
+    ],
+    "followUps": ["Wann wurde das Haus steht Kopf eröffnet?", "Was ist der Planetenlehrpfad?"]
+  },
+  {
+    "id": "neu-terfens",
+    "title": "Neu-Terfens",
+    "category": "Ortsteile",
+    "keywords": ["neu-terfens", "neu terfens", "neuterfens", "talboden"],
+    "answer": "Neu-Terfens liegt im Talboden zwischen Terfens Dorf und dem Inn. Der Ortsteil verbindet ruhiges Wohnen mit kurzen Wegen zur S-Bahn-Haltestelle Terfens-Weer, zum Innradweg und zum Naturbadesee Weißlahn.",
+    "links": [
+      { "label": "Neu-Terfens im Überblick", "url": "ortsteile.html#neu-terfens" }
+    ],
+    "followUps": ["Wie ist die S-Bahn-Anbindung?", "Wie groß ist der Badesee Weißlahn?"]
+  },
+  {
+    "id": "umlberg",
+    "title": "Bergweiler Umlberg",
+    "category": "Ortsteile",
+    "keywords": ["umlberg", "bergweiler", "820", "aussicht", "panoramablick", "wanderstart ganalm"],
+    "answer": "Umlberg ist ein sonniger Bergweiler oberhalb des Dorfs auf rund 820 m ü. A. Von dort öffnet sich ein weiter Blick ins Tiroler Inntal hinüber zu Kellerjoch und Gilfert. Gleichzeitig ist Umlberg ein beliebter Ausgangspunkt für Wanderungen Richtung Ganalm und Vomper Loch.",
+    "links": [
+      { "label": "Umlberg entdecken", "url": "ortsteile.html#umlberg" },
+      { "label": "Tour Umlberg & Ganalm", "url": "ausfluege.html" }
+    ],
+    "followUps": ["Wie hoch liegt die Ganalm?", "Welche Berge sieht man von Terfens?"]
+  },
+  {
+    "id": "weisslahn-ortsteil",
+    "title": "Siedlungsraum Weißlahn",
+    "category": "Ortsteile",
+    "keywords": ["weisslahn ortsteil", "naherholung", "freizeitgebiet", "innauen"],
+    "answer": "Weißlahn liegt im östlichen Talboden von Terfens und steht vor allem für Erholung und Natur: Hier befindet sich der 4,4 Hektar große Naturbadesee Weißlahn mit Liegewiese und direkter Anbindung an den Innradweg sowie ruhige Spazierwege in den Innauen.",
+    "links": [
+      { "label": "Weißlahn ansehen", "url": "ortsteile.html#weisslahn" },
+      { "label": "POI auf der Karte", "url": "index.html?poi=weisslahn#karte" }
+    ],
+    "followUps": ["Wann startet die Badesaison?", "Was kann man rund um Terfens unternehmen?"]
+  },
+  {
+    "id": "eggen-schloegelsbach",
+    "title": "Eggen, Schlögelsbach & Mairbach",
+    "category": "Ortsteile",
+    "keywords": ["eggen", "schloegelsbach", "mairbach", "forchat", "weiler", "hanglage"],
+    "answer": "Die kleineren Ortsteile und Weiler Eggen, Schlögelsbach und Mairbach liegen in ruhiger Hang- und Waldumgebung rund um die Terfner Sonnenterrasse und das bewaldete Forchat. Sie prägen das ländliche Landschaftsbild der Gemeinde.",
+    "links": [
+      { "label": "Ortsteile im Überblick", "url": "ortsteile.html" }
+    ],
+    "followUps": ["Welche Ausflüge sind im Winter schön?", "Welche Ortsteile gibt es noch?"]
+  },
+  {
+    "id": "maria-larch",
+    "title": "Wallfahrtskirche Maria Larch & Gnadenbrunnen",
+    "category": "Ausflüge",
+    "keywords": ["maria larch", "larch", "wallfahrtskirche", "gnadenbrunnen", "quelle", "laerchenwald", "pilger", "brunnenhaus", "hoher frauentag", "1698", "1720"],
+    "answer": "Die barocke Wallfahrtskirche Maria Larch liegt am Waldrand oberhalb von Terfens im Lärchenwald. Sie wurde 1698/1699 errichtet und 1718–1723 erweitert. Direkt daneben steht das um 1720 erbaute Brunnenhaus mit dem bekannten Gnadenbrunnen und kühlem Quellwasser. Zu Mariä Himmelfahrt (Hoher Frauentag, 15. August) ist Maria Larch ein zentraler Festort.",
+    "links": [
+      { "label": "Tour nach Maria Larch", "url": "ausfluege.html" },
+      { "label": "Entstehung in der Chronik", "url": "geschichte.html" }
+    ],
+    "followUps": ["Wann ist Mariä Himmelfahrt?", "Welche weiteren Ausflüge gibt es?"]
+  },
+  {
+    "id": "badesee-weisslahn",
+    "title": "Naturbadesee Weißlahn",
+    "category": "Ausflüge",
+    "keywords": ["badesee", "weisslahn", "see", "baden", "schwimmen", "badesaison", "liegewiese", "4,4", "hektar", "sommer"],
+    "answer": "Der Naturbadesee Weißlahn im Talboden von Terfens ist rund 4,4 Hektar groß und ein beliebtes Sommerziel im gesamten Unterinntal. Er bietet großzügige Liegewiesen, direkten Anschluss an den Innradweg und Blick auf das Kellerjoch. Richttermin für den Saisonstart ist Mitte Mai (wetterabhängige Öffnungszeiten beachten).",
+    "links": [
+      { "label": "Infos & Wetter Weißlahn", "url": "ausfluege.html" },
+      { "label": "Countdown zum Saisonstart", "url": "events.html?event=weisslahn-saison" }
+    ],
+    "followUps": ["Wie ist das Wetter in Terfens?", "Wann startet die Badesaison?"]
+  },
+  {
+    "id": "vomper-loch-ganalm",
+    "title": "Vomper Loch & Ganalm",
+    "category": "Ausflüge",
+    "keywords": ["vomper loch", "ganalm", "karwendel", "schlucht", "grand canyon", "eiben", "1190", "wandern", "bergtour", "alm", "grotte", "naturdenkmal"],
+    "answer": "Nördlich von Terfens erstreckt sich das Vomper Loch – das längste Tal des Karwendels, oft auch „Grand Canyon Tirols“ genannt. Ein klassisches Wanderziel ist die Ganalm auf rund 1.190 m ü. A. mit weitem Blick in die schroffen Karwendelwände. Nahe der Alm stehen geschützte alte Eiben als Tiroler Naturdenkmal; am Taleingang nördlich von Vomperbach liegt zudem eine kleine Felsgrotte.",
+    "links": [
+      { "label": "Tourenverzeichnis", "url": "ausfluege.html" },
+      { "label": "Vomper-Loch-Vergleich (Zeitreise)", "url": "zeitreise.html" }
+    ],
+    "followUps": ["Wie starte ich ab Umlberg?", "Wann ist Almabtriebszeit?"]
+  },
+  {
+    "id": "haus-steht-kopf",
+    "title": "Haus steht Kopf in Vomperbach",
+    "category": "Sehenswürdigkeiten",
+    "keywords": ["haus steht kopf", "kopf", "attraktion", "2012", "sehenswuerdigkeit", "ausflug familie", "regenprogramm"],
+    "answer": "Das „Haus steht Kopf“ in Terfens-Vomperbach (nahe der Autobahn-Abfahrt) wurde 2012 eröffnet und ist über Tirol hinaus bekannt. Das gesamte Wohnhaus samt Einrichtung steht buchstäblich auf dem Dach – ein beliebtes Fotomotiv und Ausflugsziel für Familien, auch bei schlechtem Wetter.",
+    "links": [
+      { "label": "Mehr über Vomperbach", "url": "ortsteile.html#vomperbach" },
+      { "label": "Foto aus dem Eröffnungsjahr", "url": "zeitreise.html" }
+    ],
+    "followUps": ["Was kann man in Terfens noch unternehmen?", "Wie komme ich nach Vomperbach?"]
+  },
+  {
+    "id": "planetenlehrpfad",
+    "title": "Planetenlehrpfad im Forchat",
+    "category": "Ausflüge",
+    "keywords": ["planetenlehrpfad", "planeten", "lehrpfad", "forchat", "themenweg", "sonnensystem", "spaziergang", "kinder"],
+    "answer": "Der Planetenlehrpfad startet im Ortsteil Vomperbach und führt durch den ruhigen Wald des Forchat. Entlang des Weges werden die Dimensionen und Abstände unseres Sonnensystems anschaulich im Maßstab dargestellt – ideal für einen leichten Spaziergang mit Familie.",
+    "links": [
+      { "label": "Mehr im Bereich Ortsteile", "url": "ortsteile.html" },
+      { "label": "Weitere Touren", "url": "ausfluege.html" }
+    ],
+    "followUps": ["Welche Ausflüge sind familienfreundlich?", "Was gibt es im Winter im Forchat?"]
+  },
+  {
+    "id": "pfarrkirche-juliana",
+    "title": "Pfarrkirche St. Juliana & Ortskern-Ensemble",
+    "category": "Kultur",
+    "keywords": ["pfarrkirche", "juliana", "st juliana", "kirche", "widum", "mesnerhaus", "friedhof", "totenkapelle", "kriegerdenkmal", "sommerlinde", "linde", "orgel", "fresken", "laufbrunnen", "1337", "1891"],
+    "answer": "Die katholische Pfarrkirche hl. Juliana in Terfens Dorf ist bereits 1337 urkundlich belegt; 1891 wurde Terfens zur eigenständigen Pfarre erhoben. Im Inneren prägen barocke Deckenfresken, Hochaltar und Orgelempore den Raum. Rund um die Kirche bilden das historische Widum, das alte Mesnerhaus, Friedhof mit alter Totenkapelle, Kriegerdenkmal, der Laufbrunnen „Maria mit Kind“ und die geschützte Sommerlinde (ND-9-17) ein denkmalgeschütztes Ensemble.",
+    "links": [
+      { "label": "Geschichte & Chronik", "url": "geschichte.html" },
+      { "label": "Damals-vs.-Heute-Fotos", "url": "zeitreise.html" }
+    ],
+    "followUps": ["Wann wurde Terfens erstmals erwähnt?", "Welche Vergleichsfotos gibt es in Zeitreise?"]
+  },
+  {
+    "id": "mitterhart-birnbaumallee",
+    "title": "Ansitz Mitterhart & Birnbaumallee",
+    "category": "Kultur",
+    "keywords": ["mitterhart", "schloss mitterhart", "ansitz", "birnbaumallee", "allee", "vomp", "blüte", "mai", "fruehling"],
+    "answer": "Unmittelbar an der Ostgrenze von Terfens-Vomperbach jenseits des Vomper Bachs (Gemeinde Vomp) liegt der spätmittelalterliche Ansitz/Schloss Mitterhart. Dorthin führt die geschützte Birnbaumallee – besonders Anfang Mai zur vollen Frühlingsblüte ein beliebtes Ziel für Spaziergänge und Radtouren.",
+    "links": [
+      { "label": "Innradweg & Birnbaumallee", "url": "ausfluege.html" },
+      { "label": "Galerie ansehen", "url": "galerie.html" }
+    ],
+    "followUps": ["Wo verläuft der Innradweg?", "Welche Fotos gibt es in der Galerie?"]
+  },
+  {
+    "id": "innradweg-berge",
+    "title": "Innradweg, Karwendel & Tuxer Alpen",
+    "category": "Natur",
+    "keywords": ["innradweg", "radweg", "fahrrad", "inn", "berge", "gipfel", "kellerjoch", "gilfert", "tuxer alpen", "panorama", "muendung"],
+    "answer": "Im Talboden von Terfens verläuft der Inntalradweg direkt entlang des Inns – vorbei am Badesee Weißlahn und der Mündung des Vomper Bachs in den Inn. Von der Terfner Sonnenterrasse blickt man nach Süden über das Unterinntal direkt zu Kellerjoch und Gilfert (Tuxer Alpen); im Norden erhebt sich das Karwendelgebirge.",
+    "links": [
+      { "label": "Ausflüge & Radtouren", "url": "ausfluege.html" },
+      { "label": "Interaktive Karte", "url": "index.html#karte" }
+    ],
+    "followUps": ["Wie ist das Wetter in Terfens?", "Was ist das Vomper Loch?"]
+  },
+  {
+    "id": "geschichte",
+    "title": "Geschichte & Chronik von Terfens",
+    "category": "Geschichte",
+    "keywords": ["geschichte", "chronik", "teruanes", "1085", "1097", "urkundlich", "alt", "frueher", "historisch", "tunnel", "terfnertunnel", "unterinntalbahn", "jahreszahlen"],
+    "answer": "Zwischen 1085 und 1097 wird Terfens erstmals urkundlich als „Teruanes“ erwähnt. Weitere Meilensteine: 1337 erste Nennung einer Kirche, 1698/99 Bau der Wallfahrtskirche Maria Larch (um 1720 Gnadenbrunnen), 1891 Erhebung zur eigenständigen Pfarre und 1975 Verleihung des Gemeindewappens. Moderne Infrastruktur prägen der über 15 km lange Terfner Tunnel der Neuen Unterinntalbahn und die neue Bahnbrücke über den Vomper Bach (seit 2019 in Betrieb).",
+    "links": [
+      { "label": "Zur kompletten Chronik", "url": "geschichte.html" },
+      { "label": "Historisches Foto-Ratespiel", "url": "zeitreise.html" }
+    ],
+    "followUps": ["Was zeigt das Gemeindewappen?", "Wie viele Vergleichsfotos hat Zeitreise?"]
+  },
+  {
+    "id": "wappen",
+    "title": "Gemeindewappen von Terfens",
+    "category": "Geschichte",
+    "keywords": ["wappen", "eicheln", "eichat", "schild", "rot", "gold", "1975", "symbol", "bedeutung"],
+    "answer": "Das Terfener Gemeindewappen wurde 1975 verliehen. Es zeigt fünf paarweise angeordnete goldene Eicheln auf rotem Schild und erinnert damit an den einstigen Eichenhain („Eichat“), der die Gegend historisch prägte.",
+    "links": [
+      { "label": "Wappen auf Ortsteile-Seite", "url": "ortsteile.html" },
+      { "label": "Wissen im Quiz testen", "url": "quiz.html" }
+    ],
+    "followUps": ["Teste mein Wissen im Terfens Quiz", "Wann wurde Terfens erstmals erwähnt?"]
+  },
+  {
+    "id": "anreise-mobilitaet",
+    "title": "Anreise, S-Bahn, Bus & Auto",
+    "category": "Mobilität",
+    "keywords": ["anreise", "anfahrt", "s-bahn", "sbahn", "zug", "bahn", "bus", "vvt", "haltestelle", "bahnhof", "terfens-weer", "pill-vomperbach", "auto", "autobahn", "a12", "innsbruck", "mobilitaet", "parken"],
+    "answer": "Terfens ist öffentlich sehr gut erreichbar: Zwei S-Bahn-Haltestellen – „Terfens-Weer“ im Westen und „Pill-Vomperbach“ im Osten – binden die Gemeinde im Halbstundentakt an Innsbruck und Schwaz an. Ergänzend fahren VVT-Regiobusse. Mit dem Auto gelangt man über die A12 Inntalautobahn (Bereich Vomp/Vomperbach) direkt in die Ortsteile.",
+    "links": [
+      { "label": "Anreise auf der Startseite", "url": "index.html#anreise" },
+      { "label": "S-Bahn auf der Karte", "url": "index.html?poi=sbahn-terfens-weer#karte" }
+    ],
+    "followUps": ["Wo liegt die Haltestelle Pill-Vomperbach?", "Wie komme ich nach Maria Larch?"]
+  },
+  {
+    "id": "vereine-kultur",
+    "title": "Vereine, Musik & Feuerwehr",
+    "category": "Kultur",
+    "keywords": ["vereine", "musikkapelle", "feuerwehr", "freiwillige feuerwehr", "kultur", "blasmusik", "dorfgemeinschaft"],
+    "answer": "Das Dorfleben in Terfens wird stark von Vereinen getragen – darunter die Musikkapelle Terfens und die Freiwillige Feuerwehr Terfens, die Feste, Prozessionen und Veranstaltungen im Jahreslauf aktiv mitgestalten. Aktuelle Termine der Vereine veröffentlicht die Gemeinde unter terfens.tirol.gv.at.",
+    "links": [
+      { "label": "Vereine & Brauchtum", "url": "ortsteile.html" },
+      { "label": "Gemeinde Terfens", "url": "https://www.terfens.tirol.gv.at", "external": true }
+    ],
+    "followUps": ["Welches Brauchtum gibt es in Terfens?", "Wann sind die nächsten Events?"]
+  },
+  {
+    "id": "brauchtum-feste",
+    "title": "Tiroler Brauchtum & Jahreslauf in Terfens",
+    "category": "Brauchtum",
+    "keywords": ["brauchtum", "tradition", "feste", "jahreslauf", "kuhglocken", "winter austreiben", "fruehling", "winter", "sommer", "herbst"],
+    "answer": "Das Terfner Jahr ist geprägt von Tiroler Brauchtum: Im Frühling das Grasausläuten rund um den 23. April (mit großen Kuhglocken), im Mai die Maibaumzeit, im Juni der Herz-Jesu-Sonntag mit Bergfeuern über Karwendel und Kellerjoch sowie Sonnwendfeuer, im August Mariä Himmelfahrt in Maria Larch, im September der Almabtrieb rund um die Ganalm und im Advent Nikolaus-/Krampuszeit, Christmette und Silvester.",
+    "links": [
+      { "label": "Alle Termine & Countdowns", "url": "events.html" },
+      { "label": "Jahreslauf in Ausflüge", "url": "ausfluege.html" }
+    ],
+    "followUps": ["Wann ist der nächste Herz-Jesu-Sonntag?", "Wie lange noch bis Silvester?"]
+  },
+  {
+    "id": "terfens-spiele-projekte",
+    "title": "Spiele & Projekte auf terfens.me",
+    "category": "Projekte",
+    "keywords": ["spiele", "projekte", "game", "guessr", "terfensguessr", "zeitreise", "quiz", "chat", "schach", "besi", "odyssey", "odyssey9", "app", "vergleichspaare", "fotos"],
+    "answer": "Auf terfens.me warten mehrere interaktive Projekte: TerfensGuessr (Street-View-Ortsquiz mit Tages-Challenge & Duell), Terfens Zeitreise (48 historische/aktuelle Fotos inkl. 12 Damals-vs.-Heute-Vergleichen), Terfens Quiz (20 Fragen, Klassik & Schnellrunde, 100 % offline) und der Event-Kalender mit Silvester-Countdown (.ics). Zusätzlich laufen auf dem Homelab-Server Terfens Chat (E2EE-PWA), Terfens Schach (Bots & Stockfish), BESI Super Run (Multiplayer) und Odyssey 9.",
+    "links": [
+      { "label": "TerfensGuessr", "url": "guessr.html" },
+      { "label": "Terfens Zeitreise", "url": "zeitreise.html" },
+      { "label": "Terfens Quiz", "url": "quiz.html" },
+      { "label": "Events & Countdown", "url": "events.html" }
+    ],
+    "followUps": ["Sind die Server-Projekte gerade online?", "Wann sind die nächsten Events?"]
+  },
+  {
+    "id": "website-offline-datenschutz",
+    "title": "Offline-Funktion, Datenschutz & Technik",
+    "category": "Info",
+    "keywords": ["datenschutz", "dsgvo", "offline", "pwa", "cookies", "tracking", "csp", "sicherheit", "impressum", "github", "edinginhaler", "open source"],
+    "answer": "terfens.me ist eine unabhängige, datensparsame Informationsseite ohne Werbe- oder Drittanbieter-Tracker. Dank Service Worker funktionieren Info-Seiten, Quiz, Zeitreise, Events und auch dieser KI-Chat komplett offline. Externe Karten und Live-Wetter werden erst nach deiner Aktion (Zwei-Klick-Schutz) geladen. Entwickelt von @EdingInhaler.",
+    "links": [
+      { "label": "Datenschutzhinweise", "url": "datenschutz.html" },
+      { "label": "Impressum", "url": "impressum.html" },
+      { "label": "GitHub @EdingInhaler", "url": "https://github.com/EdingInhaler", "external": true }
+    ],
+    "followUps": ["Wie ist das Wetter in Terfens?", "Welche Spiele gibt es hier?"]
+  }
+]
