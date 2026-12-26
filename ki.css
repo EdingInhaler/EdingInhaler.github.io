@@ -78,10 +78,25 @@
   line-height: 1.55;
 }
 
-.ki-clear-btn {
+.ki-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.ki-clear-btn,
+.ki-web-toggle {
   flex-shrink: 0;
   padding: 0.45rem 0.85rem;
   font-size: 0.84rem;
+}
+
+.ki-web-toggle.is-active {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 /* Starter chips */

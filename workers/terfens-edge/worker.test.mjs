@@ -116,3 +116,114 @@ test("/api/status caches health check for 60s and handles offline origin cleanly
   assert.equal((await r3.json()).serverOnline, false);
   assert.equal(calls, 2);
 });
+
+test("/api/web-search?type=weather normalizes Open-Meteo and caches for 5 min", async () => {
+  let now = 2_000_000;
+  let calls = 0;
+  const handler = createEdgeHandler({
+    nowFn: () => now,
+    fetchFn: async (url) => {
+      calls += 1;
+      assert.ok(String(url).includes("api.open-meteo.com"));
+      return new Response(
+        JSON.stringify({
+          current: { temperature_2m: 4.8, apparent_temperature: 2.7, weather_code: 45, wind_speed_10m: 4.8 },
+          daily: {
+            time: ["2026-12-26", "2026-12-27", "2026-12-28"],
+            weather_code: [45, 3, 0],
+            temperature_2m_max: [6, 5, 4],
+            temperature_2m_min: [-1, -2, -4],
+            precipitation_probability_max: [10, 20, 0],
+            sunrise: ["2026-12-26T07:58"],
+            sunset: ["2026-12-26T16:28"]
+          }
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+  });
+
+  const r1 = await handler(new Request("https://terfens.me/api/web-search?type=weather"));
+  assert.equal(r1.status, 200);
+  const d1 = await r1.json();
+  assert.equal(d1.ok, true);
+  assert.equal(d1.source, "Open-Meteo");
+  assert.equal(d1.weather.current.temperature, 4.8);
+  assert.equal(d1.weather.today.sunrise, "2026-12-26T07:58");
+  assert.equal(d1.weather.forecast.length, 3);
+  assert.equal(calls, 1);
+
+  now += 60_000;
+  const r2 = await handler(new Request("https://terfens.me/api/web-search?type=weather"));
+  assert.equal((await r2.json()).weather.current.temperature, 4.8);
+  assert.equal(calls, 1);
+});
+
+test("/api/web-search?q= queries German Wikipedia, falls back to DuckDuckGo, and validates q", async () => {
+  const handlerWiki = createEdgeHandler({
+    fetchFn: async (url) => {
+      const s = String(url);
+      if (s.includes("w/api.php")) {
+        assert.ok(s.includes("Kellerjoch"));
+        return new Response(
+          JSON.stringify({
+            query: { search: [{ title: "Kellerjoch" }, { title: "Schwaz" }] }
+          }),
+          { status: 200 }
+        );
+      }
+      if (s.includes("rest_v1/page/summary/Kellerjoch")) {
+        return new Response(
+          JSON.stringify({
+            title: "Kellerjoch",
+            extract: "Das Kellerjoch ist ein 2344 m hoher Berg der Tuxer Alpen.",
+            content_urls: { desktop: { page: "https://de.wikipedia.org/wiki/Kellerjoch" } }
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response("not found", { status: 404 });
+    }
+  });
+
+  const bad = await handlerWiki(new Request("https://terfens.me/api/web-search?q=a"));
+  assert.equal(bad.status, 400);
+
+  const okRes = await handlerWiki(new Request("https://terfens.me/api/web-search?q=Wie+hoch+ist+das+Kellerjoch%3F"));
+  assert.equal(okRes.status, 200);
+  const okData = await okRes.json();
+  assert.equal(okData.ok, true);
+  assert.equal(okData.found, true);
+  assert.equal(okData.source, "Wikipedia (DE)");
+  assert.equal(okData.title, "Kellerjoch");
+  assert.ok(okData.extract.includes("2344"));
+  assert.equal(okData.url, "https://de.wikipedia.org/wiki/Kellerjoch");
+  assert.deepEqual(okData.related, ["Schwaz"]);
+
+  const handlerDdg = createEdgeHandler({
+    fetchFn: async (url) => {
+      const s = String(url);
+      if (s.includes("de.wikipedia.org")) {
+        return new Response(JSON.stringify({ query: { search: [] } }), { status: 200 });
+      }
+      if (s.includes("api.duckduckgo.com")) {
+        return new Response(
+          JSON.stringify({
+            Heading: "Tiroler Inntal",
+            AbstractText: "Das Inntal ist ein Alpental in Österreich.",
+            AbstractURL: "https://de.wikipedia.org/wiki/Inntal"
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response("not found", { status: 404 });
+    }
+  });
+
+  const ddgRes = await handlerDdg(new Request("https://terfens.me/api/web-search?q=Inntal"));
+  const ddgData = await ddgRes.json();
+  assert.equal(ddgData.found, true);
+  assert.equal(ddgData.source, "DuckDuckGo");
+  assert.ok(ddgData.extract.includes("Alpental"));
+});
+

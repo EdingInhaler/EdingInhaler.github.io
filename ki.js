@@ -1,7 +1,8 @@
-import { answerQuestion } from "./ki/engine.mjs";
+import { answerQuestion, formatWebSearchAnswer } from "./ki/engine.mjs";
 
 const LIVE_WEATHER_ENDPOINT = "https://guessr-api.terfens.me/api/terfens-live";
 const STATUS_ENDPOINT = "/api/status";
+const WEB_SEARCH_ENDPOINT = "/api/web-search";
 const LIVE_CACHE_TTL_MS = 120_000;
 
 function createEl(tag, className, text) {
@@ -16,7 +17,7 @@ function isSafeLink(url) {
   return /^https:\/\//i.test(url) || /^[a-z0-9/_-]+\.html(?:\?[a-z0-9_=&-]+)?(?:#[a-z0-9_-]+)?$/i.test(url);
 }
 
-async function fetchWithTimeout(url, timeoutMs = 4000) {
+async function fetchWithTimeout(url, timeoutMs = 4500) {
   const ctrl = typeof AbortController === "function" ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
@@ -40,6 +41,7 @@ async function boot() {
   const inputEl = document.getElementById("ki-input");
   const sendBtn = document.getElementById("ki-send-btn");
   const clearBtn = document.getElementById("ki-clear-btn");
+  const webToggleBtn = document.getElementById("ki-web-toggle");
   const startersEl = document.getElementById("ki-starters");
   const modePill = document.getElementById("ki-mode-pill");
   if (!messagesEl || !formEl || !inputEl) return;
@@ -49,6 +51,7 @@ async function boot() {
   let photosCatalog = [];
   let liveCache = { data: null, ts: 0 };
   let statusCache = { data: null, ts: 0 };
+  let webSearchEnabled = true;
   let busy = false;
 
   try {
@@ -62,6 +65,19 @@ async function boot() {
     if (pRes.ok) photosCatalog = await pRes.json();
   } catch (_) {
     if (modePill) modePill.textContent = "Eingeschränkt geladen";
+  }
+
+  function syncWebToggle() {
+    if (webToggleBtn) {
+      webToggleBtn.setAttribute("aria-pressed", String(webSearchEnabled));
+      webToggleBtn.classList.toggle("is-active", webSearchEnabled);
+      webToggleBtn.textContent = webSearchEnabled ? "Internet-Suche: AN" : "Internet-Suche: AUS";
+    }
+    if (modePill) {
+      modePill.textContent = webSearchEnabled
+        ? "Terfens-Wissen + Live-Daten + Web"
+        : "Nur lokal / Offline-Modus";
+    }
   }
 
   function scrollBottom() {
@@ -83,7 +99,7 @@ async function boot() {
     scrollBottom();
   }
 
-  function appendBotMessage(result, { isLoading = false } = {}) {
+  function appendBotMessage(result, { isLoading = false, originalQuery = "" } = {}) {
     const wrap = createEl("div", "ki-msg ki-msg--bot");
     wrap.appendChild(createEl("span", "ki-msg-meta", result.sourceLabel || "Terfens KI-Assistent"));
     const bubble = createEl("div", isLoading ? "ki-bubble ki-bubble--loading" : "ki-bubble", result.text);
@@ -104,15 +120,25 @@ async function boot() {
       if (linksRow.childNodes.length > 0) wrap.appendChild(linksRow);
     }
 
-    if (!isLoading && Array.isArray(result.followUps) && result.followUps.length > 0) {
-      const followRow = createEl("div", "ki-followups");
-      for (const fq of result.followUps) {
-        const btn = createEl("button", "ki-followup-btn", fq);
-        btn.type = "button";
-        btn.addEventListener("click", () => handleQuestion(fq));
-        followRow.appendChild(btn);
+    if (!isLoading) {
+      const followList = Array.isArray(result.followUps) ? result.followUps.slice() : [];
+      const canDeepenWeb = webSearchEnabled && result.intent === "knowledge" && originalQuery.length >= 2;
+      if (followList.length > 0 || canDeepenWeb) {
+        const followRow = createEl("div", "ki-followups");
+        if (canDeepenWeb) {
+          const webBtn = createEl("button", "ki-followup-btn", "Im Internet vertiefen");
+          webBtn.type = "button";
+          webBtn.addEventListener("click", () => handleQuestion(`Suche im Internet nach ${originalQuery}`));
+          followRow.appendChild(webBtn);
+        }
+        for (const fq of followList) {
+          const btn = createEl("button", "ki-followup-btn", fq);
+          btn.type = "button";
+          btn.addEventListener("click", () => handleQuestion(fq));
+          followRow.appendChild(btn);
+        }
+        wrap.appendChild(followRow);
       }
-      wrap.appendChild(followRow);
     }
 
     messagesEl.appendChild(wrap);
@@ -124,8 +150,14 @@ async function boot() {
     const now = Date.now();
     if (need === "weather") {
       if (!liveCache.data || now - liveCache.ts > LIVE_CACHE_TTL_MS) {
-        const fresh = await fetchWithTimeout(LIVE_WEATHER_ENDPOINT, 4500);
-        if (fresh && fresh.ok) {
+        let fresh = await fetchWithTimeout(LIVE_WEATHER_ENDPOINT, 3500);
+        if ((!fresh || !fresh.ok || !fresh.weather) && webSearchEnabled) {
+          const fallbackWeather = await fetchWithTimeout(`${WEB_SEARCH_ENDPOINT}?type=weather`, 4500);
+          if (fallbackWeather && fallbackWeather.ok && fallbackWeather.weather) {
+            fresh = fallbackWeather;
+          }
+        }
+        if (fresh && fresh.ok && fresh.weather) {
           liveCache = { data: fresh, ts: now };
         }
       }
@@ -148,6 +180,13 @@ async function boot() {
         }
       }
     }
+  }
+
+  async function runWebLookup(queryText) {
+    const q = String(queryText || "").trim();
+    if (q.length < 2) return null;
+    const payload = await fetchWithTimeout(`${WEB_SEARCH_ENDPOINT}?q=${encodeURIComponent(q)}`, 5000);
+    return payload;
   }
 
   function showWelcome() {
@@ -181,6 +220,8 @@ async function boot() {
     };
 
     let result = answerQuestion(q, ctx);
+    let shownQuery = q;
+
     if (result.needsLiveFetch) {
       const loadingNode = appendBotMessage(
         {
@@ -197,9 +238,42 @@ async function boot() {
         liveData: liveCache.data,
         statusData: statusCache.data
       });
+    } else if ((result.isFallback || result.forceWebSearch) && webSearchEnabled) {
+      const lookupQuery = result.webQuery || q;
+      shownQuery = lookupQuery;
+      const loadingNode = appendBotMessage(
+        {
+          text: "Schau kostenlos im Internet nach (Wikipedia / DuckDuckGo) …",
+          sourceLabel: "Internet-Suche"
+        },
+        { isLoading: true }
+      );
+      const webPayload = await runWebLookup(lookupQuery);
+      loadingNode.remove();
+
+      if (webPayload && webPayload.ok) {
+        result = formatWebSearchAnswer(lookupQuery, webPayload);
+      } else {
+        // Offline or worker not yet redeployed: graceful clickable search links
+        result = {
+          text: result.forceWebSearch
+            ? `Die direkte Internet-Suche ist gerade nicht erreichbar (offline oder kurz pausiert). Über die Links unten kannst du „${lookupQuery}“ direkt kostenlos nachschlagen.`
+            : `${result.text}\n\nTipp: Du kannst die Frage auch direkt kostenlos bei Wikipedia oder DuckDuckGo nachschlagen.`,
+          links: [
+            { label: "Wikipedia durchsuchen", url: `https://de.wikipedia.org/w/index.php?search=${encodeURIComponent(lookupQuery)}`, external: true },
+            { label: "DuckDuckGo durchsuchen", url: `https://duckduckgo.com/?q=${encodeURIComponent(lookupQuery)}`, external: true },
+            ...(result.links || []).slice(0, 1)
+          ],
+          followUps: result.followUps || ["Welche Ortsteile gibt es?", "Wie ist das Wetter in Terfens?"],
+          intent: "web",
+          needsLiveFetch: null,
+          isFallback: false,
+          sourceLabel: "Web-Links (Offline-Fallback)"
+        };
+      }
     }
 
-    appendBotMessage(result);
+    appendBotMessage(result, { originalQuery: shownQuery });
     busy = false;
     if (sendBtn) sendBtn.disabled = false;
     inputEl.focus();
@@ -216,14 +290,19 @@ async function boot() {
     handleQuestion(btn.dataset.kiPrompt);
   });
 
+  webToggleBtn?.addEventListener("click", () => {
+    webSearchEnabled = !webSearchEnabled;
+    syncWebToggle();
+  });
+
   clearBtn?.addEventListener("click", () => {
     showWelcome();
     inputEl.focus();
   });
 
+  syncWebToggle();
   showWelcome();
 
-  // Support optional ?q=... deep link
   const initialQ = new URLSearchParams(window.location.search).get("q");
   if (initialQ && initialQ.trim()) {
     handleQuestion(initialQ.trim().slice(0, 280));

@@ -217,7 +217,7 @@
     "id": "anreise-mobilitaet",
     "title": "Anreise, S-Bahn, Bus & Auto",
     "category": "Mobilität",
-    "keywords": ["anreise", "anfahrt", "s-bahn", "sbahn", "zug", "bahn", "bus", "vvt", "haltestelle", "bahnhof", "terfens-weer", "pill-vomperbach", "auto", "autobahn", "a12", "innsbruck", "mobilitaet", "parken"],
+    "keywords": ["anreise", "anfahrt", "s-bahn", "sbahn", "zug", "bahn", "bus", "vvt", "haltestelle", "bahnhof", "terfens-weer", "pill-vomperbach", "auto", "autobahn", "a12", "nach innsbruck", "mobilitaet", "parken"],
     "answer": "Terfens ist öffentlich sehr gut erreichbar: Zwei S-Bahn-Haltestellen – „Terfens-Weer“ im Westen und „Pill-Vomperbach“ im Osten – binden die Gemeinde im Halbstundentakt an Innsbruck und Schwaz an. Ergänzend fahren VVT-Regiobusse. Mit dem Auto gelangt man über die A12 Inntalautobahn (Bereich Vomp/Vomperbach) direkt in die Ortsteile.",
     "links": [
       { "label": "Anreise auf der Startseite", "url": "index.html#anreise" },

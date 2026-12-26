@@ -122,6 +122,61 @@ const HELP_RE = /\b(hilfe|was\s+kannst\s+du|themen|woruber|worueber|uebersicht|u
 const TIME_RE = /\b(wie\s+spaet|wie\s+spat|uhrzeit|welcher\s+tag|welches\s+datum|datum\s+heute|wieviel\s+uhr)\b/i;
 const WEATHER_RE = /\b(wetter|temperatur|grad|regen|regnet|schnee|schneit|sonnenuntergang|sonnenaufgang|vorhersage|wetterbericht|wind|kalt|warm|hitze|frost)\b/i;
 const STATUS_RE = /\b(server\s*(status|online|offline|an|aus|laeuft|lauft)|status\s*(der\s+)?(projekte|server)|ist\s+(der\s+)?(server|chat|schach|besi|odyssey)|laeuft\s+(chat|schach|besi|odyssey|server)|online\s+status)\b/i;
+const WEB_FORCE_RE = /^(?:suche\s+(?:bitte\s+)?(?:im\s+internet|im\s+web|online|auf\s+wikipedia|bei\s+google)\s+(?:nach\s+)?|schau\s+(?:bitte\s+)?(?:im\s+internet|im\s+web|online)\s+(?:nach\s+)?|google\s+|wikipedia\s+)(.+)$/i;
+
+function extractForcedWebQuery(query) {
+  const m = String(query || "").trim().match(WEB_FORCE_RE);
+  return m && m[1] ? m[1].trim() : null;
+}
+
+/**
+ * Format a response from /api/web-search (Wikipedia DE / DuckDuckGo) into a chatbot reply.
+ * @param {string} originalQuery
+ * @param {object | null} payload
+ */
+export function formatWebSearchAnswer(originalQuery, payload) {
+  const q = String(originalQuery || "").trim();
+  const ddgSearchUrl = `https://duckduckgo.com/?q=${encodeURIComponent(q)}`;
+  const wikiSearchUrl = `https://de.wikipedia.org/w/index.php?search=${encodeURIComponent(q)}`;
+
+  if (payload && payload.ok && payload.found && payload.extract) {
+    const title = payload.title ? `${payload.title}\n\n` : "";
+    const links = [];
+    if (payload.url) {
+      links.push({
+        label: payload.source === "DuckDuckGo" ? "Quelle öffnen" : "Artikel auf Wikipedia",
+        url: payload.url,
+        external: true
+      });
+    }
+    links.push({ label: "Weiter auf DuckDuckGo", url: ddgSearchUrl, external: true });
+    const followUps = Array.isArray(payload.related) && payload.related.length > 0
+      ? payload.related.slice(0, 2).map((r) => `Suche im Internet nach ${r}`)
+      : ["Welche Ortsteile gibt es?", "Wie lange noch bis Silvester?"];
+    return {
+      text: `${title}${payload.extract}`,
+      links,
+      followUps,
+      intent: "web",
+      needsLiveFetch: null,
+      isFallback: false,
+      sourceLabel: `Internet-Suche · ${payload.source || "Web"}`
+    };
+  }
+
+  return {
+    text: `Im Internet habe ich für „${q}“ leider keinen direkten Kurz-Treffer gefunden. Über die Links unten kannst du direkt kostenlos bei Wikipedia oder DuckDuckGo weitersuchen.`,
+    links: [
+      { label: "Auf Wikipedia suchen", url: wikiSearchUrl, external: true },
+      { label: "Auf DuckDuckGo suchen", url: ddgSearchUrl, external: true }
+    ],
+    followUps: ["Wie ist das Wetter in Terfens?", "Welche Ortsteile gibt es?"],
+    intent: "web",
+    needsLiveFetch: null,
+    isFallback: false,
+    sourceLabel: "Internet-Suche"
+  };
+}
 
 /**
  * Normalize German text (case-fold, umlauts -> ascii digraphs, strip punctuation).
@@ -166,9 +221,10 @@ function formatSunClock(isoStr) {
 /**
  * Detect primary intent of a German Terfens question.
  * @param {string} query
- * @returns {"greeting" | "help" | "time" | "weather" | "status" | "events" | "knowledge"}
+ * @returns {"greeting" | "help" | "time" | "weather" | "status" | "events" | "web" | "knowledge"}
  */
 export function detectIntent(query) {
+  if (extractForcedWebQuery(query)) return "web";
   const norm = normalizeDe(query);
   if (!norm) return "help";
   if (GREETING_RE.test(norm)) return "greeting";
@@ -264,7 +320,8 @@ function formatWeatherAnswer(liveData) {
     followUps: ["Was kann man in Terfens unternehmen?", "Wie lange noch bis Silvester?"],
     intent: "weather",
     needsLiveFetch: null,
-    sourceLabel: "Live-Wetter (guessr-api.terfens.me)"
+    isFallback: false,
+    sourceLabel: liveData.source === "Open-Meteo" ? "Live-Wetter (Open-Meteo)" : "Live-Wetter (guessr-api.terfens.me)"
   };
 }
 
@@ -495,6 +552,21 @@ export function answerQuestion(query, context = {}) {
     return formatEventsAnswer(norm, eventsCatalog, now);
   }
 
+  if (intent === "web") {
+    const webQuery = extractForcedWebQuery(query) || query.trim();
+    return {
+      text: `Ich suche im Internet nach „${webQuery}“ …`,
+      links: [],
+      followUps: [],
+      intent: "web",
+      needsLiveFetch: null,
+      forceWebSearch: true,
+      webQuery,
+      isFallback: false,
+      sourceLabel: "Internet-Suche"
+    };
+  }
+
   // Knowledge base retrieval with synonym expansion
   const tokens = tokenize(query);
   const expanded = new Set(tokens);
@@ -560,6 +632,7 @@ export function answerQuestion(query, context = {}) {
     followUps: ["Welche Ortsteile gibt es?", "Wie lange noch bis Silvester?", "Wie ist das Wetter in Terfens?"],
     intent: "knowledge",
     needsLiveFetch: null,
+    isFallback: true,
     sourceLabel: "Hinweis"
   };
 }

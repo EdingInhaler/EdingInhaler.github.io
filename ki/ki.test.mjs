@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { answerQuestion, detectIntent, normalizeDe, validateKnowledgeBase } from "./engine.mjs";
+import { answerQuestion, detectIntent, formatWebSearchAnswer, normalizeDe, validateKnowledgeBase } from "./engine.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
@@ -36,6 +36,7 @@ test("normalizeDe and detectIntent classify common German queries", () => {
   assert.equal(detectIntent("Wie lange noch bis Silvester?"), "events");
   assert.equal(detectIntent("Ist der Server online?"), "status");
   assert.equal(detectIntent("Was kannst du?"), "help");
+  assert.equal(detectIntent("Schau im Internet nach Kellerjoch"), "web");
   assert.equal(detectIntent("Wie groß ist der Badesee Weißlahn?"), "knowledge");
 });
 
@@ -58,12 +59,13 @@ test("answers greetings, Silvester countdown, and movable events accurately", ()
   assert.ok(list.text.includes("Heilige Drei Könige"));
 });
 
-test("answers live weather with data and flags needsLiveFetch without data", () => {
+test("answers live weather with data, Open-Meteo label, and flags needsLiveFetch without data", () => {
   const offline = ask("Wie ist das Wetter in Terfens?");
   assert.equal(offline.needsLiveFetch, "weather");
 
   const online = ask("Wie ist das Wetter in Terfens?", {
     liveData: {
+      source: "Open-Meteo",
       weather: {
         current: { temperature: -1.5, apparentTemperature: -4.2, weatherCode: 3, windSpeed: 8 },
         today: { sunrise: "2026-12-26T07:58", sunset: "2026-12-26T16:28" },
@@ -72,6 +74,7 @@ test("answers live weather with data and flags needsLiveFetch without data", () 
     }
   });
   assert.equal(online.needsLiveFetch, null);
+  assert.ok(online.sourceLabel.includes("Open-Meteo"));
   assert.ok(online.text.includes("-1,5 °C"));
   assert.ok(online.text.includes("Bedeckt"));
   assert.ok(online.text.includes("07:58–16:28"));
@@ -85,8 +88,34 @@ test("answers Terfens facts, synonyms, Zeitreise landmarks, and honest fallback"
   assert.ok(ask("Erzähl mir von Maria Larch").text.includes("Gnadenbrunnen"));
   assert.ok(ask("Was ist der Terfner Tunnel?").text.includes("15 km"));
 
-  const unknown = ask("Wie wird das Wetter auf dem Mars im Jahr 3000?");
-  assert.ok(unknown.text.includes("keine sichere Antwort") || unknown.intent === "weather");
+  const unknown = ask("Wer war der dritte Bürgermeister von Innsbruck 1812?");
+  assert.equal(unknown.isFallback, true);
+  assert.ok(unknown.text.includes("keine sichere Antwort"));
+});
+
+test("handles forced web search and formats Wikipedia/miss payloads cleanly", () => {
+  const forced = ask("Schau im Internet nach Kellerjoch");
+  assert.equal(forced.intent, "web");
+  assert.equal(forced.forceWebSearch, true);
+  assert.equal(forced.webQuery, "Kellerjoch");
+
+  const hit = formatWebSearchAnswer("Kellerjoch", {
+    ok: true,
+    found: true,
+    source: "Wikipedia (DE)",
+    title: "Kellerjoch",
+    extract: "Das Kellerjoch ist 2344 m hoch.",
+    url: "https://de.wikipedia.org/wiki/Kellerjoch",
+    related: ["Schwaz"]
+  });
+  assert.equal(hit.sourceLabel, "Internet-Suche · Wikipedia (DE)");
+  assert.ok(hit.text.includes("2344 m"));
+  assert.equal(hit.links[0].url, "https://de.wikipedia.org/wiki/Kellerjoch");
+  assert.ok(hit.followUps[0].includes("Schwaz"));
+
+  const miss = formatWebSearchAnswer("xyz123", { ok: true, found: false });
+  assert.ok(miss.text.includes("keinen direkten Kurz-Treffer"));
+  assert.ok(miss.links.some((l) => l.url.includes("duckduckgo.com")));
 });
 
 test("answers server status accurately with and without live payload", () => {

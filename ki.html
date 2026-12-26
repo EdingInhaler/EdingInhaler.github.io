@@ -105,7 +105,10 @@
             Live-Wetter, Server-Status und dem aktuellen Silvester-Countdown.
           </p>
         </div>
-        <button type="button" id="ki-clear-btn" class="btn btn-secondary ki-clear-btn">Chat leeren</button>
+        <div class="ki-header-actions">
+          <button type="button" id="ki-web-toggle" class="btn btn-secondary ki-web-toggle is-active" aria-pressed="true">Internet-Suche: AN</button>
+          <button type="button" id="ki-clear-btn" class="btn btn-secondary ki-clear-btn">Chat leeren</button>
+        </div>
       </div>
 
       <div id="ki-starters" class="ki-starters" role="group" aria-label="Beliebte Beispielfragen">
@@ -114,7 +117,7 @@
         <button type="button" class="ki-chip" data-ki-prompt="Welche Ortsteile gibt es?">Ortsteile</button>
         <button type="button" class="ki-chip" data-ki-prompt="Was kann man rund um Terfens unternehmen?">Ausflüge</button>
         <button type="button" class="ki-chip" data-ki-prompt="Wann sind die nächsten Events?">Nächste Events</button>
-        <button type="button" class="ki-chip" data-ki-prompt="Wie komme ich mit der S-Bahn hin?">S-Bahn &amp; Anreise</button>
+        <button type="button" class="ki-chip" data-ki-prompt="Schau im Internet nach Kellerjoch">Web: Kellerjoch</button>
       </div>
 
       <div id="ki-messages" class="ki-messages" role="log" aria-live="polite" aria-label="Chatverlauf"></div>
@@ -126,7 +129,7 @@
           id="ki-input"
           class="ki-input"
           maxlength="280"
-          placeholder="Frag etwas über Terfens (z. B. Wetter, Silvester, Maria Larch, S-Bahn)&hellip;"
+          placeholder="Frag etwas über Terfens oder die Welt (z. B. Wetter, Silvester, Kellerjoch, S-Bahn)&hellip;"
           required
         >
         <button type="submit" id="ki-send-btn" class="btn btn-primary ki-send-btn">Fragen &rarr;</button>
@@ -134,7 +137,7 @@
 
       <p class="ki-privacy-note">
         Antworten basieren auf der geprüften <code>terfens.me</code>-Wissensbasis, dem 48-Foto-Archiv und der Live-Event-Engine (100&nbsp;% offlinefähig).
-        Live-Wetter &amp; Server-Status werden erst auf deine Frage über <code>guessr-api.terfens.me</code> bzw. <code>/api/status</code> abgerufen &ndash; ohne Drittanbieter-Tracking.
+        Bei aktivierter <strong>Internet-Suche</strong> schaut der Chat bei unbekannten Fragen &amp; Wetter-Fallback kostenlos über <code>/api/web-search</code> (Wikipedia&nbsp;DE, DuckDuckGo &amp; Open-Meteo) nach &ndash; ohne API-Key und ohne Drittanbieter-Tracking im Browser.
       </p>
     </section>
   </main>
