@@ -67,7 +67,7 @@ jobs:
           WAKE_LIMIT_KV_ID: ${{ secrets.WAKE_LIMIT_KV_ID }}
         run: |
           cat <<EOF > /tmp/server-wake-wrangler.toml
-          name = "terfens-server-wake"
+          name = "odd-poetry-b95e"
           main = "${{ github.workspace }}/workers/server-wake/worker.js"
           compatibility_date = "2026-01-01"
           workers_dev = false
