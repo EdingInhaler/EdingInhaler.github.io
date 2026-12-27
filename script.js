@@ -1993,6 +1993,62 @@ async function fetchJsonWithTimeout(url, timeoutMs = 4000) {
   }
 }
 
+function readLocalMiniGameStats() {
+  const safeJson = (key) => {
+    try {
+      const raw = typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  };
+  const guessr = safeJson("terfens-guessr-stats-v1") || {};
+  const guessrBest = Number(guessr.bestScore ?? guessr.best ?? guessr.highScore ?? 0) || 0;
+  const guessrGames = Number(guessr.gamesPlayed ?? guessr.played ?? 0) || 0;
+
+  let quizBest = 0;
+  try {
+    quizBest = Number.parseInt(typeof localStorage !== "undefined" ? (localStorage.getItem("terfens_quiz_best_v1") || "0") : "0", 10) || 0;
+  } catch { quizBest = 0; }
+  const quizDaily = safeJson("terfens_quiz_daily_v1") || {};
+  const quizStreak = Number(quizDaily.streak || 0) || 0;
+
+  const wort = safeJson("terfens_wort_stats_v1") || {};
+  const wortWins = Number(wort.wins ?? wort.won ?? 0) || 0;
+  const wortStreak = Number(wort.streak ?? wort.currentStreak ?? 0) || 0;
+
+  const zeit = safeJson("terfens_zeitreise_stats_v1") || {};
+  const zeitBest = Number(zeit.bestClassic || 0) || 0;
+  const zeitStreak = Number(zeit.dailyStreak || 0) || 0;
+
+  return { guessrBest, guessrGames, quizBest, quizStreak, wortWins, wortStreak, zeitBest, zeitStreak };
+}
+
+function readQuizWortLocalRecord() {
+  const s = readLocalMiniGameStats();
+  const hasQuiz = s.quizBest > 0;
+  const hasWort = s.wortWins > 0;
+  if (!hasQuiz && !hasWort) {
+    return {
+      id: "quizwort",
+      game: "Quiz & Wort",
+      leader: "Noch offen",
+      score: "Jetzt spielen",
+      url: "quiz.html"
+    };
+  }
+  const parts = [];
+  if (hasQuiz) parts.push(`Quiz ${s.quizBest}`);
+  if (hasWort) parts.push(`Wort ${s.wortWins}S`);
+  return {
+    id: "quizwort",
+    game: "Quiz & Wort",
+    leader: "Dein Rekord",
+    score: parts.join(" · "),
+    url: hasQuiz ? "quiz.html" : "wort.html"
+  };
+}
+
 async function fetchHallOfFame() {
   const [guessrData, schachData, besiData] = await Promise.all([
     fetchJsonWithTimeout("https://guessr-api.terfens.me/api/leaderboard"),
@@ -2026,12 +2082,46 @@ async function fetchHallOfFame() {
       score: Number.isFinite(Number(besiTop?.score)) ? `${Math.round(Number(besiTop.score)).toLocaleString("de-AT")} Pkt.` : "Kein Abruf",
       url: "https://besirunner.terfens.me"
     },
-    readZeitreiseLocalRecord()
+    readZeitreiseLocalRecord(),
+    readQuizWortLocalRecord()
   ];
+}
+
+function buildChampionSummary(entries) {
+  const counts = new Map();
+  for (const e of entries) {
+    if (!e || e.id === "zeitreise" || e.id === "quizwort") continue;
+    const raw = String(e.leader || "").trim();
+    if (!raw || raw === "–" || raw === "Noch offen" || raw === "Dein Rekord") continue;
+    const key = raw.toLowerCase();
+    const prev = counts.get(key) || { name: raw, titles: [] };
+    prev.titles.push(e.game);
+    counts.set(key, prev);
+  }
+  const ranked = [...counts.values()].sort((a, b) => b.titles.length - a.titles.length);
+  const top = ranked[0] || null;
+  const activeCount = entries.filter((e) => e && e.leader && e.leader !== "–" && e.leader !== "Noch offen").length;
+  if (top && top.titles.length >= 2) {
+    return {
+      title: top.name,
+      sub: `Führt in ${top.titles.length} Spielen (${top.titles.join(", ")})`
+    };
+  }
+  if (top) {
+    return {
+      title: top.name,
+      sub: `Aktueller #1 in ${top.titles[0]} · ${activeCount}/${entries.length} Disziplinen besetzt`
+    };
+  }
+  return {
+    title: "Noch offen",
+    sub: `Sichere dir den #1-Titel in Schach, BESI, Guessr, Zeitreise & Quiz/Wort`
+  };
 }
 
 function renderHallOfFameHtml(entries) {
   if (!Array.isArray(entries) || !entries.length) return "";
+  const champion = buildChampionSummary(entries);
   const cards = entries
     .map((entry) => {
       const link = sanitizeLiveServiceUrl(entry.url);
@@ -2050,6 +2140,11 @@ function renderHallOfFameHtml(entries) {
       <div class="live-services-head">
         <span class="live-services-title">Terfens Hall of Fame (#1 Rekorde)</span>
         <span class="live-services-note">First-Party-Abruf</span>
+      </div>
+      <div class="hof-champion-card" role="region" aria-label="Terfens-Champion">
+        <span class="hof-champion-label">🏆 Terfens-Champion</span>
+        <strong class="hof-champion-name">${escapeHtml(champion.title)}</strong>
+        <span class="hof-champion-sub">${escapeHtml(champion.sub)}</span>
       </div>
       <div class="hall-of-fame-grid">
         ${cards}
@@ -3483,6 +3578,15 @@ function initProjectStatusBadges() {
     body.replaceChildren();
 
     if (currentUser) {
+      const local = typeof readLocalMiniGameStats === "function"
+        ? readLocalMiniGameStats()
+        : { guessrBest: 0, guessrGames: 0, quizBest: 0, quizStreak: 0, wortWins: 0, wortStreak: 0, zeitBest: 0, zeitStreak: 0 };
+      const gamesPlayed = Number(currentUser.gamesPlayed ?? 0);
+      const wins = Number(currentUser.wins ?? 0);
+      const draws = Number(currentUser.draws ?? 0);
+      const losses = Number(currentUser.losses ?? 0);
+      const bestElo = Math.max(Number(currentUser.eloBullet ?? 1200), Number(currentUser.eloBlitz ?? 1200), Number(currentUser.eloRapid ?? 1200));
+
       const nameRow = mk("div", { className: "sso-profile-head" }, [
         mk("strong", { text: currentUser.username }),
         currentUser.isAdmin ? mk("span", { className: "sso-admin-pill", text: "ADMIN" }) : null
@@ -3492,6 +3596,34 @@ function initProjectStatusBadges() {
         mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Blitz" }), mk("strong", { text: String(currentUser.eloBlitz ?? 1200) })]),
         mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Rapid" }), mk("strong", { text: String(currentUser.eloRapid ?? 1200) })])
       ]);
+      const bilanz = gamesPlayed > 0
+        ? mk("p", { className: "sso-sub", text: `Schach-Bilanz: ${gamesPlayed} Partien (${wins}S / ${draws}U / ${losses}N)` })
+        : null;
+
+      const localGrid = mk("div", { className: "sso-stats-grid" }, [
+        mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Guessr" }), mk("strong", { text: local.guessrBest > 0 ? local.guessrBest.toLocaleString("de-AT") : "–" })]),
+        mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Quiz" }), mk("strong", { text: local.quizBest > 0 ? `${local.quizBest}` : "–" })]),
+        mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Wort" }), mk("strong", { text: local.wortWins > 0 ? `${local.wortWins}S` : "–" })]),
+        mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Zeitreise" }), mk("strong", { text: local.zeitBest > 0 ? local.zeitBest.toLocaleString("de-AT") : "–" })])
+      ]);
+
+      const badges = [
+        { icon: "🌟", label: "Terfens-Mitglied", unlocked: true },
+        { icon: "♟️", label: "Erste Partie", unlocked: gamesPlayed >= 1 },
+        { icon: "🏅", label: "Elo 1300+", unlocked: bestElo >= 1300 },
+        { icon: "🗺️", label: "Ortskenner", unlocked: local.guessrBest >= 10000 || local.guessrGames >= 3 },
+        { icon: "🧠", label: "Quiz-Profi", unlocked: local.quizBest >= 8 || local.quizStreak >= 3 },
+        { icon: "🔤", label: "Wort-Fuchs", unlocked: local.wortWins >= 1 },
+        { icon: "🕰️", label: "Zeitreisender", unlocked: local.zeitBest > 0 },
+        { icon: "🛡️", label: "Admin", unlocked: Boolean(currentUser.isAdmin) }
+      ];
+      const badgeWrap = mk("div", { className: "sso-badges-section" }, [
+        mk("h3", { className: "sso-section-title", text: `Abzeichen (${badges.filter((b) => b.unlocked).length}/${badges.length})` }),
+        mk("div", { className: "sso-badges-grid" }, badges.map((b) =>
+          mk("span", { className: `sso-badge${b.unlocked ? " is-unlocked" : ""}`, text: `${b.icon} ${b.label}` })
+        ))
+      ]);
+
       const links = mk("div", { className: "sso-links" }, [
         mk("a", { href: "https://schach.terfens.me", className: "sso-btn sso-btn-secondary", text: "Terfens Schach öffnen" }),
         currentUser.isAdmin
@@ -3511,8 +3643,12 @@ function initProjectStatusBadges() {
         }
       });
       body.appendChild(nameRow);
-      body.appendChild(mk("p", { className: "sso-sub", text: "Dein Login gilt automatisch für terfens.me und Terfens Schach." }));
+      body.appendChild(mk("p", { className: "sso-sub", text: "Dein Profil & Erfolge für terfens.me und Terfens Schach." }));
       body.appendChild(elos);
+      if (bilanz) body.appendChild(bilanz);
+      body.appendChild(mk("h3", { className: "sso-section-title", text: "Lokale Mini-Game-Rekorde" }));
+      body.appendChild(localGrid);
+      body.appendChild(badgeWrap);
       body.appendChild(links);
       body.appendChild(logoutBtn);
       return;
@@ -3640,6 +3776,7 @@ function initProjectStatusBadges() {
     getUser: () => currentUser,
     refresh,
     openModal,
+    openProfileModal: openModal,
     apiBase: API_BASE
   };
 

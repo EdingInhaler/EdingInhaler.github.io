@@ -101,6 +101,9 @@ const state = {
   gameoverShownFor: null,
   openChallenges: [],
   myChallengeId: null,
+  onlinePlayers: [],
+  incomingChallenge: null,
+  arenaState: { title: 'Terfens Blitz-Arena', timeControl: '3+2', joined: false, waiting: false, standings: [] },
   emoteTimers: { w: null, b: null },
 
   // Review / Game Review / Free Analysis Sandbox
@@ -3145,6 +3148,115 @@ const renderChallengesList = () => {
   el.replaceChildren(frag);
 };
 
+const renderIncomingChallenge = () => {
+  const banner = $('#direct-challenge-banner');
+  const text = $('#direct-challenge-text');
+  if (!banner || !text) return;
+  const ch = state.incomingChallenge;
+  if (!ch) {
+    banner.hidden = true;
+    return;
+  }
+  const eloTxt = ch.fromElo ? ` (${ch.fromElo})` : '';
+  text.textContent = `⚔️ ${ch.fromName}${eloTxt} fordert dich heraus (${ch.timeControl}${ch.variant === 'chess960' ? ' · Chess960' : ''})`;
+  banner.hidden = false;
+};
+
+const renderOnlinePlayers = () => {
+  const el = $('#lobby-online-players');
+  if (!el) return;
+  const myId = state.user?.id ?? null;
+  const list = (state.onlinePlayers || []).filter((p) => myId == null || String(p.id) !== String(myId));
+  if (list.length === 0) {
+    const p = document.createElement('p');
+    p.className = 'challenges-empty';
+    p.textContent = 'Gerade keine weiteren Spieler online.';
+    el.replaceChildren(p);
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  for (const player of list) {
+    const row = document.createElement('div');
+    row.className = 'challenge-row';
+    const meta = document.createElement('div');
+    meta.className = 'challenge-meta';
+    const st = document.createElement('strong');
+    st.textContent = player.eloBlitz ? `${player.username} (${player.eloBlitz})` : player.username;
+    const sm = document.createElement('small');
+    sm.textContent = player.inGame ? 'Spielt gerade' : 'Bereit';
+    meta.append(st, sm);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-secondary btn-sm';
+    btn.textContent = '⚔️ Fordern';
+    btn.disabled = Boolean(player.inGame);
+    btn.addEventListener('click', () => {
+      socket.emit('challenge:direct', {
+        targetUserId: player.id,
+        timeControl: state.selectedTimeControl || '3+2'
+      });
+    });
+    row.append(meta, btn);
+    frag.append(row);
+  }
+  el.replaceChildren(frag);
+};
+
+const renderArenaState = () => {
+  const st = state.arenaState || { title: 'Terfens Blitz-Arena', timeControl: '3+2', joined: false, waiting: false, standings: [] };
+  const tcBadge = $('#arena-tc-badge');
+  if (tcBadge) tcBadge.textContent = st.timeControl || '3+2';
+  const joinBtn = $('#arena-join-btn');
+  const pairBtn = $('#arena-pair-btn');
+  const leaveBtn = $('#arena-leave-btn');
+  const statusEl = $('#arena-status-text');
+  if (joinBtn) joinBtn.hidden = Boolean(st.joined);
+  if (pairBtn) {
+    pairBtn.hidden = !st.joined;
+    pairBtn.textContent = st.waiting ? 'Suche Gegner …' : 'Gegner suchen';
+    pairBtn.disabled = Boolean(st.waiting);
+  }
+  if (leaveBtn) leaveBtn.hidden = !st.joined;
+  if (statusEl) {
+    statusEl.textContent = st.waiting
+      ? 'Du wartest auf einen Arena-Gegner (3+2) …'
+      : 'Sieg +2 Pkt. (Serie +4) · Remis +1 Pkt.';
+  }
+  const el = $('#arena-standings');
+  if (!el) return;
+  const rows = Array.isArray(st.standings) ? st.standings : [];
+  if (rows.length === 0) {
+    const p = document.createElement('p');
+    p.className = 'challenges-empty';
+    p.textContent = 'Noch niemand in der Arena.';
+    el.replaceChildren(p);
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  for (const item of rows) {
+    const row = document.createElement('div');
+    row.className = 'challenge-row';
+    const meta = document.createElement('div');
+    meta.className = 'challenge-meta';
+    const nameEl = document.createElement('strong');
+    const rankSpan = document.createElement('span');
+    rankSpan.className = 'arena-standing-rank';
+    rankSpan.textContent = `#${item.rank}`;
+    nameEl.append(rankSpan, document.createTextNode(item.name));
+    const sub = document.createElement('small');
+    const statusTxt = item.inGame ? ' · spielt' : (item.waiting ? ' · sucht' : '');
+    const streakTxt = item.streak >= 2 ? ` · 🔥${item.streak}` : '';
+    sub.textContent = `${item.wins}S/${item.draws}U/${item.losses}N${streakTxt}${statusTxt}`;
+    meta.append(nameEl, sub);
+    const pts = document.createElement('span');
+    pts.className = 'arena-standing-pts';
+    pts.textContent = `${item.points} Pkt.`;
+    row.append(meta, pts);
+    frag.append(row);
+  }
+  el.replaceChildren(frag);
+};
+
 const renderProfileEloChart = () => {
   const svg = $('#profile-elo-svg');
   const data = state.profileData;
@@ -3568,6 +3680,21 @@ $('#cancel-challenge-btn')?.addEventListener('click', () => {
   state.myChallengeId = null;
   socket.emit('challenge:cancel');
 });
+$('#direct-challenge-accept')?.addEventListener('click', () => {
+  if (!state.incomingChallenge) return;
+  socket.emit('challenge:direct:respond', { id: state.incomingChallenge.id, accept: true });
+  state.incomingChallenge = null;
+  renderIncomingChallenge();
+});
+$('#direct-challenge-decline')?.addEventListener('click', () => {
+  if (!state.incomingChallenge) return;
+  socket.emit('challenge:direct:respond', { id: state.incomingChallenge.id, accept: false });
+  state.incomingChallenge = null;
+  renderIncomingChallenge();
+});
+$('#arena-join-btn')?.addEventListener('click', () => socket.emit('arena:join'));
+$('#arena-pair-btn')?.addEventListener('click', () => socket.emit('arena:pair'));
+$('#arena-leave-btn')?.addEventListener('click', () => socket.emit('arena:leave'));
 
 // Friend rooms
 $('#create-room').addEventListener('click', () => {
@@ -4003,6 +4130,8 @@ socket.on('connect', () => {
   updateConnection(t('online'), true);
   socket.emit('lobby:stats:request');
   socket.emit('lobby:challenges:request');
+  socket.emit('lobby:players:request');
+  socket.emit('arena:state:request');
   if (state.mode === 'watch' && state.watchId) {
     socket.emit('room:watch', { gameId: state.watchId });
     return;
@@ -4058,6 +4187,26 @@ socket.on('connect_error', (err) => {
 socket.on('lobby:stats', ({ onlinePlayers, activeGames }) => {
   $('#lobby-live-stats').textContent = `${onlinePlayers} Online · ${activeGames} Partien`;
   if ($('#play-online-pill')) $('#play-online-pill').textContent = `${onlinePlayers} ${t('online_now')}`;
+});
+socket.on('lobby:players', ({ players }) => {
+  state.onlinePlayers = Array.isArray(players) ? players : [];
+  renderOnlinePlayers();
+});
+socket.on('challenge:incoming', (payload) => {
+  state.incomingChallenge = payload || null;
+  renderIncomingChallenge();
+  if (payload?.fromName) showToast(`⚔️ ${payload.fromName} fordert dich heraus (${payload.timeControl})!`);
+});
+socket.on('challenge:direct:sent', ({ targetName, timeControl }) => {
+  showToast(`Herausforderung (${timeControl}) an ${targetName} gesendet.`);
+});
+socket.on('challenge:direct:declined', ({ byName }) => {
+  showToast(`${byName || 'Spieler'} hat deine Herausforderung abgelehnt.`);
+});
+socket.on('arena:state', (payload) => {
+  if (!payload || typeof payload !== 'object') return;
+  state.arenaState = payload;
+  renderArenaState();
 });
 socket.on('challenge:created', ({ id }) => {
   state.myChallengeId = id || null;
@@ -4223,6 +4372,8 @@ setInterval(() => {
   if (socket.connected) {
     socket.emit('lobby:stats:request');
     socket.emit('lobby:challenges:request');
+    socket.emit('lobby:players:request');
+    socket.emit('arena:state:request');
   }
 }, 15000);
 

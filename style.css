@@ -2228,6 +2228,37 @@ h2 {
   font-variant-numeric: tabular-nums;
 }
 
+.hof-champion-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: 0.65rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--warm-border);
+  border-left: 4px solid var(--warm-text);
+  box-shadow: var(--shadow-card);
+}
+
+.hof-champion-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--warm-text);
+}
+
+.hof-champion-name {
+  font-size: 1.05rem;
+  color: var(--text-primary);
+}
+
+.hof-champion-sub {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
 @media (max-width: 720px) {
   .weather-forecast,
   .live-services-grid,
@@ -5728,6 +5759,59 @@ footer::before {
 .sso-links {
   display: grid;
   gap: 0.5rem;
+}
+
+.sso-section-title {
+  margin: 0.6rem 0 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.sso-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+  margin-bottom: 0.55rem;
+}
+
+.sso-badges-section {
+  margin-bottom: 0.85rem;
+}
+
+.sso-badges-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.sso-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+  opacity: 0.55;
+}
+
+.sso-badge.is-unlocked {
+  opacity: 1;
+  color: var(--accent-text);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+@media (max-width: 520px) {
+  .sso-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 @media (max-width: 1340px) and (min-width: 1161px) {

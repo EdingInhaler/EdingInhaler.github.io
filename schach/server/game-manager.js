@@ -52,6 +52,8 @@ export class GameManager {
     this.socketWatchRooms = new Map();
     this.queues = new Map();
     this.openChallenges = new Map();
+    this.directChallenges = new Map();
+    this.arena = { title: 'Terfens Blitz-Arena', timeControl: '3+2', players: new Map() };
     this.disconnectTimers = new Map();
     this.eventLimiter = createRateLimiter({ windowMs: 5000, max: 35 });
     this.chatLimiter = createRateLimiter({ windowMs: 10000, max: 5 });
@@ -99,6 +101,13 @@ export class GameManager {
     socket.on('challenge:cancel', this.guardSocket(socket, () => this.cancelChallenge(socket)));
     socket.on('challenge:accept', this.guardSocket(socket, (payload = {}) => this.acceptChallenge(socket, payload)));
     socket.on('lobby:challenges:request', this.guardSocket(socket, () => this.sendChallenges(socket)));
+    socket.on('lobby:players:request', this.guardSocket(socket, () => this.sendLobbyPlayers(socket)));
+    socket.on('challenge:direct', this.guardSocket(socket, (payload = {}) => this.createDirectChallenge(socket, payload)));
+    socket.on('challenge:direct:respond', this.guardSocket(socket, (payload = {}) => this.respondDirectChallenge(socket, payload)));
+    socket.on('arena:state:request', this.guardSocket(socket, () => this.sendArenaState(socket)));
+    socket.on('arena:join', this.guardSocket(socket, () => this.joinArena(socket)));
+    socket.on('arena:leave', this.guardSocket(socket, () => this.leaveArena(socket)));
+    socket.on('arena:pair', this.guardSocket(socket, () => this.pairArena(socket)));
     socket.on('game:move', this.guardSocket(socket, (payload = {}) => this.move(socket, payload)));
     socket.on('game:resign', this.guardSocket(socket, () => this.resign(socket)));
     socket.on('game:draw:offer', this.guardSocket(socket, () => this.offerDraw(socket)));
@@ -114,6 +123,8 @@ export class GameManager {
     socket.on('disconnect', () => this.disconnect(socket));
     this.broadcastLobbyStats();
     this.sendChallenges(socket);
+    this.broadcastLobbyPlayers();
+    this.sendArenaState(socket);
     if (this.db && typeof this.db.getServerSettings === 'function') {
       const settings = this.db.getServerSettings();
       if (settings?.announcement || settings?.maintenanceMode) {
@@ -659,6 +670,307 @@ export class GameManager {
     this.createMatch(s1, s2, target.timeControl, TIME_CONTROLS[target.timeControl], { variant: target.variant });
   }
 
+  socketsForUser(userId) {
+    const out = [];
+    if (!userId) return out;
+    for (const sock of this.io?.sockets?.sockets?.values?.() || []) {
+      const u = this.userForSocket(sock);
+      if (u && u.id === userId) out.push(sock);
+    }
+    return out;
+  }
+
+  isUserInActiveGame(userId) {
+    if (!userId) return false;
+    for (const game of this.games.values()) {
+      if (game.status !== 'active') continue;
+      if (game.players.w?.userId === userId || game.players.b?.userId === userId) return true;
+    }
+    return false;
+  }
+
+  lobbyPlayersPayload() {
+    const byId = new Map();
+    for (const sock of this.io?.sockets?.sockets?.values?.() || []) {
+      const u = this.userForSocket(sock);
+      if (!u || !u.id || byId.has(u.id)) continue;
+      const eloBlitz = this.db && typeof this.db.eloForCategory === 'function'
+        ? this.db.eloForCategory(u, 'blitz')
+        : (u.eloBlitz ?? null);
+      byId.set(u.id, {
+        id: u.id,
+        username: u.displayName || u.username || 'Spieler',
+        eloBlitz,
+        inGame: this.isUserInActiveGame(u.id)
+      });
+    }
+    return {
+      players: [...byId.values()].sort((a, b) => Number(a.inGame) - Number(b.inGame) || (b.eloBlitz || 0) - (a.eloBlitz || 0) || a.username.localeCompare(b.username, 'de'))
+    };
+  }
+
+  sendLobbyPlayers(socket) {
+    socket.emit('lobby:players', this.lobbyPlayersPayload());
+  }
+
+  broadcastLobbyPlayers() {
+    this.io?.emit('lobby:players', this.lobbyPlayersPayload());
+  }
+
+  expireDirectChallenges(now = Date.now()) {
+    for (const [id, ch] of this.directChallenges.entries()) {
+      if (now - ch.createdAt > 90000) this.directChallenges.delete(id);
+    }
+  }
+
+  createDirectChallenge(socket, payload) {
+    payload = payload && typeof payload === 'object' ? payload : {};
+    this.expireDirectChallenges();
+    const sender = this.userForSocket(socket);
+    if (!sender) return this.emitError(socket, 'Bitte melde dich zuerst an.');
+    const targetUserId = String(payload.targetUserId || payload.userId || '').trim();
+    if (!targetUserId) return this.emitError(socket, 'Kein Zielspieler angegeben.');
+    if (String(targetUserId) === String(sender.id)) {
+      return this.emitError(socket, 'Du kannst dich nicht selbst herausfordern.');
+    }
+    if (this.gameForSocket(socket)?.status === 'active') {
+      return this.emitError(socket, 'Beende erst deine aktuelle Partie.');
+    }
+    const timeControlId = payload.timeControl && TIME_CONTROLS[payload.timeControl] ? payload.timeControl : '3+2';
+    if (!TIME_CONTROLS[timeControlId]) {
+      return this.emitError(socket, 'Bitte wähle eine gültige Zeitkontrolle.');
+    }
+    const targetSockets = [...(this.io?.sockets?.sockets?.values?.() || [])].filter((s) => {
+      const u = this.userForSocket(s);
+      return u && String(u.id) === targetUserId;
+    });
+    if (targetSockets.length === 0) {
+      return this.emitError(socket, 'Dieser Spieler ist nicht mehr online.');
+    }
+    const targetUser = this.userForSocket(targetSockets[0]);
+    if (this.isUserInActiveGame(targetUser.id)) {
+      return this.emitError(socket, 'Dieser Spieler befindet sich gerade in einer Partie.');
+    }
+    const variant = payload.variant === 'chess960' ? 'chess960' : 'standard';
+    const category = categoryForTimeControl(timeControlId);
+    const fromName = this.resolveName(socket, sender.displayName || sender.username);
+    const fromElo = this.db && typeof this.db.eloForCategory === 'function' ? this.db.eloForCategory(sender, category) : null;
+    const challenge = {
+      id: gameId().slice(0, 8),
+      fromUserId: sender.id,
+      fromSocketId: socket.id,
+      fromName,
+      fromElo,
+      targetUserId: targetUser.id,
+      targetName: targetUser.displayName || targetUser.username || 'Spieler',
+      timeControl: timeControlId,
+      variant,
+      createdAt: Date.now()
+    };
+    for (const [oldId, old] of this.directChallenges.entries()) {
+      if (old.fromUserId === sender.id && old.targetUserId === targetUser.id) {
+        this.directChallenges.delete(oldId);
+      }
+    }
+    this.directChallenges.set(challenge.id, challenge);
+    for (const targetSock of targetSockets) {
+      targetSock.emit('challenge:incoming', {
+        id: challenge.id,
+        fromUserId: challenge.fromUserId,
+        fromName: challenge.fromName,
+        fromElo: challenge.fromElo,
+        timeControl: challenge.timeControl,
+        variant: challenge.variant,
+        createdAt: challenge.createdAt
+      });
+    }
+    socket.emit('challenge:direct:sent', {
+      id: challenge.id,
+      targetUserId: challenge.targetUserId,
+      targetName: challenge.targetName,
+      timeControl: challenge.timeControl
+    });
+  }
+
+  respondDirectChallenge(socket, payload) {
+    payload = payload && typeof payload === 'object' ? payload : {};
+    this.expireDirectChallenges();
+    const user = this.userForSocket(socket);
+    if (!user) return this.emitError(socket, 'Bitte melde dich zuerst an.');
+    const id = String(payload.id || '').toUpperCase().slice(0, 12);
+    const accept = payload.accept === true;
+    const challenge = this.directChallenges.get(id);
+    if (!challenge || String(challenge.targetUserId) !== String(user.id)) {
+      return this.emitError(socket, 'Diese Direkt-Herausforderung ist abgelaufen oder ungültig.');
+    }
+    this.directChallenges.delete(id);
+    const senderSocket = this.io?.sockets?.sockets?.get(challenge.fromSocketId)
+      || this.socketsForUser(challenge.fromUserId)[0]
+      || null;
+    if (!accept) {
+      if (senderSocket) {
+        senderSocket.emit('challenge:direct:declined', {
+          id: challenge.id,
+          byName: user.displayName || user.username || 'Spieler'
+        });
+      }
+      return;
+    }
+    if (!senderSocket) {
+      return this.emitError(socket, 'Der Herausforderer ist nicht mehr online.');
+    }
+    if (this.gameForSocket(senderSocket)?.status === 'active') {
+      return this.emitError(socket, 'Der Herausforderer ist bereits in einer anderen Partie.');
+    }
+    if (this.gameForSocket(socket)?.status === 'active') {
+      return this.emitError(socket, 'Beende erst deine aktuelle Partie.');
+    }
+    if (this.activeRoomCount() >= this.maxRooms) {
+      return this.emitError(socket, 'Der Server ist gerade voll.');
+    }
+    this.openChallenges.delete(senderSocket.id);
+    this.openChallenges.delete(socket.id);
+    this.leaveQueue(socket);
+    this.leaveQueue(senderSocket);
+    this.broadcastChallenges();
+    const s1 = this.newSession(senderSocket, challenge.fromName);
+    const s2 = this.newSession(socket, this.resolveName(socket, user.displayName || user.username));
+    this.createMatch(s1, s2, challenge.timeControl, TIME_CONTROLS[challenge.timeControl], { variant: challenge.variant });
+  }
+
+  arenaStatePayload(forUserId = null) {
+    const standings = [...this.arena.players.values()]
+      .sort((a, b) => b.points - a.points || b.wins - a.wins || b.streak - a.streak || a.name.localeCompare(b.name, 'de'))
+      .map((p, index) => ({
+        rank: index + 1,
+        userId: p.userId,
+        name: p.name,
+        points: p.points,
+        wins: p.wins,
+        draws: p.draws,
+        losses: p.losses,
+        streak: p.streak,
+        waiting: Boolean(p.waiting),
+        inGame: this.isUserInActiveGame(p.userId)
+      }));
+    const me = forUserId != null ? this.arena.players.get(forUserId) : null;
+    return {
+      title: this.arena.title,
+      timeControl: this.arena.timeControl,
+      joined: Boolean(me),
+      waiting: Boolean(me?.waiting),
+      standings
+    };
+  }
+
+  sendArenaState(socket) {
+    const u = this.userForSocket(socket);
+    socket.emit('arena:state', this.arenaStatePayload(u?.id ?? null));
+  }
+
+  broadcastArenaState() {
+    for (const sock of this.io?.sockets?.sockets?.values?.() || []) {
+      this.sendArenaState(sock);
+    }
+  }
+
+  joinArena(socket) {
+    const user = this.userForSocket(socket);
+    if (!user) return this.emitError(socket, 'Bitte melde dich zuerst an.');
+    const existing = this.arena.players.get(user.id);
+    if (existing) {
+      existing.socketId = socket.id;
+      existing.name = user.displayName || user.username || existing.name;
+    } else {
+      this.arena.players.set(user.id, {
+        userId: user.id,
+        name: user.displayName || user.username || 'Spieler',
+        points: 0,
+        wins: 0,
+        draws: 0,
+        losses: 0,
+        streak: 0,
+        waiting: false,
+        socketId: socket.id
+      });
+    }
+    this.broadcastArenaState();
+  }
+
+  leaveArena(socket) {
+    const user = this.userForSocket(socket);
+    if (!user) return;
+    if (this.arena.players.delete(user.id)) {
+      this.broadcastArenaState();
+    }
+  }
+
+  pairArena(socket) {
+    const user = this.userForSocket(socket);
+    if (!user) return this.emitError(socket, 'Bitte melde dich zuerst an.');
+    if (user.fairplayRestricted) {
+      return this.emitError(socket, 'Dein Konto ist wegen Fair-Play-Verstößen für gewertete Matches gesperrt.');
+    }
+    if (this.gameForSocket(socket)?.status === 'active') {
+      return this.emitError(socket, 'Beende erst deine aktuelle Partie.');
+    }
+    let entry = this.arena.players.get(user.id);
+    if (!entry) {
+      entry = {
+        userId: user.id,
+        name: user.displayName || user.username || 'Spieler',
+        points: 0,
+        wins: 0,
+        draws: 0,
+        losses: 0,
+        streak: 0,
+        waiting: false,
+        socketId: socket.id
+      };
+      this.arena.players.set(user.id, entry);
+    } else {
+      entry.socketId = socket.id;
+    }
+    entry.waiting = true;
+
+    let opponent = null;
+    let opponentSocket = null;
+    for (const candidate of this.arena.players.values()) {
+      if (candidate.userId === user.id || !candidate.waiting) continue;
+      if (this.isUserInActiveGame(candidate.userId)) {
+        candidate.waiting = false;
+        continue;
+      }
+      const sock = this.io?.sockets?.sockets?.get(candidate.socketId);
+      if (!sock || !sock.connected) {
+        candidate.waiting = false;
+        continue;
+      }
+      opponent = candidate;
+      opponentSocket = sock;
+      break;
+    }
+
+    if (opponent && opponentSocket) {
+      if (this.activeRoomCount() >= this.maxRooms) {
+        entry.waiting = false;
+        this.broadcastArenaState();
+        return this.emitError(socket, 'Der Server ist gerade voll.');
+      }
+      entry.waiting = false;
+      opponent.waiting = false;
+      this.leaveQueue(socket);
+      this.leaveQueue(opponentSocket);
+      this.openChallenges.delete(socket.id);
+      this.openChallenges.delete(opponentSocket.id);
+      this.broadcastChallenges();
+      const s1 = this.newSession(opponentSocket, opponent.name);
+      const s2 = this.newSession(socket, entry.name);
+      this.createMatch(s1, s2, this.arena.timeControl, TIME_CONTROLS[this.arena.timeControl], { arenaGame: true });
+    }
+    this.broadcastArenaState();
+  }
+
   joinRoom(socket, payload) {
     payload = payload && typeof payload === 'object' ? payload : {};
     const id = String(payload.gameId || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -731,7 +1043,7 @@ export class GameManager {
     };
   }
 
-  makeGame(id, timeControlId, timeControl, { variant = 'standard', startFen = null } = {}) {
+  makeGame(id, timeControlId, timeControl, { variant = 'standard', startFen = null, arenaGame = false } = {}) {
     const baseTimeMs = timeControl.baseSeconds * 1000;
     const category = timeControl.category || categoryForTimeControl(timeControlId);
     const is960 = variant === 'chess960';
@@ -741,6 +1053,7 @@ export class GameManager {
       id,
       variant: is960 ? 'chess960' : 'standard',
       startFen: is960 ? generated.fen : null,
+      arenaGame: Boolean(arenaGame),
       timeControlId,
       category,
       timeControl: { ...timeControl, category },
@@ -800,6 +1113,7 @@ export class GameManager {
     }
     this.io.to(id).emit('match:found', { game: this.serialize(game) });
     this.sendState(game);
+    this.broadcastLobbyPlayers();
   }
 
   sessionFor(socket, game) {
@@ -1155,6 +1469,31 @@ export class GameManager {
       }
     }
 
+    if (game.arenaGame) {
+      const awardPlayer = (userId, outcome) => {
+        if (!userId) return;
+        const entry = this.arena.players.get(userId);
+        if (!entry) return;
+        if (outcome === 'win') {
+          entry.points += entry.streak >= 2 ? 4 : 2;
+          entry.wins += 1;
+          entry.streak += 1;
+        } else if (outcome === 'draw') {
+          entry.points += 1;
+          entry.draws += 1;
+          entry.streak = 0;
+        } else {
+          entry.losses += 1;
+          entry.streak = 0;
+        }
+      };
+      const wOutcome = result === '1-0' ? 'win' : (result === '0-1' ? 'loss' : 'draw');
+      const bOutcome = result === '0-1' ? 'win' : (result === '1-0' ? 'loss' : 'draw');
+      awardPlayer(game.players.w?.userId, wOutcome);
+      awardPlayer(game.players.b?.userId, bOutcome);
+      this.broadcastArenaState();
+    }
+
     this.io.to(game.id).emit('game:over', {
       result,
       reason,
@@ -1164,6 +1503,7 @@ export class GameManager {
       game: this.serialize(game)
     });
     this.sendState(game);
+    this.broadcastLobbyPlayers();
   }
 
   tick() {
@@ -1266,6 +1606,7 @@ export class GameManager {
       id: game.id,
       variant: game.variant || 'standard',
       startFen: game.startFen || null,
+      arenaGame: Boolean(game.arenaGame),
       status: game.status,
       fen: game.chess.fen(),
       pgn: this.pgnFor(game),
@@ -1306,7 +1647,19 @@ export class GameManager {
     if (this.openChallenges.delete(socket.id)) {
       this.broadcastChallenges();
     }
+    for (const [id, ch] of this.directChallenges.entries()) {
+      if (ch.fromSocketId === socket.id) this.directChallenges.delete(id);
+    }
+    let arenaChanged = false;
+    for (const entry of this.arena.players.values()) {
+      if (entry.socketId === socket.id && entry.waiting) {
+        entry.waiting = false;
+        arenaChanged = true;
+      }
+    }
+    if (arenaChanged) this.broadcastArenaState();
     this.broadcastLobbyStats();
+    this.broadcastLobbyPlayers();
 
     const watchedId = this.socketWatchRooms.get(socket.id);
     if (watchedId) {

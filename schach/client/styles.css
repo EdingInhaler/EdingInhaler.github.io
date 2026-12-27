@@ -1923,6 +1923,33 @@ textarea {
 .challenge-meta strong { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .challenge-meta small { color: var(--text-muted); font-size: 0.72rem; }
 .challenges-empty { font-size: 0.78rem; color: var(--text-muted); margin: 2px 0; }
+.arena-card { border: 1px solid rgba(250, 204, 21, 0.25); }
+.arena-tc-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fde68a;
+  background: rgba(250, 204, 21, 0.14);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.arena-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.direct-challenge-banner {
+  background: rgba(129, 182, 76, 0.16);
+  border: 1px solid rgba(129, 182, 76, 0.45);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.direct-challenge-text { font-size: 0.84rem; font-weight: 700; color: var(--text); }
+.direct-challenge-actions { display: flex; gap: 6px; }
+.arena-standing-rank { font-weight: 800; color: #fde68a; min-width: 22px; display: inline-block; }
+.arena-standing-pts { font-weight: 800; color: #cfe8a8; font-size: 0.8rem; white-space: nowrap; }
 
 /* View Sub-Tabs (Analysis & Puzzles) */
 .view-subtabs {

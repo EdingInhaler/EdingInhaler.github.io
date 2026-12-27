@@ -2191,6 +2191,23 @@ document.addEventListener("DOMContentLoaded", () => {
   const setRateLimit = document.getElementById("chat-set-rate-limit");
   const setMaxUpload = document.getElementById("chat-set-max-upload");
   const escrowNote = document.getElementById("chat-escrow-note");
+  const cleanupMediaBtn = document.getElementById("chat-cleanup-media-btn");
+
+  const ipBanForm = document.getElementById("chat-ipban-form");
+  const ipBanIp = document.getElementById("chat-ipban-ip");
+  const ipBanReason = document.getElementById("chat-ipban-reason");
+  const ipBanDuration = document.getElementById("chat-ipban-duration");
+  const ipBansBody = document.getElementById("chat-ipbans-body");
+
+  const modForm = document.getElementById("chat-mod-form");
+  const modEnabled = document.getElementById("chat-mod-enabled");
+  const modLinks = document.getElementById("chat-mod-links");
+  const modStrictness = document.getElementById("chat-mod-strictness");
+  const modMuteStrikes = document.getElementById("chat-mod-mute-strikes");
+  const modBanStrikes = document.getElementById("chat-mod-ban-strikes");
+  const modWords = document.getElementById("chat-mod-words");
+  const reportsBody = document.getElementById("chat-reports-body");
+  const badgeReports = document.getElementById("chat-badge-reports");
 
   const auditExportBtn = document.getElementById("chat-audit-export-btn");
   const auditBody = document.getElementById("chat-audit-body");
@@ -2564,6 +2581,112 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   };
 
+  const loadIpBans = async () => {
+    const data = await chatFetch("/admin/ip-bans");
+    const bans = Array.isArray(data.bans) ? data.bans : [];
+    if (!bans.length) {
+      ipBansBody?.replaceChildren(el("tr", {}, [el("td", { colSpan: "5", text: "Keine IP-Sperren vorhanden." })]));
+      return;
+    }
+    ipBansBody?.replaceChildren(
+      ...bans.map((b) =>
+        el("tr", {}, [
+          el("td", { "data-label": "IP-Adresse" }, [el("span", { className: "chat-code-pill", text: b.ip })]),
+          el("td", { "data-label": "Grund", text: b.reason || "–" }),
+          el("td", { "data-label": "Admin", text: b.adminUsername || "system" }),
+          el("td", { "data-label": "Ablauf", text: b.expiresAt ? fmtTime(b.expiresAt) : "Permanent" }),
+          el("td", { "data-label": "Aktion" }, [
+            el("button", {
+              type: "button",
+              className: "admin-btn secondary",
+              text: "Aufheben",
+              onClick: async () => {
+                try {
+                  await chatFetch(`/admin/ip-bans/${encodeURIComponent(b.id)}`, { method: "DELETE" });
+                  setStatus(`IP-Sperre ${b.ip} aufgehoben.`);
+                  await loadIpBans();
+                } catch (err) { setStatus(err.message, true); }
+              }
+            })
+          ])
+        ])
+      )
+    );
+  };
+
+  const updateReportsBadge = (count) => {
+    if (!badgeReports) return;
+    const n = Number(count || 0);
+    badgeReports.textContent = String(n);
+    badgeReports.classList.toggle("is-hidden", n <= 0);
+  };
+
+  const loadModeration = async () => {
+    const data = await chatFetch("/admin/moderation");
+    const p = data.policy || {};
+    if (modEnabled) modEnabled.checked = Boolean(p.enabled);
+    if (modLinks) modLinks.checked = Boolean(p.blockLinks);
+    if (modStrictness) modStrictness.value = p.strictness || "medium";
+    if (modMuteStrikes) modMuteStrikes.value = String(p.muteStrikes ?? 3);
+    if (modBanStrikes) modBanStrikes.value = String(p.banStrikes ?? 5);
+    if (modWords) modWords.value = Array.isArray(p.customWords) ? p.customWords.join(", ") : "";
+    updateReportsBadge(data.openReports ?? 0);
+
+    const reports = Array.isArray(data.reports) ? data.reports : [];
+    if (!reports.length) {
+      reportsBody?.replaceChildren(el("tr", {}, [el("td", { colSpan: "5", text: "Keine Meldungen vorhanden." })]));
+      return;
+    }
+    reportsBody?.replaceChildren(
+      ...reports.map((r) => {
+        const isOpen = r.status === "open";
+        const statusCls = isOpen ? "is-warn" : r.status === "resolved" ? "is-ok" : "";
+        const statusLbl = isOpen ? "Offen" : r.status === "resolved" ? "Gelöst" : "Abgelehnt";
+        const actions = isOpen
+          ? [
+              el("button", {
+                type: "button",
+                className: "admin-btn",
+                text: "Lösen",
+                onClick: async () => {
+                  try {
+                    await chatFetch(`/admin/reports/${encodeURIComponent(r.id)}`, { method: "PATCH", body: JSON.stringify({ status: "resolved" }) });
+                    setStatus("Meldung als gelöst markiert.");
+                    await loadModeration();
+                  } catch (err) { setStatus(err.message, true); }
+                }
+              }),
+              el("button", {
+                type: "button",
+                className: "admin-btn secondary",
+                text: "Ablehnen",
+                onClick: async () => {
+                  try {
+                    await chatFetch(`/admin/reports/${encodeURIComponent(r.id)}`, { method: "PATCH", body: JSON.stringify({ status: "dismissed" }) });
+                    setStatus("Meldung abgelehnt.");
+                    await loadModeration();
+                  } catch (err) { setStatus(err.message, true); }
+                }
+              })
+            ]
+          : [el("span", { className: "admin-chart-meta", text: "Erledigt" })];
+        return el("tr", {}, [
+          el("td", { "data-label": "Zeit", text: fmtTime(r.createdAt) }),
+          el("td", { "data-label": "Gemeldet von / Ziel" }, [
+            el("strong", { text: r.reportedDisplayName || "–" }),
+            el("div", { className: "admin-chart-meta", text: `von ${r.reporterDisplayName || "–"}` })
+          ]),
+          el("td", { "data-label": "Raum / Grund" }, [
+            el("div", { text: r.reason || "–" }),
+            el("div", { className: "admin-chart-meta", text: `${r.roomName || "–"}${r.messageDeleted ? " · Msg gelöscht" : ""}` })
+          ]),
+          el("td", { "data-label": "Status" }, [el("span", { className: `chat-status-pill ${statusCls}`, text: statusLbl })]),
+          el("td", { "data-label": "Aktionen" }, [el("div", { className: "mod-hub-actions" }, actions)])
+        ]);
+      })
+    );
+  };
+
   const refreshCurrent = async () => {
     setStatus("");
     try {
@@ -2571,6 +2694,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (activeTab === "users") await loadUsers();
       else if (activeTab === "rooms") await loadRooms();
       else if (activeTab === "invites") await loadInvites();
+      else if (activeTab === "ipbans") await loadIpBans();
+      else if (activeTab === "moderation") await loadModeration();
       else if (activeTab === "settings") await loadSettings();
       else if (activeTab === "audit") await loadAudit();
     } catch (err) {
@@ -2703,6 +2828,57 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (err) { setStatus(err.message, true); }
   });
 
+  cleanupMediaBtn?.addEventListener("click", async () => {
+    if (!window.confirm("Alle abgelaufenen Chat-Medien auf dem Server bereinigen?")) return;
+    try {
+      const res = await chatFetch("/admin/cleanup-media", { method: "POST" });
+      const removed = res.removed ?? res.deleted ?? res.count ?? 0;
+      setStatus(`Medien bereinigt (${removed} Dateien entfernt).`);
+      await loadStats();
+    } catch (err) { setStatus(err.message, true); }
+  });
+
+  ipBanForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const ip = (ipBanIp?.value || "").trim();
+    const reason = (ipBanReason?.value || "").trim();
+    const durationHours = ipBanDuration?.value ? Number(ipBanDuration.value) : null;
+    if (!ip) return;
+    try {
+      await chatFetch("/admin/ip-bans", {
+        method: "POST",
+        body: JSON.stringify({ ip, reason: reason || undefined, durationHours })
+      });
+      if (ipBanIp) ipBanIp.value = "";
+      if (ipBanReason) ipBanReason.value = "";
+      setStatus(`IP ${ip} gesperrt.`);
+      await loadIpBans();
+    } catch (err) { setStatus(err.message, true); }
+  });
+
+  modForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const customWords = (modWords?.value || "")
+      .split(",")
+      .map((w) => w.trim())
+      .filter(Boolean);
+    try {
+      await chatFetch("/admin/moderation", {
+        method: "PATCH",
+        body: JSON.stringify({
+          enabled: Boolean(modEnabled?.checked),
+          blockLinks: Boolean(modLinks?.checked),
+          strictness: modStrictness?.value || "medium",
+          muteStrikes: Number(modMuteStrikes?.value || 3),
+          banStrikes: Number(modBanStrikes?.value || 5),
+          customWords
+        })
+      });
+      setStatus("Auto-Moderation gespeichert.");
+      await loadModeration();
+    } catch (err) { setStatus(err.message, true); }
+  });
+
   auditExportBtn?.addEventListener("click", () => {
     const header = ["Zeitpunkt", "Admin", "Aktion", "Ziel", "Details"];
     const lines = [header.map(csvCell).join(",")];
@@ -2737,6 +2913,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const panelPill = document.getElementById("besi-panel-status");
   const panelPillText = document.getElementById("besi-panel-status-text");
   const refreshBtn = document.getElementById("besi-refresh-btn");
+  const tokenInput = document.getElementById("besi-admin-token");
   const statusMsg = document.getElementById("besi-status-msg");
   const kpisEl = document.getElementById("besi-kpis");
   const roomsBody = document.getElementById("besi-rooms-body");
@@ -2744,13 +2921,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (!kpisEl || !roomsBody || !lbBody) return;
 
+  const TOKEN_KEY = "terfens-besi-admin-token";
   let loadedOnce = false;
+  let adminToken = "";
+  try {
+    adminToken = window.sessionStorage.getItem(TOKEN_KEY) || "";
+  } catch {
+    adminToken = "";
+  }
+  if (tokenInput && adminToken) tokenInput.value = adminToken;
+  tokenInput?.addEventListener("input", () => {
+    adminToken = String(tokenInput.value || "").trim();
+    try {
+      if (adminToken) window.sessionStorage.setItem(TOKEN_KEY, adminToken);
+      else window.sessionStorage.removeItem(TOKEN_KEY);
+    } catch {}
+  });
 
   const el = (tag, attrs = {}, children = []) => {
     const node = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
       if (k === "text") node.textContent = String(v ?? "");
       else if (k === "className") node.className = v;
+      else if (k === "onClick") node.addEventListener("click", v);
       else if (v !== undefined && v !== null) node.setAttribute(k, String(v));
     }
     for (const c of children) {
@@ -2758,6 +2951,16 @@ document.addEventListener("DOMContentLoaded", () => {
       node.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
     }
     return node;
+  };
+
+  const setStatus = (msg, isError = false) => {
+    if (statusMsg) {
+      statusMsg.textContent = msg;
+      statusMsg.classList.toggle("is-error", Boolean(isError));
+    }
+    if (msg && typeof window.TerfensAdminToast === "function") {
+      window.TerfensAdminToast(msg, isError);
+    }
   };
 
   const setPill = (state, text) => {
@@ -2774,6 +2977,20 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch {
       return null;
     }
+  };
+
+  const adminFetch = async (path, method) => {
+    const token = String(tokenInput?.value || adminToken || "").trim();
+    if (!token) throw new Error("Bitte zuerst BESI_ADMIN_TOKEN eingeben.");
+    const res = await fetch(`${BESI_BASE}${path}`, {
+      method,
+      headers: { "X-Admin-Token": token }
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `BESI Admin HTTP ${res.status}`);
+    }
+    return data;
   };
 
   const loadBesi = async () => {
@@ -2821,7 +3038,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!rooms.length) {
       const msg = pubRooms ? "Keine öffentlichen Räume aktiv." : "Raum-Liste nach Server-Rebuild verfügbar.";
-      roomsBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "4", text: msg })]));
+      roomsBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "5", text: msg })]));
     } else {
       roomsBody.replaceChildren(
         ...rooms.map((r) =>
@@ -2829,14 +3046,31 @@ document.addEventListener("DOMContentLoaded", () => {
             el("td", { "data-label": "Code" }, [el("strong", { text: r.code || "–" })]),
             el("td", { "data-label": "Host / Status", text: `${r.hostName || "–"} · ${r.phase || "lobby"}` }),
             el("td", { "data-label": "Modus", text: r.mode === "points_race" ? "Punkte-Rennen" : "Last Standing" }),
-            el("td", { "data-label": "Spieler", text: `${r.playerCount ?? 0} / ${r.maxPlayers ?? 8}` })
+            el("td", { "data-label": "Spieler", text: `${r.playerCount ?? 0} / ${r.maxPlayers ?? 8}` }),
+            el("td", { "data-label": "Aktion" }, [
+              r.code
+                ? el("button", {
+                    type: "button",
+                    className: "admin-btn danger",
+                    text: "Schließen",
+                    onClick: async () => {
+                      if (!window.confirm(`Raum "${r.code}" wirklich schließen?`)) return;
+                      try {
+                        await adminFetch(`/api/admin/rooms/${encodeURIComponent(r.code)}/close`, "POST");
+                        setStatus(`Raum ${r.code} geschlossen.`);
+                        await loadBesi();
+                      } catch (err) { setStatus(err.message, true); }
+                    }
+                  })
+                : el("span", { className: "admin-chart-meta", text: "–" })
+            ])
           ])
         )
       );
     }
 
     if (!solo.length) {
-      lbBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "4", text: "Keine Solo-Einträge geladen." })]));
+      lbBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "5", text: "Keine Solo-Einträge geladen." })]));
     } else {
       lbBody.replaceChildren(
         ...solo.slice(0, 15).map((entry, idx) =>
@@ -2844,7 +3078,24 @@ document.addEventListener("DOMContentLoaded", () => {
             el("td", { "data-label": "Rang", text: `#${idx + 1}` }),
             el("td", { "data-label": "Spieler" }, [el("strong", { text: entry.name || "–" })]),
             el("td", { "data-label": "Punkte", text: Math.round(Number(entry.score || 0)).toLocaleString("de-AT") }),
-            el("td", { "data-label": "Datum", text: entry.createdAt ? new Date(entry.createdAt).toLocaleDateString("de-AT") : "–" })
+            el("td", { "data-label": "Datum", text: entry.createdAt ? new Date(entry.createdAt).toLocaleDateString("de-AT") : "–" }),
+            el("td", { "data-label": "Aktion" }, [
+              entry.id != null
+                ? el("button", {
+                    type: "button",
+                    className: "admin-btn danger",
+                    text: "Löschen",
+                    onClick: async () => {
+                      if (!window.confirm(`Eintrag von "${entry.name || "–"}" löschen?`)) return;
+                      try {
+                        await adminFetch(`/api/admin/leaderboard/${encodeURIComponent(entry.id)}`, "DELETE");
+                        setStatus("Bestenlisten-Eintrag gelöscht.");
+                        await loadBesi();
+                      } catch (err) { setStatus(err.message, true); }
+                    }
+                  })
+                : el("span", { className: "admin-chart-meta", text: "–" })
+            ])
           ])
         )
       );
