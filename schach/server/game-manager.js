@@ -116,8 +116,11 @@ export class GameManager {
     this.sendChallenges(socket);
     if (this.db && typeof this.db.getServerSettings === 'function') {
       const settings = this.db.getServerSettings();
-      if (settings?.announcement) {
-        socket.emit('server:announcement', { announcement: settings.announcement });
+      if (settings?.announcement || settings?.maintenanceMode) {
+        socket.emit('server:announcement', {
+          announcement: settings.announcement || '',
+          maintenanceMode: Boolean(settings.maintenanceMode)
+        });
       }
     }
   }
@@ -249,6 +252,47 @@ export class GameManager {
     return items.sort((a, b) => {
       const order = { active: 0, waiting: 1, finished: 2 };
       return (order[a.status] ?? 9) - (order[b.status] ?? 9);
+    });
+  }
+
+  getOnlineUserIds() {
+    const ids = new Set();
+    if (!this.io?.sockets?.sockets) return ids;
+    for (const socket of this.io.sockets.sockets.values()) {
+      const uid = Number(socket.data?.user?.id);
+      if (Number.isInteger(uid) && uid > 0) ids.add(uid);
+    }
+    return ids;
+  }
+
+  disconnectNonAdminSockets(reason = 'Wartungsmodus aktiv.') {
+    if (!this.io?.sockets?.sockets) return 0;
+    let disconnected = 0;
+    for (const socket of this.io.sockets.sockets.values()) {
+      if (!socket.data?.user?.isAdmin) {
+        this.emitError(socket, reason);
+        socket.disconnect(true);
+        disconnected += 1;
+      }
+    }
+    return disconnected;
+  }
+
+  clearRoomChat(gameId) {
+    const cleanId = String(gameId || '').trim().toUpperCase();
+    const game = this.games.get(cleanId);
+    if (!game) return false;
+    if (Array.isArray(game.chat)) {
+      game.chat = [];
+    }
+    this.io.to(game.id).emit('chat:cleared', { gameId: game.id, byAdmin: true });
+    return true;
+  }
+
+  broadcastServerState({ announcement = '', maintenanceMode = false } = {}) {
+    this.io?.emit('server:announcement', {
+      announcement: String(announcement || ''),
+      maintenanceMode: Boolean(maintenanceMode)
     });
   }
 

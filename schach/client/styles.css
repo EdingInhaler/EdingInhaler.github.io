@@ -3088,3 +3088,129 @@ textarea {
   font-size: 0.88rem;
   cursor: pointer;
 }
+
+.mod-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.mod-chip {
+  background: #2b2926;
+  color: #e4e0d8;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.mod-chip.active {
+  background: #81b64c;
+  color: #141711;
+  border-color: #81b64c;
+  font-weight: 700;
+}
+
+.mod-online-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5ad66f;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.mod-subhead {
+  margin: 14px 0 8px;
+  font-size: 0.9rem;
+  color: #d8d4cc;
+}
+
+.mod-action-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.mod-action-menu summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.mod-action-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.mod-action-menu-list {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 40;
+  min-width: 156px;
+  background: #2d2a26;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45);
+  display: grid;
+  gap: 4px;
+}
+
+.mod-action-menu-list .btn {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.mod-detail-drawer {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #1d1c19;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: grid;
+  gap: 8px;
+}
+
+.mod-detail-drawer textarea,
+.mod-detail-drawer input {
+  background: #262421;
+  color: #f2f0ec;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.84rem;
+  font-family: inherit;
+  width: 100%;
+}
+
+.mod-elo-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.mod-pgn-pre {
+  margin: 4px 0 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: #141311;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.mod-search-row select {
+  background: #1d1c19;
+  color: #f2f0ec;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.84rem;
+}

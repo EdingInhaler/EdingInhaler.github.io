@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://schach.terfens.me; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="robots" content="noindex, nofollow">
-  <title>Besucher-Log | terfens.me</title>
+  <title>Admin | terfens.me</title>
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111613'/%3E%3Cpolygon points='8,45 26,16 42,45' fill='%231d5a43'/%3E%3Cpolygon points='26,45 42,22 56,45' fill='%236cd9ad'/%3E%3Crect x='14' y='50' width='36' height='3' rx='1.5' fill='%23ebb061'/%3E%3C/svg%3E">
   <script src="theme-init.js"></script>
@@ -47,7 +47,13 @@
     </nav>
 
     <section id="sso-mod-section" class="first-fold mod-hub-section" data-main-panel="moderation" aria-label="Terfens Nutzer und Moderation">
-      <span class="badge">SSO Admin-Zentrale</span>
+      <div class="hub-badge-row">
+        <span class="badge">SSO Admin-Zentrale</span>
+        <span id="hub-server-status" class="server-pill is-checking" role="status">
+          <span class="server-dot" aria-hidden="true"></span>
+          <span id="hub-server-status-text">Server wird geprüft …</span>
+        </span>
+      </div>
       <h1>Terfens Nutzer &amp; Moderation</h1>
       <p class="section-subtitle">Gilt übergreifend für terfens.me und Terfens Schach (nur mit Admin-Konto zugänglich).</p>
 
@@ -74,11 +80,27 @@
 
         <div data-hub-panel="users">
           <div class="admin-controls mod-hub-search">
-            <input type="search" id="mod-hub-user-search" class="admin-input" placeholder="Benutzername suchen …">
+            <input type="search" id="mod-hub-user-search" class="admin-input" placeholder="Name oder IP suchen …">
+            <select id="mod-hub-user-sort" class="admin-select" aria-label="Sortierung">
+              <option value="default">Standard</option>
+              <option value="newest">Neueste</option>
+              <option value="elo">Höchste Elo</option>
+              <option value="flags">Meiste Flags</option>
+              <option value="name">Name A–Z</option>
+            </select>
             <button type="button" id="mod-hub-user-search-btn" class="admin-btn secondary">Suchen</button>
           </div>
+          <div id="hub-user-filter-chips" class="hub-chip-row hub-filter-chips" role="group" aria-label="Benutzer filtern">
+            <button type="button" class="hub-chip is-active" data-hub-filter="all">Alle</button>
+            <button type="button" class="hub-chip" data-hub-filter="online">Online</button>
+            <button type="button" class="hub-chip" data-hub-filter="banned">Gesperrt</button>
+            <button type="button" class="hub-chip" data-hub-filter="muted">Gemutet</button>
+            <button type="button" class="hub-chip" data-hub-filter="restricted">Eingeschränkt</button>
+            <button type="button" class="hub-chip" data-hub-filter="admins">Admins</button>
+            <button type="button" class="hub-chip" data-hub-filter="flagged">Flags</button>
+          </div>
           <div class="table-wrap">
-            <table>
+            <table class="responsive-cards">
               <thead>
                 <tr>
                   <th scope="col">Benutzer</th>
@@ -107,7 +129,7 @@
             <button type="submit" class="admin-btn danger">IP sperren</button>
           </form>
           <div class="table-wrap">
-            <table>
+            <table class="responsive-cards">
               <thead>
                 <tr>
                   <th scope="col">IP-Adresse</th>
@@ -120,11 +142,31 @@
               <tbody id="mod-hub-ipbans-body"></tbody>
             </table>
           </div>
+
+          <h2 class="hub-subhead">IP-Whitelist (Ausnahme vom Account-Limit)</h2>
+          <form id="hub-ip-wl-form" class="admin-box mod-hub-ip-form" novalidate>
+            <input type="text" id="hub-ip-wl-input" class="admin-input" placeholder="IP-Adresse (z. B. 203.0.113.10)" required>
+            <input type="text" id="hub-ip-wl-note" class="admin-input" placeholder="Notiz (z. B. Schul-WLAN)">
+            <button type="submit" class="admin-btn">Zur Whitelist</button>
+          </form>
+          <div class="table-wrap">
+            <table class="responsive-cards">
+              <thead>
+                <tr>
+                  <th scope="col">IP-Adresse</th>
+                  <th scope="col">Notiz</th>
+                  <th scope="col">Erstellt</th>
+                  <th scope="col">Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="hub-ipwl-body"></tbody>
+            </table>
+          </div>
         </div>
 
         <div data-hub-panel="fairplay" class="is-hidden">
           <div class="table-wrap">
-            <table>
+            <table class="responsive-cards">
               <thead>
                 <tr>
                   <th scope="col">Typ</th>
@@ -141,7 +183,7 @@
 
         <div data-hub-panel="rooms" class="is-hidden">
           <div class="table-wrap">
-            <table>
+            <table class="responsive-cards">
               <thead>
                 <tr>
                   <th scope="col">Raum</th>
@@ -164,6 +206,10 @@
               <label class="hub-checkbox-label">
                 <input id="hub-setting-reg-paused" type="checkbox">
                 <span>Neue Registrierungen pausieren</span>
+              </label>
+              <label class="hub-checkbox-label">
+                <input id="hub-setting-maintenance" type="checkbox">
+                <span>Wartungsmodus (nur Admins)</span>
               </label>
               <label class="hub-inline-label" for="hub-setting-max-acc">
                 <span>Max. Accounts pro IP</span>
@@ -190,13 +236,20 @@
               <option value="user_ban">Konto-Sperren</option>
               <option value="user_unban">Konto-Entsperrungen</option>
               <option value="user_mute">Chat-Mutes</option>
+              <option value="user_notes">Admin-Notizen</option>
+              <option value="user_password_reset">Passwort-Resets</option>
+              <option value="user_elo_adjust">Elo-Anpassungen</option>
               <option value="ip_ban">IP-Bans</option>
               <option value="ip_unban">IP-Entsperrungen</option>
+              <option value="ip_whitelist_add">IP-Whitelist (+)</option>
+              <option value="ip_whitelist_remove">IP-Whitelist (-)</option>
+              <option value="room_clear_chat">Chat geleert</option>
               <option value="user_restrict">Fair-Play-Einschränkungen</option>
               <option value="user_admin_grant">Admin erteilt</option>
               <option value="user_admin_revoke">Admin entzogen</option>
               <option value="admin_login_failed">Fehlgeschlagene Logins</option>
               <option value="settings_update">Einstellungen</option>
+              <option value="db_backup">Datenbank-Backup</option>
             </select>
             <input type="search" id="hub-audit-search" class="admin-input" placeholder="Ziel oder Details suchen …">
             <button type="button" id="hub-audit-filter-btn" class="admin-btn secondary">Filtern</button>

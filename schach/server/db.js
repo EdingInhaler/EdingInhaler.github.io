@@ -217,6 +217,15 @@ export class SchachDatabase {
         value TEXT NOT NULL,
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
+
+      CREATE TABLE IF NOT EXISTS ip_whitelist (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ip TEXT UNIQUE NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_ip_whitelist_ip ON ip_whitelist(ip);
     `);
 
     // Idempotent column migrations for pre-existing databases
@@ -233,6 +242,7 @@ export class SchachDatabase {
     this.addColumnIfMissing('users', 'registered_ip', "TEXT NOT NULL DEFAULT ''");
     this.addColumnIfMissing('users', 'last_ip', "TEXT NOT NULL DEFAULT ''");
     this.addColumnIfMissing('users', 'is_admin', 'INTEGER NOT NULL DEFAULT 0');
+    this.addColumnIfMissing('users', 'admin_notes', "TEXT NOT NULL DEFAULT ''");
     this.addColumnIfMissing('fairplay_reports', 'status', "TEXT NOT NULL DEFAULT 'open'");
     this.db.exec('CREATE INDEX IF NOT EXISTS idx_users_registered_ip ON users(registered_ip);');
   }
@@ -814,30 +824,66 @@ export class SchachDatabase {
     };
   }
 
-  listUsersForAdmin({ search = '', limit = 100 } = {}) {
-    const safeLimit = Math.max(1, Math.min(250, Math.floor(Number(limit) || 100)));
+  listUsersForAdmin({ search = '', filter = 'all', sort = 'default', onlineUserIds = new Set(), limit = 200 } = {}) {
+    const safeLimit = Math.max(1, Math.min(250, Math.floor(Number(limit) || 200)));
     const q = String(search || '').trim().toLowerCase();
-    const sql = q
-      ? `
-        SELECT u.*, (SELECT COUNT(*) FROM fairplay_flags f WHERE f.user_id = u.id) AS flag_count
-        FROM users u
-        WHERE u.username_lower LIKE ?
-        ORDER BY u.is_admin DESC, u.fairplay_restricted DESC, u.banned DESC, u.fairplay_warnings DESC, u.created_at DESC, u.id DESC
-        LIMIT ?
-      `
-      : `
-        SELECT u.*, (SELECT COUNT(*) FROM fairplay_flags f WHERE f.user_id = u.id) AS flag_count
-        FROM users u
-        ORDER BY u.is_admin DESC, u.fairplay_restricted DESC, u.banned DESC, u.fairplay_warnings DESC, u.created_at DESC, u.id DESC
-        LIMIT ?
-      `;
-    const rows = q
-      ? this.db.prepare(sql).all(`%${q}%`, safeLimit)
-      : this.db.prepare(sql).all(safeLimit);
+    const safeFilter = String(filter || 'all').trim().toLowerCase();
+    const safeSort = String(sort || 'default').trim().toLowerCase();
+    const onlineSet = onlineUserIds instanceof Set
+      ? onlineUserIds
+      : new Set(Array.isArray(onlineUserIds) ? onlineUserIds.map(Number).filter(Number.isInteger) : []);
+
+    const clauses = [];
+    const params = [];
+    if (q) {
+      clauses.push('(u.username_lower LIKE ? OR LOWER(u.registered_ip) LIKE ? OR LOWER(u.last_ip) LIKE ?)');
+      const like = `%${q}%`;
+      params.push(like, like, like);
+    }
+    if (safeFilter === 'banned') {
+      clauses.push('u.banned = 1');
+    } else if (safeFilter === 'muted') {
+      clauses.push('(u.chat_muted_until = -1 OR (u.chat_muted_until IS NOT NULL AND u.chat_muted_until > ?))');
+      params.push(Date.now());
+    } else if (safeFilter === 'restricted') {
+      clauses.push('u.fairplay_restricted = 1');
+    } else if (safeFilter === 'admins') {
+      clauses.push('u.is_admin = 1');
+    } else if (safeFilter === 'flagged') {
+      clauses.push('(u.fairplay_warnings > 0 OR EXISTS (SELECT 1 FROM fairplay_flags f2 WHERE f2.user_id = u.id))');
+    } else if (safeFilter === 'online') {
+      const ids = Array.from(onlineSet).filter((n) => Number.isInteger(n) && n > 0);
+      if (ids.length === 0) return [];
+      clauses.push(`u.id IN (${ids.map(() => '?').join(', ')})`);
+      params.push(...ids);
+    }
+
+    let orderBy = 'ORDER BY u.is_admin DESC, u.fairplay_restricted DESC, u.banned DESC, u.fairplay_warnings DESC, u.created_at DESC, u.id DESC';
+    if (safeSort === 'newest') {
+      orderBy = 'ORDER BY u.created_at DESC, u.id DESC';
+    } else if (safeSort === 'elo') {
+      orderBy = 'ORDER BY MAX(u.elo_bullet, u.elo_blitz, u.elo_rapid) DESC, u.games_played DESC, u.id DESC';
+    } else if (safeSort === 'flags') {
+      orderBy = 'ORDER BY flag_count DESC, u.fairplay_warnings DESC, u.id DESC';
+    } else if (safeSort === 'name') {
+      orderBy = 'ORDER BY u.username_lower ASC';
+    }
+
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const sql = `
+      SELECT u.*, (SELECT COUNT(*) FROM fairplay_flags f WHERE f.user_id = u.id) AS flag_count
+      FROM users u
+      ${where}
+      ${orderBy}
+      LIMIT ?
+    `;
+    const rows = this.db.prepare(sql).all(...params, safeLimit);
     return rows.map((row) => ({
       ...toPublicUser(row),
       registeredIp: row.registered_ip || '',
       lastIp: row.last_ip || '',
+      adminNotes: row.admin_notes || '',
+      online: onlineSet.has(row.id),
       flagCount: Number(row.flag_count || 0)
     }));
   }
@@ -997,7 +1043,8 @@ export class SchachDatabase {
     const user = {
       ...toPublicUser(row),
       registeredIp: row.registered_ip || '',
-      lastIp: row.last_ip || ''
+      lastIp: row.last_ip || '',
+      adminNotes: row.admin_notes || ''
     };
     const ips = Array.from(new Set([user.registeredIp, user.lastIp].filter((ip) => ip && ip !== 'unknown')));
     let sharedIpUsers = [];
@@ -1053,6 +1100,74 @@ export class SchachDatabase {
     return { user, sharedIpUsers, flags, reports, recentGames };
   }
 
+  setUserAdminNotes(userId, notes = '') {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const row = this.db.prepare('SELECT id, username FROM users WHERE id = ?').get(id);
+    if (!row) return null;
+    const cleanNotes = String(notes || '').trim().slice(0, 1000);
+    this.db.prepare('UPDATE users SET admin_notes = ? WHERE id = ?').run(cleanNotes, id);
+    return { id: row.id, username: row.username, adminNotes: cleanNotes };
+  }
+
+  resetUserPassword(userId, { allowAdmin = false } = {}) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const target = this.db.prepare('SELECT id, username, is_admin FROM users WHERE id = ?').get(id);
+    if (!target) return null;
+    if (target.is_admin && !allowAdmin) {
+      throw Object.assign(new Error('Admin-Passwörter können nur vom Owner zurückgesetzt werden.'), { status: 403 });
+    }
+    const tempPassword = randomBytes(9).toString('base64url').slice(0, 12);
+    const salt = randomBytes(16).toString('hex');
+    const hash = hashPassword(tempPassword, salt);
+    this.db.exec('BEGIN IMMEDIATE;');
+    try {
+      this.db.prepare('UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?').run(hash, salt, id);
+      this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+      this.db.exec('COMMIT;');
+    } catch (err) {
+      try { this.db.exec('ROLLBACK;'); } catch {}
+      throw err;
+    }
+    return { user: this.getUserPublicById(id), tempPassword };
+  }
+
+  adjustUserElo(userId, { eloBullet, eloBlitz, eloRapid } = {}) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const row = this.db.prepare('SELECT id, elo_bullet, elo_blitz, elo_rapid FROM users WHERE id = ?').get(id);
+    if (!row) return null;
+
+    const parseElo = (val, fallback) => {
+      if (val === undefined || val === null || val === '') return { value: fallback, changed: false };
+      const num = Number(val);
+      if (!Number.isInteger(num) || num < 100 || num > 3500) {
+        throw Object.assign(new Error('Elo-Werte müssen ganze Zahlen zwischen 100 und 3500 sein.'), { status: 400 });
+      }
+      return { value: num, changed: num !== fallback };
+    };
+
+    const nextBullet = parseElo(eloBullet, row.elo_bullet);
+    const nextBlitz = parseElo(eloBlitz, row.elo_blitz);
+    const nextRapid = parseElo(eloRapid, row.elo_rapid);
+
+    this.db.exec('BEGIN IMMEDIATE;');
+    try {
+      this.db.prepare('UPDATE users SET elo_bullet = ?, elo_blitz = ?, elo_rapid = ? WHERE id = ?')
+        .run(nextBullet.value, nextBlitz.value, nextRapid.value, id);
+      const insHist = this.db.prepare('INSERT INTO rating_history (user_id, category, elo) VALUES (?, ?, ?)');
+      if (nextBullet.changed) insHist.run(id, 'bullet', nextBullet.value);
+      if (nextBlitz.changed) insHist.run(id, 'blitz', nextBlitz.value);
+      if (nextRapid.changed) insHist.run(id, 'rapid', nextRapid.value);
+      this.db.exec('COMMIT;');
+    } catch (err) {
+      try { this.db.exec('ROLLBACK;'); } catch {}
+      throw err;
+    }
+    return this.getUserPublicById(id);
+  }
+
   getServerSettings(defaults = { maxAccountsPerIp: 1 }) {
     const rows = this.db.prepare('SELECT key, value FROM server_settings').all();
     const map = new Map(rows.map((r) => [r.key, r.value]));
@@ -1061,6 +1176,7 @@ export class SchachDatabase {
     return {
       announcement: String(map.get('announcement') || '').trim().slice(0, 240),
       registrationsPaused: map.get('registrations_paused') === '1',
+      maintenanceMode: map.get('maintenance_mode') === '1',
       maxAccountsPerIp
     };
   }
@@ -1076,6 +1192,9 @@ export class SchachDatabase {
     }
     if (Object.prototype.hasOwnProperty.call(patch, 'registrationsPaused')) {
       upsert.run('registrations_paused', patch.registrationsPaused ? '1' : '0');
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, 'maintenanceMode')) {
+      upsert.run('maintenance_mode', patch.maintenanceMode ? '1' : '0');
     }
     if (Object.prototype.hasOwnProperty.call(patch, 'maxAccountsPerIp')) {
       const parsed = Number.parseInt(String(patch.maxAccountsPerIp), 10);
@@ -1274,6 +1393,60 @@ export class SchachDatabase {
       expiresAt: row.expires_at === null ? null : Number(row.expires_at),
       createdAt: row.created_at
     }));
+  }
+
+  isIpWhitelisted(ip) {
+    const cleanIp = String(ip || '').trim().slice(0, 64);
+    if (!cleanIp || cleanIp === 'unknown') return false;
+    const row = this.db.prepare('SELECT id FROM ip_whitelist WHERE ip = ?').get(cleanIp);
+    return Boolean(row);
+  }
+
+  addIpWhitelist({ ip, note = '' }) {
+    const cleanIp = String(ip || '').trim().slice(0, 64);
+    if (!cleanIp || /\s/.test(cleanIp)) {
+      throw Object.assign(new Error('Ungültige IP-Adresse.'), { status: 400 });
+    }
+    const cleanNote = String(note || '').trim().slice(0, 160);
+    this.db.prepare(`
+      INSERT INTO ip_whitelist (ip, note)
+      VALUES (?, ?)
+      ON CONFLICT(ip) DO UPDATE SET
+        note = excluded.note,
+        created_at = datetime('now')
+    `).run(cleanIp, cleanNote);
+    const row = this.db.prepare('SELECT id, ip, note, created_at FROM ip_whitelist WHERE ip = ?').get(cleanIp);
+    return row ? { id: row.id, ip: row.ip, note: row.note || '', createdAt: row.created_at } : null;
+  }
+
+  removeIpWhitelist(id) {
+    const entryId = Number(id);
+    if (!Number.isInteger(entryId) || entryId <= 0) return null;
+    const row = this.db.prepare('SELECT id, ip FROM ip_whitelist WHERE id = ?').get(entryId);
+    if (!row) return null;
+    this.db.prepare('DELETE FROM ip_whitelist WHERE id = ?').run(entryId);
+    return { id: row.id, ip: row.ip };
+  }
+
+  listIpWhitelist(limit = 200) {
+    const safeLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 200)));
+    const rows = this.db.prepare(
+      'SELECT id, ip, note, created_at FROM ip_whitelist ORDER BY id DESC LIMIT ?'
+    ).all(safeLimit);
+    return rows.map((row) => ({
+      id: row.id,
+      ip: row.ip,
+      note: row.note || '',
+      createdAt: row.created_at
+    }));
+  }
+
+  createBackupSnapshot(destPath) {
+    if (this.dbPath === ':memory:') {
+      throw Object.assign(new Error('Backup im In-Memory-Modus nicht verfügbar.'), { status: 400 });
+    }
+    const safePath = String(destPath || '').replace(/'/g, "''");
+    this.db.exec(`VACUUM INTO '${safePath}';`);
   }
 
   close() {

@@ -28,6 +28,8 @@
   const flagsBody = document.getElementById('flags-body');
   const usersBody = document.getElementById('users-body');
   const userSearch = document.getElementById('user-search');
+  const userSort = document.getElementById('user-sort');
+  const userFilterChips = document.getElementById('user-filter-chips');
   const userSearchBtn = document.getElementById('user-search-btn');
   const ipPolicyPill = document.getElementById('ip-policy-pill');
   const ipBanForm = document.getElementById('ip-ban-form');
@@ -35,11 +37,17 @@
   const ipBanReason = document.getElementById('ip-ban-reason');
   const ipBanDuration = document.getElementById('ip-ban-duration');
   const ipBansBody = document.getElementById('ipbans-body');
+  const ipWhitelistForm = document.getElementById('ip-whitelist-form');
+  const ipWlAddress = document.getElementById('ip-wl-address');
+  const ipWlNote = document.getElementById('ip-wl-note');
+  const ipWlBody = document.getElementById('ipwl-body');
   const settingsForm = document.getElementById('settings-form');
   const settingAnnouncement = document.getElementById('setting-announcement');
   const settingRegPaused = document.getElementById('setting-reg-paused');
+  const settingMaintenance = document.getElementById('setting-maintenance');
   const settingMaxAcc = document.getElementById('setting-max-acc');
   const clearAnnouncementBtn = document.getElementById('clear-announcement-btn');
+  const backupDownloadBtn = document.getElementById('backup-download-btn');
   const auditActionFilter = document.getElementById('audit-action-filter');
   const auditSearch = document.getElementById('audit-search');
   const auditFilterBtn = document.getElementById('audit-filter-btn');
@@ -76,6 +84,7 @@
   };
 
   let activeTab = 'overview';
+  let activeUserFilter = 'all';
   let currentRole = null;
   let statusTimer = null;
   let autoRefreshTimer = null;
@@ -168,6 +177,9 @@
   const setAuthenticated = (isAuth) => {
     loginView.classList.toggle('is-hidden', isAuth);
     dashboardView.classList.toggle('is-hidden', !isAuth);
+    if (backupDownloadBtn) {
+      backupDownloadBtn.classList.toggle('is-hidden', !isAuth || currentRole !== 'owner');
+    }
     if (!isAuth) {
       stopAutoRefresh();
       tokenInput.value = '';
@@ -230,6 +242,42 @@
     actionModal.classList.remove('is-hidden');
   };
 
+  const showPgnModal = async (gameId) => {
+    if (!gameId) return;
+    detailModalTitle.textContent = `Partie PGN: ${gameId}`;
+    detailModalBody.replaceChildren(el('p', { className: 'muted', text: 'Lädt PGN…' }));
+    detailModal.classList.remove('is-hidden');
+    try {
+      const data = await fetchJson(`/games/${encodeURIComponent(gameId)}`);
+      const g = data.game;
+      const pgnText = g.pgn || '*';
+      detailModalBody.replaceChildren(
+        el('div', { className: 'detail-section' }, [
+          el('h4', { text: `${g.whiteName} vs ${g.blackName} (${g.result})` }),
+          el('p', { className: 'muted', text: `${g.timeControl} · ${g.category} · ${g.movesCount} Züge · ${formatTime(g.createdAt)}` }),
+          el('pre', { className: 'pgn-box', text: pgnText }),
+          el('div', { className: 'actions-row' }, [
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-primary',
+              text: 'PGN kopieren',
+              onClick: async () => {
+                try {
+                  await navigator.clipboard.writeText(pgnText);
+                  showBanner('PGN kopiert.');
+                } catch {
+                  showBanner('Kopieren nicht möglich.', true);
+                }
+              }
+            })
+          ])
+        ])
+      );
+    } catch (err) {
+      detailModalBody.replaceChildren(el('p', { className: 'form-error', text: err.message }));
+    }
+  };
+
   const openUserDetail = async (userId) => {
     if (!userId) return;
     detailModalTitle.textContent = 'Spieler-Details …';
@@ -242,6 +290,7 @@
       const sections = [];
 
       const infoList = el('ul', { className: 'detail-list' }, [
+        el('li', { text: `Online: ${u.online ? 'Ja (verbunden)' : 'Nein'}` }),
         el('li', { text: `Elo: Bullet ${u.eloBullet} · Blitz ${u.eloBlitz} · Rapid ${u.eloRapid}` }),
         el('li', { text: `Bilanz: ${u.gamesPlayed} Partien (${u.wins}S / ${u.draws}U / ${u.losses}N)` }),
         el('li', { text: `Registrierungs-IP: ${u.registeredIp || '–'} · Letzte IP: ${u.lastIp || '–'}` }),
@@ -250,6 +299,99 @@
         })
       ]);
       sections.push(el('div', { className: 'detail-section' }, [el('h4', { text: 'Konto & IPs' }), infoList]));
+
+      // Admin Notes
+      const notesInput = el('textarea', { rows: '3', maxlength: '1000', placeholder: 'Interne Notiz (nur für Admins sichtbar)…' });
+      notesInput.value = u.adminNotes || '';
+      const saveNotesBtn = el('button', {
+        type: 'button',
+        className: 'btn btn-sm btn-primary',
+        text: 'Notiz speichern',
+        onClick: async () => {
+          try {
+            await fetchJson(`/users/${u.id}/notes`, { method: 'POST', body: JSON.stringify({ notes: notesInput.value.trim() }) });
+            showBanner(`Notiz für ${u.username} gespeichert.`);
+          } catch (err) {
+            showBanner(err.message, true);
+          }
+        }
+      });
+      sections.push(el('div', { className: 'detail-section' }, [
+        el('h4', { text: 'Interne Admin-Notizen' }),
+        notesInput,
+        el('div', { className: 'actions-row' }, [saveNotesBtn])
+      ]));
+
+      // Elo Adjustment & Password Reset
+      const bulletInput = el('input', { type: 'text', value: String(u.eloBullet), 'aria-label': 'Bullet Elo' });
+      const blitzInput = el('input', { type: 'text', value: String(u.eloBlitz), 'aria-label': 'Blitz Elo' });
+      const rapidInput = el('input', { type: 'text', value: String(u.eloRapid), 'aria-label': 'Rapid Elo' });
+      const tempPassSlot = el('div');
+      const saveEloBtn = el('button', {
+        type: 'button',
+        className: 'btn btn-sm btn-ghost',
+        text: 'Elo speichern',
+        onClick: async () => {
+          try {
+            await fetchJson(`/users/${u.id}/elo`, {
+              method: 'POST',
+              body: JSON.stringify({
+                eloBullet: Number(bulletInput.value),
+                eloBlitz: Number(blitzInput.value),
+                eloRapid: Number(rapidInput.value)
+              })
+            });
+            showBanner(`Elo für ${u.username} aktualisiert.`);
+            await refreshActiveTab();
+          } catch (err) {
+            showBanner(err.message, true);
+          }
+        }
+      });
+      const resetPwBtn = el('button', {
+        type: 'button',
+        className: 'btn btn-sm btn-warn',
+        text: 'Passwort zurücksetzen',
+        onClick: async () => {
+          if (!window.confirm(`Einmal-Passwort für "${u.username}" generieren und alle Sitzungen beenden?`)) return;
+          try {
+            const res = await fetchJson(`/users/${u.id}/reset-password`, { method: 'POST' });
+            const codeEl = el('strong', { text: res.tempPassword });
+            const copyBtn = el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-primary',
+              text: 'Kopieren',
+              onClick: async () => {
+                try {
+                  await navigator.clipboard.writeText(res.tempPassword);
+                  showBanner('Einmal-Passwort kopiert.');
+                } catch {
+                  showBanner('Kopieren fehlgeschlagen.', true);
+                }
+              }
+            });
+            tempPassSlot.replaceChildren(el('div', { className: 'temp-pass-box' }, [
+              el('span', {}, ['Neues Passwort: ', codeEl]),
+              copyBtn
+            ]));
+            showBanner(`Passwort für ${u.username} zurückgesetzt.`);
+          } catch (err) {
+            showBanner(err.message, true);
+          }
+        }
+      });
+
+      sections.push(el('div', { className: 'detail-section' }, [
+        el('h4', { text: 'Elo anpassen & Passwort-Reset' }),
+        el('div', { className: 'detail-form-grid' }, [
+          el('div', { className: 'field-group' }, [el('label', { text: 'Bullet' }), bulletInput]),
+          el('div', { className: 'field-group' }, [el('label', { text: 'Blitz' }), blitzInput]),
+          el('div', { className: 'field-group' }, [el('label', { text: 'Rapid' }), rapidInput]),
+          saveEloBtn
+        ]),
+        (!u.isAdmin || currentRole === 'owner') ? el('div', { className: 'actions-row' }, [resetPwBtn]) : null,
+        tempPassSlot
+      ]));
 
       const shared = Array.isArray(data.sharedIpUsers) ? data.sharedIpUsers : [];
       if (shared.length > 0) {
@@ -287,15 +429,41 @@
         );
       }
 
-      const games = Array.isArray(data.recentGames) ? data.recentGames : [];
+      const gamesList = Array.isArray(data.recentGames) ? data.recentGames : [];
       sections.push(
         el('div', { className: 'detail-section' }, [
-          el('h4', { text: `Letzte Partien (${games.length})` }),
-          games.length === 0
+          el('h4', { text: `Letzte Partien (${gamesList.length})` }),
+          gamesList.length === 0
             ? el('p', { className: 'muted', text: 'Noch keine Partien.' })
-            : el('ul', { className: 'detail-list' }, games.map((g) =>
-                el('li', { text: `${formatTime(g.createdAt)} · ${g.whiteName} vs ${g.blackName} (${g.result}, ${g.timeControl})` })
-              ))
+            : el('ul', { className: 'detail-list' }, gamesList.map((g) => {
+                const pgnHost = el('div');
+                const pgnBtn = el('button', {
+                  type: 'button',
+                  className: 'btn btn-sm btn-ghost',
+                  text: 'PGN',
+                  onClick: () => {
+                    if (pgnHost.childNodes.length > 0) { pgnHost.replaceChildren(); return; }
+                    const text = g.pgn || '*';
+                    pgnHost.replaceChildren(
+                      el('pre', { className: 'pgn-box', text }),
+                      el('button', {
+                        type: 'button',
+                        className: 'btn btn-sm btn-primary',
+                        text: 'PGN kopieren',
+                        onClick: async () => {
+                          try { await navigator.clipboard.writeText(text); showBanner('PGN kopiert.'); }
+                          catch { showBanner('Kopieren fehlgeschlagen.', true); }
+                        }
+                      })
+                    );
+                  }
+                });
+                return el('li', {}, [
+                  el('span', { text: `${formatTime(g.createdAt)} · ${g.whiteName} vs ${g.blackName} (${g.result}, ${g.timeControl}) ` }),
+                  pgnBtn,
+                  pgnHost
+                ]);
+              }))
         ])
       );
 
@@ -310,7 +478,7 @@
     const live = data.live || {};
     updateBadges(stats, live);
     const cards = [
-      ['Online-Sockets', live.onlineSockets ?? 0],
+      ['Online (Sockets / Konten)', `${live.onlineSockets ?? 0} / ${live.onlineUsers ?? 0}`],
       ['Aktive Partien', live.activeRooms ?? 0],
       ['Warteschlange', live.queuedPlayers ?? 0],
       ['Accounts (Admins)', `${stats.totalUsers ?? 0} (${stats.adminUsers ?? 0})`],
@@ -343,32 +511,54 @@
           return `${p.name}${p.connected ? '' : ' [offline]'}${tabs}`;
         };
         const actions = r.status !== 'finished'
-          ? el('button', {
-              type: 'button',
-              className: 'btn btn-sm btn-danger-outline',
-              text: 'Abbrechen',
-              onClick: async () => {
-                if (!window.confirm(`Raum ${r.id} wirklich abbrechen?`)) return;
-                try {
-                  await fetchJson(`/rooms/${encodeURIComponent(r.id)}/abort`, { method: 'POST' });
-                  showBanner(`Raum ${r.id} wurde abgebrochen.`);
-                  await loadOverview();
-                } catch (err) {
-                  showBanner(err.message, true);
+          ? el('div', { className: 'actions-row' }, [
+              el('a', {
+                href: `/?watch=${encodeURIComponent(r.id)}`,
+                target: '_blank',
+                rel: 'noopener',
+                className: 'btn btn-sm btn-primary',
+                text: 'Zuschauen'
+              }),
+              el('button', {
+                type: 'button',
+                className: 'btn btn-sm btn-ghost',
+                text: 'Chat leeren',
+                onClick: async () => {
+                  try {
+                    await fetchJson(`/rooms/${encodeURIComponent(r.id)}/clear-chat`, { method: 'POST' });
+                    showBanner(`Chat in Raum ${r.id} geleert.`);
+                  } catch (err) {
+                    showBanner(err.message, true);
+                  }
                 }
-              }
-            })
+              }),
+              el('button', {
+                type: 'button',
+                className: 'btn btn-sm btn-danger-outline',
+                text: 'Abbrechen',
+                onClick: async () => {
+                  if (!window.confirm(`Raum ${r.id} wirklich abbrechen?`)) return;
+                  try {
+                    await fetchJson(`/rooms/${encodeURIComponent(r.id)}/abort`, { method: 'POST' });
+                    showBanner(`Raum ${r.id} wurde abgebrochen.`);
+                    await loadOverview();
+                  } catch (err) {
+                    showBanner(err.message, true);
+                  }
+                }
+              })
+            ])
           : el('span', { className: 'muted', text: 'Beendet' });
 
         return el('tr', {}, [
-          el('td', { text: r.id }),
-          el('td', {}, [el('span', { className: `pill ${statusCls}`, text: r.status })]),
-          el('td', { text: `${r.timeControl} (${r.category})` }),
-          el('td', { text: fmtPlayer(r.white) }),
-          el('td', { text: fmtPlayer(r.black) }),
-          el('td', { text: String(r.movesCount ?? 0) }),
-          el('td', { text: String(r.spectators ?? 0) }),
-          el('td', {}, [actions])
+          el('td', { 'data-label': 'Raum', text: r.id }),
+          el('td', { 'data-label': 'Status' }, [el('span', { className: `pill ${statusCls}`, text: r.status })]),
+          el('td', { 'data-label': 'Modus', text: `${r.timeControl} (${r.category})` }),
+          el('td', { 'data-label': 'Weiß', text: fmtPlayer(r.white) }),
+          el('td', { 'data-label': 'Schwarz', text: fmtPlayer(r.black) }),
+          el('td', { 'data-label': 'Züge', text: String(r.movesCount ?? 0) }),
+          el('td', { 'data-label': 'Zuschauer', text: String(r.spectators ?? 0) }),
+          el('td', { 'data-label': 'Aktion' }, [actions])
         ]);
       })
     );
@@ -385,7 +575,9 @@
       reportsBody.replaceChildren(
         ...reports.map((rep) => {
           const pillCls = rep.status === 'open' ? 'pill-warn' : rep.status === 'reviewed' ? 'pill-ok' : 'pill-muted';
-          const btns = [];
+          const btns = [
+            el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'PGN', onClick: () => showPgnModal(rep.gameId) })
+          ];
           if (rep.status !== 'reviewed') {
             btns.push(el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Geprüft', onClick: () => updateReportStatus(rep.id, 'reviewed') }));
           }
@@ -402,20 +594,20 @@
           }
 
           return el('tr', {}, [
-            el('td', { text: formatTime(rep.createdAt) }),
-            el('td', { text: rep.gameId }),
-            el('td', { text: rep.reporterName }),
-            el('td', {}, [
+            el('td', { 'data-label': 'Zeit', text: formatTime(rep.createdAt) }),
+            el('td', { 'data-label': 'Partie', text: rep.gameId }),
+            el('td', { 'data-label': 'Melder', text: rep.reporterName }),
+            el('td', { 'data-label': 'Gemeldet' }, [
               rep.reportedUserId
                 ? el('button', { type: 'button', className: 'btn-link', text: rep.reportedName || `ID ${rep.reportedUserId}`, onClick: () => openUserDetail(rep.reportedUserId) })
                 : el('span', { text: '–' })
             ]),
-            el('td', {}, [
+            el('td', { 'data-label': 'Grund' }, [
               el('strong', { text: rep.reason }),
               rep.details ? el('div', { className: 'muted', text: rep.details }) : null
             ]),
-            el('td', {}, [el('span', { className: `pill ${pillCls}`, text: rep.status })]),
-            el('td', {}, [el('div', { className: 'actions-row' }, btns)])
+            el('td', { 'data-label': 'Status' }, [el('span', { className: `pill ${pillCls}`, text: rep.status })]),
+            el('td', { 'data-label': 'Aktionen' }, [el('div', { className: 'actions-row' }, btns)])
           ]);
         })
       );
@@ -431,6 +623,7 @@
           const statusText = f.userBanned ? 'Gesperrt' : f.userRestricted ? 'Eingeschränkt' : `${f.userWarnings} Warn.`;
           const statusCls = f.userBanned ? 'pill-danger' : f.userRestricted ? 'pill-warn' : 'pill-ok';
           const actions = [
+            el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'PGN', onClick: () => showPgnModal(f.gameId) }),
             el('button', { type: 'button', className: 'btn btn-sm btn-warn', text: f.userRestricted ? 'Freigeben' : 'Einschränken', onClick: () => restrictUser(f.userId, f.username, !f.userRestricted) }),
             f.userBanned
               ? el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Entsperren', onClick: () => unbanUser(f.userId, f.username) })
@@ -438,18 +631,18 @@
             el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Flags löschen', onClick: () => clearFlags(f.userId, f.username) })
           ];
           return el('tr', {}, [
-            el('td', { text: formatTime(f.createdAt) }),
-            el('td', {}, [el('button', { type: 'button', className: 'btn-link', text: f.username, onClick: () => openUserDetail(f.userId) })]),
-            el('td', { text: f.gameId }),
-            el('td', {}, [el('span', { className: `pill ${scoreCls}`, text: String(f.score) })]),
-            el('td', {}, [
+            el('td', { 'data-label': 'Zeit', text: formatTime(f.createdAt) }),
+            el('td', { 'data-label': 'Spieler' }, [el('button', { type: 'button', className: 'btn-link', text: f.username, onClick: () => openUserDetail(f.userId) })]),
+            el('td', { 'data-label': 'Partie', text: f.gameId }),
+            el('td', { 'data-label': 'Score' }, [el('span', { className: `pill ${scoreCls}`, text: String(f.score) })]),
+            el('td', { 'data-label': 'Gründe' }, [
               el('div', { text: (f.reasons || []).join(', ') || '–' }),
               f.stats && Object.keys(f.stats).length > 0
                 ? el('div', { className: 'muted', text: JSON.stringify(f.stats) })
                 : null
             ]),
-            el('td', {}, [el('span', { className: `pill ${statusCls}`, text: statusText })]),
-            el('td', {}, [el('div', { className: 'actions-row' }, actions)])
+            el('td', { 'data-label': 'Status' }, [el('span', { className: `pill ${statusCls}`, text: statusText })]),
+            el('td', { 'data-label': 'Aktionen' }, [el('div', { className: 'actions-row' }, actions)])
           ]);
         })
       );
@@ -475,65 +668,88 @@
           ? `Reg: ${u.registeredIp}`
           : '';
 
-        const actions = [];
+        const closeMenuOnClick = (fn) => (ev) => {
+          const det = ev.target.closest('details');
+          if (det) det.open = false;
+          fn(ev);
+        };
+
+        const menuItems = [];
         if (currentRole === 'owner') {
-          actions.push(
+          menuItems.push(
             el('button', {
               type: 'button',
               className: u.isAdmin ? 'btn btn-sm btn-ghost' : 'btn btn-sm btn-primary',
               text: u.isAdmin ? 'Admin entziehen' : 'Admin geben',
-              onClick: () => toggleAdmin(u.id, u.username, !u.isAdmin)
+              onClick: closeMenuOnClick(() => toggleAdmin(u.id, u.username, !u.isAdmin))
             })
           );
         }
-        if (u.isAdmin) {
-          actions.push(el('span', { className: 'pill pill-admin', text: 'Geschützt' }));
-        } else {
-          actions.push(
+        if (!u.isAdmin) {
+          menuItems.push(
             el('button', {
               type: 'button',
               className: 'btn btn-sm btn-warn',
               text: u.fairplayRestricted ? 'Freigeben' : 'Einschränken',
-              onClick: () => restrictUser(u.id, u.username, !u.fairplayRestricted)
+              onClick: closeMenuOnClick(() => restrictUser(u.id, u.username, !u.fairplayRestricted))
             }),
             u.isChatMuted
-              ? el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Entmuten', onClick: () => unmuteUser(u.id, u.username) })
-              : el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Mute', onClick: () => openActionModal({ kind: 'mute', userId: u.id, username: u.username }) }),
+              ? el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Entmuten', onClick: closeMenuOnClick(() => unmuteUser(u.id, u.username)) })
+              : el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Mute', onClick: closeMenuOnClick(() => openActionModal({ kind: 'mute', userId: u.id, username: u.username })) }),
+            !u.banned && (u.lastIp || u.registeredIp)
+              ? el('button', { type: 'button', className: 'btn btn-sm btn-danger-outline', text: 'IP bannen', onClick: closeMenuOnClick(() => openActionModal({ kind: 'ban', userId: u.id, username: u.username, defaultBanIp: true })) })
+              : null,
+            el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Kick', onClick: closeMenuOnClick(() => kickUser(u.id, u.username)) }),
+            u.flagCount > 0 || u.fairplayWarnings > 0
+              ? el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Flags löschen', onClick: closeMenuOnClick(() => clearFlags(u.id, u.username)) })
+              : null,
+            el('button', { type: 'button', className: 'btn btn-sm btn-danger-outline', text: 'Löschen', onClick: closeMenuOnClick(() => deleteUser(u.id, u.username)) })
+          );
+        }
+
+        const primaryBtns = [
+          el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Details', onClick: () => openUserDetail(u.id) })
+        ];
+        if (!u.isAdmin) {
+          primaryBtns.push(
             u.banned
               ? el('button', { type: 'button', className: 'btn btn-sm btn-primary', text: 'Entsperren', onClick: () => unbanUser(u.id, u.username) })
-              : el('button', { type: 'button', className: 'btn btn-sm btn-danger', text: 'Sperren', onClick: () => openActionModal({ kind: 'ban', userId: u.id, username: u.username }) }),
-            !u.banned && (u.lastIp || u.registeredIp)
-              ? el('button', { type: 'button', className: 'btn btn-sm btn-danger-outline', text: 'IP bannen', onClick: () => openActionModal({ kind: 'ban', userId: u.id, username: u.username, defaultBanIp: true }) })
-              : null,
-            el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Kick', onClick: () => kickUser(u.id, u.username) }),
-            u.flagCount > 0 || u.fairplayWarnings > 0
-              ? el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Flags löschen', onClick: () => clearFlags(u.id, u.username) })
-              : null,
-            el('button', { type: 'button', className: 'btn btn-sm btn-danger-outline', text: 'Löschen', onClick: () => deleteUser(u.id, u.username) })
+              : el('button', { type: 'button', className: 'btn btn-sm btn-danger', text: 'Sperren', onClick: () => openActionModal({ kind: 'ban', userId: u.id, username: u.username }) })
+          );
+        } else {
+          primaryBtns.push(el('span', { className: 'pill pill-admin', text: 'Geschützt' }));
+        }
+        if (menuItems.filter(Boolean).length > 0) {
+          primaryBtns.push(
+            el('details', { className: 'action-menu' }, [
+              el('summary', { className: 'btn btn-sm btn-ghost', 'aria-label': `Weitere Aktionen für ${u.username}`, text: '⋯' }),
+              el('div', { className: 'action-menu-list' }, menuItems)
+            ])
           );
         }
 
         return el('tr', {}, [
-          el('td', {}, [
+          el('td', { 'data-label': 'Benutzer' }, [
             el('div', {}, [
+              u.online ? el('span', { className: 'online-dot', title: 'Gerade online' }) : null,
               el('button', { type: 'button', className: 'btn-link', text: u.username, onClick: () => openUserDetail(u.id) }),
               u.isAdmin ? el('span', { className: 'pill pill-admin', text: 'ADMIN' }) : null
             ]),
-            el('div', { className: 'muted', text: `ID ${u.id} · seit ${formatTime(u.createdAt)}` })
+            el('div', { className: 'muted', text: `ID ${u.id} · seit ${formatTime(u.createdAt)}${u.adminNotes ? ' · Notiz' : ''}` })
           ]),
-          el('td', { text: `${u.eloBullet} / ${u.eloBlitz} / ${u.eloRapid}` }),
-          el('td', { text: `${u.gamesPlayed} (${u.wins}S/${u.draws}U/${u.losses}N)` }),
-          el('td', {}, [
+          el('td', { 'data-label': 'Elo', text: `${u.eloBullet} / ${u.eloBlitz} / ${u.eloRapid}` }),
+          el('td', { 'data-label': 'Partien', text: `${u.gamesPlayed} (${u.wins}S/${u.draws}U/${u.losses}N)` }),
+          el('td', { 'data-label': 'IP' }, [
             el('div', { text: ipText }),
             regHint ? el('div', { className: 'muted', text: regHint }) : null
           ]),
-          el('td', { text: `${u.fairplayWarnings} Warn. · ${u.flagCount} Flags` }),
-          el('td', {}, [
+          el('td', { 'data-label': 'Fair-Play', text: `${u.fairplayWarnings} Warn. · ${u.flagCount} Flags` }),
+          el('td', { 'data-label': 'Status' }, [
             el('span', { className: `pill ${statusCls}`, text: statusText }),
             u.isChatMuted ? el('div', {}, [el('span', { className: 'pill pill-mute', text: 'Muted' })]) : null,
             u.banned && u.banReason ? el('div', { className: 'muted', text: u.banReason }) : null
           ]),
-          el('td', {}, [el('div', { className: 'actions-row' }, actions)])
+          el('td', { 'data-label': 'Aktionen' }, [el('div', { className: 'actions-row' }, primaryBtns)])
         ]);
       })
     );
@@ -550,21 +766,55 @@
     const items = Array.isArray(data.items) ? data.items : [];
     if (items.length === 0) {
       setEmptyRow(ipBansBody, 5, 'Keine aktiven IP-Bans.');
-      return;
-    }
-    ipBansBody.replaceChildren(
-      ...items.map((item) =>
-        el('tr', {}, [
-          el('td', {}, [el('strong', { text: item.ip })]),
-          el('td', { text: item.reason || '–' }),
-          el('td', { text: item.expiresAt ? formatTime(item.expiresAt) : 'Permanent' }),
-          el('td', { text: formatTime(item.createdAt) }),
-          el('td', {}, [
-            el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Entbannen', onClick: () => removeIpBan(item.id, item.ip) })
+    } else {
+      ipBansBody.replaceChildren(
+        ...items.map((item) =>
+          el('tr', {}, [
+            el('td', { 'data-label': 'IP' }, [el('strong', { text: item.ip })]),
+            el('td', { 'data-label': 'Grund', text: item.reason || '–' }),
+            el('td', { 'data-label': 'Ablauf', text: item.expiresAt ? formatTime(item.expiresAt) : 'Permanent' }),
+            el('td', { 'data-label': 'Erstellt', text: formatTime(item.createdAt) }),
+            el('td', { 'data-label': 'Aktion' }, [
+              el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Entbannen', onClick: () => removeIpBan(item.id, item.ip) })
+            ])
           ])
-        ])
-      )
-    );
+        )
+      );
+    }
+
+    if (ipWlBody) {
+      const wl = Array.isArray(data.whitelist) ? data.whitelist : [];
+      if (wl.length === 0) {
+        setEmptyRow(ipWlBody, 4, 'Keine IP-Ausnahmen eingetragen.');
+      } else {
+        ipWlBody.replaceChildren(
+          ...wl.map((entry) =>
+            el('tr', {}, [
+              el('td', { 'data-label': 'IP' }, [el('strong', { text: entry.ip })]),
+              el('td', { 'data-label': 'Notiz', text: entry.note || '–' }),
+              el('td', { 'data-label': 'Erstellt', text: formatTime(entry.createdAt) }),
+              el('td', { 'data-label': 'Aktion' }, [
+                el('button', {
+                  type: 'button',
+                  className: 'btn btn-sm btn-danger-outline',
+                  text: 'Entfernen',
+                  onClick: async () => {
+                    if (!window.confirm(`IP ${entry.ip} von der Whitelist entfernen?`)) return;
+                    try {
+                      await fetchJson(`/ip-whitelist/${entry.id}`, { method: 'DELETE' });
+                      showBanner(`IP ${entry.ip} von Whitelist entfernt.`);
+                      await loadIpBans();
+                    } catch (err) {
+                      showBanner(err.message, true);
+                    }
+                  }
+                })
+              ])
+            ])
+          )
+        );
+      }
+    }
   };
 
   const renderAudit = (data) => {
@@ -599,8 +849,12 @@
   };
 
   const loadUsers = async () => {
-    const q = encodeURIComponent(userSearch.value.trim());
-    const data = await fetchJson(`/users${q ? `?q=${q}` : ''}`);
+    const params = new URLSearchParams();
+    if (userSearch.value.trim()) params.set('q', userSearch.value.trim());
+    if (activeUserFilter && activeUserFilter !== 'all') params.set('filter', activeUserFilter);
+    if (userSort && userSort.value && userSort.value !== 'default') params.set('sort', userSort.value);
+    const qs = params.toString();
+    const data = await fetchJson(`/users${qs ? `?${qs}` : ''}`);
     renderUsers(data);
   };
 
@@ -613,6 +867,7 @@
     const data = await fetchJson('/settings');
     settingAnnouncement.value = data.announcement || '';
     settingRegPaused.checked = Boolean(data.registrationsPaused);
+    if (settingMaintenance) settingMaintenance.checked = Boolean(data.maintenanceMode);
     settingMaxAcc.value = String(data.maxAccountsPerIp ?? 1);
   };
 
@@ -806,18 +1061,58 @@
     }
   });
 
+  if (ipWhitelistForm) {
+    ipWhitelistForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const ip = ipWlAddress.value.trim();
+      const note = ipWlNote.value.trim();
+      if (!ip) {
+        showBanner('Bitte eine IP-Adresse eingeben.', true);
+        return;
+      }
+      try {
+        const res = await fetchJson('/ip-whitelist', { method: 'POST', body: JSON.stringify({ ip, note }) });
+        ipWlAddress.value = '';
+        ipWlNote.value = '';
+        showBanner(`IP ${res.entry.ip} zur Whitelist hinzugefügt.`);
+        await loadIpBans();
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+  }
+
+  if (userFilterChips) {
+    userFilterChips.addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-filter]');
+      if (!chip) return;
+      activeUserFilter = chip.dataset.filter || 'all';
+      userFilterChips.querySelectorAll('.chip-btn').forEach((b) => {
+        b.classList.toggle('is-active', b === chip);
+      });
+      loadUsers().catch((e) => showBanner(e.message, true));
+    });
+  }
+
+  if (userSort) {
+    userSort.addEventListener('change', () => {
+      loadUsers().catch((e) => showBanner(e.message, true));
+    });
+  }
+
   settingsForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     try {
-      await fetchJson('/settings', {
+      const res = await fetchJson('/settings', {
         method: 'POST',
         body: JSON.stringify({
           announcement: settingAnnouncement.value.trim(),
           registrationsPaused: settingRegPaused.checked,
+          maintenanceMode: settingMaintenance ? settingMaintenance.checked : false,
           maxAccountsPerIp: Number(settingMaxAcc.value)
         })
       });
-      showBanner('Live-Einstellungen gespeichert & übertragen.');
+      showBanner(`Live-Einstellungen gespeichert${res.disconnected ? ` (${res.disconnected} Nicht-Admin-Socket(s) getrennt)` : ''}.`);
       await refreshActiveTab();
     } catch (err) {
       showBanner(err.message, true);

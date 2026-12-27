@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeAdminPath } from '../server/admin/admin-router.js';
@@ -677,5 +678,239 @@ test('supports temporary account bans with auto-expiry, chat mute + immunity, sh
   } finally {
     await new Promise((res) => server.io.close(() => server.httpServer.close(res)));
     server.dispose();
+  }
+});
+
+test('admin upgrades: IP search/filter/sort, notes, password reset, elo adjust, PGN, clear-chat, IP whitelist, maintenance mode, and owner backup', async () => {
+  const tmpDir = mkdtempSync(resolve(tmpdir(), 'schach-admin-test-'));
+  const dbPath = resolve(tmpDir, 'test.sqlite');
+  const secretPath = 'adm_upgrades_test_9911';
+  const secretToken = 'super_secret_owner_token_123456';
+  const server = createServerApp({
+    dbPath,
+    adminPath: secretPath,
+    adminToken: secretToken,
+    maxAccountsPerIp: 1,
+    nodeEnv: 'development'
+  });
+  await new Promise((res) => server.httpServer.listen(0, '127.0.0.1', res));
+  const { port } = server.httpServer.address();
+  const base = `http://127.0.0.1:${port}`;
+  const adminBase = `${base}/${secretPath}`;
+
+  try {
+    const ownerLogin = await fetch(`${adminBase}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: secretToken })
+    });
+    const ownerCookie = ownerLogin.headers.get('set-cookie').split(';')[0];
+
+    // Register Alpha (regular user) and AdminGuy (promoted admin) on distinct IPs
+    const rA = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.11' },
+      body: JSON.stringify({ username: 'AlphaPlayer', password: 'oldpassword1' })
+    });
+    assert.equal(rA.status, 201);
+    const alpha = (await rA.json()).user;
+    const alphaCookie = rA.headers.get('set-cookie').split(';')[0];
+
+    const rB = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.22' },
+      body: JSON.stringify({ username: 'AdminGuy', password: 'adminpassword1' })
+    });
+    assert.equal(rB.status, 201);
+    const adminGuy = (await rB.json()).user;
+    const adminGuyCookie = rB.headers.get('set-cookie').split(';')[0];
+
+    await fetch(`${adminBase}/api/users/${adminGuy.id}/admin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ isAdmin: true })
+    });
+
+    // IP search + filter + sort
+    const ipSearch = await fetch(`${adminBase}/api/users?q=203.0.113.11`, { headers: { Cookie: ownerCookie } });
+    const ipItems = (await ipSearch.json()).items;
+    assert.equal(ipItems.length, 1);
+    assert.equal(ipItems[0].username, 'AlphaPlayer');
+    assert.equal(ipItems[0].online, false);
+
+    const adminsOnly = await fetch(`${adminBase}/api/users?filter=admins`, { headers: { Cookie: ownerCookie } });
+    const adminItems = (await adminsOnly.json()).items;
+    assert.equal(adminItems.length, 1);
+    assert.equal(adminItems[0].username, 'AdminGuy');
+
+    // Admin Notes persistence
+    const notesRes = await fetch(`${adminBase}/api/users/${alpha.id}/notes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ notes: 'Verwarnt wegen Stalling' })
+    });
+    assert.equal(notesRes.status, 200);
+    const detRes = await fetch(`${adminBase}/api/users/${alpha.id}/detail`, { headers: { Cookie: ownerCookie } });
+    assert.equal((await detRes.json()).user.adminNotes, 'Verwarnt wegen Stalling');
+
+    // Elo adjustment + validation
+    const badElo = await fetch(`${adminBase}/api/users/${alpha.id}/elo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ eloBlitz: 9999 })
+    });
+    assert.equal(badElo.status, 400);
+
+    const goodElo = await fetch(`${adminBase}/api/users/${alpha.id}/elo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ eloBullet: 1350, eloBlitz: 1500, eloRapid: 1420 })
+    });
+    assert.equal(goodElo.status, 200);
+    assert.equal((await goodElo.json()).user.eloBlitz, 1500);
+
+    const sortedByElo = await fetch(`${adminBase}/api/users?sort=elo`, { headers: { Cookie: ownerCookie } });
+    assert.equal((await sortedByElo.json()).items[0].username, 'AlphaPlayer');
+
+    // Password reset: revokes session, temp password works, old fails
+    const resetRes = await fetch(`${adminBase}/api/users/${alpha.id}/reset-password`, {
+      method: 'POST',
+      headers: { Cookie: ownerCookie }
+    });
+    assert.equal(resetRes.status, 200);
+    const { tempPassword } = await resetRes.json();
+    assert.ok(tempPassword && tempPassword.length >= 8);
+
+    const meRevoked = await fetch(`${base}/api/auth/me`, { headers: { Cookie: alphaCookie } });
+    assert.equal((await meRevoked.json()).user, null);
+
+    const oldPwLogin = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'AlphaPlayer', password: 'oldpassword1' })
+    });
+    assert.equal(oldPwLogin.status, 401);
+
+    const newPwLogin = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'AlphaPlayer', password: tempPassword })
+    });
+    assert.equal(newPwLogin.status, 200);
+
+    // Non-owner admin cannot reset another admin's password
+    const blockedReset = await fetch(`${base}/api/mod/users/${adminGuy.id}/reset-password`, {
+      method: 'POST',
+      headers: { Cookie: adminGuyCookie }
+    });
+    assert.equal(blockedReset.status, 403);
+
+    // Game PGN endpoint
+    server.db.recordGame({
+      id: 'GM-PGN-1',
+      whiteUserId: alpha.id,
+      blackUserId: adminGuy.id,
+      whiteName: 'AlphaPlayer',
+      blackName: 'AdminGuy',
+      timeControl: '3+2',
+      category: 'blitz',
+      result: '1-0',
+      reason: 'checkmate',
+      pgn: '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#',
+      movesCount: 7,
+      mode: 'online'
+    });
+    const pgnRes = await fetch(`${adminBase}/api/games/GM-PGN-1`, { headers: { Cookie: ownerCookie } });
+    assert.equal(pgnRes.status, 200);
+    assert.match((await pgnRes.json()).game.pgn, /Qxf7#/);
+
+    // IP Whitelist allows >1 account from whitelisted IP
+    const blockedDup = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.11' },
+      body: JSON.stringify({ username: 'DupBlocked', password: 'password123' })
+    });
+    assert.equal(blockedDup.status, 403);
+
+    const wlAdd = await fetch(`${adminBase}/api/ip-whitelist`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ ip: '203.0.113.11', note: 'Schul-WLAN' })
+    });
+    assert.equal(wlAdd.status, 201);
+    const wlEntry = (await wlAdd.json()).entry;
+
+    const allowedDup = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.11' },
+      body: JSON.stringify({ username: 'DupAllowed', password: 'password123' })
+    });
+    assert.equal(allowedDup.status, 201);
+
+    const wlDel = await fetch(`${adminBase}/api/ip-whitelist/${wlEntry.id}`, {
+      method: 'DELETE',
+      headers: { Cookie: ownerCookie }
+    });
+    assert.equal(wlDel.status, 200);
+
+    // Maintenance mode blocks non-admin register/login, allows admin login, reported in /api/health
+    const maintOn = await fetch(`${adminBase}/api/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ maintenanceMode: true })
+    });
+    assert.equal(maintOn.status, 200);
+
+    const health = await fetch(`${base}/api/health`);
+    assert.equal((await health.json()).maintenanceMode, true);
+
+    const regMaint = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.77' },
+      body: JSON.stringify({ username: 'MaintBlocked', password: 'password123' })
+    });
+    assert.equal(regMaint.status, 503);
+
+    const nonAdminLogin = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'AlphaPlayer', password: tempPassword })
+    });
+    assert.equal(nonAdminLogin.status, 503);
+
+    const adminLoginMaint = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'AdminGuy', password: 'adminpassword1' })
+    });
+    assert.equal(adminLoginMaint.status, 200);
+
+    // Clear room chat returns 404 when missing and ok when room exists
+    const clearMissing = await fetch(`${adminBase}/api/rooms/NOPE99/clear-chat`, {
+      method: 'POST',
+      headers: { Cookie: ownerCookie }
+    });
+    assert.equal(clearMissing.status, 404);
+    server.games.games.set('RMCHAT', { id: 'RMCHAT', status: 'active', chat: [{ text: 'hi' }] });
+    const clearOk = await fetch(`${adminBase}/api/rooms/RMCHAT/clear-chat`, {
+      method: 'POST',
+      headers: { Cookie: ownerCookie }
+    });
+    assert.equal(clearOk.status, 200);
+    assert.equal(server.games.games.get('RMCHAT').chat.length, 0);
+
+    // Owner-only SQLite backup returns valid SQLite header; non-owner admin gets 403
+    const backupDenied = await fetch(`${adminBase}/api/backup`, { headers: { Cookie: adminGuyCookie } });
+    assert.equal(backupDenied.status, 403);
+
+    const backupOk = await fetch(`${adminBase}/api/backup`, { headers: { Cookie: ownerCookie } });
+    assert.equal(backupOk.status, 200);
+    const bytes = new Uint8Array(await backupOk.arrayBuffer());
+    const header = Buffer.from(bytes.slice(0, 15)).toString('ascii');
+    assert.equal(header, 'SQLite format 3');
+  } finally {
+    await new Promise((res) => server.io.close(() => server.httpServer.close(res)));
+    server.dispose();
+    rmSync(tmpDir, { recursive: true, force: true });
   }
 });

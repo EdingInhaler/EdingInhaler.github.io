@@ -197,6 +197,11 @@ export const createServerApp = ({
       next(new Error('AUTH_REQUIRED'));
       return;
     }
+    const settings = db.getServerSettings({ maxAccountsPerIp: safeMaxAccountsPerIp });
+    if (settings.maintenanceMode && !socket.data.user?.isAdmin) {
+      next(new Error('MAINTENANCE_MODE'));
+      return;
+    }
     if (socket.data.user?.id) {
       db.touchUserIp(socket.data.user.id, clientIp);
     }
@@ -209,12 +214,20 @@ export const createServerApp = ({
     db
   });
 
-  app.get('/api/health', (_request, response) => {
+  app.get('/api/health', (request, response) => {
+    const origin = request.get('origin');
+    if (origin && isAllowedOrigin(origin, allowedOrigins, originOpts)) {
+      response.setHeader('Access-Control-Allow-Origin', origin);
+      response.setHeader('Vary', 'Origin');
+      response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    }
     const dbOk = db.healthCheck();
+    const settings = db.getServerSettings({ maxAccountsPerIp: safeMaxAccountsPerIp });
     const status = dbOk ? 200 : 503;
     response.status(status).json({
       status: dbOk ? 'ok' : 'degraded',
       dbOk,
+      maintenanceMode: Boolean(settings.maintenanceMode),
       activeRooms: games.activeRoomCount(),
       uptimeSec: Math.floor(process.uptime())
     });
@@ -235,13 +248,21 @@ export const createServerApp = ({
     const settings = db.getServerSettings({ maxAccountsPerIp: safeMaxAccountsPerIp });
     response.json({
       announcement: settings.announcement,
-      registrationsPaused: settings.registrationsPaused
+      registrationsPaused: settings.registrationsPaused,
+      maintenanceMode: Boolean(settings.maintenanceMode)
     });
   });
 
   app.post('/api/auth/register', requireRateLimit(authLimiter), async (request, response) => {
     try {
       const settings = db.getServerSettings({ maxAccountsPerIp: safeMaxAccountsPerIp });
+      if (settings.maintenanceMode) {
+        response.status(503).json({
+          error: 'Wartungsmodus aktiv. Bitte versuche es später erneut.',
+          code: 'MAINTENANCE_MODE'
+        });
+        return;
+      }
       if (settings.registrationsPaused) {
         response.status(403).json({
           error: 'Registrierungen sind derzeit pausiert. Bitte versuche es später erneut.',
@@ -250,7 +271,7 @@ export const createServerApp = ({
         return;
       }
       const clientIp = getClientIp(request);
-      if (settings.maxAccountsPerIp > 0 && clientIp && clientIp !== 'unknown') {
+      if (settings.maxAccountsPerIp > 0 && clientIp && clientIp !== 'unknown' && !db.isIpWhitelisted(clientIp)) {
         const existingCount = db.countUsersByRegisteredIp(clientIp);
         if (existingCount >= settings.maxAccountsPerIp) {
           response.status(403).json({
@@ -281,6 +302,14 @@ export const createServerApp = ({
       const user = await db.authenticateUserAsync(username, password);
       if (!user) {
         response.status(401).json({ error: 'Benutzername oder Passwort ist falsch.' });
+        return;
+      }
+      const settings = db.getServerSettings({ maxAccountsPerIp: safeMaxAccountsPerIp });
+      if (settings.maintenanceMode && !user.isAdmin) {
+        response.status(503).json({
+          error: 'Wartungsmodus aktiv — aktuell können sich nur Admins anmelden.',
+          code: 'MAINTENANCE_MODE'
+        });
         return;
       }
       db.touchUserIp(user.id, getClientIp(request));

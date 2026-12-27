@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -82,10 +83,12 @@ const attachModerationRoutes = (router, {
       config: {
         maxAccountsPerIp: settings.maxAccountsPerIp,
         registrationsPaused: settings.registrationsPaused,
+        maintenanceMode: Boolean(settings.maintenanceMode),
         announcement: settings.announcement
       },
       live: {
         onlineSockets: io?.engine?.clientsCount ?? io?.sockets?.sockets?.size ?? 0,
+        onlineUsers: games.getOnlineUserIds().size,
         activeRooms: games.activeRoomCount(),
         queuedPlayers: games.queueCount(),
         uptimeSec: Math.floor(process.uptime())
@@ -107,6 +110,9 @@ const attachModerationRoutes = (router, {
     if (Object.prototype.hasOwnProperty.call(body, 'registrationsPaused')) {
       patch.registrationsPaused = Boolean(body.registrationsPaused);
     }
+    if (Object.prototype.hasOwnProperty.call(body, 'maintenanceMode')) {
+      patch.maintenanceMode = Boolean(body.maintenanceMode);
+    }
     if (Object.prototype.hasOwnProperty.call(body, 'maxAccountsPerIp')) {
       const parsed = Number.parseInt(String(body.maxAccountsPerIp), 10);
       if (!Number.isInteger(parsed) || parsed < 0 || parsed > 20) {
@@ -116,21 +122,34 @@ const attachModerationRoutes = (router, {
       patch.maxAccountsPerIp = parsed;
     }
     const updated = db.updateServerSettings(patch, { maxAccountsPerIp });
-    if (Object.prototype.hasOwnProperty.call(patch, 'announcement')) {
-      io?.emit('server:announcement', { announcement: updated.announcement });
+    if (
+      Object.prototype.hasOwnProperty.call(patch, 'announcement')
+      || Object.prototype.hasOwnProperty.call(patch, 'maintenanceMode')
+    ) {
+      games.broadcastServerState({
+        announcement: updated.announcement,
+        maintenanceMode: updated.maintenanceMode
+      });
+    }
+    let disconnected = 0;
+    if (patch.maintenanceMode === true) {
+      disconnected = games.disconnectNonAdminSockets('Wartungsmodus aktiviert — bitte gleich wieder versuchen.');
     }
     audit(
       request,
       'settings_update',
       'server',
-      `paused=${updated.registrationsPaused}, maxAcc=${updated.maxAccountsPerIp}${updated.announcement ? `, msg="${updated.announcement.slice(0, 60)}"` : ''}`
+      `paused=${updated.registrationsPaused}, maint=${updated.maintenanceMode}, maxAcc=${updated.maxAccountsPerIp}${updated.announcement ? `, msg="${updated.announcement.slice(0, 60)}"` : ''}`
     );
-    response.json({ settings: updated });
+    response.json({ settings: updated, disconnected });
   });
 
   router.get(p('/users'), requireApiLimit, requireActor, (request, response) => {
-    const search = sanitizeText(request.query?.q || '', 40);
-    response.json({ items: db.listUsersForAdmin({ search, limit: 150 }) });
+    const search = sanitizeText(request.query?.q || '', 64);
+    const filter = sanitizeText(request.query?.filter || 'all', 24);
+    const sort = sanitizeText(request.query?.sort || 'default', 24);
+    const onlineUserIds = games.getOnlineUserIds();
+    response.json({ items: db.listUsersForAdmin({ search, filter, sort, onlineUserIds, limit: 200 }) });
   });
 
   router.get(p('/users/:id/detail'), requireApiLimit, requireActor, (request, response) => {
@@ -139,7 +158,73 @@ const attachModerationRoutes = (router, {
       response.status(404).json({ error: 'Benutzer nicht gefunden.' });
       return;
     }
+    detail.user.online = games.getOnlineUserIds().has(detail.user.id);
     response.json(detail);
+  });
+
+  router.post(p('/users/:id/notes'), requireApiLimit, requireActor, (request, response) => {
+    const userId = Number(request.params.id);
+    const notes = sanitizeText(request.body?.notes || '', 1000);
+    const updated = db.setUserAdminNotes(userId, notes);
+    if (!updated) {
+      response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+      return;
+    }
+    audit(request, 'user_notes', updated.username, updated.adminNotes ? updated.adminNotes.slice(0, 80) : '(geleert)');
+    response.json({ ok: true, adminNotes: updated.adminNotes });
+  });
+
+  router.post(p('/users/:id/reset-password'), requireApiLimit, requireActor, (request, response) => {
+    try {
+      const userId = Number(request.params.id);
+      const allowAdmin = request.adminActor?.role === 'owner';
+      const result = db.resetUserPassword(userId, { allowAdmin });
+      if (!result) {
+        response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+        return;
+      }
+      const disconnected = games.disconnectUserSockets(
+        result.user.id,
+        'Dein Passwort wurde von einem Administrator zurückgesetzt.'
+      );
+      audit(request, 'user_password_reset', result.user.username, `id=${result.user.id}, sockets=${disconnected}`);
+      response.json({ ok: true, username: result.user.username, tempPassword: result.tempPassword, disconnected });
+    } catch (error) {
+      if (error?.status === 403) {
+        response.status(403).json({ error: error.message });
+        return;
+      }
+      response.status(500).json({ error: 'Passwort-Reset fehlgeschlagen.' });
+    }
+  });
+
+  router.post(p('/users/:id/elo'), requireApiLimit, requireActor, (request, response) => {
+    try {
+      const userId = Number(request.params.id);
+      const { eloBullet, eloBlitz, eloRapid } = request.body || {};
+      const user = db.adjustUserElo(userId, { eloBullet, eloBlitz, eloRapid });
+      if (!user) {
+        response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+        return;
+      }
+      audit(request, 'user_elo_adjust', user.username, `Bu=${user.eloBullet}, Bl=${user.eloBlitz}, Ra=${user.eloRapid}`);
+      response.json({ user });
+    } catch (error) {
+      if (error?.status === 400) {
+        response.status(400).json({ error: error.message });
+        return;
+      }
+      response.status(500).json({ error: 'Elo-Anpassung fehlgeschlagen.' });
+    }
+  });
+
+  router.get(p('/games/:id'), requireApiLimit, requireActor, (request, response) => {
+    const game = db.getGameById(sanitizeText(request.params.id || '', 40));
+    if (!game) {
+      response.status(404).json({ error: 'Partie nicht gefunden.' });
+      return;
+    }
+    response.json({ game });
   });
 
   router.get(p('/fairplay'), requireApiLimit, requireActor, (_request, response) => {
@@ -157,7 +242,37 @@ const attachModerationRoutes = (router, {
 
   router.get(p('/ip-bans'), requireApiLimit, requireActor, (_request, response) => {
     const settings = db.getServerSettings({ maxAccountsPerIp });
-    response.json({ items: db.listIpBans(200), maxAccountsPerIp: settings.maxAccountsPerIp });
+    response.json({
+      items: db.listIpBans(200),
+      whitelist: db.listIpWhitelist(200),
+      maxAccountsPerIp: settings.maxAccountsPerIp
+    });
+  });
+
+  router.get(p('/ip-whitelist'), requireApiLimit, requireActor, (_request, response) => {
+    response.json({ items: db.listIpWhitelist(200) });
+  });
+
+  router.post(p('/ip-whitelist'), requireApiLimit, requireActor, (request, response) => {
+    const ip = normalizeIp(request.body?.ip || '');
+    if (!IP_INPUT_RE.test(ip)) {
+      response.status(400).json({ error: 'Ungültige IP-Adresse.' });
+      return;
+    }
+    const note = sanitizeText(request.body?.note || '', 160);
+    const entry = db.addIpWhitelist({ ip, note });
+    audit(request, 'ip_whitelist_add', ip, note || 'ausnahme');
+    response.status(201).json({ entry });
+  });
+
+  router.delete(p('/ip-whitelist/:id'), requireApiLimit, requireActor, (request, response) => {
+    const removed = db.removeIpWhitelist(Number(request.params.id));
+    if (!removed) {
+      response.status(404).json({ error: 'Whitelist-Eintrag nicht gefunden.' });
+      return;
+    }
+    audit(request, 'ip_whitelist_remove', removed.ip, `id=${removed.id}`);
+    response.json({ ok: true, removed });
   });
 
   router.post(p('/ip-bans'), requireApiLimit, requireActor, (request, response) => {
@@ -356,6 +471,17 @@ const attachModerationRoutes = (router, {
     }
     audit(request, 'report_status', `#${report.id} (${report.gameId})`, `status=${status}`);
     response.json({ report });
+  });
+
+  router.post(p('/rooms/:id/clear-chat'), requireApiLimit, requireActor, (request, response) => {
+    const roomId = sanitizeText(request.params.id || '', 24).toUpperCase();
+    const ok = games.clearRoomChat(roomId);
+    if (!ok) {
+      response.status(404).json({ error: 'Aktiver Raum nicht gefunden.' });
+      return;
+    }
+    audit(request, 'room_clear_chat', roomId, 'Chat geleert');
+    response.json({ ok: true });
   });
 
   router.post(p('/rooms/:id/abort'), requireApiLimit, requireActor, (request, response) => {
@@ -594,6 +720,33 @@ export const createStealthAdminRouter = ({
     }
     audit(request, isAdmin ? 'user_admin_grant' : 'user_admin_revoke', user.username, `id=${user.id}`);
     response.json({ user });
+  });
+
+  // Owner-only: SQLite database backup download
+  router.get('/api/backup', requireApiLimit, requireAdmin, (request, response) => {
+    if (request.adminActor?.role !== 'owner') {
+      response.status(403).json({ error: 'Nur der Super-Admin (ADMIN_TOKEN) darf Backups herunterladen.' });
+      return;
+    }
+    if (db.dbPath === ':memory:') {
+      response.status(400).json({ error: 'Backup im In-Memory-Modus nicht verfügbar.' });
+      return;
+    }
+    const tmpFile = resolve(tmpdir(), `schach-backup-${randomBytes(8).toString('hex')}.sqlite`);
+    try {
+      db.createBackupSnapshot(tmpFile);
+      const buffer = readFileSync(tmpFile);
+      const dateStr = new Date().toISOString().slice(0, 10);
+      audit(request, 'db_backup', 'sqlite', `bytes=${buffer.length}`);
+      response.setHeader('Content-Type', 'application/x-sqlite3');
+      response.setHeader('Content-Disposition', `attachment; filename="schach-backup-${dateStr}.sqlite"`);
+      response.send(buffer);
+    } catch (error) {
+      const status = Number.isInteger(error?.status) ? error.status : 500;
+      response.status(status).json({ error: status < 500 ? error.message : 'Backup fehlgeschlagen.' });
+    } finally {
+      try { unlinkSync(tmpFile); } catch {}
+    }
   });
 
   attachModerationRoutes(router, {

@@ -4042,6 +4042,11 @@ socket.on('connect_error', (err) => {
     updateConnection(t('connection_issue'), false);
     return;
   }
+  if (err && err.message === 'MAINTENANCE_MODE') {
+    showToast('Wartungsmodus aktiv — bitte versuche es später erneut.', 'error');
+    updateConnection('Wartungsmodus', false);
+    return;
+  }
   if (err && err.message === 'AUTH_REQUIRED') {
     state.user = null;
     renderAccountState();
@@ -4189,6 +4194,13 @@ socket.on('chat:message', ({ gameId, message }) => {
     renderChat(state.game.chat);
   }
 });
+socket.on('chat:cleared', ({ gameId }) => {
+  if (state.game?.id === gameId) {
+    state.game.chat = [];
+    renderChat([]);
+    showToast('Der Chat wurde von einem Administrator geleert.');
+  }
+});
 socket.on('game:pgn', ({ pgn }) => downloadPgn(pgn));
 
 setInterval(() => {
@@ -4313,18 +4325,25 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
   const statusMsg = $('#mod-status-msg');
   const usersList = $('#mod-users-list');
   const userSearch = $('#mod-user-search');
+  const userSort = $('#mod-user-sort');
+  const userFilterChips = $('#mod-user-filter-chips');
   const userSearchBtn = $('#mod-user-search-btn');
   const ipBansList = $('#mod-ipbans-list');
   const ipBanForm = $('#mod-ip-ban-form');
   const ipInput = $('#mod-ip-input');
   const ipReason = $('#mod-ip-reason');
   const ipDuration = $('#mod-ip-duration');
+  const ipWlForm = $('#mod-ip-wl-form');
+  const ipWlInput = $('#mod-ip-wl-input');
+  const ipWlNote = $('#mod-ip-wl-note');
+  const ipWlList = $('#mod-ipwl-list');
   const fairplayList = $('#mod-fairplay-list');
   const roomsList = $('#mod-rooms-list');
   const tabsWrap = $('#mod-tabs');
   if (!openBtn || !modal) return;
 
   let activeTab = 'users';
+  let activeFilter = 'all';
 
   const makeEl = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -4365,9 +4384,142 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
     return b;
   };
 
+  const renderPgnInto = (host, pgnText) => {
+    const text = pgnText || '*';
+    const pre = makeEl('pre', 'mod-pgn-pre', text);
+    const copyBtn = mkBtn('PGN kopieren', 'btn btn-secondary btn-sm', async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        setModStatus('PGN kopiert.');
+      } catch {
+        setModStatus('Kopieren fehlgeschlagen.', true);
+      }
+    });
+    host.replaceChildren(pre, copyBtn);
+  };
+
+  const toggleGamePgn = async (host, gameId) => {
+    if (host.childNodes.length > 0) {
+      host.replaceChildren();
+      return;
+    }
+    host.replaceChildren(makeEl('p', 'mod-item-meta', 'Lädt PGN…'));
+    try {
+      const data = await modFetch(`/games/${encodeURIComponent(gameId)}`);
+      renderPgnInto(host, data.game?.pgn || '*');
+    } catch (err) {
+      host.replaceChildren(makeEl('p', 'mod-item-meta', err.message));
+    }
+  };
+
+  const toggleUserDetailDrawer = async (drawer, user) => {
+    if (!drawer.hidden) {
+      drawer.hidden = true;
+      return;
+    }
+    drawer.hidden = false;
+    drawer.replaceChildren(makeEl('p', 'mod-item-meta', 'Lädt Details…'));
+    try {
+      const det = await modFetch(`/users/${user.id}/detail`);
+      const u = det.user || user;
+      drawer.replaceChildren();
+
+      const shared = (det.sharedIpUsers || []).map((s) => s.username).join(', ');
+      if (shared) {
+        drawer.appendChild(makeEl('div', 'mod-item-meta', `⚠ Multi-Account-Hinweis: Gleiche IP wie ${shared}`));
+      }
+
+      // Admin Notes
+      const notesLabel = makeEl('label', 'mod-item-meta', 'Interne Admin-Notizen');
+      const notesArea = document.createElement('textarea');
+      notesArea.rows = 2;
+      notesArea.maxLength = 1000;
+      notesArea.placeholder = 'Interne Notiz (nur für Admins)…';
+      notesArea.value = u.adminNotes || '';
+      drawer.appendChild(notesLabel);
+      drawer.appendChild(notesArea);
+      drawer.appendChild(mkBtn('Notiz speichern', 'btn btn-primary btn-sm', async () => {
+        try {
+          await modFetch(`/users/${u.id}/notes`, { method: 'POST', body: JSON.stringify({ notes: notesArea.value.trim() }) });
+          setModStatus(`Notiz für ${u.username} gespeichert.`);
+        } catch (err) { setModStatus(err.message, true); }
+      }));
+
+      // Elo adjustment
+      const eloLabel = makeEl('label', 'mod-item-meta', 'Elo anpassen (Bullet / Blitz / Rapid)');
+      const eloRow = makeEl('div', 'mod-elo-row');
+      const buIn = document.createElement('input'); buIn.type = 'text'; buIn.value = String(u.eloBullet); buIn.setAttribute('aria-label', 'Bullet Elo');
+      const blIn = document.createElement('input'); blIn.type = 'text'; blIn.value = String(u.eloBlitz); blIn.setAttribute('aria-label', 'Blitz Elo');
+      const raIn = document.createElement('input'); raIn.type = 'text'; raIn.value = String(u.eloRapid); raIn.setAttribute('aria-label', 'Rapid Elo');
+      eloRow.appendChild(buIn);
+      eloRow.appendChild(blIn);
+      eloRow.appendChild(raIn);
+      eloRow.appendChild(mkBtn('Speichern', 'btn btn-secondary btn-sm', async () => {
+        try {
+          await modFetch(`/users/${u.id}/elo`, {
+            method: 'POST',
+            body: JSON.stringify({ eloBullet: Number(buIn.value), eloBlitz: Number(blIn.value), eloRapid: Number(raIn.value) })
+          });
+          setModStatus(`Elo für ${u.username} gespeichert.`);
+          await loadModUsers();
+        } catch (err) { setModStatus(err.message, true); }
+      }));
+      drawer.appendChild(eloLabel);
+      drawer.appendChild(eloRow);
+
+      // Password Reset (non-admin accounts)
+      if (!u.isAdmin) {
+        const passHost = makeEl('div', '');
+        drawer.appendChild(mkBtn('Passwort zurücksetzen', 'btn btn-secondary btn-sm', async () => {
+          if (!window.confirm(`Einmal-Passwort für "${u.username}" generieren?`)) return;
+          try {
+            const res = await modFetch(`/users/${u.id}/reset-password`, { method: 'POST' });
+            const row = makeEl('div', 'mod-item-actions');
+            row.appendChild(makeEl('strong', '', `Passwort: ${res.tempPassword}`));
+            row.appendChild(mkBtn('Kopieren', 'btn btn-primary btn-sm', async () => {
+              try {
+                await navigator.clipboard.writeText(res.tempPassword);
+                setModStatus('Einmal-Passwort kopiert.');
+              } catch {
+                setModStatus('Kopieren fehlgeschlagen.', true);
+              }
+            }));
+            passHost.replaceChildren(row);
+            setModStatus(`Passwort für ${u.username} zurückgesetzt.`);
+          } catch (err) { setModStatus(err.message, true); }
+        }));
+        drawer.appendChild(passHost);
+      }
+
+      // Recent games with PGN toggle
+      const games = det.recentGames || [];
+      drawer.appendChild(makeEl('div', 'mod-item-meta', `Letzte Partien (${games.length}):`));
+      for (const g of games.slice(0, 5)) {
+        const gWrap = makeEl('div', '');
+        const gRow = makeEl('div', 'mod-item-top');
+        const pgnHost = makeEl('div', '');
+        gRow.appendChild(makeEl('span', 'mod-item-meta', `${g.whiteName} vs ${g.blackName} (${g.result}, ${g.timeControl})`));
+        gRow.appendChild(mkBtn('PGN', 'btn btn-secondary btn-sm', () => {
+          if (pgnHost.childNodes.length > 0) pgnHost.replaceChildren();
+          else renderPgnInto(pgnHost, g.pgn || '*');
+        }));
+        gWrap.appendChild(gRow);
+        gWrap.appendChild(pgnHost);
+        drawer.appendChild(gWrap);
+      }
+    } catch (err) {
+      drawer.replaceChildren(makeEl('p', 'mod-item-meta', err.message));
+    }
+  };
+
   const loadModUsers = async () => {
-    const q = encodeURIComponent((userSearch?.value || '').trim());
-    const data = await modFetch(`/users${q ? `?q=${q}` : ''}`);
+    const params = new URLSearchParams();
+    const qVal = (userSearch?.value || '').trim();
+    if (qVal) params.set('q', qVal);
+    if (activeFilter && activeFilter !== 'all') params.set('filter', activeFilter);
+    if (userSort && userSort.value && userSort.value !== 'default') params.set('sort', userSort.value);
+    const qs = params.toString();
+    const data = await modFetch(`/users${qs ? `?${qs}` : ''}`);
     const items = data.items || [];
     usersList.replaceChildren();
     if (!items.length) {
@@ -4378,6 +4530,11 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
       const card = makeEl('div', 'mod-item');
       const top = makeEl('div', 'mod-item-top');
       const title = makeEl('div');
+      if (u.online) {
+        const dot = makeEl('span', 'mod-online-dot', '');
+        dot.title = 'Gerade online';
+        title.appendChild(dot);
+      }
       title.appendChild(makeEl('strong', '', u.username));
       if (u.isAdmin) {
         const b = makeEl('span', 'admin-role-badge', 'ADMIN');
@@ -4385,21 +4542,20 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
         title.appendChild(b);
       }
       top.appendChild(title);
-      const statusText = u.banned ? 'Gesperrt' : u.fairplayRestricted ? 'Eingeschränkt' : 'OK';
+      const statusText = `${u.banned ? 'Gesperrt' : u.fairplayRestricted ? 'Eingeschränkt' : 'OK'}${u.isChatMuted ? ' · Muted' : ''}`;
       top.appendChild(makeEl('span', 'mod-item-meta', statusText));
       card.appendChild(top);
       card.appendChild(makeEl('div', 'mod-item-meta', `Elo ${u.eloBullet}/${u.eloBlitz}/${u.eloRapid} · IP: ${u.lastIp || u.registeredIp || '–'} · Warn: ${u.fairplayWarnings}`));
+
+      const drawer = makeEl('div', 'mod-detail-drawer');
+      drawer.hidden = true;
+
       const actions = makeEl('div', 'mod-item-actions');
+      actions.appendChild(mkBtn('Details', 'btn btn-secondary btn-sm', () => toggleUserDetailDrawer(drawer, u)));
+
       if (u.isAdmin) {
         actions.appendChild(makeEl('span', 'mod-item-meta', 'Geschützt vor Ban/Kick/Löschen'));
       } else {
-        actions.appendChild(mkBtn(u.fairplayRestricted ? 'Freigeben' : 'Einschränken', 'btn btn-secondary btn-sm', async () => {
-          try {
-            await modFetch(`/users/${u.id}/restrict`, { method: 'POST', body: JSON.stringify({ restricted: !u.fairplayRestricted }) });
-            setModStatus(`${u.username}: aktualisiert.`);
-            await loadModUsers();
-          } catch (err) { setModStatus(err.message, true); }
-        }));
         actions.appendChild(mkBtn(u.banned ? 'Entsperren' : 'Sperren', 'btn btn-danger btn-sm', async () => {
           let reason = '';
           if (!u.banned) {
@@ -4413,8 +4569,30 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
             await loadModUsers();
           } catch (err) { setModStatus(err.message, true); }
         }));
+
+        const menu = document.createElement('details');
+        menu.className = 'mod-action-menu';
+        const sum = makeEl('summary', 'btn btn-secondary btn-sm', '⋯');
+        sum.setAttribute('aria-label', `Weitere Aktionen für ${u.username}`);
+        const menuList = makeEl('div', 'mod-action-menu-list');
+        const closeThen = (fn) => async () => { menu.open = false; await fn(); };
+
+        menuList.appendChild(mkBtn(u.fairplayRestricted ? 'Freigeben' : 'Einschränken', 'btn btn-secondary btn-sm', closeThen(async () => {
+          try {
+            await modFetch(`/users/${u.id}/restrict`, { method: 'POST', body: JSON.stringify({ restricted: !u.fairplayRestricted }) });
+            setModStatus(`${u.username}: aktualisiert.`);
+            await loadModUsers();
+          } catch (err) { setModStatus(err.message, true); }
+        })));
+        menuList.appendChild(mkBtn(u.isChatMuted ? 'Entmuten' : 'Mute (24h)', 'btn btn-secondary btn-sm', closeThen(async () => {
+          try {
+            await modFetch(`/users/${u.id}/mute`, { method: 'POST', body: JSON.stringify({ muted: !u.isChatMuted, durationHours: u.isChatMuted ? null : 24 }) });
+            setModStatus(`${u.username}: ${u.isChatMuted ? 'entmutet' : 'für 24h stummgeschaltet'}.`);
+            await loadModUsers();
+          } catch (err) { setModStatus(err.message, true); }
+        })));
         if (!u.banned && (u.lastIp || u.registeredIp)) {
-          actions.appendChild(mkBtn('IP bannen', 'btn btn-danger btn-sm', async () => {
+          menuList.appendChild(mkBtn('IP bannen', 'btn btn-danger btn-sm', closeThen(async () => {
             const inp = window.prompt(`Konto "${u.username}" + IP sperren — Grund:`, 'Fair-Play-Verstoß');
             if (inp === null) return;
             try {
@@ -4422,43 +4600,29 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
               setModStatus(`${u.username} gesperrt${r.bannedIp ? ` (+ IP ${r.bannedIp.ip})` : ''}.`);
               await loadModUsers();
             } catch (err) { setModStatus(err.message, true); }
-          }));
+          })));
         }
-        actions.appendChild(mkBtn('Kick', 'btn btn-secondary btn-sm', async () => {
+        menuList.appendChild(mkBtn('Kick', 'btn btn-secondary btn-sm', closeThen(async () => {
           try {
             await modFetch(`/users/${u.id}/kick`, { method: 'POST' });
             setModStatus(`${u.username}: gekickt.`);
           } catch (err) { setModStatus(err.message, true); }
-        }));
-        actions.appendChild(mkBtn(u.isChatMuted ? 'Entmuten' : 'Mute (24h)', 'btn btn-secondary btn-sm', async () => {
-          try {
-            await modFetch(`/users/${u.id}/mute`, { method: 'POST', body: JSON.stringify({ muted: !u.isChatMuted, durationHours: u.isChatMuted ? null : 24 }) });
-            setModStatus(`${u.username}: ${u.isChatMuted ? 'entmutet' : 'für 24h stummgeschaltet'}.`);
-            await loadModUsers();
-          } catch (err) { setModStatus(err.message, true); }
-        }));
+        })));
         if (u.flagCount > 0 || u.fairplayWarnings > 0) {
-          actions.appendChild(mkBtn('Flags löschen', 'btn btn-secondary btn-sm', async () => {
+          menuList.appendChild(mkBtn('Flags löschen', 'btn btn-secondary btn-sm', closeThen(async () => {
             try {
               await modFetch(`/users/${u.id}/clear-flags`, { method: 'POST' });
               setModStatus(`${u.username}: Flags zurückgesetzt.`);
               await loadModUsers();
             } catch (err) { setModStatus(err.message, true); }
-          }));
+          })));
         }
-        actions.appendChild(mkBtn('Details', 'btn btn-secondary btn-sm', async () => {
-          try {
-            const det = await modFetch(`/users/${u.id}/detail`);
-            const shared = (det.sharedIpUsers || []).map((s) => s.username).join(', ');
-            setModStatus(
-              shared
-                ? `Multi-Account-Hinweis für ${u.username}: Gleiche IP wie ${shared}`
-                : `${u.username}: Keine weiteren Accounts auf derselben IP. Letzte Partien: ${(det.recentGames || []).length}.`
-            );
-          } catch (err) { setModStatus(err.message, true); }
-        }));
+        menu.appendChild(sum);
+        menu.appendChild(menuList);
+        actions.appendChild(menu);
       }
       card.appendChild(actions);
+      card.appendChild(drawer);
       usersList.appendChild(card);
     }
   };
@@ -4469,22 +4633,46 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
     ipBansList.replaceChildren();
     if (!items.length) {
       ipBansList.appendChild(makeEl('p', 'mod-item-meta', 'Keine aktiven IP-Bans.'));
-      return;
+    } else {
+      for (const ban of items) {
+        const card = makeEl('div', 'mod-item');
+        const top = makeEl('div', 'mod-item-top');
+        top.appendChild(makeEl('strong', '', ban.ip));
+        top.appendChild(mkBtn('Entbannen', 'btn btn-secondary btn-sm', async () => {
+          try {
+            await modFetch(`/ip-bans/${ban.id}`, { method: 'DELETE' });
+            setModStatus(`IP ${ban.ip} entbannt.`);
+            await loadModIpBans();
+          } catch (err) { setModStatus(err.message, true); }
+        }));
+        card.appendChild(top);
+        card.appendChild(makeEl('div', 'mod-item-meta', `Grund: ${ban.reason || '–'} · Ablauf: ${ban.expiresAt ? new Date(ban.expiresAt).toLocaleString('de-AT') : 'Permanent'}`));
+        ipBansList.appendChild(card);
+      }
     }
-    for (const ban of items) {
-      const card = makeEl('div', 'mod-item');
-      const top = makeEl('div', 'mod-item-top');
-      top.appendChild(makeEl('strong', '', ban.ip));
-      top.appendChild(mkBtn('Entbannen', 'btn btn-secondary btn-sm', async () => {
-        try {
-          await modFetch(`/ip-bans/${ban.id}`, { method: 'DELETE' });
-          setModStatus(`IP ${ban.ip} entbannt.`);
-          await loadModIpBans();
-        } catch (err) { setModStatus(err.message, true); }
-      }));
-      card.appendChild(top);
-      card.appendChild(makeEl('div', 'mod-item-meta', `Grund: ${ban.reason || '–'} · Ablauf: ${ban.expiresAt ? new Date(ban.expiresAt).toLocaleString('de-AT') : 'Permanent'}`));
-      ipBansList.appendChild(card);
+
+    if (ipWlList) {
+      const wl = Array.isArray(data.whitelist) ? data.whitelist : [];
+      ipWlList.replaceChildren();
+      if (!wl.length) {
+        ipWlList.appendChild(makeEl('p', 'mod-item-meta', 'Keine IP-Ausnahmen eingetragen.'));
+      } else {
+        for (const entry of wl) {
+          const card = makeEl('div', 'mod-item');
+          const top = makeEl('div', 'mod-item-top');
+          top.appendChild(makeEl('strong', '', entry.ip));
+          top.appendChild(mkBtn('Entfernen', 'btn btn-danger btn-sm', async () => {
+            try {
+              await modFetch(`/ip-whitelist/${entry.id}`, { method: 'DELETE' });
+              setModStatus(`IP ${entry.ip} von Whitelist entfernt.`);
+              await loadModIpBans();
+            } catch (err) { setModStatus(err.message, true); }
+          }));
+          card.appendChild(top);
+          if (entry.note) card.appendChild(makeEl('div', 'mod-item-meta', entry.note));
+          ipWlList.appendChild(card);
+        }
+      }
     }
   };
 
@@ -4502,6 +4690,8 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
       card.appendChild(makeEl('strong', '', `Meldung #${r.id} · ${r.reason} (${r.status})`));
       card.appendChild(makeEl('div', 'mod-item-meta', `${r.reporterName} → ${r.reportedName || '–'} · Partie ${r.gameId}${r.details ? ` · ${r.details}` : ''}`));
       const actions = makeEl('div', 'mod-item-actions');
+      const pgnHost = makeEl('div', '');
+      actions.appendChild(mkBtn('PGN', 'btn btn-secondary btn-sm', () => toggleGamePgn(pgnHost, r.gameId)));
       if (r.status !== 'reviewed') {
         actions.appendChild(mkBtn('Geprüft', 'btn btn-secondary btn-sm', async () => {
           try { await modFetch(`/reports/${r.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'reviewed' }) }); await loadModFairPlay(); } catch (err) { setModStatus(err.message, true); }
@@ -4518,6 +4708,7 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
         }));
       }
       card.appendChild(actions);
+      card.appendChild(pgnHost);
       fairplayList.appendChild(card);
     }
     for (const f of flags) {
@@ -4525,6 +4716,8 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
       card.appendChild(makeEl('strong', '', `Flag: ${f.username} (Score ${f.score})`));
       card.appendChild(makeEl('div', 'mod-item-meta', `Partie ${f.gameId} · ${(f.reasons || []).join(', ')}`));
       const actions = makeEl('div', 'mod-item-actions');
+      const pgnHost = makeEl('div', '');
+      actions.appendChild(mkBtn('PGN', 'btn btn-secondary btn-sm', () => toggleGamePgn(pgnHost, f.gameId)));
       if (!f.userBanned) {
         actions.appendChild(mkBtn('Sperren', 'btn btn-danger btn-sm', async () => {
           try { await modFetch(`/users/${f.userId}/ban`, { method: 'POST', body: JSON.stringify({ banned: true, reason: 'Engine-Nutzung' }) }); setModStatus(`${f.username} gesperrt.`); await loadModFairPlay(); } catch (err) { setModStatus(err.message, true); }
@@ -4534,6 +4727,7 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
         try { await modFetch(`/users/${f.userId}/clear-flags`, { method: 'POST' }); setModStatus(`${f.username}: Flags gelöscht.`); await loadModFairPlay(); } catch (err) { setModStatus(err.message, true); }
       }));
       card.appendChild(actions);
+      card.appendChild(pgnHost);
       fairplayList.appendChild(card);
     }
   };
@@ -4550,17 +4744,30 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
       const card = makeEl('div', 'mod-item');
       const top = makeEl('div', 'mod-item-top');
       top.appendChild(makeEl('strong', '', `${r.id} (${r.status})`));
+      card.appendChild(top);
+      card.appendChild(makeEl('div', 'mod-item-meta', `${r.white?.name || '–'} vs ${r.black?.name || '–'} · ${r.timeControl} · ${r.movesCount} Züge`));
       if (r.status !== 'finished') {
-        top.appendChild(mkBtn('Abbrechen', 'btn btn-danger btn-sm', async () => {
+        const actions = makeEl('div', 'mod-item-actions');
+        actions.appendChild(mkBtn('Zuschauen', 'btn btn-primary btn-sm', () => {
+          state.watchId = r.id;
+          socket.emit('room:watch', { gameId: r.id });
+          modal.hidden = true;
+        }));
+        actions.appendChild(mkBtn('Chat leeren', 'btn btn-secondary btn-sm', async () => {
+          try {
+            await modFetch(`/rooms/${encodeURIComponent(r.id)}/clear-chat`, { method: 'POST' });
+            setModStatus(`Chat in Raum ${r.id} geleert.`);
+          } catch (err) { setModStatus(err.message, true); }
+        }));
+        actions.appendChild(mkBtn('Abbrechen', 'btn btn-danger btn-sm', async () => {
           try {
             await modFetch(`/rooms/${encodeURIComponent(r.id)}/abort`, { method: 'POST' });
             setModStatus(`Raum ${r.id} abgebrochen.`);
             await loadModRooms();
           } catch (err) { setModStatus(err.message, true); }
         }));
+        card.appendChild(actions);
       }
-      card.appendChild(top);
-      card.appendChild(makeEl('div', 'mod-item-meta', `${r.white?.name || '–'} vs ${r.black?.name || '–'} · ${r.timeControl} · ${r.movesCount} Züge`));
       roomsList.appendChild(card);
     }
   };
@@ -4568,6 +4775,7 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
   const settingsForm = $('#mod-settings-form');
   const setAnnouncement = $('#mod-setting-announcement');
   const setRegPaused = $('#mod-setting-reg-paused');
+  const setMaintenance = $('#mod-setting-maintenance');
   const setMaxAcc = $('#mod-setting-max-acc');
   const clearAnnBtn = $('#mod-clear-announcement-btn');
   const badgeFp = $('#mod-badge-fp');
@@ -4584,21 +4792,23 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
     const s = await modFetch('/settings');
     if (setAnnouncement) setAnnouncement.value = s.announcement || '';
     if (setRegPaused) setRegPaused.checked = Boolean(s.registrationsPaused);
+    if (setMaintenance) setMaintenance.checked = Boolean(s.maintenanceMode);
     if (setMaxAcc) setMaxAcc.value = String(s.maxAccountsPerIp ?? 1);
   };
 
   settingsForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      await modFetch('/settings', {
+      const res = await modFetch('/settings', {
         method: 'POST',
         body: JSON.stringify({
           announcement: (setAnnouncement?.value || '').trim(),
           registrationsPaused: Boolean(setRegPaused?.checked),
+          maintenanceMode: Boolean(setMaintenance?.checked),
           maxAccountsPerIp: Number(setMaxAcc?.value || 1)
         })
       });
-      setModStatus('Einstellungen gespeichert & live übertragen.');
+      setModStatus(`Einstellungen gespeichert${res.disconnected ? ` (${res.disconnected} Socket(s) getrennt)` : ''}.`);
     } catch (err) { setModStatus(err.message, true); }
   });
 
@@ -4634,6 +4844,14 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
   refreshBtn?.addEventListener('click', refreshModTab);
   userSearchBtn?.addEventListener('click', refreshModTab);
   userSearch?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); refreshModTab(); } });
+  userSort?.addEventListener('change', () => loadModUsers().catch((err) => setModStatus(err.message, true)));
+  userFilterChips?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-mod-filter]');
+    if (!chip) return;
+    activeFilter = chip.dataset.modFilter || 'all';
+    userFilterChips.querySelectorAll('.mod-chip').forEach((b) => b.classList.toggle('active', b === chip));
+    loadModUsers().catch((err) => setModStatus(err.message, true));
+  });
   tabsWrap?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-mod-tab]');
     if (!btn) return;
@@ -4664,6 +4882,23 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
       setModStatus(err.message, true);
     }
   });
+  ipWlForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ip = ipWlInput.value.trim();
+    if (!ip) return;
+    try {
+      await modFetch('/ip-whitelist', {
+        method: 'POST',
+        body: JSON.stringify({ ip, note: (ipWlNote?.value || '').trim() })
+      });
+      ipWlInput.value = '';
+      if (ipWlNote) ipWlNote.value = '';
+      setModStatus(`IP ${ip} zur Whitelist hinzugefügt.`);
+      await loadModIpBans();
+    } catch (err) {
+      setModStatus(err.message, true);
+    }
+  });
 })();
 
 // -------------------- Live Server Announcement Bar --------------------
@@ -4672,27 +4907,29 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
   const textEl = $('#server-announcement-text');
   if (!bar || !textEl) return;
 
-  const renderAnnouncement = (msg) => {
+  const renderAnnouncement = (msg, maintenanceMode = false) => {
     const clean = String(msg || '').trim();
-    if (!clean) {
+    if (!clean && !maintenanceMode) {
       bar.hidden = true;
       textEl.textContent = '';
       return;
     }
-    textEl.textContent = clean;
+    textEl.textContent = maintenanceMode
+      ? `Wartungsmodus aktiv${clean ? ` — ${clean}` : ''}`
+      : clean;
     bar.hidden = false;
   };
 
   fetch('/api/announcement')
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => {
-      if (data && typeof data.announcement === 'string') renderAnnouncement(data.announcement);
+      if (data) renderAnnouncement(data.announcement || '', Boolean(data.maintenanceMode));
     })
     .catch(() => {});
 
   if (typeof socket !== 'undefined' && socket && typeof socket.on === 'function') {
     socket.on('server:announcement', (payload) => {
-      renderAnnouncement(payload?.announcement || '');
+      renderAnnouncement(payload?.announcement || '', Boolean(payload?.maintenanceMode));
     });
   }
 })();

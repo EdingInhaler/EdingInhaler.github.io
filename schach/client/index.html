@@ -1317,8 +1317,24 @@
         <div class="mod-body">
           <div data-mod-panel="users">
             <div class="mod-search-row">
-              <input id="mod-user-search" type="search" placeholder="Benutzername suchen…">
+              <input id="mod-user-search" type="search" placeholder="Name oder IP suchen…">
+              <select id="mod-user-sort" aria-label="Sortierung">
+                <option value="default">Standard</option>
+                <option value="newest">Neueste</option>
+                <option value="elo">Höchste Elo</option>
+                <option value="flags">Meiste Flags</option>
+                <option value="name">Name A–Z</option>
+              </select>
               <button type="button" class="btn btn-secondary btn-sm" id="mod-user-search-btn">Suchen</button>
+            </div>
+            <div id="mod-user-filter-chips" class="mod-chip-row">
+              <button type="button" class="mod-chip active" data-mod-filter="all">Alle</button>
+              <button type="button" class="mod-chip" data-mod-filter="online">Online</button>
+              <button type="button" class="mod-chip" data-mod-filter="banned">Gesperrt</button>
+              <button type="button" class="mod-chip" data-mod-filter="muted">Gemutet</button>
+              <button type="button" class="mod-chip" data-mod-filter="restricted">Eingeschr.</button>
+              <button type="button" class="mod-chip" data-mod-filter="admins">Admins</button>
+              <button type="button" class="mod-chip" data-mod-filter="flagged">Flags</button>
             </div>
             <div class="mod-list" id="mod-users-list"></div>
           </div>
@@ -1335,6 +1351,13 @@
               <button type="submit" class="btn btn-danger btn-sm">IP sperren</button>
             </form>
             <div class="mod-list" id="mod-ipbans-list"></div>
+            <h4 class="mod-subhead">IP-Whitelist (Ausnahme vom Account-Limit)</h4>
+            <form id="mod-ip-wl-form" class="mod-ip-form">
+              <input id="mod-ip-wl-input" type="text" placeholder="IP-Adresse" required>
+              <input id="mod-ip-wl-note" type="text" placeholder="Notiz (z. B. Schul-WLAN)">
+              <button type="submit" class="btn btn-primary btn-sm">Zur Whitelist</button>
+            </form>
+            <div class="mod-list" id="mod-ipwl-list"></div>
           </div>
           <div data-mod-panel="fairplay" hidden>
             <div class="mod-list" id="mod-fairplay-list"></div>
@@ -1349,6 +1372,10 @@
               <label class="mod-check-row">
                 <input id="mod-setting-reg-paused" type="checkbox">
                 <span>Neue Registrierungen pausieren</span>
+              </label>
+              <label class="mod-check-row">
+                <input id="mod-setting-maintenance" type="checkbox">
+                <span>Wartungsmodus (nur Admins)</span>
               </label>
               <label for="mod-setting-max-acc" class="mod-item-meta">Max. Accounts pro IP</label>
               <select id="mod-setting-max-acc">

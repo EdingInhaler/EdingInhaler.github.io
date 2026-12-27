@@ -133,12 +133,28 @@
           <div class="panel-head">
             <h2>Benutzerverwaltung</h2>
             <div class="search-row">
-              <input id="user-search" type="search" placeholder="Benutzername suchen…">
+              <input id="user-search" type="search" placeholder="Name oder IP suchen…">
+              <select id="user-sort" aria-label="Sortierung">
+                <option value="default">Standard</option>
+                <option value="newest">Neueste</option>
+                <option value="elo">Höchste Elo</option>
+                <option value="flags">Meiste Flags</option>
+                <option value="name">Name A–Z</option>
+              </select>
               <button id="user-search-btn" type="button" class="btn btn-ghost">Suchen</button>
             </div>
           </div>
+          <div id="user-filter-chips" class="chip-row filter-chips" role="group" aria-label="Benutzer filtern">
+            <button type="button" class="chip-btn is-active" data-filter="all">Alle</button>
+            <button type="button" class="chip-btn" data-filter="online">Online</button>
+            <button type="button" class="chip-btn" data-filter="banned">Gesperrt</button>
+            <button type="button" class="chip-btn" data-filter="muted">Gemutet</button>
+            <button type="button" class="chip-btn" data-filter="restricted">Eingeschränkt</button>
+            <button type="button" class="chip-btn" data-filter="admins">Admins</button>
+            <button type="button" class="chip-btn" data-filter="flagged">Flags</button>
+          </div>
           <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table responsive-cards">
               <thead>
                 <tr>
                   <th>Benutzer</th>
@@ -174,7 +190,7 @@
             <button type="submit" class="btn btn-danger">IP sperren</button>
           </form>
           <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table responsive-cards">
               <thead>
                 <tr>
                   <th>IP-Adresse</th>
@@ -185,6 +201,31 @@
                 </tr>
               </thead>
               <tbody id="ipbans-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2>IP-Whitelist (Ausnahme vom Account-Limit)</h2>
+            <span class="muted">z. B. Schul- oder Heim-WLAN</span>
+          </div>
+          <form id="ip-whitelist-form" class="ip-ban-form" novalidate>
+            <input id="ip-wl-address" type="text" placeholder="IP-Adresse (z. B. 203.0.113.10)" required>
+            <input id="ip-wl-note" type="text" placeholder="Notiz (optional, z. B. WLAN Terfens)">
+            <button type="submit" class="btn btn-primary">Zur Whitelist</button>
+          </form>
+          <div class="table-wrap">
+            <table class="data-table responsive-cards">
+              <thead>
+                <tr>
+                  <th>IP-Adresse</th>
+                  <th>Notiz</th>
+                  <th>Erstellt</th>
+                  <th>Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="ipwl-body"></tbody>
             </table>
           </div>
         </div>
@@ -206,6 +247,10 @@
                 <input id="setting-reg-paused" type="checkbox">
                 <span>Neue Registrierungen pausieren</span>
               </label>
+              <label class="checkbox-label">
+                <input id="setting-maintenance" type="checkbox">
+                <span>Wartungsmodus (nur Admins)</span>
+              </label>
               <div class="field-inline">
                 <label for="setting-max-acc">Max. Accounts pro IP</label>
                 <select id="setting-max-acc">
@@ -220,6 +265,7 @@
             <div class="actions-row">
               <button type="submit" class="btn btn-primary">Einstellungen speichern</button>
               <button id="clear-announcement-btn" type="button" class="btn btn-ghost">Banner löschen</button>
+              <a id="backup-download-btn" class="btn btn-ghost is-hidden" href="__BASE_PATH__/api/backup" download>Datenbank-Backup (.sqlite)</a>
             </div>
           </form>
         </div>
@@ -237,13 +283,20 @@
               <option value="user_ban">Konto-Sperren</option>
               <option value="user_unban">Konto-Entsperrungen</option>
               <option value="user_mute">Chat-Mutes</option>
+              <option value="user_notes">Admin-Notizen</option>
+              <option value="user_password_reset">Passwort-Resets</option>
+              <option value="user_elo_adjust">Elo-Anpassungen</option>
               <option value="ip_ban">IP-Bans</option>
               <option value="ip_unban">IP-Entsperrungen</option>
+              <option value="ip_whitelist_add">IP-Whitelist (+)</option>
+              <option value="ip_whitelist_remove">IP-Whitelist (-)</option>
+              <option value="room_clear_chat">Chat geleert</option>
               <option value="user_restrict">Fair-Play-Einschränkungen</option>
               <option value="user_admin_grant">Admin erteilt</option>
               <option value="user_admin_revoke">Admin entzogen</option>
               <option value="admin_login_failed">Fehlgeschlagene Logins</option>
               <option value="settings_update">Einstellungen</option>
+              <option value="db_backup">Datenbank-Backup</option>
             </select>
             <input id="audit-search" type="search" placeholder="Ziel oder Details suchen…">
             <button id="audit-filter-btn" type="button" class="btn btn-ghost">Filtern</button>
