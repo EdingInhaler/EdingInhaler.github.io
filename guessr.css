@@ -2,22 +2,6 @@
    TerfensGuessr – Stylesheet (Dark & Light Theme kompatibel)
    ========================================================= */
 
-[hidden] {
-  display: none !important;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 .guessr-main {
   max-width: 1220px;
 }
@@ -144,9 +128,11 @@
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.guessr-choice-btn:hover {
-  border-color: var(--accent-text);
-  background-color: var(--bg-elevated);
+@media (hover: hover) and (pointer: fine) {
+  .guessr-choice-btn:hover {
+    border-color: var(--accent-text);
+    background-color: var(--bg-elevated);
+  }
 }
 
 .guessr-choice-btn[aria-pressed="true"] {
@@ -220,6 +206,7 @@
   position: relative;
   width: 100%;
   height: clamp(500px, 74vh, 720px);
+  height: clamp(500px, 74dvh, 720px);
   border-radius: var(--radius);
   overflow: hidden;
   border: 1px solid var(--border-color);
@@ -401,9 +388,11 @@
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
-.sv-ctrl-btn:hover {
-  border-color: var(--accent-text);
-  background-color: var(--bg-elevated);
+@media (hover: hover) and (pointer: fine) {
+  .sv-ctrl-btn:hover {
+    border-color: var(--accent-text);
+    background-color: var(--bg-elevated);
+  }
 }
 
 .sv-ctrl-btn:disabled {
@@ -469,9 +458,15 @@
   transition: width 0.24s var(--ease-out), height 0.24s var(--ease-out);
 }
 
-.guess-map-panel:hover,
 .guess-map-panel.is-expanded {
   width: min(540px, 50vw);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .guess-map-panel:hover {
+    width: min(540px, 50vw);
+    transition-delay: 140ms;
+  }
 }
 
 .guess-map-panel-bar {
@@ -508,8 +503,10 @@
   cursor: pointer;
 }
 
-.guess-map-mini-btn:hover {
-  border-color: var(--accent-text);
+@media (hover: hover) and (pointer: fine) {
+  .guess-map-mini-btn:hover {
+    border-color: var(--accent-text);
+  }
 }
 
 .guess-map-close-btn {
@@ -524,9 +521,17 @@
   transition: height 0.24s var(--ease-out);
 }
 
-.guess-map-panel:hover .guess-map-canvas,
 .guess-map-panel.is-expanded .guess-map-canvas {
   height: min(350px, 46vh);
+  height: min(350px, 46dvh);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .guess-map-panel:hover .guess-map-canvas {
+    height: min(350px, 46vh);
+    height: min(350px, 46dvh);
+    transition-delay: 140ms;
+  }
 }
 
 .guess-map-footer {
@@ -814,14 +819,14 @@
 .result-map-canvas .leaflet-control-attribution,
 .summary-map-canvas .leaflet-control-attribution {
   font-size: 10px;
-  background-color: rgba(16, 19, 17, 0.72);
-  color: #e2e8f0;
+  background-color: var(--header-bg);
+  color: var(--text-secondary);
 }
 
 .guess-map-canvas .leaflet-control-attribution a,
 .result-map-canvas .leaflet-control-attribution a,
 .summary-map-canvas .leaflet-control-attribution a {
-  color: #93c5fd;
+  color: var(--accent-text);
 }
 
 .guessr-pin-user,
@@ -875,36 +880,37 @@
 
   .sv-stage {
     height: clamp(460px, 76vh, 640px);
+    height: clamp(460px, 76dvh, 640px);
   }
 
   .sv-hud-shield {
     width: 100%;
     min-width: 0;
     max-width: 100%;
-    min-height: 98px;
-    padding: 0.6rem 0.85rem;
+    min-height: 92px;
+    padding: 0.55rem 0.8rem;
     border-right: 0;
     border-bottom-right-radius: 0;
   }
 
   .sv-controls {
-    top: 7.4rem;
+    top: 6.9rem;
     left: 0.6rem;
     right: 0.6rem;
     bottom: auto;
     justify-content: flex-start;
     flex-wrap: wrap;
-    gap: 0.35rem;
+    gap: 0.4rem;
   }
 
   .sv-ctrl-btn {
-    min-height: 34px;
-    padding: 0.3rem 0.62rem;
-    font-size: 0.76rem;
+    min-height: 38px;
+    padding: 0.34rem 0.68rem;
+    font-size: 0.78rem;
   }
 
   .sv-hint-banner {
-    top: 10.6rem;
+    top: 10.4rem;
     left: 0.6rem;
     right: 0.6rem;
     max-width: none;
@@ -915,7 +921,7 @@
     position: absolute;
     left: 0.75rem;
     right: 0.75rem;
-    bottom: 1.55rem;
+    bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
     z-index: 24;
     min-height: 46px;
     box-shadow: var(--shadow-card);
@@ -924,7 +930,7 @@
   .guess-map-panel {
     left: 0.6rem;
     right: 0.6rem;
-    bottom: 1.45rem;
+    bottom: calc(1.15rem + env(safe-area-inset-bottom, 0px));
     width: auto;
     display: none;
   }
@@ -934,7 +940,6 @@
     width: auto;
   }
 
-  .guess-map-panel:hover,
   .guess-map-panel.is-expanded {
     width: auto;
   }
@@ -948,9 +953,9 @@
   }
 
   .guess-map-canvas,
-  .guess-map-panel:hover .guess-map-canvas,
   .guess-map-panel.is-expanded .guess-map-canvas {
     height: min(300px, 44vh);
+    height: min(300px, 44dvh);
   }
 
   .result-map-canvas,
@@ -1040,7 +1045,7 @@
   background-color: var(--bg-primary);
   color: var(--text-primary);
   font: inherit;
-  font-size: 0.94rem;
+  font-size: max(1rem, 16px);
 }
 
 .guessr-text-input:focus-visible,
@@ -1253,9 +1258,11 @@
     transform 0.22s var(--ease-out);
 }
 
-.guessr-choice-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+@media (hover: hover) and (pointer: fine) {
+  .guessr-choice-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card);
+  }
 }
 
 .guessr-choice-btn:active {
@@ -1266,9 +1273,9 @@
   box-shadow: inset 0 0 0 1px var(--accent-text), 0 8px 22px var(--accent-soft);
 }
 
-.guessr-play:not([hidden]),
-.guessr-round-result:not([hidden]),
-.guessr-summary:not([hidden]),
+.guessr-stage:not([hidden]),
+.guessr-result-section:not([hidden]),
+.guessr-summary-section:not([hidden]),
 .guessr-lobby:not([hidden]),
 .guessr-duel-card:not([hidden]) {
   animation: guessrPopIn 0.38s var(--ease-snappy) both;
@@ -1283,20 +1290,22 @@
   transition: transform 0.2s var(--ease-out), border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.guessr-rank-item:hover {
-  transform: translateX(3px);
-  border-color: var(--accent-border);
-  background-color: var(--bg-elevated);
-}
+@media (hover: hover) and (pointer: fine) {
+  .guessr-rank-item:hover {
+    transform: translateX(3px);
+    border-color: var(--accent-border);
+    background-color: var(--bg-elevated);
+  }
 
-.guessr-rank-item.is-self:hover {
-  background-color: var(--accent-soft);
+  .guessr-rank-item.is-self:hover {
+    background-color: var(--accent-soft);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .guessr-play:not([hidden]),
-  .guessr-round-result:not([hidden]),
-  .guessr-summary:not([hidden]),
+  .guessr-stage:not([hidden]),
+  .guessr-result-section:not([hidden]),
+  .guessr-summary-section:not([hidden]),
   .guessr-lobby:not([hidden]),
   .guessr-duel-card:not([hidden]) {
     animation: none !important;

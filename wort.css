@@ -139,7 +139,7 @@
   align-items: center;
   justify-content: center;
   aspect-ratio: 1;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   border: 2px solid var(--control-border);
   background: var(--bg-primary);
   color: var(--text-primary);
@@ -169,15 +169,15 @@
 }
 
 .wort-tile.is-absent {
-  background: var(--bg-elevated);
-  border-color: var(--border-color);
-  color: var(--text-secondary);
+  background: var(--wort-absent-bg);
+  border-color: var(--wort-absent-border);
+  color: var(--wort-absent-text);
 }
 
 /* Result panel */
 .wort-result {
   padding: 1.05rem 1.2rem;
-  border-radius: 14px;
+  border-radius: var(--radius);
   border: 1px solid var(--accent-border);
   background: var(--bg-secondary);
   display: flex;
@@ -239,6 +239,7 @@
   width: 100%;
   max-width: 540px;
   margin: 0.25rem auto 0;
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
 }
 
 .wort-kb-row {
@@ -253,7 +254,7 @@
   min-width: 0;
   height: 46px;
   padding: 0 0.2rem;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--control-border);
   background: var(--bg-elevated);
   color: var(--text-primary);
@@ -299,9 +300,9 @@
 }
 
 .wort-key.is-absent {
-  background: var(--bg-primary);
-  border-color: var(--border-color);
-  color: var(--text-muted);
+  background: var(--wort-absent-bg);
+  border-color: var(--wort-absent-border);
+  color: var(--wort-absent-text);
 }
 
 /* Rules details */
@@ -347,19 +348,39 @@
 }
 
 .wort-legend--absent {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
+  background: var(--wort-absent-bg);
+  border: 1px solid var(--wort-absent-border);
+  color: var(--wort-absent-text);
 }
 
 @media (max-width: 520px) {
   .wort-main {
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
   }
 
   .wort-shell {
-    padding: 0.9rem 0.75rem;
+    padding: 0.75rem 0.4rem calc(0.9rem + env(safe-area-inset-bottom));
+    gap: 0.75rem;
+  }
+
+  .wort-subtitle {
+    font-size: 0.86rem;
+    line-height: 1.35;
+  }
+
+  .wort-stats-strip {
+    gap: 0.3rem;
+  }
+
+  .wort-board {
+    max-width: min(300px, 40vh);
+    max-width: min(300px, 40dvh);
+    gap: 0.32rem;
+  }
+
+  .wort-row {
+    gap: 0.32rem;
   }
 
   .wort-mode-switch {
@@ -372,18 +393,18 @@
   }
 
   .wort-kb-row {
-    gap: 0.2rem;
+    gap: 0.16rem;
   }
 
   .wort-key {
-    height: 44px;
-    font-size: 0.78rem;
-    overflow: hidden;
+    height: 46px;
+    padding: 0 0.08rem;
+    font-size: 0.8rem;
   }
 
   .wort-key--wide {
-    flex: 1.85 1 0;
-    font-size: 0.68rem;
+    flex: 1.65 1 0;
+    font-size: 0.7rem;
   }
 }
 

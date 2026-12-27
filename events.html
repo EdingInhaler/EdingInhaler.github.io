@@ -132,13 +132,17 @@
           <p id="ev-focus-meta" class="ev-focus-meta">Ganz Terfens &amp; Inntal</p>
 
           <div class="ev-hero-actions">
-            <button type="button" id="ev-jump-silvester" class="btn btn-primary">Silvester-Countdown</button>
-            <button type="button" id="ev-jump-prev" class="btn btn-secondary">&larr; Vorheriges</button>
-            <button type="button" id="ev-jump-next" class="btn btn-secondary">Nächstes Event &rarr;</button>
-            <button type="button" id="ev-focus-ics" class="btn btn-secondary">In Kalender (.ics)</button>
-            <button type="button" id="ev-focus-share" class="btn btn-secondary">Countdown teilen</button>
-            <button type="button" id="ev-spark-toggle" class="btn btn-secondary" aria-pressed="false">Feuerwerk-Vorschau</button>
-            <button type="button" id="ev-launch-rocket" class="btn btn-secondary">Rakete zünden</button>
+            <div class="ev-hero-actions-row">
+              <button type="button" id="ev-jump-silvester" class="btn btn-primary">Silvester-Countdown</button>
+              <button type="button" id="ev-jump-prev" class="btn btn-secondary">&larr; Vorheriges</button>
+              <button type="button" id="ev-jump-next" class="btn btn-secondary">Nächstes Event &rarr;</button>
+            </div>
+            <div class="ev-hero-actions-row ev-hero-actions-row--secondary">
+              <button type="button" id="ev-focus-ics" class="btn btn-secondary">In Kalender (.ics)</button>
+              <button type="button" id="ev-focus-share" class="btn btn-secondary">Countdown teilen</button>
+              <button type="button" id="ev-spark-toggle" class="btn btn-secondary" aria-pressed="false">Feuerwerk-Vorschau</button>
+              <button type="button" id="ev-launch-rocket" class="btn btn-secondary">Rakete zünden</button>
+            </div>
           </div>
           <p id="ev-share-status" class="ev-share-status" role="status" aria-live="polite"></p>
 
@@ -247,7 +251,7 @@
             <button type="button" class="ev-filter-pill" data-category="feiertag" aria-pressed="false">Feiertage</button>
           </div>
           <div class="ev-search-wrap">
-            <label for="ev-search" class="skip-link">Events durchsuchen</label>
+            <label for="ev-search" class="sr-only">Events durchsuchen</label>
             <input type="search" id="ev-search" class="ev-search-input" placeholder="Suche (z. B. Silvester, Bergfeuer, Larch)&hellip;" autocomplete="off">
           </div>
         </div>

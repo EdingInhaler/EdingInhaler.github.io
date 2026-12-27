@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
   <!-- Inline SVG Favicon -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101311'/%3E%3Cpolygon points='8,45 26,16 42,45' fill='%23226b44'/%3E%3Cpolygon points='26,45 42,22 56,45' fill='%235cd390'/%3E%3Crect x='14' y='50' width='36' height='3' rx='1.5' fill='%23e0b262'/%3E%3C/svg%3E">
+  <link rel="preload" href="/assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/theme-init.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script src="/script.js" defer></script>
@@ -64,21 +65,23 @@
         <h1>Seite nicht gefunden</h1>
         <p>
           Die gewünschte Adresse existiert auf <strong>terfens.me</strong> leider nicht oder wurde verschoben.
-          Über die folgenden Links gelangst du direkt zu den wichtigsten Bereichen.
+          Über die folgenden Links gelangst du direkt zurück.
         </p>
         <div class="error-actions">
           <a href="/index.html" class="btn btn-primary">Zur Startseite</a>
-          <a href="/ortsteile.html" class="btn btn-secondary">Ortsteile</a>
-          <a href="/ausfluege.html" class="btn btn-secondary">Ausflüge</a>
-          <a href="/geschichte.html" class="btn btn-secondary">Geschichte</a>
-          <a href="/galerie.html" class="btn btn-secondary">Galerie</a>
-          <a href="/events.html" class="btn btn-secondary">Events &amp; Countdown</a>
-          <a href="/ki.html" class="btn btn-secondary">KI-Chat</a>
-          <a href="/guessr.html" class="btn btn-secondary">TerfensGuessr</a>
-          <a href="/zeitreise.html" class="btn btn-secondary">Zeitreise</a>
-          <a href="/quiz.html" class="btn btn-secondary">Terfens Quiz</a>
-          <a href="/wort.html" class="btn btn-secondary">Terfens-Wort</a>
+          <a href="/ki.html" class="btn btn-secondary">KI-Chat fragen</a>
         </div>
+        <nav class="error-quicklinks" aria-label="Wichtige Bereiche">
+          <a href="/ortsteile.html">Ortsteile</a>
+          <a href="/ausfluege.html">Ausflüge</a>
+          <a href="/geschichte.html">Geschichte</a>
+          <a href="/galerie.html">Galerie</a>
+          <a href="/events.html">Events &amp; Countdown</a>
+          <a href="/guessr.html">TerfensGuessr</a>
+          <a href="/zeitreise.html">Zeitreise</a>
+          <a href="/quiz.html">Terfens Quiz</a>
+          <a href="/wort.html">Terfens-Wort</a>
+        </nav>
       </div>
     </section>
   </main>
