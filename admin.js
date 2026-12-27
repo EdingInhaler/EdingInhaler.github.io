@@ -2160,6 +2160,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const loginForm = document.getElementById("chat-login-form");
   const loginUser = document.getElementById("chat-login-user");
   const loginPass = document.getElementById("chat-login-pass");
+  const loginTotp = document.getElementById("chat-login-totp");
+  const loginKey = document.getElementById("chat-login-key");
   const loginBtn = document.getElementById("chat-login-btn");
   const refreshBtn = document.getElementById("chat-refresh-btn");
   const logoutBtn = document.getElementById("chat-logout-btn");
@@ -2195,9 +2197,25 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (!chatBody || !authMsg) return;
 
+  const KEY_STORAGE = "terfens-chat-admin-key";
   let activeTab = "users";
   let sessionChecked = false;
   let lastAuditLogs = [];
+  let adminAccessKey = "";
+  try {
+    adminAccessKey = window.sessionStorage.getItem(KEY_STORAGE) || "";
+  } catch {
+    adminAccessKey = "";
+  }
+  if (loginKey && adminAccessKey) loginKey.value = adminAccessKey;
+
+  const setAdminAccessKey = (val) => {
+    adminAccessKey = String(val || "").trim();
+    try {
+      if (adminAccessKey) window.sessionStorage.setItem(KEY_STORAGE, adminAccessKey);
+      else window.sessionStorage.removeItem(KEY_STORAGE);
+    } catch {}
+  };
 
   const el = (tag, attrs = {}, children = []) => {
     const node = document.createElement(tag);
@@ -2245,6 +2263,7 @@ document.addEventListener("DOMContentLoaded", () => {
         credentials: "include",
         headers: {
           ...(opts.body ? { "Content-Type": "application/json" } : {}),
+          ...(adminAccessKey ? { "X-Admin-Access-Key": adminAccessKey } : {}),
           ...(opts.headers || {})
         },
         ...opts
@@ -2574,18 +2593,30 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
     const username = (loginUser?.value || "").trim();
     const password = loginPass?.value || "";
+    const totpCode = (loginTotp?.value || "").trim();
+    const accessKeyInput = (loginKey?.value || "").trim();
     if (!username || !password) {
       authMsg.textContent = "Bitte Benutzername und Passwort eingeben.";
       authMsg.classList.add("is-error");
       return;
     }
+    setAdminAccessKey(accessKeyInput);
     if (loginBtn) loginBtn.disabled = true;
     try {
+      const payload = { username, password };
+      if (totpCode) payload.totpCode = totpCode;
       const data = await chatFetch("/auth/login", {
         method: "POST",
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify(payload)
       });
+      if (data.requiresTotp) {
+        authMsg.textContent = "2FA aktiv — bitte deinen 6-stelligen 2FA- oder Recovery-Code eingeben und erneut anmelden.";
+        authMsg.classList.remove("is-error");
+        loginTotp?.focus();
+        return;
+      }
       if (loginPass) loginPass.value = "";
+      if (loginTotp) loginTotp.value = "";
       setAuthenticated(data.user || null);
       if (data.user?.role === "admin") await refreshCurrent();
     } catch (err) {
@@ -2598,6 +2629,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   logoutBtn?.addEventListener("click", async () => {
     try { await chatFetch("/auth/logout", { method: "POST" }); } catch {}
+    setAdminAccessKey("");
+    if (loginKey) loginKey.value = "";
     setAuthenticated(null);
   });
 

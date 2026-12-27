@@ -454,6 +454,14 @@
             <label for="chat-login-pass">Passwort</label>
             <input id="chat-login-pass" class="admin-input" type="password" autocomplete="current-password" placeholder="Chat-Admin-Passwort" required>
           </div>
+          <div class="chat-field">
+            <label for="chat-login-totp">2FA-Code (optional)</label>
+            <input id="chat-login-totp" class="admin-input" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="2FA-Code (falls aktiv)">
+          </div>
+          <div class="chat-field">
+            <label for="chat-login-key">Admin-Access-Key (optional)</label>
+            <input id="chat-login-key" class="admin-input" type="password" autocomplete="off" placeholder="Nur falls tailscale_only aktiv">
+          </div>
           <button type="submit" id="chat-login-btn" class="admin-btn">Anmelden</button>
         </form>
         <div class="admin-controls">
