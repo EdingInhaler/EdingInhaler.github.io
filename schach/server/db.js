@@ -197,6 +197,16 @@ export class SchachDatabase {
       );
 
       CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_log(created_at DESC, id DESC);
+
+      CREATE TABLE IF NOT EXISTS ip_bans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ip TEXT UNIQUE NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        expires_at INTEGER,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_ip_bans_ip ON ip_bans(ip);
     `);
 
     // Idempotent column migrations for pre-existing databases
@@ -208,7 +218,10 @@ export class SchachDatabase {
     this.addColumnIfMissing('users', 'fairplay_restricted', 'INTEGER NOT NULL DEFAULT 0');
     this.addColumnIfMissing('users', 'banned', 'INTEGER NOT NULL DEFAULT 0');
     this.addColumnIfMissing('users', 'ban_reason', "TEXT NOT NULL DEFAULT ''");
+    this.addColumnIfMissing('users', 'registered_ip', "TEXT NOT NULL DEFAULT ''");
+    this.addColumnIfMissing('users', 'last_ip', "TEXT NOT NULL DEFAULT ''");
     this.addColumnIfMissing('fairplay_reports', 'status', "TEXT NOT NULL DEFAULT 'open'");
+    this.db.exec('CREATE INDEX IF NOT EXISTS idx_users_registered_ip ON users(registered_ip);');
   }
 
   addColumnIfMissing(table, column, definition) {
@@ -229,7 +242,7 @@ export class SchachDatabase {
     }
   }
 
-  registerUser(username, password) {
+  registerUser(username, password, { ip = '' } = {}) {
     const cleanName = String(username || '').trim();
     if (!USERNAME_RE.test(cleanName)) {
       throw Object.assign(new Error('Benutzername: 3–20 Zeichen (Buchstaben, Zahlen, _ oder -).'), { status: 400 });
@@ -241,10 +254,10 @@ export class SchachDatabase {
     const lower = cleanName.toLowerCase();
     const salt = randomBytes(16).toString('hex');
     const hash = hashPassword(rawPass, salt);
-    return this._insertUserTx(cleanName, lower, hash, salt);
+    return this._insertUserTx(cleanName, lower, hash, salt, ip);
   }
 
-  async registerUserAsync(username, password) {
+  async registerUserAsync(username, password, { ip = '' } = {}) {
     const cleanName = String(username || '').trim();
     if (!USERNAME_RE.test(cleanName)) {
       throw Object.assign(new Error('Benutzername: 3–20 Zeichen (Buchstaben, Zahlen, _ oder -).'), { status: 400 });
@@ -260,10 +273,12 @@ export class SchachDatabase {
     }
     const salt = randomBytes(16).toString('hex');
     const hash = await hashPasswordAsync(rawPass, salt);
-    return this._insertUserTx(cleanName, lower, hash, salt);
+    return this._insertUserTx(cleanName, lower, hash, salt, ip);
   }
 
-  _insertUserTx(cleanName, lower, hash, salt) {
+  _insertUserTx(cleanName, lower, hash, salt, ip = '') {
+    const cleanIp = String(ip || '').trim().slice(0, 64);
+    const storedIp = cleanIp === 'unknown' ? '' : cleanIp;
     let newId = 0;
     this.db.exec('BEGIN IMMEDIATE;');
     try {
@@ -272,8 +287,8 @@ export class SchachDatabase {
         throw Object.assign(new Error('Dieser Benutzername ist bereits vergeben.'), { status: 409 });
       }
       const result = this.db.prepare(
-        'INSERT INTO users (username, username_lower, password_hash, password_salt) VALUES (?, ?, ?, ?)'
-      ).run(cleanName, lower, hash, salt);
+        'INSERT INTO users (username, username_lower, password_hash, password_salt, registered_ip, last_ip) VALUES (?, ?, ?, ?, ?, ?)'
+      ).run(cleanName, lower, hash, salt, storedIp, storedIp);
       newId = Number(result.lastInsertRowid);
       const insHist = this.db.prepare('INSERT INTO rating_history (user_id, category, elo) VALUES (?, ?, ?)');
       for (const cat of VALID_CATEGORIES) {
@@ -750,6 +765,9 @@ export class SchachDatabase {
         SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_count
       FROM fairplay_reports
     `).get();
+    const ipBans = this.db.prepare(
+      'SELECT COUNT(*) AS active_count FROM ip_bans WHERE expires_at IS NULL OR expires_at > ?'
+    ).get(Date.now());
     return {
       totalUsers: Number(users?.total || 0),
       bannedUsers: Number(users?.banned || 0),
@@ -757,7 +775,8 @@ export class SchachDatabase {
       totalGames: Number(games?.total || 0),
       totalFlags: Number(flags?.total || 0),
       openReports: Number(reports?.open_count || 0),
-      totalReports: Number(reports?.total || 0)
+      totalReports: Number(reports?.total || 0),
+      activeIpBans: Number(ipBans?.active_count || 0)
     };
   }
 
@@ -783,6 +802,8 @@ export class SchachDatabase {
       : this.db.prepare(sql).all(safeLimit);
     return rows.map((row) => ({
       ...toPublicUser(row),
+      registeredIp: row.registered_ip || '',
+      lastIp: row.last_ip || '',
       flagCount: Number(row.flag_count || 0)
     }));
   }
@@ -956,6 +977,96 @@ export class SchachDatabase {
       target: row.target,
       details: row.details,
       adminIp: row.admin_ip,
+      createdAt: row.created_at
+    }));
+  }
+
+  getUserAdminIps(userId) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const row = this.db.prepare('SELECT registered_ip, last_ip FROM users WHERE id = ?').get(id);
+    if (!row) return null;
+    return {
+      registeredIp: row.registered_ip || '',
+      lastIp: row.last_ip || ''
+    };
+  }
+
+  touchUserIp(userId, ip) {
+    const id = Number(userId);
+    const cleanIp = String(ip || '').trim().slice(0, 64);
+    if (!Number.isInteger(id) || id <= 0 || !cleanIp || cleanIp === 'unknown') return;
+    this.db.prepare('UPDATE users SET last_ip = ? WHERE id = ?').run(cleanIp, id);
+  }
+
+  countUsersByRegisteredIp(ip) {
+    const cleanIp = String(ip || '').trim().slice(0, 64);
+    if (!cleanIp || cleanIp === 'unknown') return 0;
+    const row = this.db.prepare('SELECT COUNT(*) AS cnt FROM users WHERE registered_ip = ?').get(cleanIp);
+    return Number(row?.cnt || 0);
+  }
+
+  getActiveIpBan(ip) {
+    const cleanIp = String(ip || '').trim().slice(0, 64);
+    if (!cleanIp || cleanIp === 'unknown') return null;
+    const row = this.db.prepare('SELECT id, ip, reason, expires_at, created_at FROM ip_bans WHERE ip = ?').get(cleanIp);
+    if (!row) return null;
+    if (row.expires_at !== null && Number(row.expires_at) <= Date.now()) {
+      this.db.prepare('DELETE FROM ip_bans WHERE id = ?').run(row.id);
+      return null;
+    }
+    return {
+      id: row.id,
+      ip: row.ip,
+      reason: row.reason || '',
+      expiresAt: row.expires_at === null ? null : Number(row.expires_at),
+      createdAt: row.created_at
+    };
+  }
+
+  addIpBan({ ip, reason = '', durationHours = null }) {
+    const cleanIp = String(ip || '').trim().slice(0, 64);
+    if (!cleanIp || /\s/.test(cleanIp)) {
+      throw Object.assign(new Error('Ungültige IP-Adresse.'), { status: 400 });
+    }
+    const cleanReason = String(reason || '').trim().slice(0, 200);
+    const hours = durationHours === null || durationHours === undefined || durationHours === ''
+      ? null
+      : Number(durationHours);
+    const expiresAt = Number.isFinite(hours) && hours > 0
+      ? Date.now() + Math.min(8760, hours) * 3600 * 1000
+      : null;
+    this.db.prepare(`
+      INSERT INTO ip_bans (ip, reason, expires_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(ip) DO UPDATE SET
+        reason = excluded.reason,
+        expires_at = excluded.expires_at,
+        created_at = datetime('now')
+    `).run(cleanIp, cleanReason, expiresAt);
+    return this.getActiveIpBan(cleanIp);
+  }
+
+  removeIpBan(id) {
+    const banId = Number(id);
+    if (!Number.isInteger(banId) || banId <= 0) return null;
+    const row = this.db.prepare('SELECT id, ip FROM ip_bans WHERE id = ?').get(banId);
+    if (!row) return null;
+    this.db.prepare('DELETE FROM ip_bans WHERE id = ?').run(banId);
+    return { id: row.id, ip: row.ip };
+  }
+
+  listIpBans(limit = 200) {
+    this.db.prepare('DELETE FROM ip_bans WHERE expires_at IS NOT NULL AND expires_at <= ?').run(Date.now());
+    const safeLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 200)));
+    const rows = this.db.prepare(
+      'SELECT id, ip, reason, expires_at, created_at FROM ip_bans ORDER BY id DESC LIMIT ?'
+    ).all(safeLimit);
+    return rows.map((row) => ({
+      id: row.id,
+      ip: row.ip,
+      reason: row.reason || '',
+      expiresAt: row.expires_at === null ? null : Number(row.expires_at),
       createdAt: row.created_at
     }));
   }

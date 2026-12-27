@@ -25,6 +25,12 @@
   const usersBody = document.getElementById('users-body');
   const userSearch = document.getElementById('user-search');
   const userSearchBtn = document.getElementById('user-search-btn');
+  const ipPolicyPill = document.getElementById('ip-policy-pill');
+  const ipBanForm = document.getElementById('ip-ban-form');
+  const ipBanAddress = document.getElementById('ip-ban-address');
+  const ipBanReason = document.getElementById('ip-ban-reason');
+  const ipBanDuration = document.getElementById('ip-ban-duration');
+  const ipBansBody = document.getElementById('ipbans-body');
   const auditCount = document.getElementById('audit-count');
   const auditBody = document.getElementById('audit-body');
 
@@ -33,6 +39,7 @@
     overview: document.getElementById('tab-overview'),
     fairplay: document.getElementById('tab-fairplay'),
     users: document.getElementById('tab-users'),
+    ipbans: document.getElementById('tab-ipbans'),
     audit: document.getElementById('tab-audit')
   };
 
@@ -134,6 +141,7 @@
       ['Warteschlange', live.queuedPlayers ?? 0],
       ['Accounts', stats.totalUsers ?? 0],
       ['Gesperrt / Eingeschränkt', `${stats.bannedUsers ?? 0} / ${stats.restrictedUsers ?? 0}`],
+      ['Aktive IP-Bans', stats.activeIpBans ?? 0],
       ['Offene Meldungen', stats.openReports ?? 0],
       ['Anti-Cheat-Flags', stats.totalFlags ?? 0],
       ['Uptime', formatUptime(live.uptimeSec)]
@@ -303,7 +311,7 @@
   const renderUsers = (data) => {
     const users = Array.isArray(data.items) ? data.items : [];
     if (users.length === 0) {
-      setEmptyRow(usersBody, 6, 'Keine Benutzer gefunden.');
+      setEmptyRow(usersBody, 7, 'Keine Benutzer gefunden.');
       return;
     }
     usersBody.replaceChildren(
@@ -314,6 +322,10 @@
           : u.fairplayRestricted
             ? 'Eingeschränkt'
             : 'OK';
+        const ipText = u.lastIp || u.registeredIp || '–';
+        const regHint = u.registeredIp && u.lastIp && u.registeredIp !== u.lastIp
+          ? `Reg: ${u.registeredIp}`
+          : '';
 
         const actions = [
           el('button', {
@@ -328,6 +340,14 @@
             text: u.banned ? 'Entsperren' : 'Sperren',
             onClick: () => banUser(u.id, u.username, !u.banned)
           }),
+          !u.banned && (u.lastIp || u.registeredIp)
+            ? el('button', {
+                type: 'button',
+                className: 'btn btn-sm btn-danger-outline',
+                text: 'IP bannen',
+                onClick: () => banUser(u.id, u.username, true, true)
+              })
+            : null,
           el('button', {
             type: 'button',
             className: 'btn btn-sm btn-ghost',
@@ -357,6 +377,10 @@
           ]),
           el('td', { text: `${u.eloBullet} / ${u.eloBlitz} / ${u.eloRapid}` }),
           el('td', { text: `${u.gamesPlayed} (${u.wins}S/${u.draws}U/${u.losses}N)` }),
+          el('td', {}, [
+            el('div', { text: ipText }),
+            regHint ? el('div', { className: 'muted', text: regHint }) : null
+          ]),
           el('td', { text: `${u.fairplayWarnings} Warn. · ${u.flagCount} Flags` }),
           el('td', {}, [
             el('span', { className: `pill ${statusCls}`, text: statusText }),
@@ -365,6 +389,39 @@
           el('td', {}, [el('div', { className: 'actions-row' }, actions)])
         ]);
       })
+    );
+  };
+
+  const renderIpBans = (data) => {
+    const maxAcc = Number(data.maxAccountsPerIp ?? 1);
+    if (ipPolicyPill) {
+      ipPolicyPill.textContent = maxAcc > 0
+        ? `Max. ${maxAcc} ${maxAcc === 1 ? 'Account' : 'Accounts'} pro IP`
+        : 'Kein IP-Account-Limit';
+      ipPolicyPill.className = maxAcc > 0 ? 'pill pill-ok' : 'pill pill-muted';
+    }
+    const items = Array.isArray(data.items) ? data.items : [];
+    if (items.length === 0) {
+      setEmptyRow(ipBansBody, 5, 'Keine aktiven IP-Bans.');
+      return;
+    }
+    ipBansBody.replaceChildren(
+      ...items.map((item) =>
+        el('tr', {}, [
+          el('td', {}, [el('strong', { text: item.ip })]),
+          el('td', { text: item.reason || '–' }),
+          el('td', { text: item.expiresAt ? formatTime(new Date(item.expiresAt).toISOString()) : 'Permanent' }),
+          el('td', { text: formatTime(item.createdAt) }),
+          el('td', {}, [
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-ghost',
+              text: 'Entbannen',
+              onClick: () => removeIpBan(item.id, item.ip)
+            })
+          ])
+        ])
+      )
     );
   };
 
@@ -404,6 +461,11 @@
     renderUsers(data);
   };
 
+  const loadIpBans = async () => {
+    const data = await fetchJson('/ip-bans');
+    renderIpBans(data);
+  };
+
   const loadAudit = async () => {
     const data = await fetchJson('/audit');
     renderAudit(data);
@@ -416,6 +478,7 @@
       if (activeTab === 'overview') await loadOverview();
       else if (activeTab === 'fairplay') await loadFairPlay();
       else if (activeTab === 'users') await loadUsers();
+      else if (activeTab === 'ipbans') await loadIpBans();
       else if (activeTab === 'audit') await loadAudit();
       livePill.textContent = 'Verbunden';
       livePill.className = 'pill pill-ok';
@@ -439,19 +502,34 @@
     }
   };
 
-  const banUser = async (userId, username, banned) => {
+  const banUser = async (userId, username, banned, banIp = false) => {
     let reason = '';
     if (banned) {
-      const input = window.prompt(`Sperrgrund für "${username}" (optional):`, 'Fair-Play-Verstoß');
+      const promptText = banIp
+        ? `Konto "${username}" UND zugehörige IP sperren — Grund (optional):`
+        : `Sperrgrund für "${username}" (optional):`;
+      const input = window.prompt(promptText, 'Fair-Play-Verstoß');
       if (input === null) return;
       reason = input.trim();
     }
     try {
-      await fetchJson(`/users/${userId}/ban`, {
+      const res = await fetchJson(`/users/${userId}/ban`, {
         method: 'POST',
-        body: JSON.stringify({ banned, reason })
+        body: JSON.stringify({ banned, reason, banIp })
       });
-      showBanner(`${username}: ${banned ? 'gesperrt' : 'entsperrt'}.`);
+      const ipNote = res.bannedIp ? ` (+ IP ${res.bannedIp.ip} gesperrt)` : '';
+      showBanner(`${username}: ${banned ? 'gesperrt' : 'entsperrt'}${ipNote}.`);
+      await refreshActiveTab();
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  };
+
+  const removeIpBan = async (id, ip) => {
+    if (!window.confirm(`IP-Ban für ${ip} wirklich aufheben?`)) return;
+    try {
+      await fetchJson(`/ip-bans/${id}`, { method: 'DELETE' });
+      showBanner(`IP ${ip} wurde entbannt.`);
       await refreshActiveTab();
     } catch (err) {
       showBanner(err.message, true);
@@ -502,6 +580,32 @@
       showBanner(err.message, true);
     }
   };
+
+  if (ipBanForm) {
+    ipBanForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const ip = ipBanAddress.value.trim();
+      const reason = ipBanReason.value.trim();
+      const durationHours = ipBanDuration.value ? Number(ipBanDuration.value) : null;
+      if (!ip) {
+        showBanner('Bitte eine IP-Adresse eingeben.', true);
+        return;
+      }
+      try {
+        const res = await fetchJson('/ip-bans', {
+          method: 'POST',
+          body: JSON.stringify({ ip, reason, durationHours })
+        });
+        ipBanAddress.value = '';
+        ipBanReason.value = '';
+        ipBanDuration.value = '';
+        showBanner(`IP ${res.ban.ip} gesperrt (${res.disconnected} Socket(s) getrennt).`);
+        await loadIpBans();
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+  }
 
   tabButtons.forEach((btn) => {
     btn.addEventListener('click', () => {

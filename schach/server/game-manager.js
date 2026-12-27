@@ -260,6 +260,20 @@ export class GameManager {
     return disconnected;
   }
 
+  disconnectIpSockets(ip, reason = 'Diese IP-Adresse wurde gesperrt.') {
+    const targetIp = String(ip || '').trim();
+    if (!targetIp || targetIp === 'unknown' || !this.io?.sockets?.sockets) return 0;
+    let disconnected = 0;
+    for (const socket of this.io.sockets.sockets.values()) {
+      if (socket.data?.clientIp === targetIp) {
+        this.emitError(socket, reason);
+        socket.disconnect(true);
+        disconnected += 1;
+      }
+    }
+    return disconnected;
+  }
+
   forceAbortGame(gameId, reason = 'admin_abort') {
     const cleanId = String(gameId || '').trim().toUpperCase();
     const game = this.games.get(cleanId);

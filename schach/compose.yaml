@@ -23,6 +23,7 @@ services:
       NODE_OPTIONS: "--max-old-space-size=320"
       ADMIN_PATH: ${ADMIN_PATH:-}
       ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      MAX_ACCOUNTS_PER_IP: ${MAX_ACCOUNTS_PER_IP:-1}
     volumes:
       - schach_data:/app/data
     mem_limit: 512m

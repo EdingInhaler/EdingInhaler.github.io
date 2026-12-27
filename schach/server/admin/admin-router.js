@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { createRateLimiter, getClientIp, isAllowedHttpMutation, parseCookies, sanitizeText } from '../security.js';
+import { createRateLimiter, getClientIp, isAllowedHttpMutation, normalizeIp, parseCookies, sanitizeText } from '../security.js';
 
 const adminDir = dirname(fileURLToPath(import.meta.url));
 const ADMIN_COOKIE_NAME = 'schach_admin_sid';
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const RESERVED_PREFIXES = new Set(['api', 'socket.io', 'engine', 'vendor', 'icons', 'sw.js', 'manifest.webmanifest']);
 const PATH_SLUG_RE = /^[A-Za-z0-9_-]{12,64}$/;
+const IP_INPUT_RE = /^[0-9a-fA-F:.]{3,64}$/;
 
 const sha256 = (value) => createHash('sha256').update(String(value ?? '')).digest();
 
@@ -53,7 +54,8 @@ export const createStealthAdminRouter = ({
   io,
   allowedOrigins = [],
   originOpts = {},
-  isSecureRequest = () => false
+  isSecureRequest = () => false,
+  maxAccountsPerIp = 1
 }) => {
   const router = express.Router();
   const expectedTokenDigest = sha256(String(adminToken || '').trim());
@@ -187,6 +189,9 @@ export const createStealthAdminRouter = ({
   router.get('/api/overview', requireRateLimit(apiLimiter), requireAdmin, (_request, response) => {
     response.json({
       stats: db.getAdminOverviewStats(),
+      config: {
+        maxAccountsPerIp
+      },
       live: {
         onlineSockets: io?.engine?.clientsCount ?? io?.sockets?.sockets?.size ?? 0,
         activeRooms: games.activeRoomCount(),
@@ -213,6 +218,44 @@ export const createStealthAdminRouter = ({
     response.json({ items: db.listAdminAuditLog(100) });
   });
 
+  router.get('/api/ip-bans', requireRateLimit(apiLimiter), requireAdmin, (_request, response) => {
+    response.json({ items: db.listIpBans(200), maxAccountsPerIp });
+  });
+
+  router.post('/api/ip-bans', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
+    const ip = normalizeIp(request.body?.ip || '');
+    if (!IP_INPUT_RE.test(ip)) {
+      response.status(400).json({ error: 'Ungültige IP-Adresse.' });
+      return;
+    }
+    const reason = sanitizeText(request.body?.reason || '', 160);
+    const rawHours = request.body?.durationHours;
+    const durationHours = rawHours === null || rawHours === undefined || rawHours === ''
+      ? null
+      : Number(rawHours);
+    if (durationHours !== null && (!Number.isFinite(durationHours) || durationHours < 1 || durationHours > 8760)) {
+      response.status(400).json({ error: 'Ungültige Sperrdauer (1–8760 Stunden).' });
+      return;
+    }
+    const ban = db.addIpBan({ ip, reason, durationHours });
+    const disconnected = games.disconnectIpSockets(
+      ip,
+      reason ? `Diese IP-Adresse wurde gesperrt: ${reason}` : 'Diese IP-Adresse wurde gesperrt.'
+    );
+    audit(request, 'ip_ban', ip, reason || (durationHours ? `${durationHours}h` : 'permanent'));
+    response.status(201).json({ ban, disconnected });
+  });
+
+  router.delete('/api/ip-bans/:id', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
+    const removed = db.removeIpBan(Number(request.params.id));
+    if (!removed) {
+      response.status(404).json({ error: 'IP-Ban nicht gefunden.' });
+      return;
+    }
+    audit(request, 'ip_unban', removed.ip, `id=${removed.id}`);
+    response.json({ ok: true, removed });
+  });
+
   router.post('/api/users/:id/restrict', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
     const userId = Number(request.params.id);
     const restricted = Boolean(request.body?.restricted);
@@ -228,17 +271,31 @@ export const createStealthAdminRouter = ({
   router.post('/api/users/:id/ban', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
     const userId = Number(request.params.id);
     const banned = Boolean(request.body?.banned);
+    const banIp = Boolean(request.body?.banIp);
     const reason = sanitizeText(request.body?.reason || '', 160);
+    const ips = banned && banIp ? db.getUserAdminIps(userId) : null;
     const user = db.setUserBanned(userId, banned, reason);
     if (!user) {
       response.status(404).json({ error: 'Benutzer nicht gefunden.' });
       return;
     }
-    const disconnected = banned
+    let disconnected = banned
       ? games.disconnectUserSockets(user.id, reason ? `Konto gesperrt: ${reason}` : 'Dein Konto wurde gesperrt.')
       : 0;
+    let bannedIp = null;
+    if (banned && banIp && ips) {
+      const targetIp = normalizeIp(ips.lastIp || ips.registeredIp);
+      if (targetIp && IP_INPUT_RE.test(targetIp)) {
+        bannedIp = db.addIpBan({ ip: targetIp, reason: reason || `Account-Ban (${user.username})`, durationHours: null });
+        disconnected += games.disconnectIpSockets(
+          targetIp,
+          reason ? `Diese IP-Adresse wurde gesperrt: ${reason}` : 'Diese IP-Adresse wurde gesperrt.'
+        );
+        audit(request, 'ip_ban', targetIp, `Mit Konto ${user.username} gesperrt`);
+      }
+    }
     audit(request, banned ? 'user_ban' : 'user_unban', user.username, reason || `id=${user.id}`);
-    response.json({ user, disconnected });
+    response.json({ user, disconnected, bannedIp });
   });
 
   router.post('/api/users/:id/clear-flags', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {

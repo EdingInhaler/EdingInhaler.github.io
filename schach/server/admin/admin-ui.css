@@ -88,7 +88,9 @@ body {
 }
 
 input[type="password"],
-input[type="search"] {
+input[type="search"],
+input[type="text"],
+select {
   width: 100%;
   background: var(--bg);
   color: var(--text);
@@ -99,9 +101,24 @@ input[type="search"] {
   font-family: inherit;
 }
 
-input:focus {
+input:focus,
+select:focus {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+.ip-ban-form {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.1fr) minmax(180px, 1.6fr) minmax(130px, 0.8fr) auto;
+  gap: 0.6rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 780px) {
+  .ip-ban-form {
+    grid-template-columns: 1fr;
+  }
 }
 
 .form-error {

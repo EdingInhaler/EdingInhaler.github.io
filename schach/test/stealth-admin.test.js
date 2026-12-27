@@ -85,7 +85,7 @@ test('stealth admin serves secret UI with noindex/no-store headers and enforces 
     // Create a player account, flag it, and file a report
     const regRes = await fetch(`${base}/api/auth/register`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.10' },
       body: JSON.stringify({ username: 'SuspectOne', password: 'password123' })
     });
     assert.equal(regRes.status, 201);
@@ -94,7 +94,7 @@ test('stealth admin serves secret UI with noindex/no-store headers and enforces 
 
     const repUserRes = await fetch(`${base}/api/auth/register`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.11' },
       body: JSON.stringify({ username: 'ReporterOne', password: 'password123' })
     });
     assert.equal(repUserRes.status, 201);
@@ -237,5 +237,153 @@ test('public build output and service worker do not leak any admin files or refe
   if (existsSync(swPath)) {
     const swText = readFileSync(swPath, 'utf8');
     assert.ok(!swText.toLowerCase().includes('admin'), 'sw.js must not reference admin assets');
+  }
+});
+
+test('enforces 1 account per IP and releases slot when account is deleted', async () => {
+  const secretPath = 'ctrl_ip_limit_123456';
+  const secretToken = 'super-secret-ip-limit-token-99';
+  const server = createServerApp({
+    dbPath: ':memory:',
+    adminPath: secretPath,
+    adminToken: secretToken,
+    maxAccountsPerIp: 1
+  });
+  await new Promise((res) => server.httpServer.listen(0, '127.0.0.1', res));
+  const { port } = server.httpServer.address();
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    const r1 = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.5' },
+      body: JSON.stringify({ username: 'FirstAcc', password: 'password123' })
+    });
+    assert.equal(r1.status, 201);
+    const { user: first } = await r1.json();
+
+    // Same IP blocked with 403 IP_ACCOUNT_LIMIT
+    const r2 = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.5' },
+      body: JSON.stringify({ username: 'SecondAcc', password: 'password123' })
+    });
+    assert.equal(r2.status, 403);
+    assert.equal((await r2.json()).code, 'IP_ACCOUNT_LIMIT');
+
+    // Different IP allowed
+    const r3 = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.6' },
+      body: JSON.stringify({ username: 'OtherIpAcc', password: 'password123' })
+    });
+    assert.equal(r3.status, 201);
+
+    // Deleting first user frees IP slot
+    assert.equal(server.db.deleteUserById(first.id), true);
+    const r4 = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.5' },
+      body: JSON.stringify({ username: 'RebornAcc', password: 'password123' })
+    });
+    assert.equal(r4.status, 201);
+  } finally {
+    await new Promise((res) => server.io.close(() => server.httpServer.close(res)));
+    server.dispose();
+  }
+});
+
+test('IP bans block HTTP API and Socket.IO handshake, keep /api/health & admin open, and unban cleanly', async () => {
+  const secretPath = 'ctrl_ipban_98765432';
+  const secretToken = 'super-secret-ipban-token-12345';
+  const bannedIp = '198.51.100.77';
+  const server = createServerApp({
+    dbPath: ':memory:',
+    adminPath: secretPath,
+    adminToken: secretToken,
+    maxAccountsPerIp: 1
+  });
+  await new Promise((res) => server.httpServer.listen(0, '127.0.0.1', res));
+  const { port } = server.httpServer.address();
+  const base = `http://127.0.0.1:${port}`;
+  const adminBase = `${base}/${secretPath}`;
+  try {
+    const loginAdmin = await fetch(`${adminBase}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: secretToken })
+    });
+    assert.equal(loginAdmin.status, 200);
+    const adminCookie = loginAdmin.headers.get('set-cookie').split(';')[0];
+
+    // Ban IP
+    const banRes = await fetch(`${adminBase}/api/ip-bans`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ ip: bannedIp, reason: 'Missbrauch', durationHours: 24 })
+    });
+    assert.equal(banRes.status, 201);
+    const { ban } = await banRes.json();
+    assert.equal(ban.ip, bannedIp);
+
+    // Health stays accessible
+    const healthRes = await fetch(`${base}/api/health`, {
+      headers: { 'CF-Connecting-IP': bannedIp }
+    });
+    assert.equal(healthRes.status, 200);
+
+    // Register & login blocked with 403 ipBanned
+    const regBlocked = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': bannedIp },
+      body: JSON.stringify({ username: 'BlockedUser', password: 'password123' })
+    });
+    assert.equal(regBlocked.status, 403);
+    assert.equal((await regBlocked.json()).ipBanned, true);
+
+    const loginBlocked = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': bannedIp },
+      body: JSON.stringify({ username: 'BlockedUser', password: 'password123' })
+    });
+    assert.equal(loginBlocked.status, 403);
+    assert.equal((await loginBlocked.json()).ipBanned, true);
+
+    // Socket.IO handshake rejected with IP_BANNED
+    const wsOpen = await fetch(`${base}/socket.io/?EIO=4&transport=polling`, {
+      headers: { 'CF-Connecting-IP': bannedIp }
+    });
+    const sid = JSON.parse((await wsOpen.text()).slice(1)).sid;
+    await fetch(`${base}/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8', 'CF-Connecting-IP': bannedIp },
+      body: '40'
+    });
+    const wsPoll = await (await fetch(`${base}/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`, {
+      headers: { 'CF-Connecting-IP': bannedIp }
+    })).text();
+    assert.ok(wsPoll.includes('IP_BANNED'), `expected IP_BANNED, got: ${wsPoll}`);
+
+    // Unban restores access
+    const unbanRes = await fetch(`${adminBase}/api/ip-bans/${ban.id}`, {
+      method: 'DELETE',
+      headers: { Cookie: adminCookie }
+    });
+    assert.equal(unbanRes.status, 200);
+
+    const regAllowed = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': bannedIp },
+      body: JSON.stringify({ username: 'UnbannedUser', password: 'password123' })
+    });
+    assert.equal(regAllowed.status, 201);
+
+    // Audit log recorded ip_ban and ip_unban
+    const auditRes = await fetch(`${adminBase}/api/audit`, { headers: { Cookie: adminCookie } });
+    const actions = new Set((await auditRes.json()).items.map((a) => a.action));
+    assert.ok(actions.has('ip_ban'));
+    assert.ok(actions.has('ip_unban'));
+  } finally {
+    await new Promise((res) => server.io.close(() => server.httpServer.close(res)));
+    server.dispose();
   }
 });

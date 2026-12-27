@@ -40,7 +40,8 @@ export const createServerApp = ({
   nodeEnv = process.env.NODE_ENV || 'development',
   requireAuthForSocket = true,
   adminPath = process.env.ADMIN_PATH || '',
-  adminToken = process.env.ADMIN_TOKEN || ''
+  adminToken = process.env.ADMIN_TOKEN || '',
+  maxAccountsPerIp = process.env.MAX_ACCOUNTS_PER_IP ?? '1'
 } = {}) => {
   const allowLocalhost = nodeEnv !== 'production';
   const originOpts = { allowLocalhost };
@@ -48,6 +49,8 @@ export const createServerApp = ({
   const safeGraceMs = Number.isInteger(configuredGrace) ? Math.min(300000, Math.max(10000, configuredGrace)) : 60000;
   const configuredRooms = Number.parseInt(String(maxRooms ?? process.env.MAX_ROOMS ?? '100'), 10);
   const safeMaxRooms = Number.isInteger(configuredRooms) ? Math.min(1000, Math.max(1, configuredRooms)) : 100;
+  const parsedMaxAcc = Number.parseInt(String(maxAccountsPerIp), 10);
+  const safeMaxAccountsPerIp = Number.isInteger(parsedMaxAcc) ? Math.min(20, Math.max(0, parsedMaxAcc)) : 1;
 
   const clientDirectory = nodeEnv === 'production' && existsSync(builtClient)
     ? builtClient
@@ -80,6 +83,22 @@ export const createServerApp = ({
   app.use('/api', (request, response, next) => {
     if (!isAllowedHttpMutation(request, allowedOrigins, originOpts)) {
       response.status(403).json({ error: 'Ungültige Anfrage-Herkunft.' });
+      return;
+    }
+    next();
+  });
+
+  app.use('/api', (request, response, next) => {
+    if (request.path === '/health' || request.path === '/leaderboard') {
+      next();
+      return;
+    }
+    const ban = db.getActiveIpBan(getClientIp(request));
+    if (ban) {
+      response.status(403).json({
+        error: ban.reason ? `IP gesperrt: ${ban.reason}` : 'Diese IP-Adresse wurde gesperrt.',
+        ipBanned: true
+      });
       return;
     }
     next();
@@ -141,13 +160,21 @@ export const createServerApp = ({
   });
 
   io.use((socket, next) => {
+    const clientIp = getClientIp(socket.request);
+    socket.data.clientIp = clientIp;
+    if (db.getActiveIpBan(clientIp)) {
+      next(new Error('IP_BANNED'));
+      return;
+    }
     const cookies = parseCookies(socket.handshake.headers?.cookie);
     const token = cookies[SESSION_COOKIE_NAME];
     socket.data.user = token ? db.getUserBySessionToken(token) : null;
-    socket.data.clientIp = getClientIp(socket.request);
     if (requireAuthForSocket && !socket.data.user) {
       next(new Error('AUTH_REQUIRED'));
       return;
+    }
+    if (socket.data.user?.id) {
+      db.touchUserIp(socket.data.user.id, clientIp);
     }
     next();
   });
@@ -176,8 +203,21 @@ export const createServerApp = ({
 
   app.post('/api/auth/register', requireRateLimit(authLimiter), async (request, response) => {
     try {
+      const clientIp = getClientIp(request);
+      if (safeMaxAccountsPerIp > 0 && clientIp && clientIp !== 'unknown') {
+        const existingCount = db.countUsersByRegisteredIp(clientIp);
+        if (existingCount >= safeMaxAccountsPerIp) {
+          response.status(403).json({
+            error: safeMaxAccountsPerIp === 1
+              ? 'Pro IP-Adresse ist nur 1 Account erlaubt. Bitte melde dich mit deinem bestehenden Konto an.'
+              : `Pro IP-Adresse sind maximal ${safeMaxAccountsPerIp} Accounts erlaubt.`,
+            code: 'IP_ACCOUNT_LIMIT'
+          });
+          return;
+        }
+      }
       const { username, password } = request.body || {};
-      const user = await db.registerUserAsync(username, password);
+      const user = await db.registerUserAsync(username, password, { ip: clientIp });
       const session = db.createSession(user.id);
       response.setHeader('Set-Cookie', buildSessionCookie(session.token, { secure: isSecureRequest(request) }));
       response.status(201).json({ user });
@@ -196,6 +236,7 @@ export const createServerApp = ({
         response.status(401).json({ error: 'Benutzername oder Passwort ist falsch.' });
         return;
       }
+      db.touchUserIp(user.id, getClientIp(request));
       const session = db.createSession(user.id);
       response.setHeader('Set-Cookie', buildSessionCookie(session.token, { secure: isSecureRequest(request) }));
       response.json({ user });
@@ -396,7 +437,8 @@ export const createServerApp = ({
         io,
         allowedOrigins,
         originOpts,
-        isSecureRequest
+        isSecureRequest,
+        maxAccountsPerIp: safeMaxAccountsPerIp
       })
     : null;
   if (adminInstance) {

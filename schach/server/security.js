@@ -71,19 +71,36 @@ export const isAllowedHttpMutation = (request, extraOrigins = [], options = {}) 
   return true;
 };
 
+export const normalizeIp = (raw) => {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  return s.startsWith('::ffff:') ? s.slice(7) : s;
+};
+
+const isTrustedProxyIp = (ip) => {
+  if (!ip) return false;
+  if (ip === '127.0.0.1' || ip === '::1') return true;
+  if (ip.startsWith('10.') || ip.startsWith('192.168.')) return true;
+  const m172 = /^172\.(\d{1,3})\./.exec(ip);
+  if (m172) {
+    const second = Number(m172[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  return false;
+};
+
 export const getClientIp = (request) => {
-  const remote = String(request?.socket?.remoteAddress || '').trim();
-  const normRemote = remote.startsWith('::ffff:') ? remote.slice(7) : remote;
-  if (normRemote === '127.0.0.1' || normRemote === '::1') {
-    const cfIp = String(request?.headers?.['cf-connecting-ip'] || '').trim();
+  const normRemote = normalizeIp(request?.socket?.remoteAddress);
+  if (isTrustedProxyIp(normRemote)) {
+    const cfIp = normalizeIp(request?.headers?.['cf-connecting-ip']);
     if (cfIp) return cfIp;
     const xff = String(request?.headers?.['x-forwarded-for'] || '').trim();
     if (xff) {
-      const parts = xff.split(',').map((p) => p.trim()).filter(Boolean);
+      const parts = xff.split(',').map((p) => normalizeIp(p)).filter(Boolean);
       if (parts.length > 0) return parts[parts.length - 1];
     }
   }
-  return String(request?.ip || remote || 'unknown');
+  return normalizeIp(request?.ip) || normRemote || 'unknown';
 };
 
 export const sanitizeText = (input, maxLen = 24) => {

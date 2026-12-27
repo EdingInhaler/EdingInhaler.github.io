@@ -4025,6 +4025,19 @@ socket.on('disconnect', () => {
   updateConnection(t('reconnecting'), false);
 });
 socket.on('connect_error', (err) => {
+  if (err && err.message === 'IP_BANNED') {
+    state.user = null;
+    try { socket.disconnect(); } catch {}
+    renderAccountState();
+    const statusEl = $('#auth-gate-status');
+    if (statusEl) {
+      statusEl.textContent = 'Diese IP-Adresse wurde gesperrt.';
+      statusEl.className = 'status-note error';
+    }
+    showToast('Diese IP-Adresse wurde gesperrt.', 'error');
+    updateConnection(t('connection_issue'), false);
+    return;
+  }
   if (err && err.message === 'AUTH_REQUIRED') {
     state.user = null;
     renderAccountState();
