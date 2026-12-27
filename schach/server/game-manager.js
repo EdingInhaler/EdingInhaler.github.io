@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Chess } from 'chess.js';
+import { createGameTelemetry, evaluateFairPlay, recordMoveTiming, recordTelemetryEvent } from './anti-cheat.js';
 import { generateChess960Fen } from './chess960.js';
 import { TIME_CONTROLS, categoryForTimeControl } from './elo.js';
 import { createRateLimiter, sanitizeText } from './security.js';
@@ -72,6 +73,10 @@ export class GameManager {
 
   guardSocket(socket, handler) {
     return (payload) => {
+      if (this.db && !this.userForSocket(socket)) {
+        this.emitError(socket, 'Bitte melde dich zuerst an.');
+        return;
+      }
       const check = this.eventLimiter.check(this.rateKeyFor(socket));
       if (!check.allowed) {
         this.emitError(socket, 'Zu viele Anfragen. Bitte warte einen Moment.');
@@ -104,10 +109,28 @@ export class GameManager {
     socket.on('game:rematch', this.guardSocket(socket, () => this.offerRematch(socket)));
     socket.on('game:pgn:request', this.guardSocket(socket, () => this.sendPgn(socket)));
     socket.on('chat:send', this.guardSocket(socket, (payload = {}) => this.sendChat(socket, payload)));
+    socket.on('fairplay:telemetry', this.guardSocket(socket, (payload = {}) => this.handleFairPlayTelemetry(socket, payload)));
     socket.on('lobby:stats:request', this.guardSocket(socket, () => this.sendLobbyStats(socket)));
     socket.on('disconnect', () => this.disconnect(socket));
     this.broadcastLobbyStats();
     this.sendChallenges(socket);
+  }
+
+  handleFairPlayTelemetry(socket, payload) {
+    const game = this.gameForSocket(socket);
+    if (!game || game.status !== 'active' || !game.fairplay) return;
+    const session = this.sessionFor(socket, game);
+    if (!session || !game.fairplay[session.color]) return;
+    const type = String(payload?.type || '');
+    if (!['visibility_hidden', 'blur', 'focus'].includes(type)) return;
+    const playerTel = game.fairplay[session.color];
+    recordTelemetryEvent(playerTel, type, Date.now());
+    if (playerTel.tabSwitches >= 4 && !playerTel.warned) {
+      playerTel.warned = true;
+      socket.emit('fairplay:warning', {
+        message: 'Fair-Play-Hinweis: Bitte bleibe während einer aktiven Online-Partie in diesem Tab. Wiederholte Tab-Wechsel werden protokolliert.'
+      });
+    }
   }
 
   leaveRoom(socket) {
@@ -270,6 +293,10 @@ export class GameManager {
 
   joinQueue(socket, payload) {
     payload = payload && typeof payload === 'object' ? payload : {};
+    const authUser = this.userForSocket(socket);
+    if (authUser?.fairplayRestricted) {
+      return this.emitError(socket, 'Dein Konto ist wegen Fair-Play-Verstößen für gewertete Matches gesperrt.');
+    }
     const timeControl = TIME_CONTROLS[payload.timeControl];
     if (!timeControl) return this.emitError(socket, 'Bitte wähle eine gültige Zeitkontrolle.');
     const existing = this.sessions.get(this.socketTokens.get(socket.id));
@@ -552,7 +579,8 @@ export class GameManager {
       lastClockSecond: null,
       result: null,
       reason: null,
-      eloDelta: null
+      eloDelta: null,
+      fairplay: createGameTelemetry()
     };
   }
 
@@ -636,10 +664,17 @@ export class GameManager {
     }
     if (!move) return this.emitError(socket, 'Dieser Zug ist nicht regelkonform.');
 
+    const nowMs = Date.now();
+    const moveElapsedMs = Math.max(0, nowMs - (game.turnStartedAt || nowMs));
+    if (game.fairplay?.[session.color]) {
+      recordMoveTiming(game.fairplay[session.color], moveElapsedMs, nowMs, {
+        isPremove: Boolean(payload?.isPremove)
+      });
+    }
     game.clockHistory.push(prevClocks);
     if (game.clockHistory.length > 400) game.clockHistory.shift();
     activePlayer.remainingMs = remainingBeforeMove + game.incrementMs;
-    game.turnStartedAt = Date.now();
+    game.turnStartedAt = nowMs;
     game.lastClockSecond = null;
     game.drawOffer = null;
     game.takebackOffer = null;
@@ -908,11 +943,35 @@ export class GameManager {
       }
     }
 
+    let fairplayFlagged = false;
+    if (this.db && game.fairplay) {
+      for (const color of ['w', 'b']) {
+        const player = game.players[color];
+        if (!player?.userId) continue;
+        const evalResult = evaluateFairPlay(game.fairplay[color], { category: game.category });
+        if (evalResult.flagged) {
+          fairplayFlagged = true;
+          try {
+            this.db.recordFairPlayFlag({
+              gameId: game.id,
+              userId: player.userId,
+              score: evalResult.suspicionScore,
+              reasons: evalResult.reasons,
+              stats: evalResult.stats
+            });
+          } catch (err) {
+            console.error('Failed to persist fair-play flag:', err.message);
+          }
+        }
+      }
+    }
+
     this.io.to(game.id).emit('game:over', {
       result,
       reason,
       pgn,
       eloDelta: game.eloDelta,
+      fairplayFlagged,
       game: this.serialize(game)
     });
     this.sendState(game);

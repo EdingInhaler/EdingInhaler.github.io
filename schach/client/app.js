@@ -27,7 +27,7 @@ import {
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
-const socket = window.io({ autoConnect: true });
+const socket = window.io({ autoConnect: false });
 
 const SAMPLE_PGN = `[Event "Terfens Schach Beispiel"]
 [White "Anna"]
@@ -550,6 +550,10 @@ const setPlayTab = (tab) => {
 };
 
 const setView = (name) => {
+  if (name === 'analysis' && state.mode === 'online' && state.game && state.game.status === 'active') {
+    showToast('Fair-Play-Schutz: Die lokale Stockfish-Analyse ist während einer aktiven Online-Partie deaktiviert.');
+    return;
+  }
   closeDrawer();
   document.body.dataset.activeView = name;
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
@@ -1059,6 +1063,14 @@ const openGameOverModal = (game) => {
   }
   if ($('#gameover-reason')) {
     $('#gameover-reason').textContent = formatGameReason(game.reason);
+  }
+  const reportBtn = $('#gameover-report-btn');
+  if (reportBtn) {
+    const canReport = state.mode === 'online' && Boolean(game.id) && Boolean(state.user);
+    reportBtn.hidden = !canReport;
+    reportBtn.disabled = false;
+    reportBtn.textContent = 'Fair-Play melden';
+    reportBtn.dataset.gameId = canReport ? game.id : '';
   }
 
   const setPlayerBox = (prefix, side) => {
@@ -3315,12 +3327,28 @@ const renderAccountState = () => {
   const loggedIn = Boolean(state.user);
   $('#auth-logged-out').hidden = loggedIn;
   $('#auth-logged-in').hidden = !loggedIn;
+  const authGate = $('#auth-gate');
+  if (authGate) authGate.hidden = loggedIn;
+  const fpBadge = $('#acct-fairplay-status');
   if (state.user) {
     $('#acct-username').textContent = state.user.username;
     $('#acct-elo-bullet').textContent = String(state.user.eloBullet);
     $('#acct-elo-blitz').textContent = String(state.user.eloBlitz);
     $('#acct-elo-rapid').textContent = String(state.user.eloRapid);
     $('#acct-record').textContent = `${state.user.gamesPlayed} Partien · ${state.user.wins} S / ${state.user.draws} U / ${state.user.losses} N`;
+    if (fpBadge) {
+      fpBadge.classList.remove('is-ok', 'is-warn', 'is-restricted');
+      if (state.user.fairplayRestricted) {
+        fpBadge.classList.add('is-restricted');
+        fpBadge.textContent = 'Fair-Play-Status: Für Matches gesperrt';
+      } else if ((state.user.fairplayWarnings || 0) > 0) {
+        fpBadge.classList.add('is-warn');
+        fpBadge.textContent = `Fair-Play-Status: ${state.user.fairplayWarnings} Hinweis(e)`;
+      } else {
+        fpBadge.classList.add('is-ok');
+        fpBadge.textContent = 'Fair-Play-Status: Einwandfrei ✓';
+      }
+    }
     if (state.user.puzzleElo) {
       state.puzzleElo = state.user.puzzleElo;
       state.puzzleBest = Math.max(state.puzzleBest, state.user.puzzleBestStreak || 0);
@@ -3342,15 +3370,27 @@ const fetchMe = async () => {
     const data = await res.json();
     state.user = data.user || null;
     renderAccountState();
+    if (state.user && !socket.connected) {
+      socket.connect();
+    } else if (!state.user && socket.connected) {
+      socket.disconnect();
+    }
   } catch {
-    // Silent retry next time.
+    renderAccountState();
   }
 };
 
-const submitAuth = async (mode) => {
-  const username = $('#auth-username').value.trim();
-  const password = $('#auth-password').value;
-  if (!username || !password) return showToast('Bitte Benutzername und Passwort eingeben.');
+const submitAuth = async (mode, source = 'settings') => {
+  const userEl = source === 'gate' ? $('#auth-gate-username') : $('#auth-username');
+  const passEl = source === 'gate' ? $('#auth-gate-password') : $('#auth-password');
+  const errEl = $('#auth-gate-error');
+  const username = userEl?.value.trim() || '';
+  const password = passEl?.value || '';
+  if (errEl && source === 'gate') errEl.textContent = '';
+  if (!username || !password) {
+    if (errEl && source === 'gate') errEl.textContent = 'Bitte Benutzername und Passwort eingeben.';
+    return showToast('Bitte Benutzername und Passwort eingeben.');
+  }
   try {
     const res = await fetch(`/api/auth/${mode}`, {
       method: 'POST',
@@ -3359,17 +3399,21 @@ const submitAuth = async (mode) => {
     });
     const data = await res.json();
     if (!res.ok) {
-      showToast(data.error || 'Anmeldung fehlgeschlagen.');
+      const msg = data.error || 'Anmeldung fehlgeschlagen.';
+      if (errEl && source === 'gate') errEl.textContent = msg;
+      showToast(msg);
       return;
     }
     state.user = data.user;
     state.token = null;
     storageRemove('schach-session');
     renderAccountState();
-    $('#auth-password').value = '';
+    if (passEl) passEl.value = '';
+    if (errEl) errEl.textContent = '';
     showToast(mode === 'register' ? 'Konto erstellt und angemeldet!' : 'Erfolgreich angemeldet!');
     socket.disconnect().connect();
   } catch {
+    if (errEl && source === 'gate') errEl.textContent = 'Netzwerkfehler.';
     showToast('Netzwerkfehler.');
   }
 };
@@ -3889,23 +3933,67 @@ $$('[data-arch-tab]').forEach((btn) => btn.addEventListener('click', () => {
 }));
 
 // Auth
-$('#auth-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth('login'); });
-$('#auth-register-btn').addEventListener('click', () => submitAuth('register'));
+$('#auth-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth('login', 'settings'); });
+$('#auth-register-btn').addEventListener('click', () => submitAuth('register', 'settings'));
+$('#auth-gate-form')?.addEventListener('submit', (e) => { e.preventDefault(); submitAuth('login', 'gate'); });
+$('#auth-gate-register-btn')?.addEventListener('click', () => submitAuth('register', 'gate'));
+$('#gameover-report-btn')?.addEventListener('click', async () => {
+  const btn = $('#gameover-report-btn');
+  const gameId = btn?.dataset?.gameId;
+  if (!gameId) return;
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/fairplay/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gameId, reason: 'engine' })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error || 'Meldung konnte nicht gesendet werden.');
+      if (res.status === 409) btn.textContent = 'Bereits gemeldet ✓';
+      else btn.disabled = false;
+      return;
+    }
+    btn.textContent = 'Gemeldet ✓';
+    showToast('Fair-Play-Meldung gespeichert. Danke für deinen Hinweis!');
+  } catch {
+    btn.disabled = false;
+    showToast('Netzwerkfehler beim Melden.');
+  }
+});
 $('#auth-logout-btn').addEventListener('click', async () => {
   await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
   state.user = null;
   state.token = null;
   storageRemove('schach-session');
+  socket.disconnect();
   renderAccountState();
   showToast('Abgemeldet.');
-  socket.disconnect().connect();
 });
+
+// Fair-Play Telemetry during active online games
+const emitFairPlayEvent = (type) => {
+  if (!socket.connected) return;
+  if (state.mode !== 'online' || !state.game || state.game.status !== 'active') return;
+  socket.emit('fairplay:telemetry', { type });
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) emitFairPlayEvent('visibility_hidden');
+  else emitFairPlayEvent('focus');
+});
+window.addEventListener('blur', () => emitFairPlayEvent('blur'));
+window.addEventListener('focus', () => emitFairPlayEvent('focus'));
 
 // -------------------- Socket.IO Events --------------------
 const updateConnection = (label, online) => {
   $('#connection-label').textContent = label;
   $('#online-dot').style.background = online ? '#81b64c' : '#ca3431';
 };
+
+socket.on('fairplay:warning', ({ message }) => {
+  if (message) showToast(message);
+});
 
 socket.on('connect', () => {
   updateConnection(t('online'), true);
@@ -3936,7 +4024,15 @@ socket.on('disconnect', () => {
   state.myChallengeId = null;
   updateConnection(t('reconnecting'), false);
 });
-socket.on('connect_error', () => updateConnection(t('connection_issue'), false));
+socket.on('connect_error', (err) => {
+  if (err && err.message === 'AUTH_REQUIRED') {
+    state.user = null;
+    renderAccountState();
+    updateConnection(t('reconnecting'), false);
+    return;
+  }
+  updateConnection(t('connection_issue'), false);
+});
 socket.on('lobby:stats', ({ onlinePlayers, activeGames }) => {
   $('#lobby-live-stats').textContent = `${onlinePlayers} Online · ${activeGames} Partien`;
   if ($('#play-online-pill')) $('#play-online-pill').textContent = `${onlinePlayers} ${t('online_now')}`;

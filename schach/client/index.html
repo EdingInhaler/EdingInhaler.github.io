@@ -1124,7 +1124,7 @@
 
               <div class="card" id="account-card">
                 <h3 data-i18n="account_title">Spieler-Konto</h3>
-                <p class="muted-text" data-i18n="account_desc">Optional – du kannst jederzeit als Gast spielen. Mit Konto werden Elo, Archiv &amp; Aufgaben gespeichert.</p>
+                <p class="muted-text" data-i18n="account_desc">Anmeldung erforderlich – Elo, Archiv &amp; Fair-Play-Schutz sind fest mit deinem Konto verknüpft.</p>
 
                 <div id="auth-logged-out">
                   <form id="auth-form" class="auth-form">
@@ -1146,6 +1146,7 @@
                       <span>Rapid <b id="acct-elo-rapid">1200</b></span>
                     </div>
                     <div class="acct-record" id="acct-record">0 Partien</div>
+                    <div class="fairplay-status-badge is-ok" id="acct-fairplay-status">Fair-Play-Status: Einwandfrei ✓</div>
                   </div>
                   <button type="button" class="btn btn-danger" id="auth-logout-btn" data-i18n="logout">Abmelden</button>
                 </div>
@@ -1229,6 +1230,7 @@
             <button type="button" class="btn btn-secondary" id="gameover-rematch-btn" data-i18n="gameover_rematch">Revanche</button>
             <button type="button" class="btn btn-secondary" id="gameover-new-btn" data-i18n="gameover_new_game">Neues Spiel</button>
           </div>
+          <button type="button" class="btn btn-secondary btn-full gameover-report-btn" id="gameover-report-btn" hidden>Fair-Play melden</button>
         </div>
       </div>
     </div>
@@ -1282,6 +1284,32 @@
           <h4 data-i18n="profile_recent_games">Letzte 10 Partien</h4>
           <div class="archive-list profile-games-list" id="profile-games-list"></div>
         </div>
+      </div>
+    </div>
+
+    <!-- Mandatory Login / Registration Auth-Gate -->
+    <div class="auth-gate-backdrop" id="auth-gate" hidden role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
+      <div class="auth-gate-card">
+        <div class="auth-gate-brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26">
+              <path d="M19 22H5v-2h14v2M17.16 8.26C18.22 9.63 18.86 11.4 18.96 13.5c.08 1.78-.34 3.45-1.11 4.5H6.66c.08-1.45.77-2.92 1.88-3.95l1.39-1.29c.52-.48.87-1.11 1.02-1.81L9.5 11.4l-.89-.89a1.5 1.5 0 0 1 0-2.12l.49-.49-1.6-1.6 1.42-1.42 1.24 1.24c.96-.67 2.13-1.08 3.39-1.12V3h2v2.19c.88.24 1.69.67 2.38 1.25L19.5 5l1.41 1.41-1.56 1.56-.19.29M13.5 9a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/>
+            </svg>
+          </span>
+          <span>terfens<span class="brand-accent">schach</span></span>
+        </div>
+        <h2 id="auth-gate-title">Anmeldung erforderlich</h2>
+        <p class="auth-gate-sub">Melde dich mit deinem Terfens-Schach-Konto an oder registriere dich kostenlos, um zu spielen.</p>
+        <span class="fairplay-pill">Fair-Play &amp; Anti-Cheat aktiv</span>
+        <form id="auth-gate-form" class="auth-form auth-gate-form">
+          <input id="auth-gate-username" placeholder="Benutzername (3–20 Zeichen)" autocomplete="username" minlength="3" maxlength="20" required>
+          <input id="auth-gate-password" type="password" placeholder="Passwort (min. 6 Zeichen)" autocomplete="current-password" minlength="6" maxlength="128" required>
+          <div class="auth-btns">
+            <button type="submit" class="btn btn-primary" id="auth-gate-login-btn">Anmelden</button>
+            <button type="button" class="btn btn-secondary" id="auth-gate-register-btn">Registrieren</button>
+          </div>
+          <p class="auth-gate-error" id="auth-gate-error" role="alert"></p>
+        </form>
       </div>
     </div>
 

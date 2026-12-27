@@ -34,6 +34,8 @@ const toPublicUser = (row) => {
     puzzleRushBestSurvival: row.puzzle_rush_best_survival ?? 0,
     dailyStreak: row.daily_streak ?? 0,
     dailyLastDate: row.daily_last_date ?? '',
+    fairplayWarnings: row.fairplay_warnings ?? 0,
+    fairplayRestricted: Boolean(row.fairplay_restricted),
     createdAt: row.created_at
   };
 };
@@ -157,6 +159,31 @@ export class SchachDatabase {
       );
 
       CREATE INDEX IF NOT EXISTS idx_puzzle_rush_mode_score ON puzzle_rush_scores(mode, score DESC, created_at ASC);
+
+      CREATE TABLE IF NOT EXISTS fairplay_flags (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        game_id TEXT NOT NULL,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        score INTEGER NOT NULL,
+        reasons TEXT NOT NULL,
+        stats_json TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_fairplay_flags_user_id ON fairplay_flags(user_id, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS fairplay_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        game_id TEXT NOT NULL,
+        reporter_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        reported_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        reason TEXT NOT NULL,
+        details TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(game_id, reporter_user_id)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_fairplay_reports_reported ON fairplay_reports(reported_user_id, created_at DESC);
     `);
 
     // Idempotent column migrations for pre-existing databases
@@ -164,6 +191,8 @@ export class SchachDatabase {
     this.addColumnIfMissing('users', 'puzzle_rush_best_survival', 'INTEGER NOT NULL DEFAULT 0');
     this.addColumnIfMissing('users', 'daily_streak', 'INTEGER NOT NULL DEFAULT 0');
     this.addColumnIfMissing('users', 'daily_last_date', "TEXT NOT NULL DEFAULT ''");
+    this.addColumnIfMissing('users', 'fairplay_warnings', 'INTEGER NOT NULL DEFAULT 0');
+    this.addColumnIfMissing('users', 'fairplay_restricted', 'INTEGER NOT NULL DEFAULT 0');
   }
 
   addColumnIfMissing(table, column, definition) {
@@ -606,6 +635,73 @@ export class SchachDatabase {
 
     const recentGames = this.getGamesForUser(user.id, 10);
     return { user, ratingHistory, recentGames };
+  }
+
+  recordFairPlayFlag({ gameId, userId, score, reasons = [], stats = {} }) {
+    if (!userId || !gameId) return null;
+    const safeScore = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
+    const safeReasons = Array.isArray(reasons) ? reasons.map((r) => String(r)).slice(0, 10).join(',') : String(reasons || '');
+    const statsJson = JSON.stringify(stats || {});
+    this.db.exec('BEGIN IMMEDIATE;');
+    try {
+      this.db.prepare(
+        'INSERT INTO fairplay_flags (game_id, user_id, score, reasons, stats_json) VALUES (?, ?, ?, ?, ?)'
+      ).run(String(gameId), userId, safeScore, safeReasons, statsJson);
+      this.db.prepare(
+        'UPDATE users SET fairplay_warnings = fairplay_warnings + 1 WHERE id = ?'
+      ).run(userId);
+      const totals = this.db.prepare(
+        'SELECT COUNT(*) AS total, SUM(CASE WHEN score >= 85 THEN 1 ELSE 0 END) AS severe FROM fairplay_flags WHERE user_id = ?'
+      ).get(userId);
+      const shouldRestrict = Number(totals?.total || 0) >= 3 || Number(totals?.severe || 0) >= 2;
+      if (shouldRestrict) {
+        this.db.prepare('UPDATE users SET fairplay_restricted = 1 WHERE id = ?').run(userId);
+      }
+      this.db.exec('COMMIT;');
+      const row = this.db.prepare('SELECT fairplay_warnings, fairplay_restricted FROM users WHERE id = ?').get(userId);
+      return {
+        warnings: Number(row?.fairplay_warnings || 0),
+        restricted: Boolean(row?.fairplay_restricted)
+      };
+    } catch (err) {
+      try { this.db.exec('ROLLBACK;'); } catch {}
+      throw err;
+    }
+  }
+
+  createFairPlayReport({ gameId, reporterUserId, reportedUserId = null, reason, details = '' }) {
+    const cleanGameId = String(gameId || '').trim().slice(0, 40);
+    if (!cleanGameId || !reporterUserId) {
+      throw Object.assign(new Error('Ungültige Melde-Anfrage.'), { status: 400 });
+    }
+    const existing = this.db.prepare(
+      'SELECT id FROM fairplay_reports WHERE game_id = ? AND reporter_user_id = ?'
+    ).get(cleanGameId, reporterUserId);
+    if (existing) {
+      throw Object.assign(new Error('Du hast diese Partie bereits gemeldet.'), { status: 409 });
+    }
+    const res = this.db.prepare(
+      'INSERT INTO fairplay_reports (game_id, reporter_user_id, reported_user_id, reason, details) VALUES (?, ?, ?, ?, ?)'
+    ).run(cleanGameId, reporterUserId, reportedUserId || null, String(reason || 'engine'), String(details || '').slice(0, 300));
+    return { id: Number(res.lastInsertRowid), gameId: cleanGameId, reason: String(reason || 'engine') };
+  }
+
+  getFairPlayStatusForUser(userId) {
+    const row = this.db.prepare('SELECT fairplay_warnings, fairplay_restricted FROM users WHERE id = ?').get(userId);
+    if (!row) return null;
+    const recentFlags = this.db.prepare(
+      'SELECT game_id, score, reasons, created_at FROM fairplay_flags WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 10'
+    ).all(userId).map((f) => ({
+      gameId: f.game_id,
+      score: f.score,
+      reasons: f.reasons ? f.reasons.split(',') : [],
+      createdAt: f.created_at
+    }));
+    return {
+      warnings: Number(row.fairplay_warnings || 0),
+      restricted: Boolean(row.fairplay_restricted),
+      recentFlags
+    };
   }
 
   close() {

@@ -2769,3 +2769,123 @@ textarea {
   color: var(--text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+
+/* Pflicht-Anmeldung (Auth-Gate) & Fair-Play / Anti-Cheat UI */
+.auth-gate-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(18, 17, 15, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.auth-gate-backdrop[hidden] {
+  display: none !important;
+}
+
+.auth-gate-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--surface-raised, #302e2b);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 28px 24px 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-gate-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.auth-gate-brand .brand-icon {
+  color: var(--accent, #81b64c);
+}
+
+.auth-gate-card h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  color: #fff;
+}
+
+.auth-gate-sub {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text-muted, #bababa);
+}
+
+.fairplay-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(129, 182, 76, 0.16);
+  border: 1px solid rgba(129, 182, 76, 0.4);
+  color: #b7e285;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.auth-gate-error {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #ff9c96;
+  min-height: 1.1em;
+}
+
+.fairplay-status-badge {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.fairplay-status-badge.is-ok {
+  background: rgba(129, 182, 76, 0.16);
+  border: 1px solid rgba(129, 182, 76, 0.4);
+  color: #b7e285;
+}
+
+.fairplay-status-badge.is-warn {
+  background: rgba(242, 140, 40, 0.18);
+  border: 1px solid rgba(242, 140, 40, 0.45);
+  color: #ffd3a3;
+}
+
+.fairplay-status-badge.is-restricted {
+  background: rgba(202, 52, 49, 0.22);
+  border: 1px solid rgba(255, 120, 114, 0.5);
+  color: #ffaba6;
+}
+
+.gameover-report-btn {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  opacity: 0.9;
+}
+
+.auth-gate-form input {
+  width: 100%;
+  box-sizing: border-box;
+}
+

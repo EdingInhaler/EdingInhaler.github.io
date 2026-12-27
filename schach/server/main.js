@@ -36,7 +36,8 @@ export const createServerApp = ({
   reconnectGraceMs,
   maxRooms,
   allowedOrigins = parseExtraOrigins(process.env.ALLOWED_ORIGINS),
-  nodeEnv = process.env.NODE_ENV || 'development'
+  nodeEnv = process.env.NODE_ENV || 'development',
+  requireAuthForSocket = true
 } = {}) => {
   const allowLocalhost = nodeEnv !== 'production';
   const originOpts = { allowLocalhost };
@@ -85,6 +86,7 @@ export const createServerApp = ({
   const apiLimiter = createRateLimiter({ windowMs: 60000, max: 120 });
   const botSaveLimiter = createRateLimiter({ windowMs: 60000, max: 15 });
   const rushSubmitLimiter = createRateLimiter({ windowMs: 60000, max: 10 });
+  const reportLimiter = createRateLimiter({ windowMs: 60000, max: 10 });
 
   const requireRateLimit = (limiter) => (request, response, next) => {
     const key = getClientIp(request);
@@ -102,6 +104,17 @@ export const createServerApp = ({
     const token = cookies[SESSION_COOKIE_NAME];
     if (!token) return { token: null, user: null };
     return { token, user: db.getUserBySessionToken(token) };
+  };
+
+  const requireAuth = (request, response, next) => {
+    const { user, token } = sessionUserFromRequest(request);
+    if (!user) {
+      response.status(401).json({ error: 'Bitte melde dich zuerst an.', requiresAuth: true });
+      return;
+    }
+    request.authUser = user;
+    request.sessionToken = token;
+    next();
   };
 
   const httpServer = createServer(app);
@@ -129,6 +142,10 @@ export const createServerApp = ({
     const token = cookies[SESSION_COOKIE_NAME];
     socket.data.user = token ? db.getUserBySessionToken(token) : null;
     socket.data.clientIp = getClientIp(socket.request);
+    if (requireAuthForSocket && !socket.data.user) {
+      next(new Error('AUTH_REQUIRED'));
+      return;
+    }
     next();
   });
 
@@ -292,26 +309,60 @@ export const createServerApp = ({
     response.json({ mode, items });
   });
 
-  app.post('/api/puzzle-rush/score', requireRateLimit(rushSubmitLimiter), (request, response) => {
-    const { user } = sessionUserFromRequest(request);
+  app.post('/api/puzzle-rush/score', requireRateLimit(rushSubmitLimiter), requireAuth, (request, response) => {
+    const user = request.authUser;
     const mode = request.body?.mode === 'survival' ? 'survival' : '3min';
     const score = Number(request.body?.score);
     if (!Number.isFinite(score) || score < 0 || score > 150) {
       response.status(400).json({ error: 'Ungültiger Score.' });
       return;
     }
-    let playerName = user?.username || sanitizeText(request.body?.playerName || 'Gast', 24) || 'Gast';
-    if (!user && db.getUserByUsername(playerName)) {
-      playerName = `${playerName.slice(0, 17)} (Gast)`;
-    }
     const saved = db.recordPuzzleRush({
-      userId: user?.id ?? null,
-      playerName,
+      userId: user.id,
+      playerName: user.username,
       mode,
       score: Math.floor(score)
     });
     const leaderboard = db.getPuzzleRushLeaderboard(mode, 20);
     response.status(201).json({ ...saved, leaderboard });
+  });
+
+  app.get('/api/fairplay/status', requireRateLimit(apiLimiter), requireAuth, (request, response) => {
+    const status = db.getFairPlayStatusForUser(request.authUser.id);
+    response.json(status || { warnings: 0, restricted: false, recentFlags: [] });
+  });
+
+  app.post('/api/fairplay/report', requireRateLimit(reportLimiter), requireAuth, (request, response) => {
+    try {
+      const user = request.authUser;
+      const body = request.body || {};
+      const gameId = sanitizeText(body.gameId || '', 40);
+      if (!gameId) {
+        response.status(400).json({ error: 'Partie-ID fehlt.' });
+        return;
+      }
+      const allowedReasons = new Set(['engine', 'stalling', 'abuse', 'other']);
+      const reason = allowedReasons.has(String(body.reason || '')) ? String(body.reason) : 'engine';
+      const details = sanitizeText(body.details || '', 300);
+      const game = db.getGameById(gameId);
+      let reportedUserId = null;
+      if (game) {
+        if (game.whiteUserId === user.id && game.blackUserId) reportedUserId = game.blackUserId;
+        else if (game.blackUserId === user.id && game.whiteUserId) reportedUserId = game.whiteUserId;
+      }
+      const saved = db.createFairPlayReport({
+        gameId,
+        reporterUserId: user.id,
+        reportedUserId,
+        reason,
+        details
+      });
+      response.status(201).json({ ok: true, report: saved });
+    } catch (error) {
+      const status = Number.isInteger(error?.status) ? error.status : 500;
+      const message = status < 500 && error?.message ? error.message : 'Meldung konnte nicht gespeichert werden.';
+      response.status(status).json({ error: message });
+    }
   });
 
   app.get('/api/profile/:username', requireRateLimit(apiLimiter), (request, response) => {
@@ -385,6 +436,7 @@ export const createServerApp = ({
     apiLimiter.dispose();
     botSaveLimiter.dispose();
     rushSubmitLimiter.dispose();
+    reportLimiter.dispose();
     db.close();
   };
 
