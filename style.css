@@ -232,13 +232,13 @@ button {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-text));
-  opacity: 0.72;
-  transform: scaleX(0);
-  transform-origin: left center;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-text) 38%, var(--warm-text) 72%, var(--tirol-red, #9e2a2b) 100%);
+  opacity: 1;
+  transform: none;
+  clip-path: inset(0 100% 0 0);
   pointer-events: none;
-  will-change: transform;
+  will-change: clip-path;
 }
 
 .nav-container {
@@ -3418,9 +3418,9 @@ footer {
 
 /* Header & Navigation Refinements */
 .scroll-progress {
-  height: 2.5px;
+  height: 3px;
   background: linear-gradient(90deg, var(--accent) 0%, var(--accent-text) 38%, var(--warm-text) 72%, var(--tirol-red, #9e2a2b) 100%);
-  opacity: 0.9;
+  opacity: 1;
 }
 
 .site-header.is-scrolled {

@@ -929,7 +929,7 @@ function initScrollEffects() {
     if (!prefersReducedMotion()) {
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
       const ratio = docHeight > 0 ? Math.min(1, Math.max(0, scrollY / docHeight)) : 0;
-      bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      bar.style.clipPath = `inset(0 ${((1 - ratio) * 100).toFixed(2)}% 0 0)`;
 
       if (heroFrame) {
         const rect = heroFrame.getBoundingClientRect();
