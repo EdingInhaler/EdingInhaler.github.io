@@ -594,6 +594,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const refreshAllBtn = document.getElementById("mod-refresh-all-btn");
   const hubBody = document.getElementById("mod-hub-body");
   const hubKpis = document.getElementById("mod-hub-kpis");
+  const activityChart = document.getElementById("hub-activity-chart");
   const hubTabs = document.getElementById("mod-hub-tabs");
   const hubStatus = document.getElementById("mod-hub-status");
   const badgeFp = document.getElementById("hub-badge-fp");
@@ -604,6 +605,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const userSort = document.getElementById("mod-hub-user-sort");
   const userFilterChips = document.getElementById("hub-user-filter-chips");
   const userSearchBtn = document.getElementById("mod-hub-user-search-btn");
+  const userSelectAll = document.getElementById("hub-user-select-all");
+  const bulkBar = document.getElementById("hub-bulk-bar");
+  const bulkCount = document.getElementById("hub-bulk-count");
+  const bulkKickBtn = document.getElementById("hub-bulk-kick-btn");
+  const bulkBanBtn = document.getElementById("hub-bulk-ban-btn");
+  const bulkDeleteBtn = document.getElementById("hub-bulk-delete-btn");
+  const cleanupBtn = document.getElementById("hub-cleanup-btn");
   const ipForm = document.getElementById("mod-hub-ip-form");
   const ipInput = document.getElementById("mod-hub-ip-input");
   const ipReason = document.getElementById("mod-hub-ip-reason");
@@ -619,8 +627,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const setAnnouncement = document.getElementById("hub-setting-announcement");
   const setRegPaused = document.getElementById("hub-setting-reg-paused");
   const setMaintenance = document.getElementById("hub-setting-maintenance");
+  const setChatDisabled = document.getElementById("hub-setting-chat-disabled");
+  const setAnticheatLevel = document.getElementById("hub-setting-anticheat-level");
   const setMaxAcc = document.getElementById("hub-setting-max-acc");
   const clearAnnBtn = document.getElementById("hub-clear-announcement-btn");
+  const seasonResetBtn = document.getElementById("hub-season-reset-btn");
   const serverStatusPill = document.getElementById("hub-server-status");
   const serverStatusText = document.getElementById("hub-server-status-text");
   const auditAction = document.getElementById("hub-audit-action");
@@ -654,6 +665,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let autoTimer = null;
   let lastAuditItems = [];
   let pendingAction = null;
+  const selectedIds = new Set();
 
   const el = (tag, attrs = {}, children = []) => {
     const node = document.createElement(tag);
@@ -839,6 +851,57 @@ document.addEventListener("DOMContentLoaded", () => {
         ])
       );
 
+      // Rename User
+      const renameIn = el("input", { type: "text", className: "admin-input", maxlength: "20", value: u.username, "aria-label": "Neuer Benutzername" });
+      sections.push(
+        el("div", { className: "hub-detail-section" }, [
+          el("h3", { text: "Benutzer umbenennen" }),
+          el("div", { className: "hub-rename-row" }, [
+            renameIn,
+            el("button", {
+              type: "button",
+              className: "admin-btn secondary",
+              text: "Umbenennen",
+              onClick: async () => {
+                const nextName = renameIn.value.trim();
+                if (!nextName || nextName === u.username) return;
+                try {
+                  const res = await modFetch(`/users/${u.id}/rename`, { method: "POST", body: JSON.stringify({ username: nextName }) });
+                  u.username = res.user.username;
+                  detailTitle.textContent = `Spieler: ${u.username}`;
+                  setHubStatus(`${res.oldUsername} umbenannt zu ${res.user.username}.`);
+                  await refreshCurrent();
+                } catch (err) { setHubStatus(err.message, true); }
+              }
+            })
+          ])
+        ])
+      );
+
+      // Admin Warnings
+      const warnings = Array.isArray(data.warnings) ? data.warnings : [];
+      sections.push(
+        el("div", { className: "hub-detail-section" }, [
+          el("h3", { text: `Admin-Verwarnungen (${warnings.length})` }),
+          warnings.length === 0
+            ? el("p", { className: "status-msg", text: "Keine Verwarnungen." })
+            : el("ul", { className: "hub-detail-list" }, warnings.map((w) =>
+                el("li", { text: `${fmtTime(w.createdAt)} · ${w.issuedBy}: ${w.reason}` })
+              )),
+          !u.isAdmin ? el("div", { className: "admin-controls" }, [
+            el("button", {
+              type: "button",
+              className: "admin-btn secondary",
+              text: "Verwarnen",
+              onClick: async () => {
+                await warnHubUser(u.id, u.username);
+                await openUserDetail(u.id);
+              }
+            })
+          ]) : null
+        ])
+      );
+
       // Elo & Password Reset
       const buIn = el("input", { type: "text", className: "admin-input", value: String(u.eloBullet), "aria-label": "Bullet Elo" });
       const blIn = el("input", { type: "text", className: "admin-input", value: String(u.eloBlitz), "aria-label": "Blitz Elo" });
@@ -964,16 +1027,72 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
+  const syncBulkBar = () => {
+    if (!bulkBar || !bulkCount) return;
+    const count = selectedIds.size;
+    bulkBar.classList.toggle("is-hidden", count === 0);
+    bulkCount.textContent = `${count} ausgewählt`;
+  };
+
+  const warnHubUser = async (userId, username) => {
+    const reason = window.prompt(`Verwarnungsgrund für "${username}":`, "Bitte Fair-Play & Chat-Regeln beachten.");
+    if (reason === null) return;
+    const clean = reason.trim();
+    if (!clean) { setHubStatus("Bitte einen Grund eingeben.", true); return; }
+    try {
+      const res = await modFetch(`/users/${userId}/warn`, { method: "POST", body: JSON.stringify({ reason: clean }) });
+      setHubStatus(`${username}: verwarnt${res.notified ? " (live zugestellt)" : ""}.`);
+    } catch (err) { setHubStatus(err.message, true); }
+  };
+
+  const renderActivityChart = (days = []) => {
+    if (!activityChart) return;
+    const list = Array.isArray(days) ? days : [];
+    if (!list.length) {
+      activityChart.replaceChildren(el("p", { className: "status-msg", text: "Keine Aktivitätsdaten." }));
+      return;
+    }
+    const maxVal = Math.max(1, ...list.flatMap((d) => [Number(d.users || 0), Number(d.games || 0)]));
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 420 140");
+    svg.setAttribute("class", "hub-activity-svg");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "7-Tage-Aktivität: neue Accounts und gespielte Partien");
+    const mkSvg = (tag, attrs) => {
+      const n = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      return n;
+    };
+    svg.appendChild(mkSvg("line", { x1: 12, y1: 112, x2: 408, y2: 112, stroke: "currentColor", "stroke-opacity": "0.2", "stroke-width": 1 }));
+    list.forEach((d, idx) => {
+      const cx = 36 + idx * 56;
+      const uH = Math.round((Number(d.users || 0) / maxVal) * 84);
+      const gH = Math.round((Number(d.games || 0) / maxVal) * 84);
+      svg.appendChild(mkSvg("rect", { x: cx - 14, y: 112 - uH, width: 12, height: Math.max(2, uH), rx: 3, fill: "#1d5a43" }));
+      svg.appendChild(mkSvg("rect", { x: cx + 2, y: 112 - gH, width: 12, height: Math.max(2, gH), rx: 3, fill: "#d99b38" }));
+      const lbl = mkSvg("text", { x: cx, y: 130, "text-anchor": "middle", fill: "currentColor", "fill-opacity": "0.72", "font-size": 10 });
+      lbl.textContent = d.label || "";
+      svg.appendChild(lbl);
+      const val = mkSvg("text", { x: cx, y: Math.max(12, 108 - Math.max(uH, gH)), "text-anchor": "middle", fill: "currentColor", "font-size": 9 });
+      val.textContent = `${d.users || 0}/${d.games || 0}`;
+      svg.appendChild(val);
+    });
+    activityChart.replaceChildren(svg);
+  };
+
   const loadKpis = async () => {
     const data = await modFetch("/overview");
     const s = data.stats || {};
     const l = data.live || {};
+    const sys = data.system || {};
     updateBadges(s, l);
+    renderActivityChart(data.activity7d || []);
     const cards = [
-      ["Accounts", s.totalUsers ?? 0, `${s.adminUsers ?? 0} Admin(s)`],
-      ["Gesperrt / Eingeschr.", `${s.bannedUsers ?? 0} / ${s.restrictedUsers ?? 0}`, `IP-Bans: ${s.activeIpBans ?? 0}`],
-      ["Online / Partien", `${l.onlineUsers ?? l.onlineSockets ?? 0} / ${l.activeRooms ?? 0}`, `Warteschlange: ${l.queuedPlayers ?? 0}`],
-      ["Fair-Play", `${s.openReports ?? 0} offen`, `${s.totalFlags ?? 0} Flags gesamt`]
+      ["Accounts", s.totalUsers ?? 0, `${s.adminUsers ?? 0} Admin(s) · ${s.bannedUsers ?? 0} gesp.`],
+      ["Online / Partien", `${l.onlineUsers ?? l.onlineSockets ?? 0} / ${l.activeRooms ?? 0}`, `IP-Bans: ${s.activeIpBans ?? 0}`],
+      ["Fair-Play", `${s.openReports ?? 0} offen`, `${s.totalFlags ?? 0} Flags gesamt`],
+      ["RAM / DB", `${sys.rssMb ?? 0} MB`, `SQLite: ${sys.dbSizeMb ?? 0} MB`]
     ];
     hubKpis.replaceChildren(
       ...cards.map(([label, val, sub]) =>
@@ -996,12 +1115,27 @@ document.addEventListener("DOMContentLoaded", () => {
     const qs = params.toString();
     const data = await modFetch(`/users${qs ? `?${qs}` : ""}`);
     const items = data.items || [];
+    const visIds = new Set(items.filter((u) => !u.isAdmin).map((u) => u.id));
+    for (const id of Array.from(selectedIds)) {
+      if (!visIds.has(id)) selectedIds.delete(id);
+    }
+    if (userSelectAll) userSelectAll.checked = visIds.size > 0 && selectedIds.size === visIds.size;
+    syncBulkBar();
     if (!items.length) {
-      usersBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "6", text: "Keine Benutzer gefunden." })]));
+      usersBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "7", text: "Keine Benutzer gefunden." })]));
       return;
     }
     usersBody.replaceChildren(
       ...items.map((u) => {
+        const cb = el("input", { type: "checkbox", "aria-label": `${u.username} auswählen` });
+        cb.disabled = Boolean(u.isAdmin);
+        cb.checked = selectedIds.has(u.id);
+        cb.dataset.hubUserId = String(u.id);
+        cb.addEventListener("change", () => {
+          if (cb.checked) selectedIds.add(u.id);
+          else selectedIds.delete(u.id);
+          syncBulkBar();
+        });
         const closeMenu = (fn) => (ev) => {
           const det = ev.target.closest("details");
           if (det) det.open = false;
@@ -1036,6 +1170,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 })
           );
           menuItems.push(
+            el("button", {
+              type: "button",
+              className: "admin-btn secondary",
+              text: "Verwarnen",
+              onClick: closeMenu(async () => { await warnHubUser(u.id, u.username); await refreshCurrent(); })
+            }),
             el("button", {
               type: "button",
               className: "admin-btn secondary",
@@ -1123,6 +1263,7 @@ document.addEventListener("DOMContentLoaded", () => {
           );
         }
         return el("tr", {}, [
+          el("td", { "data-label": "Auswahl" }, [cb]),
           el("td", { "data-label": "Benutzer" }, [
             u.online ? el("span", { className: "hub-online-dot", title: "Gerade online" }) : null,
             el("button", { type: "button", className: "hub-link-btn", text: u.username, onClick: () => openUserDetail(u.id) }),
@@ -1130,7 +1271,7 @@ document.addEventListener("DOMContentLoaded", () => {
           ]),
           el("td", { "data-label": "Elo", text: `${u.eloBullet} / ${u.eloBlitz} / ${u.eloRapid}` }),
           el("td", { "data-label": "IP", text: u.lastIp || u.registeredIp || "–" }),
-          el("td", { "data-label": "Fair-Play", text: `${u.fairplayWarnings} Warn. · ${u.flagCount} Flags` }),
+          el("td", { "data-label": "Fair-Play", text: `${u.fairplayWarnings} Warn. · ${u.flagCount} Flags${u.adminWarningCount > 0 ? ` · ${u.adminWarningCount} Admin-Verw.` : ""}` }),
           el("td", { "data-label": "Status", text: `${u.banned ? (u.banExpiresAt ? `Gesperrt bis ${fmtTime(u.banExpiresAt)}` : "Gesperrt") : u.fairplayRestricted ? "Eingeschränkt" : "OK"}${u.isChatMuted ? " · Muted" : ""}` }),
           el("td", { "data-label": "Aktionen" }, [el("div", { className: "mod-hub-actions" }, primary)])
         ]);
@@ -1293,6 +1434,19 @@ document.addEventListener("DOMContentLoaded", () => {
                   el("button", {
                     type: "button",
                     className: "admin-btn secondary",
+                    text: "Nachricht",
+                    onClick: async () => {
+                      const text = window.prompt(`Admin-Nachricht an Raum ${r.id}:`);
+                      if (!text || !text.trim()) return;
+                      try {
+                        await modFetch(`/rooms/${encodeURIComponent(r.id)}/message`, { method: "POST", body: JSON.stringify({ text: text.trim() }) });
+                        setHubStatus(`Nachricht in Raum ${r.id} gesendet.`);
+                      } catch (err) { setHubStatus(err.message, true); }
+                    }
+                  }),
+                  el("button", {
+                    type: "button",
+                    className: "admin-btn secondary",
                     text: "Chat leeren",
                     onClick: async () => {
                       try {
@@ -1326,6 +1480,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (setAnnouncement) setAnnouncement.value = s.announcement || "";
     if (setRegPaused) setRegPaused.checked = Boolean(s.registrationsPaused);
     if (setMaintenance) setMaintenance.checked = Boolean(s.maintenanceMode);
+    if (setChatDisabled) setChatDisabled.checked = Boolean(s.globalChatDisabled);
+    if (setAnticheatLevel) setAnticheatLevel.value = s.antiCheatLevel || "normal";
     if (setMaxAcc) setMaxAcc.value = String(s.maxAccountsPerIp ?? 1);
   };
 
@@ -1539,6 +1695,60 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  const runHubBulk = async (action) => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    let reason = "";
+    if (action === "ban") {
+      const inp = window.prompt(`Sperrgrund für ${ids.length} Account(s):`, "Fair-Play-Verstoß");
+      if (inp === null) return;
+      reason = inp.trim();
+    } else if (action === "delete") {
+      if (!window.confirm(`${ids.length} ausgewählte Account(s) unwiderruflich löschen?`)) return;
+    } else if (!window.confirm(`${ids.length} ausgewählte Account(s) kicken?`)) {
+      return;
+    }
+    try {
+      const res = await modFetch("/users/bulk", { method: "POST", body: JSON.stringify({ userIds: ids, action, reason }) });
+      selectedIds.clear();
+      setHubStatus(`Sammel-Aktion (${action}): ${res.processed} bearbeitet${res.skippedAdmins ? `, ${res.skippedAdmins} Admin(s) übersprungen` : ""}.`);
+      await refreshCurrent();
+    } catch (err) { setHubStatus(err.message, true); }
+  };
+
+  userSelectAll?.addEventListener("change", () => {
+    usersBody.querySelectorAll("input[data-hub-user-id]").forEach((cb) => {
+      if (cb.disabled) return;
+      cb.checked = userSelectAll.checked;
+      const uid = Number(cb.dataset.hubUserId);
+      if (cb.checked) selectedIds.add(uid);
+      else selectedIds.delete(uid);
+    });
+    syncBulkBar();
+  });
+  bulkKickBtn?.addEventListener("click", () => runHubBulk("kick"));
+  bulkBanBtn?.addEventListener("click", () => runHubBulk("ban"));
+  bulkDeleteBtn?.addEventListener("click", () => runHubBulk("delete"));
+
+  cleanupBtn?.addEventListener("click", async () => {
+    if (!window.confirm("Alle Nicht-Admin-Accounts mit 0 Partien, die älter als 30 Tage sind, löschen?")) return;
+    try {
+      const res = await modFetch("/users/cleanup-inactive", { method: "POST", body: JSON.stringify({ minAgeDays: 30 }) });
+      setHubStatus(`${res.deletedCount} inaktive Accounts gelöscht.`);
+      await refreshCurrent();
+    } catch (err) { setHubStatus(err.message, true); }
+  });
+
+  seasonResetBtn?.addEventListener("click", async () => {
+    const conf = window.prompt('Achtung: Setzt ALLE Spieler-Elos (Bullet/Blitz/Rapid) auf 1200 zurück! Tippe "RESET" zum Bestätigen:');
+    if (conf !== "RESET") return;
+    try {
+      const res = await modFetch("/season-reset", { method: "POST", body: JSON.stringify({ confirm: "RESET" }) });
+      setHubStatus(`Saison-Reset abgeschlossen (${res.usersReset} Accounts auf 1200).`);
+      await refreshCurrent();
+    } catch (err) { setHubStatus(err.message, true); }
+  });
+
   settingsForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
@@ -1548,6 +1758,8 @@ document.addEventListener("DOMContentLoaded", () => {
           announcement: (setAnnouncement?.value || "").trim(),
           registrationsPaused: Boolean(setRegPaused?.checked),
           maintenanceMode: Boolean(setMaintenance?.checked),
+          globalChatDisabled: Boolean(setChatDisabled?.checked),
+          antiCheatLevel: setAnticheatLevel?.value || "normal",
           maxAccountsPerIp: Number(setMaxAcc?.value || 1)
         })
       });

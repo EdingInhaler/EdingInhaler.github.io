@@ -1,6 +1,6 @@
 import { randomBytes, scrypt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -226,6 +226,16 @@ export class SchachDatabase {
       );
 
       CREATE INDEX IF NOT EXISTS idx_ip_whitelist_ip ON ip_whitelist(ip);
+
+      CREATE TABLE IF NOT EXISTS user_warnings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        reason TEXT NOT NULL,
+        issued_by TEXT NOT NULL DEFAULT 'Admin',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_user_warnings_user ON user_warnings(user_id, id DESC);
     `);
 
     // Idempotent column migrations for pre-existing databases
@@ -740,7 +750,16 @@ export class SchachDatabase {
         'SELECT COUNT(*) AS total, SUM(CASE WHEN score >= 85 THEN 1 ELSE 0 END) AS severe FROM fairplay_flags WHERE user_id = ?'
       ).get(userId);
       const userRow = this.db.prepare('SELECT is_admin FROM users WHERE id = ?').get(userId);
-      const shouldRestrict = !userRow?.is_admin && (Number(totals?.total || 0) >= 3 || Number(totals?.severe || 0) >= 2);
+      const { antiCheatLevel } = this.getServerSettings();
+      const total = Number(totals?.total || 0);
+      const severe = Number(totals?.severe || 0);
+      const shouldRestrict = !userRow?.is_admin && (
+        antiCheatLevel === 'strict'
+          ? (total >= 2 || severe >= 1)
+          : antiCheatLevel === 'log_only'
+            ? false
+            : (total >= 3 || severe >= 2)
+      );
       if (shouldRestrict) {
         this.db.prepare('UPDATE users SET fairplay_restricted = 1 WHERE id = ?').run(userId);
       }
@@ -871,7 +890,9 @@ export class SchachDatabase {
 
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const sql = `
-      SELECT u.*, (SELECT COUNT(*) FROM fairplay_flags f WHERE f.user_id = u.id) AS flag_count
+      SELECT u.*,
+        (SELECT COUNT(*) FROM fairplay_flags f WHERE f.user_id = u.id) AS flag_count,
+        (SELECT COUNT(*) FROM user_warnings w WHERE w.user_id = u.id) AS admin_warning_count
       FROM users u
       ${where}
       ${orderBy}
@@ -884,7 +905,8 @@ export class SchachDatabase {
       lastIp: row.last_ip || '',
       adminNotes: row.admin_notes || '',
       online: onlineSet.has(row.id),
-      flagCount: Number(row.flag_count || 0)
+      flagCount: Number(row.flag_count || 0),
+      adminWarningCount: Number(row.admin_warning_count || 0)
     }));
   }
 
@@ -1097,7 +1119,137 @@ export class SchachDatabase {
       createdAt: r.created_at
     }));
     const recentGames = this.getGamesForUser(id, 10);
-    return { user, sharedIpUsers, flags, reports, recentGames };
+    const warnings = this.listUserWarnings(id, 20);
+    return { user, sharedIpUsers, flags, reports, recentGames, warnings };
+  }
+
+  addUserWarning(userId, { reason = '', issuedBy = 'Admin' } = {}) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const target = this.db.prepare('SELECT id, username, is_admin FROM users WHERE id = ?').get(id);
+    if (!target) return null;
+    if (target.is_admin) {
+      throw Object.assign(new Error('Admin-Accounts können nicht verwarnt werden.'), { status: 403 });
+    }
+    const cleanReason = String(reason || '').trim().slice(0, 240);
+    if (!cleanReason) {
+      throw Object.assign(new Error('Bitte einen Verwarnungsgrund angeben.'), { status: 400 });
+    }
+    const cleanIssuer = String(issuedBy || 'Admin').trim().slice(0, 40) || 'Admin';
+    const res = this.db.prepare(
+      'INSERT INTO user_warnings (user_id, reason, issued_by) VALUES (?, ?, ?)'
+    ).run(id, cleanReason, cleanIssuer);
+    const row = this.db.prepare(
+      'SELECT id, user_id, reason, issued_by, created_at FROM user_warnings WHERE id = ?'
+    ).get(Number(res.lastInsertRowid));
+    return {
+      id: row.id,
+      userId: row.user_id,
+      username: target.username,
+      reason: row.reason,
+      issuedBy: row.issued_by,
+      createdAt: row.created_at
+    };
+  }
+
+  listUserWarnings(userId, limit = 20) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return [];
+    const safeLimit = Math.max(1, Math.min(100, Math.floor(Number(limit) || 20)));
+    return this.db.prepare(
+      'SELECT id, user_id, reason, issued_by, created_at FROM user_warnings WHERE user_id = ? ORDER BY id DESC LIMIT ?'
+    ).all(id, safeLimit).map((row) => ({
+      id: row.id,
+      userId: row.user_id,
+      reason: row.reason,
+      issuedBy: row.issued_by,
+      createdAt: row.created_at
+    }));
+  }
+
+  renameUserByAdmin(userId, newUsername) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const cleanName = String(newUsername || '').trim();
+    if (!USERNAME_RE.test(cleanName)) {
+      throw Object.assign(new Error('Benutzername: 3–20 Zeichen (Buchstaben, Zahlen, _ oder -).'), { status: 400 });
+    }
+    const lower = cleanName.toLowerCase();
+    const target = this.db.prepare('SELECT id, username FROM users WHERE id = ?').get(id);
+    if (!target) return null;
+    const conflict = this.db.prepare('SELECT id FROM users WHERE username_lower = ? AND id != ?').get(lower, id);
+    if (conflict) {
+      throw Object.assign(new Error('Dieser Benutzername ist bereits vergeben.'), { status: 409 });
+    }
+    this.db.prepare('UPDATE users SET username = ?, username_lower = ? WHERE id = ?').run(cleanName, lower, id);
+    return { oldUsername: target.username, user: this.getUserPublicById(id) };
+  }
+
+  cleanupInactiveUsers(minAgeDays = 30) {
+    const parsed = Number.parseInt(String(minAgeDays), 10);
+    const days = Number.isInteger(parsed) ? Math.min(365, Math.max(1, parsed)) : 30;
+    const res = this.db.prepare(
+      "DELETE FROM users WHERE is_admin = 0 AND games_played = 0 AND datetime(created_at) <= datetime('now', ?)"
+    ).run(`-${days} days`);
+    return { deletedCount: Number(res.changes || 0), minAgeDays: days };
+  }
+
+  resetSeasonRatings() {
+    let usersReset = 0;
+    this.db.exec('BEGIN IMMEDIATE;');
+    try {
+      const users = this.db.prepare('SELECT id FROM users').all();
+      this.db.prepare('UPDATE users SET elo_bullet = 1200, elo_blitz = 1200, elo_rapid = 1200').run();
+      const insHist = this.db.prepare('INSERT INTO rating_history (user_id, category, elo) VALUES (?, ?, ?)');
+      for (const u of users) {
+        for (const cat of VALID_CATEGORIES) {
+          insHist.run(u.id, cat, 1200);
+        }
+      }
+      usersReset = users.length;
+      this.db.exec('COMMIT;');
+    } catch (err) {
+      try { this.db.exec('ROLLBACK;'); } catch {}
+      throw err;
+    }
+    return { usersReset };
+  }
+
+  getDatabaseFileSizeBytes() {
+    if (this.dbPath === ':memory:') return 0;
+    try {
+      return statSync(this.dbPath).size;
+    } catch {
+      return 0;
+    }
+  }
+
+  getSevenDayActivity() {
+    const days = [];
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
+      const iso = d.toISOString().slice(0, 10);
+      const label = `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+      days.push({ date: iso, label, users: 0, games: 0 });
+    }
+    const since = `${days[0].date} 00:00:00`;
+    const userRows = this.db.prepare(
+      'SELECT substr(created_at, 1, 10) AS d, COUNT(*) AS c FROM users WHERE created_at >= ? GROUP BY d'
+    ).all(since);
+    const gameRows = this.db.prepare(
+      'SELECT substr(created_at, 1, 10) AS d, COUNT(*) AS c FROM games WHERE created_at >= ? GROUP BY d'
+    ).all(since);
+    const byDate = new Map(days.map((x) => [x.date, x]));
+    for (const r of userRows) {
+      const slot = byDate.get(r.d);
+      if (slot) slot.users = Number(r.c || 0);
+    }
+    for (const r of gameRows) {
+      const slot = byDate.get(r.d);
+      if (slot) slot.games = Number(r.c || 0);
+    }
+    return days;
   }
 
   setUserAdminNotes(userId, notes = '') {
@@ -1173,10 +1325,14 @@ export class SchachDatabase {
     const map = new Map(rows.map((r) => [r.key, r.value]));
     const rawMax = map.has('max_accounts_per_ip') ? Number.parseInt(map.get('max_accounts_per_ip'), 10) : defaults.maxAccountsPerIp;
     const maxAccountsPerIp = Number.isInteger(rawMax) ? Math.min(20, Math.max(0, rawMax)) : 1;
+    const rawLevel = map.get('anti_cheat_level');
+    const antiCheatLevel = ['normal', 'strict', 'log_only'].includes(rawLevel) ? rawLevel : 'normal';
     return {
       announcement: String(map.get('announcement') || '').trim().slice(0, 240),
       registrationsPaused: map.get('registrations_paused') === '1',
       maintenanceMode: map.get('maintenance_mode') === '1',
+      globalChatDisabled: map.get('global_chat_disabled') === '1',
+      antiCheatLevel,
       maxAccountsPerIp
     };
   }
@@ -1195,6 +1351,13 @@ export class SchachDatabase {
     }
     if (Object.prototype.hasOwnProperty.call(patch, 'maintenanceMode')) {
       upsert.run('maintenance_mode', patch.maintenanceMode ? '1' : '0');
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, 'globalChatDisabled')) {
+      upsert.run('global_chat_disabled', patch.globalChatDisabled ? '1' : '0');
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, 'antiCheatLevel')) {
+      const level = ['normal', 'strict', 'log_only'].includes(patch.antiCheatLevel) ? patch.antiCheatLevel : 'normal';
+      upsert.run('anti_cheat_level', level);
     }
     if (Object.prototype.hasOwnProperty.call(patch, 'maxAccountsPerIp')) {
       const parsed = Number.parseInt(String(patch.maxAccountsPerIp), 10);

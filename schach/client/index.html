@@ -1377,6 +1377,16 @@
                 <input id="mod-setting-maintenance" type="checkbox">
                 <span>Wartungsmodus (nur Admins)</span>
               </label>
+              <label class="mod-check-row">
+                <input id="mod-setting-chat-disabled" type="checkbox">
+                <span>Globalen Spiel-Chat deaktivieren</span>
+              </label>
+              <label for="mod-setting-anticheat-level" class="mod-item-meta">Anti-Cheat-Empfindlichkeit</label>
+              <select id="mod-setting-anticheat-level">
+                <option value="normal">Normal (Auto ab 3 Warn.)</option>
+                <option value="strict">Streng (Auto ab 2 Warn.)</option>
+                <option value="log_only">Nur protokollieren</option>
+              </select>
               <label for="mod-setting-max-acc" class="mod-item-meta">Max. Accounts pro IP</label>
               <select id="mod-setting-max-acc">
                 <option value="1">1 Account</option>
@@ -1388,6 +1398,8 @@
               <div class="mod-item-actions">
                 <button type="submit" class="btn btn-primary btn-sm">Speichern</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="mod-clear-announcement-btn">Banner löschen</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="mod-cleanup-btn">Leere Accounts (&gt;30T)</button>
+                <button type="button" class="btn btn-danger btn-sm" id="mod-season-reset-btn">Saison-Reset</button>
               </div>
             </form>
           </div>

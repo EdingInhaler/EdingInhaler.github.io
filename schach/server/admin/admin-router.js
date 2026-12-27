@@ -78,12 +78,15 @@ const attachModerationRoutes = (router, {
 
   router.get(p('/overview'), requireApiLimit, requireActor, (_request, response) => {
     const settings = db.getServerSettings({ maxAccountsPerIp });
+    const mem = process.memoryUsage();
     response.json({
       stats: db.getAdminOverviewStats(),
       config: {
         maxAccountsPerIp: settings.maxAccountsPerIp,
         registrationsPaused: settings.registrationsPaused,
         maintenanceMode: Boolean(settings.maintenanceMode),
+        globalChatDisabled: Boolean(settings.globalChatDisabled),
+        antiCheatLevel: settings.antiCheatLevel || 'normal',
         announcement: settings.announcement
       },
       live: {
@@ -93,6 +96,12 @@ const attachModerationRoutes = (router, {
         queuedPlayers: games.queueCount(),
         uptimeSec: Math.floor(process.uptime())
       },
+      system: {
+        rssMb: Math.round((mem.rss / 1048576) * 10) / 10,
+        heapMb: Math.round((mem.heapUsed / 1048576) * 10) / 10,
+        dbSizeMb: Math.round((db.getDatabaseFileSizeBytes() / 1048576) * 100) / 100
+      },
+      activity7d: db.getSevenDayActivity(),
       rooms: games.listActiveRoomsForAdmin()
     });
   });
@@ -112,6 +121,17 @@ const attachModerationRoutes = (router, {
     }
     if (Object.prototype.hasOwnProperty.call(body, 'maintenanceMode')) {
       patch.maintenanceMode = Boolean(body.maintenanceMode);
+    }
+    if (Object.prototype.hasOwnProperty.call(body, 'globalChatDisabled')) {
+      patch.globalChatDisabled = Boolean(body.globalChatDisabled);
+    }
+    if (Object.prototype.hasOwnProperty.call(body, 'antiCheatLevel')) {
+      const level = String(body.antiCheatLevel || '').trim();
+      if (!['normal', 'strict', 'log_only'].includes(level)) {
+        response.status(400).json({ error: 'Ungültige Anti-Cheat-Stufe.' });
+        return;
+      }
+      patch.antiCheatLevel = level;
     }
     if (Object.prototype.hasOwnProperty.call(body, 'maxAccountsPerIp')) {
       const parsed = Number.parseInt(String(body.maxAccountsPerIp), 10);
@@ -139,9 +159,70 @@ const attachModerationRoutes = (router, {
       request,
       'settings_update',
       'server',
-      `paused=${updated.registrationsPaused}, maint=${updated.maintenanceMode}, maxAcc=${updated.maxAccountsPerIp}${updated.announcement ? `, msg="${updated.announcement.slice(0, 60)}"` : ''}`
+      `paused=${updated.registrationsPaused}, maint=${updated.maintenanceMode}, chatOff=${updated.globalChatDisabled}, ac=${updated.antiCheatLevel}, maxAcc=${updated.maxAccountsPerIp}${updated.announcement ? `, msg="${updated.announcement.slice(0, 60)}"` : ''}`
     );
     response.json({ settings: updated, disconnected });
+  });
+
+  router.post(p('/season-reset'), requireApiLimit, requireActor, (request, response) => {
+    if (request.body?.confirm !== 'RESET') {
+      response.status(400).json({ error: 'Bitte mit "RESET" bestätigen.' });
+      return;
+    }
+    const res = db.resetSeasonRatings();
+    audit(request, 'season_reset', 'all_users', `users=${res.usersReset}`);
+    response.json({ ok: true, usersReset: res.usersReset });
+  });
+
+  router.post(p('/users/bulk'), requireApiLimit, requireActor, (request, response) => {
+    const body = request.body || {};
+    const action = String(body.action || '').trim();
+    if (!['kick', 'ban', 'delete'].includes(action)) {
+      response.status(400).json({ error: 'Ungültige Sammel-Aktion.' });
+      return;
+    }
+    const rawIds = Array.isArray(body.userIds) ? body.userIds : [];
+    const ids = Array.from(new Set(rawIds.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))).slice(0, 50);
+    if (ids.length === 0) {
+      response.status(400).json({ error: 'Keine Benutzer ausgewählt.' });
+      return;
+    }
+    const reason = sanitizeText(body.reason || '', 160);
+    const durationHours = parseDurationHours(body.durationHours);
+    if (action === 'ban' && durationHours === undefined) {
+      response.status(400).json({ error: 'Ungültige Sperrdauer (1–8760 Stunden).' });
+      return;
+    }
+    let processed = 0;
+    let skippedAdmins = 0;
+    for (const id of ids) {
+      const target = db.getUserPublicById(id);
+      if (!target) continue;
+      if (target.isAdmin) {
+        skippedAdmins += 1;
+        continue;
+      }
+      if (action === 'kick') {
+        db.revokeUserSessions(id);
+        games.disconnectUserSockets(id, 'Deine Sitzung wurde von einem Administrator beendet.');
+        processed += 1;
+      } else if (action === 'ban') {
+        db.setUserBanned(id, true, reason, durationHours);
+        games.disconnectUserSockets(id, reason ? `Konto gesperrt: ${reason}` : 'Dein Konto wurde gesperrt.');
+        processed += 1;
+      } else if (action === 'delete') {
+        games.disconnectUserSockets(id, 'Dieses Konto wurde entfernt.');
+        if (db.deleteUserById(id)) processed += 1;
+      }
+    }
+    audit(request, 'users_bulk', `${action}`, `count=${processed}, skippedAdmins=${skippedAdmins}${reason ? `, reason="${reason}"` : ''}`);
+    response.json({ ok: true, processed, skippedAdmins });
+  });
+
+  router.post(p('/users/cleanup-inactive'), requireApiLimit, requireActor, (request, response) => {
+    const result = db.cleanupInactiveUsers(request.body?.minAgeDays ?? 30);
+    audit(request, 'users_cleanup', 'inactive', `deleted=${result.deletedCount}, ageDays=${result.minAgeDays}`);
+    response.json({ ok: true, ...result });
   });
 
   router.get(p('/users'), requireApiLimit, requireActor, (request, response) => {
@@ -150,6 +231,52 @@ const attachModerationRoutes = (router, {
     const sort = sanitizeText(request.query?.sort || 'default', 24);
     const onlineUserIds = games.getOnlineUserIds();
     response.json({ items: db.listUsersForAdmin({ search, filter, sort, onlineUserIds, limit: 200 }) });
+  });
+
+  router.post(p('/users/:id/warn'), requireApiLimit, requireActor, (request, response) => {
+    try {
+      const userId = Number(request.params.id);
+      const reason = sanitizeText(request.body?.reason || '', 240);
+      if (!reason) {
+        response.status(400).json({ error: 'Bitte einen Verwarnungsgrund angeben.' });
+        return;
+      }
+      const issuedBy = request.adminActor?.name || 'Admin';
+      const warning = db.addUserWarning(userId, { reason, issuedBy });
+      if (!warning) {
+        response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+        return;
+      }
+      const notified = games.sendWarningToUser(userId, { reason, issuedBy });
+      audit(request, 'user_warn', warning.username, reason.slice(0, 120));
+      response.status(201).json({ warning, notified });
+    } catch (error) {
+      if (error?.status === 403 || error?.status === 400) {
+        response.status(error.status).json({ error: error.message });
+        return;
+      }
+      response.status(500).json({ error: 'Verwarnung fehlgeschlagen.' });
+    }
+  });
+
+  router.post(p('/users/:id/rename'), requireApiLimit, requireActor, (request, response) => {
+    try {
+      const userId = Number(request.params.id);
+      const newUsername = sanitizeText(request.body?.username || '', 30);
+      const result = db.renameUserByAdmin(userId, newUsername);
+      if (!result) {
+        response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+        return;
+      }
+      audit(request, 'user_rename', result.user.username, `${result.oldUsername} -> ${result.user.username}`);
+      response.json(result);
+    } catch (error) {
+      if (error?.status === 400 || error?.status === 409) {
+        response.status(error.status).json({ error: error.message });
+        return;
+      }
+      response.status(500).json({ error: 'Umbenennen fehlgeschlagen.' });
+    }
   });
 
   router.get(p('/users/:id/detail'), requireApiLimit, requireActor, (request, response) => {
@@ -471,6 +598,22 @@ const attachModerationRoutes = (router, {
     }
     audit(request, 'report_status', `#${report.id} (${report.gameId})`, `status=${status}`);
     response.json({ report });
+  });
+
+  router.post(p('/rooms/:id/message'), requireApiLimit, requireActor, (request, response) => {
+    const roomId = sanitizeText(request.params.id || '', 24).toUpperCase();
+    const text = sanitizeText(request.body?.text || '', 200);
+    if (!text) {
+      response.status(400).json({ error: 'Bitte eine Nachricht eingeben.' });
+      return;
+    }
+    const ok = games.sendAdminRoomMessage(roomId, text, '🛡️ Admin');
+    if (!ok) {
+      response.status(404).json({ error: 'Aktiver Raum nicht gefunden.' });
+      return;
+    }
+    audit(request, 'room_message', roomId, text.slice(0, 120));
+    response.json({ ok: true });
   });
 
   router.post(p('/rooms/:id/clear-chat'), requireApiLimit, requireActor, (request, response) => {

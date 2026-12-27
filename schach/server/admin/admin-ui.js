@@ -20,6 +20,7 @@
   const badgeFairplay = document.getElementById('badge-fairplay');
 
   const kpiGrid = document.getElementById('kpi-grid');
+  const activityChart = document.getElementById('activity-chart');
   const roomsCount = document.getElementById('rooms-count');
   const roomsBody = document.getElementById('rooms-body');
   const reportsCount = document.getElementById('reports-count');
@@ -31,6 +32,13 @@
   const userSort = document.getElementById('user-sort');
   const userFilterChips = document.getElementById('user-filter-chips');
   const userSearchBtn = document.getElementById('user-search-btn');
+  const userSelectAll = document.getElementById('user-select-all');
+  const bulkBar = document.getElementById('bulk-bar');
+  const bulkCount = document.getElementById('bulk-count');
+  const bulkKickBtn = document.getElementById('bulk-kick-btn');
+  const bulkBanBtn = document.getElementById('bulk-ban-btn');
+  const bulkDeleteBtn = document.getElementById('bulk-delete-btn');
+  const cleanupInactiveBtn = document.getElementById('cleanup-inactive-btn');
   const ipPolicyPill = document.getElementById('ip-policy-pill');
   const ipBanForm = document.getElementById('ip-ban-form');
   const ipBanAddress = document.getElementById('ip-ban-address');
@@ -45,8 +53,11 @@
   const settingAnnouncement = document.getElementById('setting-announcement');
   const settingRegPaused = document.getElementById('setting-reg-paused');
   const settingMaintenance = document.getElementById('setting-maintenance');
+  const settingChatDisabled = document.getElementById('setting-chat-disabled');
+  const settingAnticheatLevel = document.getElementById('setting-anticheat-level');
   const settingMaxAcc = document.getElementById('setting-max-acc');
   const clearAnnouncementBtn = document.getElementById('clear-announcement-btn');
+  const seasonResetBtn = document.getElementById('season-reset-btn');
   const backupDownloadBtn = document.getElementById('backup-download-btn');
   const auditActionFilter = document.getElementById('audit-action-filter');
   const auditSearch = document.getElementById('audit-search');
@@ -90,6 +101,7 @@
   let autoRefreshTimer = null;
   let lastAuditItems = [];
   let pendingAction = null;
+  const selectedUserIds = new Set();
 
   const el = (tag, attrs = {}, children = []) => {
     const node = document.createElement(tag);
@@ -322,6 +334,54 @@
         el('div', { className: 'actions-row' }, [saveNotesBtn])
       ]));
 
+      // Rename user
+      const renameInput = el('input', { type: 'text', maxlength: '20', value: u.username, 'aria-label': 'Neuer Benutzername' });
+      const renameBtn = el('button', {
+        type: 'button',
+        className: 'btn btn-sm btn-ghost',
+        text: 'Umbenennen',
+        onClick: async () => {
+          const nextName = renameInput.value.trim();
+          if (!nextName || nextName === u.username) return;
+          try {
+            const res = await fetchJson(`/users/${u.id}/rename`, { method: 'POST', body: JSON.stringify({ username: nextName }) });
+            u.username = res.user.username;
+            detailModalTitle.textContent = `Spieler: ${u.username}`;
+            showBanner(`${res.oldUsername} umbenannt zu ${res.user.username}.`);
+            await refreshActiveTab();
+          } catch (err) {
+            showBanner(err.message, true);
+          }
+        }
+      });
+      sections.push(el('div', { className: 'detail-section' }, [
+        el('h4', { text: 'Benutzer umbenennen' }),
+        el('div', { className: 'rename-row' }, [renameInput, renameBtn])
+      ]));
+
+      // Admin Warnings
+      const warnings = Array.isArray(data.warnings) ? data.warnings : [];
+      const warnBtn = !u.isAdmin
+        ? el('button', {
+            type: 'button',
+            className: 'btn btn-sm btn-warn',
+            text: 'Verwarnen',
+            onClick: async () => {
+              await warnUser(u.id, u.username);
+              await openUserDetail(u.id);
+            }
+          })
+        : null;
+      sections.push(el('div', { className: 'detail-section' }, [
+        el('h4', { text: `Admin-Verwarnungen (${warnings.length})` }),
+        warnings.length === 0
+          ? el('p', { className: 'muted', text: 'Keine Verwarnungen.' })
+          : el('ul', { className: 'detail-list' }, warnings.map((w) =>
+              el('li', { text: `${formatTime(w.createdAt)} · ${w.issuedBy}: ${w.reason}` })
+            )),
+        warnBtn ? el('div', { className: 'actions-row' }, [warnBtn]) : null
+      ]));
+
       // Elo Adjustment & Password Reset
       const bulletInput = el('input', { type: 'text', value: String(u.eloBullet), 'aria-label': 'Bullet Elo' });
       const blitzInput = el('input', { type: 'text', value: String(u.eloBlitz), 'aria-label': 'Blitz Elo' });
@@ -473,19 +533,78 @@
     }
   };
 
+  const syncBulkBar = () => {
+    if (!bulkBar || !bulkCount) return;
+    const count = selectedUserIds.size;
+    bulkBar.classList.toggle('is-hidden', count === 0);
+    bulkCount.textContent = `${count} ausgewählt`;
+  };
+
+  const warnUser = async (userId, username) => {
+    const reason = window.prompt(`Verwarnungsgrund für "${username}":`, 'Bitte Fair-Play & Chat-Regeln beachten.');
+    if (reason === null) return;
+    const clean = reason.trim();
+    if (!clean) { showBanner('Bitte einen Grund eingeben.', true); return; }
+    try {
+      const res = await fetchJson(`/users/${userId}/warn`, { method: 'POST', body: JSON.stringify({ reason: clean }) });
+      showBanner(`${username}: verwarnt${res.notified ? ' (live zugestellt)' : ''}.`);
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  };
+
+  const renderActivityChart = (days = []) => {
+    if (!activityChart) return;
+    const list = Array.isArray(days) ? days : [];
+    if (list.length === 0) {
+      activityChart.replaceChildren(el('p', { className: 'muted', text: 'Keine Aktivitätsdaten.' }));
+      return;
+    }
+    const maxVal = Math.max(1, ...list.flatMap((d) => [Number(d.users || 0), Number(d.games || 0)]));
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 420 140');
+    svg.setAttribute('class', 'activity-svg');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', '7-Tage-Aktivität: neue Accounts und gespielte Partien');
+    const mkSvg = (tag, attrs) => {
+      const n = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      return n;
+    };
+    const baseLine = mkSvg('line', { x1: 12, y1: 112, x2: 408, y2: 112, stroke: 'rgba(255,255,255,0.16)', 'stroke-width': 1 });
+    svg.appendChild(baseLine);
+    list.forEach((d, idx) => {
+      const cx = 36 + idx * 56;
+      const uH = Math.round((Number(d.users || 0) / maxVal) * 84);
+      const gH = Math.round((Number(d.games || 0) / maxVal) * 84);
+      svg.appendChild(mkSvg('rect', { x: cx - 14, y: 112 - uH, width: 12, height: Math.max(2, uH), rx: 3, fill: '#81b64c' }));
+      svg.appendChild(mkSvg('rect', { x: cx + 2, y: 112 - gH, width: 12, height: Math.max(2, gH), rx: 3, fill: '#e8a838' }));
+      const lbl = mkSvg('text', { x: cx, y: 130, 'text-anchor': 'middle', fill: '#b3afa7', 'font-size': 10 });
+      lbl.textContent = d.label || '';
+      svg.appendChild(lbl);
+      const val = mkSvg('text', { x: cx, y: Math.max(12, 108 - Math.max(uH, gH)), 'text-anchor': 'middle', fill: '#f3f1ed', 'font-size': 9 });
+      val.textContent = `${d.users || 0}/${d.games || 0}`;
+      svg.appendChild(val);
+    });
+    activityChart.replaceChildren(svg);
+  };
+
   const renderOverview = (data) => {
     const stats = data.stats || {};
     const live = data.live || {};
+    const sys = data.system || {};
     updateBadges(stats, live);
+    renderActivityChart(data.activity7d || []);
     const cards = [
       ['Online (Sockets / Konten)', `${live.onlineSockets ?? 0} / ${live.onlineUsers ?? 0}`],
       ['Aktive Partien', live.activeRooms ?? 0],
-      ['Warteschlange', live.queuedPlayers ?? 0],
       ['Accounts (Admins)', `${stats.totalUsers ?? 0} (${stats.adminUsers ?? 0})`],
       ['Gesperrt / Eingeschr.', `${stats.bannedUsers ?? 0} / ${stats.restrictedUsers ?? 0}`],
       ['Aktive IP-Bans', stats.activeIpBans ?? 0],
       ['Offene Meldungen', stats.openReports ?? 0],
-      ['Uptime', formatUptime(live.uptimeSec)]
+      ['RAM (RSS / Heap)', `${sys.rssMb ?? 0} / ${sys.heapMb ?? 0} MB`],
+      ['DB / Uptime', `${sys.dbSizeMb ?? 0} MB · ${formatUptime(live.uptimeSec)}`]
     ];
     kpiGrid.replaceChildren(
       ...cards.map(([label, val]) =>
@@ -518,6 +637,21 @@
                 rel: 'noopener',
                 className: 'btn btn-sm btn-primary',
                 text: 'Zuschauen'
+              }),
+              el('button', {
+                type: 'button',
+                className: 'btn btn-sm btn-warn',
+                text: 'Nachricht',
+                onClick: async () => {
+                  const text = window.prompt(`Admin-Nachricht an Raum ${r.id}:`);
+                  if (!text || !text.trim()) return;
+                  try {
+                    await fetchJson(`/rooms/${encodeURIComponent(r.id)}/message`, { method: 'POST', body: JSON.stringify({ text: text.trim() }) });
+                    showBanner(`Nachricht in Raum ${r.id} gesendet.`);
+                  } catch (err) {
+                    showBanner(err.message, true);
+                  }
+                }
               }),
               el('button', {
                 type: 'button',
@@ -651,8 +785,14 @@
 
   const renderUsers = (data) => {
     const users = Array.isArray(data.items) ? data.items : [];
+    const visibleNonAdminIds = new Set(users.filter((u) => !u.isAdmin).map((u) => u.id));
+    for (const id of Array.from(selectedUserIds)) {
+      if (!visibleNonAdminIds.has(id)) selectedUserIds.delete(id);
+    }
+    if (userSelectAll) userSelectAll.checked = visibleNonAdminIds.size > 0 && selectedUserIds.size === visibleNonAdminIds.size;
+    syncBulkBar();
     if (users.length === 0) {
-      setEmptyRow(usersBody, 7, 'Keine Benutzer gefunden.');
+      setEmptyRow(usersBody, 8, 'Keine Benutzer gefunden.');
       return;
     }
     usersBody.replaceChildren(
@@ -667,6 +807,16 @@
         const regHint = u.registeredIp && u.lastIp && u.registeredIp !== u.lastIp
           ? `Reg: ${u.registeredIp}`
           : '';
+
+        const cb = el('input', { type: 'checkbox', 'aria-label': `${u.username} auswählen` });
+        cb.disabled = Boolean(u.isAdmin);
+        cb.checked = selectedUserIds.has(u.id);
+        cb.dataset.userSelectId = String(u.id);
+        cb.addEventListener('change', () => {
+          if (cb.checked) selectedUserIds.add(u.id);
+          else selectedUserIds.delete(u.id);
+          syncBulkBar();
+        });
 
         const closeMenuOnClick = (fn) => (ev) => {
           const det = ev.target.closest('details');
@@ -687,6 +837,12 @@
         }
         if (!u.isAdmin) {
           menuItems.push(
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-warn',
+              text: 'Verwarnen',
+              onClick: closeMenuOnClick(async () => { await warnUser(u.id, u.username); await refreshActiveTab(); })
+            }),
             el('button', {
               type: 'button',
               className: 'btn btn-sm btn-warn',
@@ -729,13 +885,14 @@
         }
 
         return el('tr', {}, [
+          el('td', { 'data-label': 'Auswahl' }, [cb]),
           el('td', { 'data-label': 'Benutzer' }, [
             el('div', {}, [
               u.online ? el('span', { className: 'online-dot', title: 'Gerade online' }) : null,
               el('button', { type: 'button', className: 'btn-link', text: u.username, onClick: () => openUserDetail(u.id) }),
               u.isAdmin ? el('span', { className: 'pill pill-admin', text: 'ADMIN' }) : null
             ]),
-            el('div', { className: 'muted', text: `ID ${u.id} · seit ${formatTime(u.createdAt)}${u.adminNotes ? ' · Notiz' : ''}` })
+            el('div', { className: 'muted', text: `ID ${u.id} · seit ${formatTime(u.createdAt)}${u.adminNotes ? ' · Notiz' : ''}${u.adminWarningCount > 0 ? ` · ${u.adminWarningCount} Verw.` : ''}` })
           ]),
           el('td', { 'data-label': 'Elo', text: `${u.eloBullet} / ${u.eloBlitz} / ${u.eloRapid}` }),
           el('td', { 'data-label': 'Partien', text: `${u.gamesPlayed} (${u.wins}S/${u.draws}U/${u.losses}N)` }),
@@ -868,6 +1025,8 @@
     settingAnnouncement.value = data.announcement || '';
     settingRegPaused.checked = Boolean(data.registrationsPaused);
     if (settingMaintenance) settingMaintenance.checked = Boolean(data.maintenanceMode);
+    if (settingChatDisabled) settingChatDisabled.checked = Boolean(data.globalChatDisabled);
+    if (settingAnticheatLevel) settingAnticheatLevel.value = data.antiCheatLevel || 'normal';
     settingMaxAcc.value = String(data.maxAccountsPerIp ?? 1);
   };
 
@@ -1100,6 +1259,67 @@
     });
   }
 
+  const runBulkAction = async (action) => {
+    const ids = Array.from(selectedUserIds);
+    if (ids.length === 0) return;
+    let reason = '';
+    if (action === 'ban') {
+      const inp = window.prompt(`Sperrgrund für ${ids.length} Account(s):`, 'Fair-Play-Verstoß');
+      if (inp === null) return;
+      reason = inp.trim();
+    } else if (action === 'delete') {
+      if (!window.confirm(`${ids.length} ausgewählte Account(s) unwiderruflich löschen?`)) return;
+    } else if (!window.confirm(`${ids.length} ausgewählte Account(s) kicken?`)) {
+      return;
+    }
+    try {
+      const res = await fetchJson('/users/bulk', { method: 'POST', body: JSON.stringify({ userIds: ids, action, reason }) });
+      selectedUserIds.clear();
+      showBanner(`Sammel-Aktion (${action}): ${res.processed} bearbeitet${res.skippedAdmins ? `, ${res.skippedAdmins} Admin(s) übersprungen` : ''}.`);
+      await refreshActiveTab();
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  };
+
+  userSelectAll?.addEventListener('change', () => {
+    const boxes = Array.from(usersBody.querySelectorAll('input[data-user-select-id]'));
+    for (const b of boxes) {
+      if (b.disabled) continue;
+      b.checked = userSelectAll.checked;
+      const uid = Number(b.dataset.userSelectId);
+      if (b.checked) selectedUserIds.add(uid);
+      else selectedUserIds.delete(uid);
+    }
+    syncBulkBar();
+  });
+  bulkKickBtn?.addEventListener('click', () => runBulkAction('kick'));
+  bulkBanBtn?.addEventListener('click', () => runBulkAction('ban'));
+  bulkDeleteBtn?.addEventListener('click', () => runBulkAction('delete'));
+
+  cleanupInactiveBtn?.addEventListener('click', async () => {
+    if (!window.confirm('Alle Nicht-Admin-Accounts mit 0 Partien, die älter als 30 Tage sind, löschen?')) return;
+    try {
+      const res = await fetchJson('/users/cleanup-inactive', { method: 'POST', body: JSON.stringify({ minAgeDays: 30 }) });
+      showBanner(`${res.deletedCount} inaktive Accounts gelöscht.`);
+      await refreshActiveTab();
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  });
+
+  seasonResetBtn?.addEventListener('click', async () => {
+    const conf = window.prompt('Achtung: Setzt ALLE Spieler-Elos (Bullet/Blitz/Rapid) auf 1200 zurück! Tippe "RESET" zum Bestätigen:');
+    if (conf !== 'RESET') return;
+    try {
+      const res = await fetchJson('/season-reset', { method: 'POST', body: JSON.stringify({ confirm: 'RESET' }) });
+      showBanner(`Saison-Reset abgeschlossen (${res.usersReset} Accounts auf 1200).`);
+      await refreshActiveTab();
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  });
+
   settingsForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     try {
@@ -1109,6 +1329,8 @@
           announcement: settingAnnouncement.value.trim(),
           registrationsPaused: settingRegPaused.checked,
           maintenanceMode: settingMaintenance ? settingMaintenance.checked : false,
+          globalChatDisabled: settingChatDisabled ? settingChatDisabled.checked : false,
+          antiCheatLevel: settingAnticheatLevel ? settingAnticheatLevel.value : 'normal',
           maxAccountsPerIp: Number(settingMaxAcc.value)
         })
       });

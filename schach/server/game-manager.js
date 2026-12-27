@@ -289,6 +289,43 @@ export class GameManager {
     return true;
   }
 
+  sendWarningToUser(userId, { reason = '', issuedBy = 'Admin' } = {}) {
+    const targetId = Number(userId);
+    if (!Number.isInteger(targetId) || targetId <= 0 || !this.io?.sockets?.sockets) return 0;
+    const payload = {
+      reason: sanitizeText(reason, 240),
+      issuedBy: sanitizeText(issuedBy, 40) || 'Admin',
+      ts: Date.now()
+    };
+    let notified = 0;
+    for (const socket of this.io.sockets.sockets.values()) {
+      if (socket.data?.user?.id === targetId) {
+        socket.emit('admin:warning', payload);
+        notified += 1;
+      }
+    }
+    return notified;
+  }
+
+  sendAdminRoomMessage(gameId, text, senderLabel = '🛡️ Admin') {
+    const cleanId = String(gameId || '').trim().toUpperCase();
+    const game = this.games.get(cleanId);
+    if (!game) return false;
+    const cleanText = sanitizeText(text, 200);
+    if (!cleanText) return false;
+    const message = {
+      id: randomUUID().slice(0, 8),
+      sender: sanitizeText(senderLabel, 40) || '🛡️ Admin',
+      role: 'admin',
+      text: cleanText,
+      ts: Date.now()
+    };
+    if (!Array.isArray(game.chat)) game.chat = [];
+    game.chat = [...game.chat, message].slice(-50);
+    this.io.to(game.id).emit('chat:message', { gameId: game.id, message });
+    return true;
+  }
+
   broadcastServerState({ announcement = '', maintenanceMode = false } = {}) {
     this.io?.emit('server:announcement', {
       announcement: String(announcement || ''),
@@ -981,6 +1018,9 @@ export class GameManager {
     const authUser = this.userForSocket(socket);
     if (authUser?.isChatMuted) {
       return this.emitError(socket, 'Du bist derzeit im Chat stummgeschaltet.');
+    }
+    if (!authUser?.isAdmin && this.db?.getServerSettings?.()?.globalChatDisabled) {
+      return this.emitError(socket, 'Der Spiel-Chat ist derzeit global deaktiviert.');
     }
     const limit = this.chatLimiter.check(this.rateKeyFor(socket));
     if (!limit.allowed) {

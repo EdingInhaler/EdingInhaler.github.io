@@ -762,3 +762,46 @@ textarea:focus {
     right: 0;
   }
 }
+
+.bulk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid rgba(129, 182, 76, 0.45);
+  background: var(--ok-bg);
+}
+
+.activity-chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.activity-svg {
+  width: 100%;
+  min-width: 320px;
+  max-height: 180px;
+  display: block;
+}
+
+.rename-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.rename-row input {
+  flex: 1 1 180px;
+}

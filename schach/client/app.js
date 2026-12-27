@@ -4201,6 +4201,9 @@ socket.on('chat:cleared', ({ gameId }) => {
     showToast('Der Chat wurde von einem Administrator geleert.');
   }
 });
+socket.on('admin:warning', ({ reason, issuedBy }) => {
+  showToast(`⚠ Admin-Verwarnung (${issuedBy || 'Admin'}): ${reason || 'Bitte Regeln beachten.'}`, 'error');
+});
 socket.on('game:pgn', ({ pgn }) => downloadPgn(pgn));
 
 setInterval(() => {
@@ -4445,6 +4448,46 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
         } catch (err) { setModStatus(err.message, true); }
       }));
 
+      // Rename user
+      const renLabel = makeEl('label', 'mod-item-meta', 'Benutzer umbenennen');
+      const renRow = makeEl('div', 'mod-item-actions');
+      const renIn = document.createElement('input');
+      renIn.type = 'text';
+      renIn.maxLength = 20;
+      renIn.value = u.username;
+      renIn.setAttribute('aria-label', 'Neuer Benutzername');
+      renRow.appendChild(renIn);
+      renRow.appendChild(mkBtn('Umbenennen', 'btn btn-secondary btn-sm', async () => {
+        const nextName = renIn.value.trim();
+        if (!nextName || nextName === u.username) return;
+        try {
+          const res = await modFetch(`/users/${u.id}/rename`, { method: 'POST', body: JSON.stringify({ username: nextName }) });
+          setModStatus(`${res.oldUsername} umbenannt zu ${res.user.username}.`);
+          await loadModUsers();
+        } catch (err) { setModStatus(err.message, true); }
+      }));
+      drawer.appendChild(renLabel);
+      drawer.appendChild(renRow);
+
+      // Admin Warnings
+      const warnings = Array.isArray(det.warnings) ? det.warnings : [];
+      drawer.appendChild(makeEl('div', 'mod-item-meta', `Admin-Verwarnungen (${warnings.length}):`));
+      for (const w of warnings.slice(0, 5)) {
+        drawer.appendChild(makeEl('div', 'mod-item-meta', `• ${w.issuedBy}: ${w.reason}`));
+      }
+      if (!u.isAdmin) {
+        drawer.appendChild(mkBtn('Verwarnen', 'btn btn-secondary btn-sm', async () => {
+          const reason = window.prompt(`Verwarnungsgrund für "${u.username}":`, 'Bitte Fair-Play & Chat-Regeln beachten.');
+          if (!reason || !reason.trim()) return;
+          try {
+            await modFetch(`/users/${u.id}/warn`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
+            setModStatus(`${u.username}: verwarnt.`);
+            drawer.hidden = true;
+            await toggleUserDetailDrawer(drawer, u);
+          } catch (err) { setModStatus(err.message, true); }
+        }));
+      }
+
       // Elo adjustment
       const eloLabel = makeEl('label', 'mod-item-meta', 'Elo anpassen (Bullet / Blitz / Rapid)');
       const eloRow = makeEl('div', 'mod-elo-row');
@@ -4577,6 +4620,15 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
         const menuList = makeEl('div', 'mod-action-menu-list');
         const closeThen = (fn) => async () => { menu.open = false; await fn(); };
 
+        menuList.appendChild(mkBtn('Verwarnen', 'btn btn-secondary btn-sm', closeThen(async () => {
+          const reason = window.prompt(`Verwarnungsgrund für "${u.username}":`, 'Bitte Fair-Play & Chat-Regeln beachten.');
+          if (!reason || !reason.trim()) return;
+          try {
+            await modFetch(`/users/${u.id}/warn`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
+            setModStatus(`${u.username}: verwarnt.`);
+            await loadModUsers();
+          } catch (err) { setModStatus(err.message, true); }
+        })));
         menuList.appendChild(mkBtn(u.fairplayRestricted ? 'Freigeben' : 'Einschränken', 'btn btn-secondary btn-sm', closeThen(async () => {
           try {
             await modFetch(`/users/${u.id}/restrict`, { method: 'POST', body: JSON.stringify({ restricted: !u.fairplayRestricted }) });
@@ -4753,6 +4805,14 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
           socket.emit('room:watch', { gameId: r.id });
           modal.hidden = true;
         }));
+        actions.appendChild(mkBtn('Nachricht', 'btn btn-secondary btn-sm', async () => {
+          const text = window.prompt(`Admin-Nachricht an Raum ${r.id}:`);
+          if (!text || !text.trim()) return;
+          try {
+            await modFetch(`/rooms/${encodeURIComponent(r.id)}/message`, { method: 'POST', body: JSON.stringify({ text: text.trim() }) });
+            setModStatus(`Nachricht in Raum ${r.id} gesendet.`);
+          } catch (err) { setModStatus(err.message, true); }
+        }));
         actions.appendChild(mkBtn('Chat leeren', 'btn btn-secondary btn-sm', async () => {
           try {
             await modFetch(`/rooms/${encodeURIComponent(r.id)}/clear-chat`, { method: 'POST' });
@@ -4776,8 +4836,12 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
   const setAnnouncement = $('#mod-setting-announcement');
   const setRegPaused = $('#mod-setting-reg-paused');
   const setMaintenance = $('#mod-setting-maintenance');
+  const setChatDisabled = $('#mod-setting-chat-disabled');
+  const setAnticheatLevel = $('#mod-setting-anticheat-level');
   const setMaxAcc = $('#mod-setting-max-acc');
   const clearAnnBtn = $('#mod-clear-announcement-btn');
+  const cleanupBtn = $('#mod-cleanup-btn');
+  const seasonResetBtn = $('#mod-season-reset-btn');
   const badgeFp = $('#mod-badge-fp');
   const badgeRooms = $('#mod-badge-rooms');
 
@@ -4793,6 +4857,8 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
     if (setAnnouncement) setAnnouncement.value = s.announcement || '';
     if (setRegPaused) setRegPaused.checked = Boolean(s.registrationsPaused);
     if (setMaintenance) setMaintenance.checked = Boolean(s.maintenanceMode);
+    if (setChatDisabled) setChatDisabled.checked = Boolean(s.globalChatDisabled);
+    if (setAnticheatLevel) setAnticheatLevel.value = s.antiCheatLevel || 'normal';
     if (setMaxAcc) setMaxAcc.value = String(s.maxAccountsPerIp ?? 1);
   };
 
@@ -4805,10 +4871,29 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
           announcement: (setAnnouncement?.value || '').trim(),
           registrationsPaused: Boolean(setRegPaused?.checked),
           maintenanceMode: Boolean(setMaintenance?.checked),
+          globalChatDisabled: Boolean(setChatDisabled?.checked),
+          antiCheatLevel: setAnticheatLevel?.value || 'normal',
           maxAccountsPerIp: Number(setMaxAcc?.value || 1)
         })
       });
       setModStatus(`Einstellungen gespeichert${res.disconnected ? ` (${res.disconnected} Socket(s) getrennt)` : ''}.`);
+    } catch (err) { setModStatus(err.message, true); }
+  });
+
+  cleanupBtn?.addEventListener('click', async () => {
+    if (!window.confirm('Alle Nicht-Admin-Accounts mit 0 Partien, die älter als 30 Tage sind, löschen?')) return;
+    try {
+      const res = await modFetch('/users/cleanup-inactive', { method: 'POST', body: JSON.stringify({ minAgeDays: 30 }) });
+      setModStatus(`${res.deletedCount} inaktive Accounts gelöscht.`);
+    } catch (err) { setModStatus(err.message, true); }
+  });
+
+  seasonResetBtn?.addEventListener('click', async () => {
+    const conf = window.prompt('Alle Elos auf 1200 zurücksetzen? Tippe "RESET" zum Bestätigen:');
+    if (conf !== 'RESET') return;
+    try {
+      const res = await modFetch('/season-reset', { method: 'POST', body: JSON.stringify({ confirm: 'RESET' }) });
+      setModStatus(`Saison-Reset abgeschlossen (${res.usersReset} Accounts).`);
     } catch (err) { setModStatus(err.message, true); }
   });
 

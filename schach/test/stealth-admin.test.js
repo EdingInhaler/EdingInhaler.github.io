@@ -914,3 +914,180 @@ test('admin upgrades: IP search/filter/sort, notes, password reset, elo adjust, 
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('new admin options: warnings, rename, chat toggle, anti-cheat level, room message, bulk actions, cleanup, season reset, and health/activity', async () => {
+  const secretPath = 'adm_opts_test_7744';
+  const secretToken = 'super_secret_owner_token_654321';
+  const server = createServerApp({
+    dbPath: ':memory:',
+    adminPath: secretPath,
+    adminToken: secretToken,
+    maxAccountsPerIp: 5,
+    nodeEnv: 'development'
+  });
+  await new Promise((res) => server.httpServer.listen(0, '127.0.0.1', res));
+  const { port } = server.httpServer.address();
+  const base = `http://127.0.0.1:${port}`;
+  const adminBase = `${base}/${secretPath}`;
+
+  try {
+    const ownerLogin = await fetch(`${adminBase}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: secretToken })
+    });
+    const ownerCookie = ownerLogin.headers.get('set-cookie').split(';')[0];
+
+    const reg = async (username, ip) => {
+      const r = await fetch(`${base}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+        body: JSON.stringify({ username, password: 'password123' })
+      });
+      assert.equal(r.status, 201);
+      return (await r.json()).user;
+    };
+
+    const u1 = await reg('WarnMeUser', '198.51.100.1');
+    const u2 = await reg('AdminTarget', '198.51.100.2');
+    const u3 = await reg('OldEmptyAcc', '198.51.100.3');
+    const u4 = await reg('BulkUserA', '198.51.100.4');
+    const u5 = await reg('BulkUserB', '198.51.100.5');
+
+    await fetch(`${adminBase}/api/users/${u2.id}/admin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ isAdmin: true })
+    });
+
+    // Warnings: works on regular user, blocked on admin
+    const warnOk = await fetch(`${adminBase}/api/users/${u1.id}/warn`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ reason: 'Bitte kein Stalling!' })
+    });
+    assert.equal(warnOk.status, 201);
+
+    const warnAdmin = await fetch(`${adminBase}/api/users/${u2.id}/warn`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ reason: 'Test' })
+    });
+    assert.equal(warnAdmin.status, 403);
+
+    const detU1 = await (await fetch(`${adminBase}/api/users/${u1.id}/detail`, { headers: { Cookie: ownerCookie } })).json();
+    assert.equal(detU1.warnings.length, 1);
+    assert.equal(detU1.warnings[0].reason, 'Bitte kein Stalling!');
+
+    // Rename: succeeds, rejects duplicate (409) & invalid (400)
+    const renBad = await fetch(`${adminBase}/api/users/${u1.id}/rename`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ username: 'a b' })
+    });
+    assert.equal(renBad.status, 400);
+
+    const renDup = await fetch(`${adminBase}/api/users/${u1.id}/rename`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ username: 'AdminTarget' })
+    });
+    assert.equal(renDup.status, 409);
+
+    const renOk = await fetch(`${adminBase}/api/users/${u1.id}/rename`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ username: 'RenamedUser' })
+    });
+    assert.equal(renOk.status, 200);
+    assert.equal((await renOk.json()).user.username, 'RenamedUser');
+
+    // Extended settings: globalChatDisabled & antiCheatLevel
+    const setRes = await fetch(`${adminBase}/api/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ globalChatDisabled: true, antiCheatLevel: 'log_only' })
+    });
+    assert.equal(setRes.status, 200);
+    const savedSet = (await setRes.json()).settings;
+    assert.equal(savedSet.globalChatDisabled, true);
+    assert.equal(savedSet.antiCheatLevel, 'log_only');
+
+    // Anti-cheat log_only should NOT auto-restrict even after 2 severe flags
+    server.db.recordFairPlayFlag({ gameId: 'G1', userId: u1.id, score: 95, reasons: ['engine'] });
+    const fpAfter = server.db.recordFairPlayFlag({ gameId: 'G2', userId: u1.id, score: 95, reasons: ['engine'] });
+    assert.equal(fpAfter.restricted, false);
+
+    // Switch to strict -> 1 severe flag auto-restricts
+    await fetch(`${adminBase}/api/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ antiCheatLevel: 'strict' })
+    });
+    const fpStrict = server.db.recordFairPlayFlag({ gameId: 'G3', userId: u4.id, score: 92, reasons: ['engine'] });
+    assert.equal(fpStrict.restricted, true);
+
+    // Room admin message
+    server.games.games.set('MSG1', { id: 'MSG1', status: 'active', chat: [] });
+    const msgRes = await fetch(`${adminBase}/api/rooms/MSG1/message`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ text: 'Bitte fair bleiben!' })
+    });
+    assert.equal(msgRes.status, 200);
+    assert.equal(server.games.games.get('MSG1').chat.length, 1);
+    assert.equal(server.games.games.get('MSG1').chat[0].role, 'admin');
+    server.games.games.delete('MSG1');
+
+    // Bulk action skips admin accounts
+    const bulkRes = await fetch(`${adminBase}/api/users/bulk`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ userIds: [u2.id, u4.id, u5.id], action: 'ban', reason: 'Bulk test' })
+    });
+    assert.equal(bulkRes.status, 200);
+    const bulkData = await bulkRes.json();
+    assert.equal(bulkData.processed, 2);
+    assert.equal(bulkData.skippedAdmins, 1);
+
+    // Cleanup inactive users (>30d, 0 games, non-admin)
+    server.db.db.prepare("UPDATE users SET created_at = datetime('now', '-45 days') WHERE id = ?").run(u3.id);
+    const cleanRes = await fetch(`${adminBase}/api/users/cleanup-inactive`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ minAgeDays: 30 })
+    });
+    assert.equal(cleanRes.status, 200);
+    assert.equal((await cleanRes.json()).deletedCount, 1);
+    assert.equal(server.db.getUserPublicById(u3.id), null);
+    assert.ok(server.db.getUserPublicById(u2.id));
+
+    // Season reset requires confirm: 'RESET'
+    server.db.adjustUserElo(u1.id, { eloBlitz: 1650 });
+    const badReset = await fetch(`${adminBase}/api/season-reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ confirm: 'no' })
+    });
+    assert.equal(badReset.status, 400);
+
+    const okReset = await fetch(`${adminBase}/api/season-reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ confirm: 'RESET' })
+    });
+    assert.equal(okReset.status, 200);
+    assert.equal(server.db.getUserPublicById(u1.id).eloBlitz, 1200);
+
+    // Overview returns system health and 7-day activity
+    const ovRes = await (await fetch(`${adminBase}/api/overview`, { headers: { Cookie: ownerCookie } })).json();
+    assert.ok(typeof ovRes.system.rssMb === 'number' && ovRes.system.rssMb > 0);
+    assert.ok(typeof ovRes.system.dbSizeMb === 'number');
+    assert.equal(ovRes.activity7d.length, 7);
+    assert.equal(ovRes.config.globalChatDisabled, true);
+    assert.equal(ovRes.config.antiCheatLevel, 'strict');
+  } finally {
+    await new Promise((res) => server.io.close(() => server.httpServer.close(res)));
+    server.dispose();
+  }
+});

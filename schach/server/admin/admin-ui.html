@@ -55,6 +55,13 @@
     <main class="content">
       <section id="tab-overview" class="tab-panel" role="tabpanel">
         <div id="kpi-grid" class="kpi-grid"></div>
+        <div id="activity-chart-card" class="panel-card">
+          <div class="panel-head">
+            <h2>7-Tage-Aktivität</h2>
+            <span class="muted">Neue Accounts (grün) &amp; Partien (gold)</span>
+          </div>
+          <div id="activity-chart" class="activity-chart-wrap"></div>
+        </div>
         <div class="panel-card">
           <div class="panel-head">
             <h2>Live-Räume &amp; Partien</h2>
@@ -153,10 +160,20 @@
             <button type="button" class="chip-btn" data-filter="admins">Admins</button>
             <button type="button" class="chip-btn" data-filter="flagged">Flags</button>
           </div>
+          <div class="bulk-toolbar">
+            <div id="bulk-bar" class="bulk-bar is-hidden">
+              <span id="bulk-count" class="muted">0 ausgewählt</span>
+              <button id="bulk-kick-btn" type="button" class="btn btn-sm btn-ghost">Ausgewählte kicken</button>
+              <button id="bulk-ban-btn" type="button" class="btn btn-sm btn-danger">Ausgewählte sperren</button>
+              <button id="bulk-delete-btn" type="button" class="btn btn-sm btn-danger-outline">Ausgewählte löschen</button>
+            </div>
+            <button id="cleanup-inactive-btn" type="button" class="btn btn-sm btn-ghost">Leere Accounts (&gt;30T) aufräumen</button>
+          </div>
           <div class="table-wrap">
             <table class="data-table responsive-cards">
               <thead>
                 <tr>
+                  <th aria-label="Auswählen"><input id="user-select-all" type="checkbox" aria-label="Alle auswählen"></th>
                   <th>Benutzer</th>
                   <th>Elo (Bu / Bl / Ra)</th>
                   <th>Partien</th>
@@ -251,6 +268,20 @@
                 <input id="setting-maintenance" type="checkbox">
                 <span>Wartungsmodus (nur Admins)</span>
               </label>
+              <label class="checkbox-label">
+                <input id="setting-chat-disabled" type="checkbox">
+                <span>Globalen Spiel-Chat deaktivieren</span>
+              </label>
+            </div>
+            <div class="field-row">
+              <div class="field-inline">
+                <label for="setting-anticheat-level">Anti-Cheat-Empfindlichkeit</label>
+                <select id="setting-anticheat-level">
+                  <option value="normal">Normal (Auto ab 3 Warn.)</option>
+                  <option value="strict">Streng (Auto ab 2 Warn.)</option>
+                  <option value="log_only">Nur protokollieren</option>
+                </select>
+              </div>
               <div class="field-inline">
                 <label for="setting-max-acc">Max. Accounts pro IP</label>
                 <select id="setting-max-acc">
@@ -265,6 +296,7 @@
             <div class="actions-row">
               <button type="submit" class="btn btn-primary">Einstellungen speichern</button>
               <button id="clear-announcement-btn" type="button" class="btn btn-ghost">Banner löschen</button>
+              <button id="season-reset-btn" type="button" class="btn btn-danger-outline">Saison-Reset (alle Elos auf 1200)</button>
               <a id="backup-download-btn" class="btn btn-ghost is-hidden" href="__BASE_PATH__/api/backup" download>Datenbank-Backup (.sqlite)</a>
             </div>
           </form>
@@ -280,22 +312,28 @@
           <div class="audit-toolbar">
             <select id="audit-action-filter" aria-label="Aktion filtern">
               <option value="">Alle Aktionen</option>
+              <option value="user_warn">Verwarnungen</option>
+              <option value="user_rename">Umbenennungen</option>
               <option value="user_ban">Konto-Sperren</option>
               <option value="user_unban">Konto-Entsperrungen</option>
               <option value="user_mute">Chat-Mutes</option>
               <option value="user_notes">Admin-Notizen</option>
               <option value="user_password_reset">Passwort-Resets</option>
               <option value="user_elo_adjust">Elo-Anpassungen</option>
+              <option value="users_bulk">Sammel-Aktionen</option>
+              <option value="users_cleanup">Inaktive aufgeräumt</option>
               <option value="ip_ban">IP-Bans</option>
               <option value="ip_unban">IP-Entsperrungen</option>
               <option value="ip_whitelist_add">IP-Whitelist (+)</option>
               <option value="ip_whitelist_remove">IP-Whitelist (-)</option>
+              <option value="room_message">Raum-Nachrichten</option>
               <option value="room_clear_chat">Chat geleert</option>
               <option value="user_restrict">Fair-Play-Einschränkungen</option>
               <option value="user_admin_grant">Admin erteilt</option>
               <option value="user_admin_revoke">Admin entzogen</option>
               <option value="admin_login_failed">Fehlgeschlagene Logins</option>
               <option value="settings_update">Einstellungen</option>
+              <option value="season_reset">Saison-Reset</option>
               <option value="db_backup">Datenbank-Backup</option>
             </select>
             <input id="audit-search" type="search" placeholder="Ziel oder Details suchen…">

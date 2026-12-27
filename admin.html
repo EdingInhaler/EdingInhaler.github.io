@@ -53,6 +53,12 @@
           <span class="server-dot" aria-hidden="true"></span>
           <span id="hub-server-status-text">Server wird geprüft …</span>
         </span>
+        <span id="hub-supabase-status" class="server-pill is-online">
+          <span class="server-dot" aria-hidden="true"></span>
+          <span>Besucher-Log bereit</span>
+        </span>
+        <span class="server-pill">PWA v48</span>
+        <a href="https://schach.terfens.me/" target="_blank" rel="noopener noreferrer" class="server-pill server-pill-link">Terfens Schach &rarr;</a>
       </div>
       <h1>Terfens Nutzer &amp; Moderation</h1>
       <p class="section-subtitle">Gilt übergreifend für terfens.me und Terfens Schach (nur mit Admin-Konto zugänglich).</p>
@@ -68,6 +74,13 @@
 
       <div id="mod-hub-body" class="is-hidden">
         <div id="mod-hub-kpis" class="admin-kpis" role="region" aria-label="Moderation-Kennzahlen"></div>
+        <div id="hub-activity-card" class="admin-box hub-activity-card">
+          <div class="hub-activity-head">
+            <h2>7-Tage-Aktivität</h2>
+            <span class="admin-chart-meta">Neue Accounts (grün) &amp; Partien (gold)</span>
+          </div>
+          <div id="hub-activity-chart" class="hub-activity-wrap"></div>
+        </div>
         <div class="mod-hub-tabs" id="mod-hub-tabs" role="tablist" aria-label="Moderations-Bereiche">
           <button type="button" class="admin-btn mod-hub-tab is-active" data-hub-tab="users" role="tab" aria-selected="true">Benutzer</button>
           <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="ipbans" role="tab" aria-selected="false">IP-Bans</button>
@@ -99,10 +112,20 @@
             <button type="button" class="hub-chip" data-hub-filter="admins">Admins</button>
             <button type="button" class="hub-chip" data-hub-filter="flagged">Flags</button>
           </div>
+          <div class="hub-bulk-toolbar">
+            <div id="hub-bulk-bar" class="hub-bulk-bar is-hidden">
+              <span id="hub-bulk-count">0 ausgewählt</span>
+              <button type="button" id="hub-bulk-kick-btn" class="admin-btn secondary">Kicken</button>
+              <button type="button" id="hub-bulk-ban-btn" class="admin-btn danger">Sperren</button>
+              <button type="button" id="hub-bulk-delete-btn" class="admin-btn danger">Löschen</button>
+            </div>
+            <button type="button" id="hub-cleanup-btn" class="admin-btn secondary">Leere Accounts (&gt;30T) aufräumen</button>
+          </div>
           <div class="table-wrap">
             <table class="responsive-cards">
               <thead>
                 <tr>
+                  <th scope="col" aria-label="Auswählen"><input type="checkbox" id="hub-user-select-all" aria-label="Alle auswählen"></th>
                   <th scope="col">Benutzer</th>
                   <th scope="col">Elo (Bu / Bl / Ra)</th>
                   <th scope="col">IP</th>
@@ -211,6 +234,20 @@
                 <input id="hub-setting-maintenance" type="checkbox">
                 <span>Wartungsmodus (nur Admins)</span>
               </label>
+              <label class="hub-checkbox-label">
+                <input id="hub-setting-chat-disabled" type="checkbox">
+                <span>Globalen Spiel-Chat deaktivieren</span>
+              </label>
+            </div>
+            <div class="hub-settings-row">
+              <label class="hub-inline-label" for="hub-setting-anticheat-level">
+                <span>Anti-Cheat-Empfindlichkeit</span>
+                <select id="hub-setting-anticheat-level" class="admin-select">
+                  <option value="normal">Normal (Auto ab 3 Warn.)</option>
+                  <option value="strict">Streng (Auto ab 2 Warn.)</option>
+                  <option value="log_only">Nur protokollieren</option>
+                </select>
+              </label>
               <label class="hub-inline-label" for="hub-setting-max-acc">
                 <span>Max. Accounts pro IP</span>
                 <select id="hub-setting-max-acc" class="admin-select">
@@ -225,6 +262,7 @@
             <div class="admin-controls">
               <button type="submit" class="admin-btn">Einstellungen speichern</button>
               <button type="button" id="hub-clear-announcement-btn" class="admin-btn secondary">Banner löschen</button>
+              <button type="button" id="hub-season-reset-btn" class="admin-btn danger">Saison-Reset (alle Elos 1200)</button>
             </div>
           </form>
         </div>
@@ -233,22 +271,28 @@
           <div class="admin-controls hub-audit-toolbar">
             <select id="hub-audit-action" class="admin-select" aria-label="Aktion filtern">
               <option value="">Alle Aktionen</option>
+              <option value="user_warn">Verwarnungen</option>
+              <option value="user_rename">Umbenennungen</option>
               <option value="user_ban">Konto-Sperren</option>
               <option value="user_unban">Konto-Entsperrungen</option>
               <option value="user_mute">Chat-Mutes</option>
               <option value="user_notes">Admin-Notizen</option>
               <option value="user_password_reset">Passwort-Resets</option>
               <option value="user_elo_adjust">Elo-Anpassungen</option>
+              <option value="users_bulk">Sammel-Aktionen</option>
+              <option value="users_cleanup">Inaktive aufgeräumt</option>
               <option value="ip_ban">IP-Bans</option>
               <option value="ip_unban">IP-Entsperrungen</option>
               <option value="ip_whitelist_add">IP-Whitelist (+)</option>
               <option value="ip_whitelist_remove">IP-Whitelist (-)</option>
+              <option value="room_message">Raum-Nachrichten</option>
               <option value="room_clear_chat">Chat geleert</option>
               <option value="user_restrict">Fair-Play-Einschränkungen</option>
               <option value="user_admin_grant">Admin erteilt</option>
               <option value="user_admin_revoke">Admin entzogen</option>
               <option value="admin_login_failed">Fehlgeschlagene Logins</option>
               <option value="settings_update">Einstellungen</option>
+              <option value="season_reset">Saison-Reset</option>
               <option value="db_backup">Datenbank-Backup</option>
             </select>
             <input type="search" id="hub-audit-search" class="admin-input" placeholder="Ziel oder Details suchen …">
