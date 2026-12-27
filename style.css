@@ -3419,7 +3419,7 @@ footer {
 /* Header & Navigation Refinements */
 .scroll-progress {
   height: 2.5px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-text), var(--warm-text));
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-text) 38%, var(--warm-text) 72%, var(--tirol-red, #9e2a2b) 100%);
   opacity: 0.9;
 }
 
