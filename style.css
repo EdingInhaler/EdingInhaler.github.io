@@ -2062,6 +2062,10 @@ h2 {
   color: var(--warm-text);
 }
 
+.live-service-chip.is-offline .live-service-state {
+  color: var(--danger-text);
+}
+
 @keyframes livePulse {
   0%, 100% {
     box-shadow: 0 0 0 0 rgba(92, 211, 144, 0.55);

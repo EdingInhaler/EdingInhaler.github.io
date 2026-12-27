@@ -625,10 +625,18 @@ const unitOk = vm.runInContext(`(() => {
   const liveServicesHtml = renderLiveServicesHtml({
     items: [
       { id: "guessr", name: "TerfensGuessr", url: "https://terfens.me/guessr.html", status: "online", latencyMs: 2 },
-      { id: "besirunner", name: "BESI Super Run", url: "https://besirunner.terfens.me", status: "degraded", latencyMs: null }
+      { id: "besirunner", name: "BESI Super Run", url: "https://besirunner.terfens.me", status: "degraded", latencyMs: null },
+      { id: "chat", name: "Terfens Chat", url: "https://chat.terfens.me", status: "offline", latencyMs: null }
     ]
   });
-  if (!liveServicesHtml.includes("is-online") || !liveServicesHtml.includes("is-degraded") || !liveServicesHtml.includes("Eingeschränkt")) {
+  if (
+    !liveServicesHtml.includes("is-online") ||
+    !liveServicesHtml.includes("is-degraded") ||
+    !liveServicesHtml.includes("Eingeschränkt") ||
+    !liveServicesHtml.includes("is-offline") ||
+    !liveServicesHtml.includes("Offline") ||
+    liveServicesHtml.includes("0 ms")
+  ) {
     throw new Error("renderLiveServicesHtml fehlerhaft");
   }
   const bathCheck = computeWeisslahnCheck({ temperature: 27, windSpeed: 8, weatherCode: 0 }, { precipitationProbability: 5 });

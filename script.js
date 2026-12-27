@@ -1817,7 +1817,7 @@ async function probeExtraLiveServices() {
     id: "zeitreise",
     name: "Terfens Zeitreise",
     url: "zeitreise.html",
-    status: r.ok ? "online" : "degraded",
+    status: r.ok ? "online" : "offline",
     latencyMs: r.latencyMs
   }));
 
@@ -1860,7 +1860,7 @@ async function probeExtraLiveServices() {
       id: "chat",
       name: "Terfens Chat",
       url: "https://chat.terfens.me",
-      status: fallbackOnline ? "online" : "degraded",
+      status: fallbackOnline ? "online" : "offline",
       latencyMs: fallbackOnline ? fallbackLatency : null
     };
   })();
@@ -1875,9 +1875,17 @@ function renderLiveServicesHtml(services) {
   const chips = items
     .map((svc) => {
       const isOnline = svc.status === "online";
-      const statusLabel = isOnline ? "Online" : "Eingeschränkt";
-      const statusClass = isOnline ? "is-online" : "is-degraded";
-      const latencyText = Number.isFinite(Number(svc.latencyMs)) ? ` · ${Math.round(Number(svc.latencyMs))} ms` : "";
+      const isOffline = svc.status === "offline";
+      const statusLabel = isOnline ? "Online" : isOffline ? "Offline" : "Eingeschränkt";
+      const statusClass = isOnline ? "is-online" : isOffline ? "is-offline" : "is-degraded";
+      const hasLatency =
+        isOnline &&
+        svc.latencyMs !== null &&
+        svc.latencyMs !== undefined &&
+        svc.latencyMs !== "" &&
+        Number.isFinite(Number(svc.latencyMs)) &&
+        Number(svc.latencyMs) > 0;
+      const latencyText = hasLatency ? ` · ${Math.round(Number(svc.latencyMs))} ms` : "";
       const link = sanitizeLiveServiceUrl(svc.url);
       const linkAttrs = link.external ? ' target="_blank" rel="noopener noreferrer"' : "";
       return `
@@ -2157,8 +2165,14 @@ function initWeatherWidgets() {
         const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
         const hourlyHtml = renderHourlyChartHtml(weather.hourly);
         const weisslahnHtml = isFullMode ? renderWeisslahnHtml(cur, forecast[0]) : "";
+        const fallbackServerItems = [
+          { id: "guessr", name: "TerfensGuessr", url: "guessr.html", status: "degraded", latencyMs: null },
+          { id: "schach", name: "Terfens Schach", url: "https://schach.terfens.me", status: "offline", latencyMs: null },
+          { id: "besirunner", name: "BESI Super Run", url: "https://besirunner.terfens.me", status: "offline", latencyMs: null },
+          { id: "odyssey9", name: "Odyssey 9", url: "https://odyssey9.terfens.me", status: "offline", latencyMs: null }
+        ];
         const mergedServices = usedEdgeFallback
-          ? { items: extraItems }
+          ? mergeLiveServices({ items: extraItems }, fallbackServerItems)
           : mergeLiveServices(dataServices, extraItems);
         const servicesHtml = isFullMode ? renderLiveServicesHtml(mergedServices) : "";
         const hofHtml = isFullMode && !usedEdgeFallback ? renderHallOfFameHtml(hofEntries) : "";
