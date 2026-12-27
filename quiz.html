@@ -49,6 +49,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="quiz.css">
   <script src="script.js" defer></script>
+  <script src="share-card.js" defer></script>
   <script src="quiz.js" defer></script>
 </head>
 <body id="top" data-no-tracker="true">
@@ -100,21 +101,24 @@
         komplett offline spielbar, ganz ohne Server oder Anmeldung.
       </p>
       <ul class="quiz-meta-strip" aria-label="Quiz-Eckdaten">
-        <li><span class="stat-label">Fragen</span><span class="stat-value">20 / 10</span></li>
+        <li><span class="stat-label">Fragen</span><span class="stat-value">30 / 10 / 5</span></li>
         <li><span class="stat-label">Modus</span><span class="stat-value">100&nbsp;% offline</span></li>
         <li><span class="stat-label">Dein Bestwert</span><span class="stat-value" id="quiz-best-start">&ndash;</span></li>
       </ul>
       <div class="hero-actions">
-        <button type="button" id="quiz-start-btn" class="btn btn-primary">Klassik (20 Fragen) &rarr;</button>
+        <button type="button" id="quiz-start-daily-btn" class="btn btn-primary">Tages-Quiz (5 Fragen) &rarr;</button>
+        <button type="button" id="quiz-start-btn" class="btn btn-secondary">Klassik (30 Fragen)</button>
         <button type="button" id="quiz-start-quick-btn" class="btn btn-secondary">Schnellrunde (10 Fragen)</button>
         <a href="geschichte.html" class="btn btn-secondary">Erst nachlesen</a>
       </div>
+      <p id="quiz-daily-status" class="quiz-daily-status" aria-live="polite"></p>
     </section>
 
     <section id="quiz-play" class="quiz-card" hidden aria-live="polite">
       <div class="quiz-hud">
-        <span id="quiz-progress-label" class="quiz-progress-label">Frage 1 von 20</span>
+        <span id="quiz-progress-label" class="quiz-progress-label">Frage 1 von 30</span>
         <div class="quiz-hud-pills">
+          <button type="button" id="quiz-joker-btn" class="quiz-joker-btn" title="Zwei falsche Antworten entfernen">50/50 Joker (2)</button>
           <span id="quiz-streak-label" class="quiz-streak-pill" hidden>Serie: 0</span>
           <span id="quiz-score-label" class="quiz-score-pill">0 Punkte</span>
         </div>
@@ -143,6 +147,7 @@
       <div id="quiz-result-emoji" class="quiz-result-emoji" aria-hidden="true"></div>
       <div class="hero-actions">
         <button type="button" id="quiz-share-btn" class="btn btn-primary">Ergebnis teilen</button>
+        <button type="button" id="quiz-card-btn" class="btn btn-secondary">Als Bild speichern</button>
         <button type="button" id="quiz-retry-btn" class="btn btn-secondary">Nochmal spielen</button>
         <button type="button" id="quiz-mode-btn" class="btn btn-secondary">Modus wechseln</button>
         <a href="zeitreise.html" class="btn btn-secondary">Terfens Zeitreise &rarr;</a>

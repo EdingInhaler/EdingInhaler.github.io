@@ -195,8 +195,49 @@
 
 .quiz-hud-pills {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 0.45rem;
+}
+
+.quiz-joker-btn {
+  padding: 0.24rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid var(--warm-border);
+  background: var(--warm-soft);
+  color: var(--warm-text);
+  font: inherit;
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .quiz-joker-btn:hover:not(:disabled) {
+    background: var(--bg-elevated);
+    border-color: var(--warm-text);
+  }
+}
+
+.quiz-joker-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.quiz-option-btn.is-eliminated {
+  opacity: 0.3;
+  text-decoration: line-through;
+  background: var(--bg-secondary);
+}
+
+.quiz-daily-status {
+  margin-top: 0.85rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  min-height: 1.2em;
 }
 
 .quiz-streak-pill {

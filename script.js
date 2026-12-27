@@ -3310,6 +3310,28 @@ function initExplorerPass() {
       if (shareStatus) shareStatus.textContent = "Teilen abgebrochen oder nicht verfügbar.";
     }
   });
+
+  const cardBtn = document.getElementById("explorer-card-btn");
+  cardBtn?.addEventListener("click", async () => {
+    if (!window.TerfensShareCard) return;
+    const unlockedNames = result.badges.filter((b) => b.unlocked).map((b) => b.name);
+    const boxes = result.badges.map((b) => (b.unlocked ? "🟩" : "⬜")).join("");
+    const outcome = await window.TerfensShareCard.shareOrDownload({
+      kicker: "Terfens-Entdecker-Pass · 100 % lokal",
+      title: `Rang: ${result.rank}`,
+      score: `${result.unlockedCount} / ${result.totalCount} Abzeichen`,
+      emojis: boxes,
+      badges: unlockedNames.length ? unlockedNames : ["Erstes Abzeichen wartet auf dich!"],
+      subtitle: "Entdecke alle Ortsteile, Ausflüge & Spiele auf terfens.me",
+      filename: "terfens-entdecker-pass.png",
+      footer: "terfens.me — Sonnenterrasse im Tiroler Inntal"
+    });
+    if (shareStatus) {
+      if (outcome === "shared") shareStatus.textContent = "Sammelpass geteilt!";
+      else if (outcome === "downloaded") shareStatus.textContent = "Sammelpass als PNG gespeichert!";
+      else if (outcome === "error") shareStatus.textContent = "Bild-Export nicht verfügbar.";
+    }
+  });
 }
 
 function initProjectStatusBadges() {

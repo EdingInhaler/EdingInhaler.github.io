@@ -353,6 +353,151 @@
   color: var(--wort-absent-text);
 }
 
+/* Hint Toolbar */
+.wort-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem 0.85rem;
+}
+
+.wort-hint-btn {
+  padding: 0.3rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid var(--warm-border);
+  background: var(--warm-soft);
+  color: var(--warm-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wort-hint-btn:hover:not(:disabled) {
+    background: var(--bg-elevated);
+    border-color: var(--warm-text);
+  }
+}
+
+.wort-hint-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wort-hint-text {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* Guess Distribution */
+.wort-dist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.wort-dist-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 0.1rem;
+}
+
+.wort-dist-row {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) 2rem;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.wort-dist-label {
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.wort-dist-bar {
+  width: 100%;
+  height: 12px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--bg-primary);
+}
+
+.wort-dist-bar::-webkit-progress-bar {
+  background: var(--bg-primary);
+  border-radius: 999px;
+}
+
+.wort-dist-bar::-webkit-progress-value {
+  background: var(--control-border);
+  border-radius: 999px;
+}
+
+.wort-dist-bar::-moz-progress-bar {
+  background: var(--control-border);
+  border-radius: 999px;
+}
+
+.wort-dist-row.is-current .wort-dist-bar::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.wort-dist-row.is-current .wort-dist-bar::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.wort-dist-row.is-current .wort-dist-label,
+.wort-dist-row.is-current .wort-dist-count {
+  color: var(--accent-text);
+  font-weight: 750;
+}
+
+.wort-dist-count {
+  text-align: right;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* Tactile Animations */
+@keyframes wortShake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+@keyframes wortRevealPop {
+  0% { transform: scale(0.88); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+.wort-row.is-shake {
+  animation: wortShake 0.34s ease;
+}
+
+.wort-row.is-just-revealed .wort-tile {
+  animation: wortRevealPop 0.28s var(--ease-snappy) both;
+}
+
+.wort-row.is-just-revealed .wort-tile:nth-child(2) { animation-delay: 55ms; }
+.wort-row.is-just-revealed .wort-tile:nth-child(3) { animation-delay: 110ms; }
+.wort-row.is-just-revealed .wort-tile:nth-child(4) { animation-delay: 165ms; }
+.wort-row.is-just-revealed .wort-tile:nth-child(5) { animation-delay: 220ms; }
+
 @media (max-width: 520px) {
   .wort-main {
     padding-left: 0.25rem;
@@ -412,6 +557,11 @@
   .wort-tile,
   .wort-key {
     transition: none;
+  }
+
+  .wort-row.is-shake,
+  .wort-row.is-just-revealed .wort-tile {
+    animation: none !important;
   }
 
   .wort-tile.is-filled,

@@ -49,6 +49,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="wort.css">
   <script src="script.js" defer></script>
+  <script src="share-card.js" defer></script>
   <script type="module" src="wort.js"></script>
 </head>
 <body id="top" data-no-tracker="true">
@@ -117,6 +118,11 @@
         <li class="wort-stat"><span class="wort-stat-val" id="wort-stat-max">0</span><span class="wort-stat-lbl">Max</span></li>
       </ul>
 
+      <div class="wort-toolbar">
+        <button type="button" id="wort-hint-btn" class="wort-hint-btn">Hinweis anzeigen</button>
+        <p id="wort-hint-text" class="wort-hint-text" role="status" aria-live="polite"></p>
+      </div>
+
       <p id="wort-toast" class="wort-toast" role="status" aria-live="polite"></p>
 
       <div id="wort-board" class="wort-board" role="grid" aria-label="Spielfeld mit 6 Reihen und 5 Buchstaben"></div>
@@ -128,8 +134,10 @@
         </div>
         <p class="wort-result-word">Lösungswort: <strong id="wort-result-solution"></strong></p>
         <p id="wort-result-fact" class="wort-result-fact"></p>
+        <div id="wort-dist" class="wort-dist" aria-label="Verteilung der Versuche"></div>
         <div class="wort-result-actions">
           <button type="button" id="wort-share-btn" class="btn btn-primary">Ergebnis teilen</button>
+          <button type="button" id="wort-card-btn" class="btn btn-secondary">Als Bild speichern</button>
           <button type="button" id="wort-next-practice-btn" class="btn btn-secondary">Freies Spiel starten &rarr;</button>
         </div>
         <p id="wort-share-status" class="wort-share-status" role="status" aria-live="polite"></p>

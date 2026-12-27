@@ -64,8 +64,12 @@ function boot() {
   const resultSolEl = document.getElementById("wort-result-solution");
   const resultFactEl = document.getElementById("wort-result-fact");
   const shareBtn = document.getElementById("wort-share-btn");
+  const cardBtn = document.getElementById("wort-card-btn");
   const nextPracticeBtn = document.getElementById("wort-next-practice-btn");
   const shareStatusEl = document.getElementById("wort-share-status");
+  const hintBtn = document.getElementById("wort-hint-btn");
+  const hintTextEl = document.getElementById("wort-hint-text");
+  const distEl = document.getElementById("wort-dist");
 
   const todayKey = getViennaDateKey(new Date());
   const dailyEntry = getDailyWord(todayKey);
@@ -78,6 +82,9 @@ function boot() {
   let status = "playing"; // "playing" | "won" | "lost"
   let seenPractice = new Set([dailyEntry.word]);
   let toastTimer = 0;
+  let hintStage = 0; // 0 = none, 1 = category, 2 = category + first letter
+  let justRevealedRow = -1;
+  let shakeTimer = 0;
 
   function showToast(msg, autoClearMs = 2200) {
     if (!toastEl) return;
@@ -150,12 +157,75 @@ function boot() {
     }
   }
 
+  function renderHint() {
+    if (!hintBtn || !hintTextEl) return;
+    if (status !== "playing") {
+      hintBtn.disabled = true;
+      hintTextEl.textContent = "";
+      return;
+    }
+    if (hintStage === 0) {
+      hintBtn.disabled = false;
+      hintBtn.textContent = "Hinweis: Kategorie";
+      hintTextEl.textContent = "";
+    } else if (hintStage === 1) {
+      hintTextEl.textContent = `Kategorie: ${targetEntry.category}`;
+      if (guesses.length >= 2) {
+        hintBtn.disabled = false;
+        hintBtn.textContent = "Hinweis: 1. Buchstabe";
+      } else {
+        hintBtn.disabled = true;
+        hintBtn.textContent = "1. Buchstabe ab Versuch 3";
+      }
+    } else {
+      hintTextEl.textContent = `Kategorie: ${targetEntry.category} · Beginnt mit „${targetEntry.word[0]}“`;
+      hintBtn.disabled = true;
+      hintBtn.textContent = "Alle Hinweise genutzt";
+    }
+  }
+
+  function renderDistribution() {
+    if (!distEl) return;
+    const dist = Array.isArray(stats.dist) && stats.dist.length === MAX_ATTEMPTS
+      ? stats.dist.map((n) => Math.max(0, Number(n) || 0))
+      : [0, 0, 0, 0, 0, 0];
+    const maxVal = Math.max(1, ...dist);
+    distEl.textContent = "";
+    const title = createEl("p", "wort-dist-title", "Verteilung (Tages-Wort)");
+    distEl.appendChild(title);
+    for (let i = 0; i < MAX_ATTEMPTS; i += 1) {
+      const isCurrent = mode === "daily" && status === "won" && guesses.length === i + 1;
+      const row = createEl("div", isCurrent ? "wort-dist-row is-current" : "wort-dist-row");
+      const lbl = createEl("span", "wort-dist-label", String(i + 1));
+      const bar = createEl("progress", "wort-dist-bar");
+      bar.max = maxVal;
+      bar.value = dist[i];
+      bar.setAttribute("aria-label", `${i + 1} Versuche: ${dist[i]} Siege`);
+      const count = createEl("span", "wort-dist-count", String(dist[i]));
+      row.append(lbl, bar, count);
+      distEl.appendChild(row);
+    }
+  }
+
+  function triggerShake() {
+    if (!boardEl) return;
+    const rows = boardEl.querySelectorAll(".wort-row");
+    const activeRow = rows[guesses.length];
+    if (!activeRow) return;
+    activeRow.classList.remove("is-shake");
+    void activeRow.offsetWidth;
+    activeRow.classList.add("is-shake");
+    if (shakeTimer) clearTimeout(shakeTimer);
+    shakeTimer = setTimeout(() => activeRow.classList.remove("is-shake"), 380);
+  }
+
   function renderBoard() {
     if (!boardEl) return;
     boardEl.textContent = "";
     const frag = document.createDocumentFragment();
     for (let r = 0; r < MAX_ATTEMPTS; r += 1) {
-      const rowEl = createEl("div", "wort-row");
+      const rowCls = r === justRevealedRow ? "wort-row is-just-revealed" : "wort-row";
+      const rowEl = createEl("div", rowCls);
       rowEl.setAttribute("role", "row");
       const submitted = r < guesses.length;
       const word = submitted ? guesses[r] : r === guesses.length ? currentGuess : "";
@@ -182,6 +252,7 @@ function boot() {
       frag.appendChild(rowEl);
     }
     boardEl.appendChild(frag);
+    justRevealedRow = -1;
   }
 
   function buildKeyboard() {
@@ -230,6 +301,7 @@ function boot() {
     }
     if (resultSolEl) resultSolEl.textContent = targetEntry.word;
     if (resultFactEl) resultFactEl.textContent = targetEntry.fact;
+    renderDistribution();
     if (shareStatusEl) shareStatusEl.textContent = "";
     if (nextPracticeBtn) {
       nextPracticeBtn.textContent = mode === "daily" ? "Freies Spiel starten →" : "Nächstes Wort →";
@@ -239,6 +311,7 @@ function boot() {
   function renderAll() {
     renderModeHeader();
     renderStats();
+    renderHint();
     renderBoard();
     syncKeyboardStates();
     renderResult();
@@ -248,9 +321,11 @@ function boot() {
     if (status !== "playing") return;
     if (currentGuess.length !== WORD_LENGTH) {
       showToast(`Bitte genau ${WORD_LENGTH} Buchstaben eingeben.`);
+      triggerShake();
       return;
     }
     guesses.push(currentGuess);
+    justRevealedRow = guesses.length - 1;
     const attempt = currentGuess;
     currentGuess = "";
 
@@ -295,12 +370,24 @@ function boot() {
     guesses = [];
     currentGuess = "";
     status = "playing";
+    hintStage = 0;
     showToast("Freies Spiel – neues Wort aus Terfens & Tirol!", 2200);
     renderAll();
   }
 
+  hintBtn?.addEventListener("click", () => {
+    if (status !== "playing") return;
+    if (hintStage === 0) {
+      hintStage = 1;
+    } else if (hintStage === 1 && guesses.length >= 2) {
+      hintStage = 2;
+    }
+    renderHint();
+  });
+
   modeDailyBtn?.addEventListener("click", () => {
     mode = "daily";
+    hintStage = 0;
     loadDailyState();
     showToast("", 0);
     renderAll();
@@ -333,6 +420,28 @@ function boot() {
     } catch (_) {
       if (shareStatusEl) shareStatusEl.textContent = "Teilen abgebrochen oder nicht verfügbar.";
     }
+  });
+
+  cardBtn?.addEventListener("click", async () => {
+    if (!window.TerfensShareCard) return;
+    const rows = guesses.map((g) =>
+      evaluateGuess(g, targetEntry.word)
+        .map((st) => (st === "correct" ? "🟩" : st === "present" ? "🟨" : "⬛"))
+        .join("")
+    );
+    const label = status === "won" ? `${guesses.length} / ${MAX_ATTEMPTS}` : `X / ${MAX_ATTEMPTS}`;
+    const outcome = await window.TerfensShareCard.shareOrDownload({
+      kicker: mode === "daily" ? `Terfens-Wort #${dailyEntry.dayNumber}` : "Terfens-Wort · Freies Spiel",
+      title: status === "won" ? "Stark gelöst!" : "Knapp daneben!",
+      score: label,
+      emojis: rows.join("  "),
+      subtitle: `${targetEntry.category} · ${stats.currentStreak || 0}er Serie`,
+      filename: `terfens-wort-${mode}.png`,
+      footer: "terfens.me/wort.html — 100 % offline spielbar"
+    });
+    if (outcome === "shared" && shareStatusEl) shareStatusEl.textContent = "Ergebniskarte geteilt!";
+    else if (outcome === "downloaded" && shareStatusEl) shareStatusEl.textContent = "Ergebniskarte als PNG gespeichert!";
+    else if (outcome === "error" && shareStatusEl) shareStatusEl.textContent = "Bild-Export nicht verfügbar.";
   });
 
   document.addEventListener("keydown", (evt) => {

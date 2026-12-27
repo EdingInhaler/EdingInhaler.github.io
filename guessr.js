@@ -2051,6 +2051,36 @@ function initTerfensGuessr() {
     summaryShareBtn.textContent = "Teilen nicht unterstützt";
   });
 
+  document.getElementById("guess-map-center-btn")?.addEventListener("click", () => {
+    if (guessMap) {
+      guessMap.setView(GUESSR_CONFIG.CENTER, 13, { animate: true });
+    }
+  });
+
+  document.getElementById("summary-card-btn")?.addEventListener("click", async () => {
+    if (!game || !window.TerfensShareCard) return;
+    const cardBtn = document.getElementById("summary-card-btn");
+    const maxScore = GUESSR_CONFIG.ROUNDS_PER_GAME * GUESSR_CONFIG.MAX_ROUND_POINTS;
+    const emojis = (game.results || []).map((r) => getScoreEmoji(r.points)).join(" ");
+    const rank = typeof getRankTitle === "function" ? getRankTitle(game.totalScore) : "";
+    const modeText = summaryModePillEl?.textContent || "TerfensGuessr";
+    const outcome = await window.TerfensShareCard.shareOrDownload({
+      kicker: `TerfensGuessr · ${modeText}`,
+      title: rank || "TerfensGuessr Ergebnis",
+      score: `${Number(game.totalScore || 0).toLocaleString("de-AT")} / ${maxScore.toLocaleString("de-AT")} Pkt.`,
+      emojis,
+      subtitle: "5 Panoramen quer durch Terfens",
+      filename: "terfensguessr-ergebnis.png",
+      footer: "terfens.me/guessr.html — Street-View-Ortsquiz"
+    });
+    if (cardBtn) {
+      if (outcome === "shared") cardBtn.textContent = "Bild geteilt ✓";
+      else if (outcome === "downloaded") cardBtn.textContent = "PNG gespeichert ✓";
+      else if (outcome === "error") cardBtn.textContent = "Bild nicht verfügbar";
+      window.setTimeout(() => { cardBtn.textContent = "Als Bild speichern"; }, 2500);
+    }
+  });
+
   // Leertaste als Shortcut (Runde abgeben / nächste Runde), ohne Buttons doppelt auszulösen
   document.addEventListener("keydown", (ev) => {
     if (ev.code !== "Space" && ev.key !== " ") return;

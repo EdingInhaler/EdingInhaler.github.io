@@ -73,6 +73,7 @@
   <link rel="stylesheet" href="guessr.css">
   <script src="assets/vendor/leaflet/leaflet.js" defer></script>
   <script src="script.js" defer></script>
+  <script src="share-card.js" defer></script>
   <script src="guessr.js" defer></script>
 </head>
 <body id="top">
@@ -381,6 +382,7 @@
           <div class="guess-map-panel-bar">
             <span class="guess-map-title">Gemeinde Terfens &middot; Tipp setzen</span>
             <div class="guess-map-panel-btns">
+              <button type="button" id="guess-map-center-btn" class="guess-map-mini-btn" title="Auf Terfens zentrieren">Zentrieren</button>
               <button type="button" id="guess-map-expand-btn" class="guess-map-mini-btn guess-map-expand-btn" aria-pressed="false">Vergrößern</button>
               <button type="button" id="guess-map-close-btn" class="guess-map-mini-btn guess-map-close-btn">Schließen</button>
             </div>
@@ -477,6 +479,7 @@
 
           <div class="summary-actions">
             <button type="button" id="summary-share-btn" class="btn btn-primary">Ergebnis kopieren / teilen</button>
+            <button type="button" id="summary-card-btn" class="btn btn-secondary">Als Bild speichern</button>
             <button type="button" id="duel-rematch-btn" class="btn btn-primary" hidden>Neue Duell-Runde</button>
             <button type="button" id="summary-replay-btn" class="btn btn-secondary">Nochmal spielen</button>
             <button type="button" id="summary-lobby-btn" class="btn btn-secondary">Zur Übersicht</button>

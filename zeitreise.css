@@ -1429,6 +1429,9 @@
   overflow: hidden;
   border: 1px solid var(--border-color);
   background: var(--bg-secondary);
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
   --zr-split: 50%;
 }
 

@@ -975,6 +975,52 @@ function initExplorerMode(allPhotos) {
   slider?.addEventListener("input", () => {
     stageEl.style.setProperty("--zr-split", `${slider.value}%`);
   });
+
+  if (stageEl && slider) {
+    let dragging = false;
+    const updateFromClientX = (clientX) => {
+      const rect = stageEl.getBoundingClientRect();
+      if (!rect.width) return;
+      const pct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+      const rounded = Math.round(pct * 10) / 10;
+      stageEl.style.setProperty("--zr-split", `${rounded}%`);
+      slider.value = String(Math.round(pct));
+    };
+    stageEl.addEventListener("pointerdown", (ev) => {
+      dragging = true;
+      stageEl.setPointerCapture?.(ev.pointerId);
+      updateFromClientX(ev.clientX);
+    });
+    stageEl.addEventListener("pointermove", (ev) => {
+      if (!dragging) return;
+      updateFromClientX(ev.clientX);
+    });
+    const endDrag = (ev) => {
+      if (!dragging) return;
+      dragging = false;
+      try { stageEl.releasePointerCapture?.(ev.pointerId); } catch (_) {}
+    };
+    stageEl.addEventListener("pointerup", endDrag);
+    stageEl.addEventListener("pointercancel", endDrag);
+  }
 }
+
+el("zr-card-btn")?.addEventListener("click", async () => {
+  if (!window.TerfensShareCard) return;
+  const outcome = await window.TerfensShareCard.shareOrDownload({
+    kicker: ui.summaryKicker?.textContent || "Terfens Zeitreise",
+    title: ui.summaryTitle?.textContent || "Dein Zeitreise-Ergebnis",
+    score: ui.summaryScore?.textContent || "",
+    emojis: ui.summaryEmojis?.textContent || "",
+    subtitle: "Historische Fotos aus Terfens erraten",
+    filename: "terfens-zeitreise.png",
+    footer: "terfens.me/zeitreise.html — 46 Fotos · 12 Damals/Heute"
+  });
+  if (ui.shareStatus) {
+    if (outcome === "shared") ui.shareStatus.textContent = "Ergebniskarte geteilt!";
+    else if (outcome === "downloaded") ui.shareStatus.textContent = "Ergebniskarte als PNG gespeichert!";
+    else if (outcome === "error") ui.shareStatus.textContent = "Bild-Export nicht verfügbar.";
+  }
+});
 
 init();
