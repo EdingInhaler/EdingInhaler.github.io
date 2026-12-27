@@ -3696,7 +3696,118 @@ function initProjectStatusBadges() {
         ))
       ]);
 
+      const shareProfileCard = async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 900;
+        canvas.height = 520;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        // Alpine night gradient background
+        const grad = ctx.createLinearGradient(0, 0, 900, 520);
+        grad.addColorStop(0, "#0b1914");
+        grad.addColorStop(0.55, "#112820");
+        grad.addColorStop(1, "#0e1d2a");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 900, 520);
+
+        // Subtle mountain silhouette
+        ctx.fillStyle = "rgba(108, 217, 173, 0.08)";
+        ctx.beginPath();
+        ctx.moveTo(0, 520);
+        ctx.lineTo(180, 340);
+        ctx.lineTo(360, 420);
+        ctx.lineTo(580, 290);
+        ctx.lineTo(790, 400);
+        ctx.lineTo(900, 330);
+        ctx.lineTo(900, 520);
+        ctx.closePath();
+        ctx.fill();
+
+        // Border frame
+        ctx.strokeStyle = "rgba(108, 217, 173, 0.45)";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(20, 20, 860, 480);
+
+        // Brand & Header
+        ctx.fillStyle = "#6cd9ad";
+        ctx.font = "bold 22px system-ui, -apple-system, sans-serif";
+        ctx.fillText("terfens.me · PROFIL-KARTE", 48, 68);
+
+        ctx.fillStyle = "#f4f7f5";
+        ctx.font = "bold 48px system-ui, -apple-system, sans-serif";
+        ctx.fillText(String(currentUser.username || "Spieler"), 48, 130);
+
+        if (currentUser.isAdmin) {
+          ctx.fillStyle = "#ebb061";
+          ctx.font = "bold 18px system-ui, -apple-system, sans-serif";
+          ctx.fillText("ADMIN", 48, 162);
+        }
+
+        // Elo boxes
+        const eloItems = [
+          ["BULLET", String(currentUser.eloBullet ?? 1200)],
+          ["BLITZ", String(currentUser.eloBlitz ?? 1200)],
+          ["RAPID", String(currentUser.eloRapid ?? 1200)],
+          ["TAGES-PASS", `${daily.doneCount}/${daily.total}`]
+        ];
+        eloItems.forEach(([lbl, val], idx) => {
+          const x = 48 + idx * 204;
+          ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+          ctx.fillRect(x, 200, 186, 108);
+          ctx.strokeStyle = "rgba(235, 176, 97, 0.35)";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x, 200, 186, 108);
+          ctx.fillStyle = "#9ab0a5";
+          ctx.font = "bold 15px system-ui, -apple-system, sans-serif";
+          ctx.fillText(lbl, x + 18, 232);
+          ctx.fillStyle = "#f4f7f5";
+          ctx.font = "bold 36px system-ui, -apple-system, sans-serif";
+          ctx.fillText(val, x + 18, 282);
+        });
+
+        // Unlocked badges
+        const unlockedList = badges.filter((b) => b.unlocked).map((b) => `${b.icon} ${b.label}`);
+        ctx.fillStyle = "#ebb061";
+        ctx.font = "bold 18px system-ui, -apple-system, sans-serif";
+        ctx.fillText(`FREIGESCHALTETE ABZEICHEN (${unlockedList.length}/${badges.length})`, 48, 360);
+        ctx.fillStyle = "#dce7e2";
+        ctx.font = "22px system-ui, -apple-system, sans-serif";
+        ctx.fillText(unlockedList.slice(0, 4).join("  ·  ") || "–", 48, 400);
+        if (unlockedList.length > 4) {
+          ctx.fillText(unlockedList.slice(4, 8).join("  ·  "), 48, 434);
+        }
+
+        // Watermark
+        ctx.fillStyle = "rgba(244, 247, 245, 0.5)";
+        ctx.font = "16px system-ui, -apple-system, sans-serif";
+        ctx.fillText("terfens.me · Tirol im Inntal", 48, 476);
+
+        await new Promise((resolve) => {
+          canvas.toBlob(async (blob) => {
+            if (!blob) { resolve(); return; }
+            const fileName = `terfens-profil-${String(currentUser.username || "spieler").replace(/[^a-zA-Z0-9_-]/g, "")}.png`;
+            try {
+              const file = typeof File === "function" ? new File([blob], fileName, { type: "image/png" }) : null;
+              if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({ title: `Terfens Profil: ${currentUser.username}`, files: [file] });
+                resolve();
+                return;
+              }
+            } catch {}
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = fileName;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1200);
+            resolve();
+          }, "image/png");
+        });
+      };
+
       const links = mk("div", { className: "sso-links" }, [
+        mk("button", { type: "button", className: "sso-btn sso-btn-secondary", text: "📸 Profil-Karte teilen", onClick: shareProfileCard }),
         mk("a", { href: "https://schach.terfens.me", className: "sso-btn sso-btn-secondary", text: "Terfens Schach öffnen" }),
         currentUser.isAdmin
           ? mk("a", { href: "admin.html", className: "sso-btn sso-btn-primary", text: "Admin-Zentrale öffnen" })
@@ -3793,9 +3904,36 @@ function initProjectStatusBadges() {
       }
     });
 
+    const guestDaily = typeof readDailyPassStatus === "function"
+      ? readDailyPassStatus()
+      : { items: [], doneCount: 0, total: 4 };
+    const guestLocal = typeof readLocalMiniGameStats === "function"
+      ? readLocalMiniGameStats()
+      : { guessrBest: 0, quizBest: 0, wortWins: 0, zeitBest: 0 };
+
+    const guestDailyWrap = mk("div", { className: "sso-badges-section" }, [
+      mk("h3", { className: "sso-section-title", text: `🗓️ Dein Tages-Pass (${guestDaily.doneCount}/${guestDaily.total})` }),
+      mk("div", { className: "daily-pass-pills" }, guestDaily.items.map((item) =>
+        mk("a", {
+          href: item.url,
+          className: `daily-pass-pill${item.done ? " is-done" : ""}`,
+          text: `${item.done ? "✓" : "○"} ${item.label}`
+        })
+      ))
+    ]);
+    const guestLocalGrid = mk("div", { className: "sso-stats-grid" }, [
+      mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Guessr" }), mk("strong", { text: guestLocal.guessrBest > 0 ? guestLocal.guessrBest.toLocaleString("de-AT") : "–" })]),
+      mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Quiz" }), mk("strong", { text: guestLocal.quizBest > 0 ? `${guestLocal.quizBest}` : "–" })]),
+      mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Wort" }), mk("strong", { text: guestLocal.wortWins > 0 ? `${guestLocal.wortWins}S` : "–" })]),
+      mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Zeitreise" }), mk("strong", { text: guestLocal.zeitBest > 0 ? guestLocal.zeitBest.toLocaleString("de-AT") : "–" })])
+    ]);
+
     body.appendChild(mk("p", { className: "sso-sub", text: "Ein Konto für ganz terfens.me & Terfens Schach." }));
     body.appendChild(tabs);
     body.appendChild(form);
+    body.appendChild(guestDailyWrap);
+    body.appendChild(mk("h3", { className: "sso-section-title", text: "Deine lokalen Rekorde" }));
+    body.appendChild(guestLocalGrid);
   };
 
   const ensureModal = () => {

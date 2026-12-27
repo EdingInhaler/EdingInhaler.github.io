@@ -182,3 +182,43 @@ test('Blitz-Arena reset: rejects non-admin and clears standings for admin', () =
     gm.dispose();
   }
 });
+
+test('Blitz-Arena persists standings in SQLite and records winner on reset', async () => {
+  const { SchachDatabase } = await import('../server/db.js');
+  const db = new SchachDatabase(':memory:');
+  const { io, createSocket } = createFakeIo();
+  const gm1 = new GameManager(io, { db });
+  try {
+    const p1 = createSocket('x1', { id: 1, username: 'alice', isAdmin: false });
+    const adm = createSocket('x2', { id: 2, username: 'boss', isAdmin: true });
+    gm1.attach(p1);
+    gm1.attach(adm);
+
+    p1.trigger('arena:join');
+    gm1.arena.players.get(1).points = 6;
+    gm1.arena.players.get(1).wins = 3;
+    gm1.persistArenaPlayer(gm1.arena.players.get(1));
+  } finally {
+    gm1.dispose();
+  }
+
+  // Simulate server restart: new GameManager rehydrates standings from SQLite
+  const { io: io2, createSocket: createSocket2 } = createFakeIo();
+  const gm2 = new GameManager(io2, { db });
+  try {
+    assert.equal(gm2.arena.players.get(1)?.points, 6);
+    const adm2 = createSocket2('y1', { id: 2, username: 'boss', isAdmin: true });
+    gm2.attach(adm2);
+    adm2.trigger('arena:reset');
+    assert.equal(gm2.arena.players.size, 0);
+    const winners = db.listArenaWinners(5);
+    assert.equal(winners.length, 1);
+    assert.equal(winners[0].name, 'alice');
+    assert.equal(winners[0].points, 6);
+    const stateEv = adm2.events('arena:state').at(-1);
+    assert.equal(stateEv.payload.winners[0].name, 'alice');
+  } finally {
+    gm2.dispose();
+    db.close();
+  }
+});

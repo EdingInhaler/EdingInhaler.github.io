@@ -48,6 +48,9 @@ update_repo_stack "BESI Super Run" "${BESI_STACK:-/opt/stacks/besirunner}"
 # 4. Odyssey9
 update_repo_stack "Odyssey9" "${ODYSSEY_STACK:-$HOME/2011-Jupiter-incitend}"
 
+# 5. TerfensGuessr (optional)
+update_repo_stack "TerfensGuessr" "${GUESSR_STACK:-/opt/stacks/guessr}"
+
 echo ""
 echo "=== Container-Status ==="
 docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"

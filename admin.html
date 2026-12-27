@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f7f3eb">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://schach.terfens.me https://chat.terfens.me https://besirunner.terfens.me https://odyssey9.terfens.me; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://schach.terfens.me https://chat.terfens.me https://besirunner.terfens.me https://odyssey9.terfens.me https://guessr-api.terfens.me; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="robots" content="noindex, nofollow">
   <title>Admin | terfens.me</title>
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
@@ -46,6 +46,7 @@
       <button type="button" class="admin-btn secondary admin-main-tab" data-main-tab="chat" role="tab" aria-selected="false">&#128172; Terfens Chat</button>
       <button type="button" class="admin-btn secondary admin-main-tab" data-main-tab="besi" role="tab" aria-selected="false">&#127939; BESI Super Run</button>
       <button type="button" class="admin-btn secondary admin-main-tab" data-main-tab="odyssey9" role="tab" aria-selected="false">&#128640; Odyssey 9</button>
+      <button type="button" class="admin-btn secondary admin-main-tab" data-main-tab="guessr" role="tab" aria-selected="false">&#128506;&#65039; TerfensGuessr</button>
       <button type="button" class="admin-btn secondary admin-main-tab" data-main-tab="visitors" role="tab" aria-selected="false">&#128202; Besucher-Log</button>
     </nav>
 
@@ -68,11 +69,16 @@
           <span class="server-dot" aria-hidden="true"></span>
           <span id="hub-odyssey-status-text">Odyssey 9 wird geprüft …</span>
         </span>
+        <span id="hub-guessr-status" class="server-pill is-checking" role="status">
+          <span class="server-dot" aria-hidden="true"></span>
+          <span id="hub-guessr-status-text">Guessr wird geprüft …</span>
+        </span>
         <span id="hub-supabase-status" class="server-pill is-online">
           <span class="server-dot" aria-hidden="true"></span>
           <span>Besucher-Log bereit</span>
         </span>
-        <span class="server-pill">PWA v52</span>
+        <span class="server-pill">PWA v53</span>
+        <button type="button" id="hub-diag-copy-btn" class="admin-btn secondary">📋 Diagnose kopieren</button>
         <a href="https://schach.terfens.me/" target="_blank" rel="noopener noreferrer" class="server-pill server-pill-link">Terfens Schach &rarr;</a>
       </div>
       <h1>Terfens Nutzer &amp; Moderation</h1>
@@ -769,9 +775,10 @@
         <a href="https://odyssey9.terfens.me/" target="_blank" rel="noopener noreferrer" class="server-pill server-pill-link">Odyssey 9 öffnen &rarr;</a>
       </div>
       <h2>Odyssey 9 Live-Übersicht</h2>
-      <p class="section-subtitle">Aktive Multiplayer-Räume und Top-10-Highscores auf einen Blick. (Tasten 1–5 wechseln zwischen den Projekten.)</p>
+      <p class="section-subtitle">Aktive Multiplayer-Räume und Top-10-Highscores auf einen Blick. (Tasten 1–6 wechseln zwischen den Projekten.)</p>
       <div class="besi-header-actions">
         <button type="button" id="odyssey-refresh-btn" class="admin-btn secondary">Aktualisieren</button>
+        <input type="password" id="odyssey-admin-token" class="admin-input" placeholder="ODYSSEY_ADMIN_TOKEN (für Moderation)" autocomplete="off" aria-label="Odyssey 9 Admin Token">
       </div>
       <p id="odyssey-status-msg" class="status-msg" role="status"></p>
       <div id="odyssey-kpis" class="admin-kpis" role="region" aria-label="Odyssey 9 Kennzahlen"></div>
@@ -784,6 +791,7 @@
               <th scope="col">Host / Status</th>
               <th scope="col">Modus</th>
               <th scope="col">Spieler</th>
+              <th scope="col">Aktion</th>
             </tr>
           </thead>
           <tbody id="odyssey-rooms-body"></tbody>
@@ -798,9 +806,42 @@
               <th scope="col">Spieler</th>
               <th scope="col">Modus / Ebene</th>
               <th scope="col">Punkte</th>
+              <th scope="col">Aktion</th>
             </tr>
           </thead>
           <tbody id="odyssey-scores-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="guessr-admin-section" class="first-fold mod-hub-section is-hidden" data-main-panel="guessr" aria-label="TerfensGuessr Übersicht">
+      <div class="hub-badge-row">
+        <span class="badge">TerfensGuessr</span>
+        <span id="guessr-panel-status" class="server-pill is-checking" role="status">
+          <span class="server-dot" aria-hidden="true"></span>
+          <span id="guessr-panel-status-text">Server wird geprüft …</span>
+        </span>
+        <a href="guessr.html" class="server-pill server-pill-link">Guessr öffnen &rarr;</a>
+      </div>
+      <h2>TerfensGuessr Live-Übersicht</h2>
+      <p class="section-subtitle">Status der Ranglisten-API und die aktuellen Top-15-Rekorde in TerfensGuessr.</p>
+      <div class="besi-header-actions">
+        <button type="button" id="guessr-refresh-btn" class="admin-btn secondary">Aktualisieren</button>
+      </div>
+      <p id="guessr-status-msg" class="status-msg" role="status"></p>
+      <div id="guessr-kpis" class="admin-kpis" role="region" aria-label="TerfensGuessr Kennzahlen"></div>
+      <h3 class="besi-subhead">Top-15 Bestenliste</h3>
+      <div class="table-wrap">
+        <table class="responsive-cards">
+          <thead>
+            <tr>
+              <th scope="col">Rang</th>
+              <th scope="col">Spieler</th>
+              <th scope="col">Punkte</th>
+              <th scope="col">Modus / Datum</th>
+            </tr>
+          </thead>
+          <tbody id="guessr-leaderboard-body"></tbody>
         </table>
       </div>
     </section>

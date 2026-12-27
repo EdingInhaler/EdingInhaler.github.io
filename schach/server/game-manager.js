@@ -54,6 +54,25 @@ export class GameManager {
     this.openChallenges = new Map();
     this.directChallenges = new Map();
     this.arena = { title: 'Terfens Blitz-Arena', timeControl: '3+2', players: new Map() };
+    if (this.db && typeof this.db.getArenaPlayers === 'function') {
+      try {
+        for (const p of this.db.getArenaPlayers()) {
+          this.arena.players.set(p.userId, {
+            userId: p.userId,
+            name: p.name,
+            points: p.points,
+            wins: p.wins,
+            draws: p.draws,
+            losses: p.losses,
+            streak: p.streak,
+            waiting: false,
+            socketId: null
+          });
+        }
+      } catch {
+        // start with empty arena if table not ready
+      }
+    }
     this.disconnectTimers = new Map();
     this.eventLimiter = createRateLimiter({ windowMs: 5000, max: 35 });
     this.chatLimiter = createRateLimiter({ windowMs: 10000, max: 5 });
@@ -855,13 +874,22 @@ export class GameManager {
         inGame: this.isUserInActiveGame(p.userId)
       }));
     const me = forUserId != null ? this.arena.players.get(forUserId) : null;
+    const winners = this.db && typeof this.db.listArenaWinners === 'function'
+      ? this.db.listArenaWinners(5)
+      : [];
     return {
       title: this.arena.title,
       timeControl: this.arena.timeControl,
       joined: Boolean(me),
       waiting: Boolean(me?.waiting),
-      standings
+      standings,
+      winners
     };
+  }
+
+  persistArenaPlayer(entry) {
+    if (!entry || !this.db || typeof this.db.upsertArenaPlayer !== 'function') return;
+    try { this.db.upsertArenaPlayer(entry); } catch {}
   }
 
   sendArenaState(socket) {
@@ -878,12 +906,12 @@ export class GameManager {
   joinArena(socket) {
     const user = this.userForSocket(socket);
     if (!user) return this.emitError(socket, 'Bitte melde dich zuerst an.');
-    const existing = this.arena.players.get(user.id);
-    if (existing) {
-      existing.socketId = socket.id;
-      existing.name = user.displayName || user.username || existing.name;
+    let entry = this.arena.players.get(user.id);
+    if (entry) {
+      entry.socketId = socket.id;
+      entry.name = user.displayName || user.username || entry.name;
     } else {
-      this.arena.players.set(user.id, {
+      entry = {
         userId: user.id,
         name: user.displayName || user.username || 'Spieler',
         points: 0,
@@ -893,8 +921,10 @@ export class GameManager {
         streak: 0,
         waiting: false,
         socketId: socket.id
-      });
+      };
+      this.arena.players.set(user.id, entry);
     }
+    this.persistArenaPlayer(entry);
     this.broadcastArenaState();
   }
 
@@ -902,6 +932,9 @@ export class GameManager {
     const user = this.userForSocket(socket);
     if (!user) return;
     if (this.arena.players.delete(user.id)) {
+      if (this.db && typeof this.db.deleteArenaPlayer === 'function') {
+        try { this.db.deleteArenaPlayer(user.id); } catch {}
+      }
       this.broadcastArenaState();
     }
   }
@@ -929,6 +962,7 @@ export class GameManager {
         socketId: socket.id
       };
       this.arena.players.set(user.id, entry);
+      this.persistArenaPlayer(entry);
     } else {
       entry.socketId = socket.id;
     }
@@ -976,6 +1010,14 @@ export class GameManager {
     const user = this.userForSocket(socket);
     if (!user?.isAdmin) {
       return this.emitError(socket, 'Nur für Admins.');
+    }
+    const sorted = [...this.arena.players.values()]
+      .sort((a, b) => b.points - a.points || b.wins - a.wins || b.streak - a.streak || a.name.localeCompare(b.name, 'de'));
+    if (sorted.length > 0 && sorted[0].points > 0 && this.db && typeof this.db.recordArenaWinner === 'function') {
+      try { this.db.recordArenaWinner(sorted[0]); } catch {}
+    }
+    if (this.db && typeof this.db.clearArenaPlayers === 'function') {
+      try { this.db.clearArenaPlayers(); } catch {}
     }
     this.arena.players.clear();
     this.broadcastArenaState();
@@ -1496,6 +1538,7 @@ export class GameManager {
           entry.losses += 1;
           entry.streak = 0;
         }
+        this.persistArenaPlayer(entry);
       };
       const wOutcome = result === '1-0' ? 'win' : (result === '0-1' ? 'loss' : 'draw');
       const bOutcome = result === '0-1' ? 'win' : (result === '1-0' ? 'loss' : 'draw');

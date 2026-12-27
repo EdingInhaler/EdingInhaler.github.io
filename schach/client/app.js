@@ -3256,6 +3256,13 @@ const renderArenaState = () => {
     row.append(meta, pts);
     frag.append(row);
   }
+  const winners = Array.isArray(st.winners) ? st.winners : [];
+  if (winners.length > 0) {
+    const wNote = document.createElement('p');
+    wNote.className = 'challenges-empty';
+    wNote.textContent = `🏆 Letzte Sieger: ${winners.slice(0, 3).map((w) => `${w.name} (${w.points})`).join(' · ')}`;
+    frag.append(wNote);
+  }
   el.replaceChildren(frag);
 };
 

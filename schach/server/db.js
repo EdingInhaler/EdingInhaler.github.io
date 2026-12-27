@@ -237,6 +237,27 @@ export class SchachDatabase {
       );
 
       CREATE INDEX IF NOT EXISTS idx_user_warnings_user ON user_warnings(user_id, id DESC);
+
+      CREATE TABLE IF NOT EXISTS arena_players (
+        user_id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        points INTEGER NOT NULL DEFAULT 0,
+        wins INTEGER NOT NULL DEFAULT 0,
+        draws INTEGER NOT NULL DEFAULT 0,
+        losses INTEGER NOT NULL DEFAULT 0,
+        streak INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS arena_winners (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        winner_name TEXT NOT NULL,
+        points INTEGER NOT NULL,
+        wins INTEGER NOT NULL,
+        draws INTEGER NOT NULL,
+        losses INTEGER NOT NULL,
+        finished_at INTEGER NOT NULL
+      );
     `);
 
     // Idempotent column migrations for pre-existing databases
@@ -1700,6 +1721,74 @@ export class SchachDatabase {
       playersRefunded: refundedOpponents.size,
       totalPointsRefunded
     };
+  }
+
+  getArenaPlayers() {
+    return this.db.prepare(`
+      SELECT user_id AS userId, name, points, wins, draws, losses, streak, updated_at AS updatedAt
+      FROM arena_players
+      ORDER BY points DESC, wins DESC, streak DESC, name ASC
+    `).all();
+  }
+
+  upsertArenaPlayer(entry) {
+    const userId = Number(entry?.userId);
+    if (!Number.isInteger(userId) || userId <= 0) return;
+    this.db.prepare(`
+      INSERT INTO arena_players (user_id, name, points, wins, draws, losses, streak, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET
+        name = excluded.name,
+        points = excluded.points,
+        wins = excluded.wins,
+        draws = excluded.draws,
+        losses = excluded.losses,
+        streak = excluded.streak,
+        updated_at = excluded.updated_at
+    `).run(
+      userId,
+      String(entry.name || 'Spieler').slice(0, 32),
+      Math.max(0, Math.floor(Number(entry.points) || 0)),
+      Math.max(0, Math.floor(Number(entry.wins) || 0)),
+      Math.max(0, Math.floor(Number(entry.draws) || 0)),
+      Math.max(0, Math.floor(Number(entry.losses) || 0)),
+      Math.max(0, Math.floor(Number(entry.streak) || 0)),
+      Date.now()
+    );
+  }
+
+  deleteArenaPlayer(userId) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return;
+    this.db.prepare('DELETE FROM arena_players WHERE user_id = ?').run(id);
+  }
+
+  clearArenaPlayers() {
+    this.db.prepare('DELETE FROM arena_players').run();
+  }
+
+  recordArenaWinner(entry) {
+    this.db.prepare(`
+      INSERT INTO arena_winners (winner_name, points, wins, draws, losses, finished_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(
+      String(entry?.name || 'Spieler').slice(0, 32),
+      Math.max(0, Math.floor(Number(entry?.points) || 0)),
+      Math.max(0, Math.floor(Number(entry?.wins) || 0)),
+      Math.max(0, Math.floor(Number(entry?.draws) || 0)),
+      Math.max(0, Math.floor(Number(entry?.losses) || 0)),
+      Date.now()
+    );
+  }
+
+  listArenaWinners(limit = 10) {
+    const n = Math.max(1, Math.min(50, Math.floor(Number(limit) || 10)));
+    return this.db.prepare(`
+      SELECT id, winner_name AS name, points, wins, draws, losses, finished_at AS finishedAt
+      FROM arena_winners
+      ORDER BY id DESC
+      LIMIT ?
+    `).all(n);
   }
 
   close() {
