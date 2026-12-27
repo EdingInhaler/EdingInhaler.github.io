@@ -3398,17 +3398,40 @@ function initProjectStatusBadges() {
     } catch (_) {}
   };
 
+  const createUserIcon = () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "sso-user-icon");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    circle.setAttribute("cx", "12");
+    circle.setAttribute("cy", "8");
+    circle.setAttribute("r", "4");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", "M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5");
+    svg.appendChild(circle);
+    svg.appendChild(path);
+    return svg;
+  };
+
   const updateButton = () => {
     if (!accountBtn) return;
     accountBtn.replaceChildren();
+    accountBtn.appendChild(createUserIcon());
     if (currentUser) {
       accountBtn.classList.add("is-logged-in");
       accountBtn.classList.toggle("is-admin", Boolean(currentUser.isAdmin));
-      accountBtn.setAttribute("aria-label", `Konto: ${currentUser.username}`);
+      accountBtn.setAttribute("aria-label", `Konto: ${currentUser.username}${currentUser.isAdmin ? " (Admin)" : ""}`);
       accountBtn.appendChild(mk("span", { className: "sso-btn-label", text: currentUser.username }));
       if (currentUser.isAdmin) {
         accountBtn.appendChild(mk("span", { className: "sso-admin-pill", text: "ADMIN" }));
       }
+      accountBtn.appendChild(mk("span", { className: "sso-status-dot", "aria-hidden": "true" }));
     } else {
       accountBtn.classList.remove("is-logged-in", "is-admin");
       accountBtn.setAttribute("aria-label", "Anmelden");
@@ -3606,7 +3629,7 @@ function initProjectStatusBadges() {
       className: "terfens-account-btn",
       "aria-label": "Anmelden",
       onClick: openModal
-    }, [mk("span", { className: "sso-btn-label", text: "Anmelden" })]);
+    }, [createUserIcon(), mk("span", { className: "sso-btn-label", text: "Anmelden" })]);
     const themeBtn = document.getElementById("theme-toggle");
     if (themeBtn && themeBtn.parentNode === utils) utils.insertBefore(accountBtn, themeBtn);
     else utils.appendChild(accountBtn);

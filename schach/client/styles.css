@@ -3013,3 +3013,22 @@ textarea {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+@media (max-width: 520px) {
+  .mod-panel-card {
+    padding: 12px;
+    max-height: 92vh;
+  }
+
+  .mod-ip-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .mod-ip-form input,
+  .mod-ip-form select,
+  .mod-ip-form button {
+    width: 100%;
+    min-width: 0;
+  }
+}

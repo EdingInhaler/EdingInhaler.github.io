@@ -579,3 +579,17 @@
   color: #fde68a;
   border-color: rgba(235, 176, 97, 0.55);
 }
+
+.mod-hub-actions .admin-btn {
+  padding: 0.35rem 0.6rem;
+  font-size: 0.8rem;
+  min-height: 36px;
+}
+
+@media (max-width: 680px) {
+  .admin-nav a {
+    padding: 0.3rem 0.5rem;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+}
