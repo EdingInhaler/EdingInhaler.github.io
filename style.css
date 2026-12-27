@@ -17,90 +17,94 @@
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-primary: #101311;
-  --bg-secondary: #161a17;
-  --bg-card: #1c211e;
-  --bg-elevated: #242a26;
-  --header-bg: rgba(16, 19, 17, 0.9);
-  --border-color: #2d3530;
-  --control-border: #728078;
-  --text-primary: #f4f2ec;
-  --text-secondary: #b5bdb6;
-  --text-muted: #9aa69d;
-  --accent: #226b44;
-  --accent-hover: #1a5435;
-  --accent-text: #5cd390;
-  --accent-soft: rgba(46, 139, 87, 0.16);
-  --accent-border: rgba(92, 211, 144, 0.32);
-  --warm-text: #e0b262;
-  --warm-soft: rgba(224, 178, 98, 0.12);
-  --warm-border: rgba(224, 178, 98, 0.3);
+  --bg-primary: #111613;
+  --bg-secondary: #171e1a;
+  --bg-card: #1d2621;
+  --bg-elevated: #25302a;
+  --header-bg: rgba(17, 22, 19, 0.92);
+  --border-color: #2f3c35;
+  --control-border: #75877d;
+  --text-primary: #f5f1e6;
+  --text-secondary: #bcc6be;
+  --text-muted: #9daaa1;
+  --accent: #21684e;
+  --accent-hover: #18513c;
+  --accent-text: #6cd9ad;
+  --accent-soft: rgba(33, 104, 78, 0.18);
+  --accent-border: rgba(108, 217, 173, 0.34);
+  --warm-text: #ebb061;
+  --warm-soft: rgba(235, 176, 97, 0.13);
+  --warm-border: rgba(235, 176, 97, 0.34);
+  --tirol-red: #d9534f;
   --danger: #b91c1c;
   --danger-hover: #991b1b;
   --danger-text: #f87171;
   --danger-soft: rgba(185, 28, 28, 0.16);
   --danger-border: rgba(248, 113, 113, 0.45);
-  --pulse-ring: rgba(92, 211, 144, 0.55);
-  --shadow-btn: 0 6px 16px rgba(0, 0, 0, 0.24);
-  --backdrop-modal: rgba(8, 10, 9, 0.78);
-  --surface-inset: #141816;
-  --wort-absent-bg: #262c28;
-  --wort-absent-border: #3a433d;
-  --wort-absent-text: #9aa69d;
-  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.24);
-  --shadow-elevated: 0 18px 42px rgba(0, 0, 0, 0.36), 0 4px 12px rgba(0, 0, 0, 0.22);
+  --pulse-ring: rgba(108, 217, 173, 0.5);
+  --shadow-btn: 0 6px 18px rgba(0, 0, 0, 0.28);
+  --backdrop-modal: rgba(8, 11, 9, 0.8);
+  --surface-inset: #141a17;
+  --wort-absent-bg: #28322c;
+  --wort-absent-border: #3c4a42;
+  --wort-absent-text: #9daaa1;
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.26);
+  --shadow-elevated: 0 18px 42px rgba(0, 0, 0, 0.38), 0 4px 12px rgba(0, 0, 0, 0.22);
   --shadow-header: 0 6px 22px rgba(0, 0, 0, 0.24);
-  --btn-sheen: rgba(255, 255, 255, 0.16);
-  --spotlight-color: rgba(92, 211, 144, 0.085);
+  --btn-sheen: rgba(255, 255, 255, 0.15);
+  --spotlight-color: rgba(108, 217, 173, 0.08);
+  --topo-opacity: 0.055;
   --map-filter: invert(90%) hue-rotate(180deg) brightness(92%) contrast(90%);
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg-primary: #f7f4ee;
-  --bg-secondary: #eeeae1;
-  --bg-card: #fcfbf8;
-  --bg-elevated: #f2eee6;
-  --header-bg: rgba(247, 244, 238, 0.9);
-  --border-color: #dcd6ca;
-  --control-border: #736d60;
-  --text-primary: #181e1a;
-  --text-secondary: #48514b;
-  --text-muted: #545d57;
-  --accent: #1f633e;
-  --accent-hover: #174c2f;
-  --accent-text: #185534;
-  --accent-soft: rgba(31, 99, 62, 0.1);
-  --accent-border: rgba(31, 99, 62, 0.28);
-  --warm-text: #85520a;
-  --warm-soft: rgba(133, 82, 10, 0.09);
-  --warm-border: rgba(133, 82, 10, 0.26);
-  --danger: #b91c1c;
-  --danger-hover: #991b1b;
-  --danger-text: #a91b1b;
-  --danger-soft: rgba(185, 28, 28, 0.09);
-  --danger-border: rgba(169, 27, 27, 0.34);
-  --pulse-ring: rgba(31, 99, 62, 0.4);
-  --shadow-btn: 0 5px 14px rgba(24, 30, 26, 0.1);
-  --backdrop-modal: rgba(24, 30, 26, 0.48);
-  --surface-inset: #efebe2;
-  --wort-absent-bg: #d6d1c6;
-  --wort-absent-border: #bdb7aa;
-  --wort-absent-text: #48514b;
-  --shadow-card: 0 8px 24px rgba(24, 30, 26, 0.055);
-  --shadow-elevated: 0 18px 40px rgba(24, 30, 26, 0.11), 0 4px 12px rgba(24, 30, 26, 0.06);
-  --shadow-header: 0 4px 18px rgba(24, 30, 26, 0.07);
-  --btn-sheen: rgba(255, 255, 255, 0.22);
-  --spotlight-color: rgba(31, 99, 62, 0.065);
+  --bg-primary: #f7f3eb;
+  --bg-secondary: #ede6d9;
+  --bg-card: #fffdf9;
+  --bg-elevated: #f3ece0;
+  --header-bg: rgba(247, 243, 235, 0.92);
+  --border-color: #dbd1c0;
+  --control-border: #74695a;
+  --text-primary: #1b221d;
+  --text-secondary: #465149;
+  --text-muted: #556058;
+  --accent: #1d5a43;
+  --accent-hover: #144331;
+  --accent-text: #164c38;
+  --accent-soft: rgba(29, 90, 67, 0.09);
+  --accent-border: rgba(29, 90, 67, 0.28);
+  --warm-text: #8f4614;
+  --warm-soft: rgba(143, 70, 20, 0.09);
+  --warm-border: rgba(143, 70, 20, 0.28);
+  --tirol-red: #9e2a2b;
+  --danger: #b42318;
+  --danger-hover: #912018;
+  --danger-text: #a31d1d;
+  --danger-soft: rgba(180, 35, 24, 0.09);
+  --danger-border: rgba(163, 29, 29, 0.34);
+  --pulse-ring: rgba(29, 90, 67, 0.42);
+  --shadow-btn: 0 5px 14px rgba(27, 34, 29, 0.11);
+  --backdrop-modal: rgba(27, 34, 29, 0.48);
+  --surface-inset: #eae2d3;
+  --wort-absent-bg: #d8cfc0;
+  --wort-absent-border: #bdb2a1;
+  --wort-absent-text: #465149;
+  --shadow-card: 0 10px 28px rgba(27, 34, 29, 0.065), 0 1px 3px rgba(27, 34, 29, 0.04);
+  --shadow-elevated: 0 20px 44px rgba(27, 34, 29, 0.12), 0 4px 12px rgba(27, 34, 29, 0.06);
+  --shadow-header: 0 4px 18px rgba(27, 34, 29, 0.075);
+  --btn-sheen: rgba(255, 255, 255, 0.24);
+  --spotlight-color: rgba(29, 90, 67, 0.06);
+  --topo-opacity: 0.065;
   --map-filter: none;
 }
 
 :root {
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --radius: 12px;
-  --radius-sm: 8px;
-  --max-width: 1140px;
+  --radius: 14px;
+  --radius-sm: 9px;
+  --max-width: 1180px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
@@ -2767,20 +2771,20 @@ h2 {
 }
 
 .lightbox-credit a {
-  color: #5cd390;
+  color: #6cd9ad;
   text-decoration: underline;
 }
 
 .lightbox-credit a:hover {
-  color: #f4f2ec;
+  color: #f5f1e6;
 }
 
 .lightbox-btn {
   position: fixed;
   z-index: 1002;
-  background: rgba(28, 33, 30, 0.92);
-  color: #f4f2ec;
-  border: 1px solid rgba(244, 242, 236, 0.26);
+  background: rgba(29, 38, 33, 0.92);
+  color: #f5f1e6;
+  border: 1px solid rgba(245, 241, 230, 0.26);
   border-radius: 50%;
   width: 44px;
   height: 44px;
@@ -2793,11 +2797,11 @@ h2 {
 }
 
 .lightbox-btn:hover {
-  background: #226b44;
+  background: #21684e;
 }
 
 .lightbox-btn:focus-visible {
-  outline: 2px solid #5cd390;
+  outline: 2px solid #6cd9ad;
   outline-offset: 2px;
 }
 
@@ -4200,7 +4204,7 @@ footer {
   width: 18px;
   height: 18px;
   border-radius: 999px;
-  background: var(--accent, #226b44);
+  background: var(--accent, #1d5a43);
   border: 3px solid #ffffff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
 }
@@ -5000,4 +5004,473 @@ footer {
     transform: none;
   }
 }
+
+/* =========================================================
+   Terfens Alpin-Editorial Design System
+   „Sonnenterrasse am Karwendel“ – Karwendel-Kalkstein,
+   Weißlahn-Fichtengrün, Maria-Larch-Lärche & Tiroler Rot
+   ========================================================= */
+
+/* 1. Topografische Karwendel-Höhenlinien im Hintergrund */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  height: 100dvh;
+  background-image:
+    radial-gradient(ellipse 66% 42% at 14% 0%, var(--accent-soft), transparent 72%),
+    radial-gradient(ellipse 52% 38% at 88% 2%, var(--warm-soft), transparent 70%);
+  opacity: 0.92;
+  pointer-events: none;
+  z-index: -2;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360' viewBox='0 0 640 360' fill='none'%3E%3Cg stroke='%236c7a70' stroke-width='1.1'%3E%3Cpath d='M-40 310 C60 250 130 295 220 220 C310 145 390 190 480 120 C560 58 620 95 690 45'/%3E%3Cpath d='M-40 278 C55 218 145 258 232 188 C318 118 405 158 492 92 C572 32 630 68 690 22'/%3E%3Cpath d='M-40 342 C68 286 142 325 236 254 C328 184 410 222 504 156 C580 102 635 132 690 88'/%3E%3Cpath d='M80 390 C170 315 265 340 355 265 C445 190 520 218 610 155 C655 124 675 138 700 120'/%3E%3Cpath d='M16 145 C90 95 150 122 224 68 C295 16 365 44 438 -10'/%3E%3Cpath d='M-20 112 C62 64 128 88 198 38 C260 -8 318 14 385 -25'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 640px 360px;
+  opacity: var(--topo-opacity, 0.06);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* 2. Tiroler Masthead-Header mit 3-px-Akzentband */
+.site-header {
+  border-bottom: 1px solid var(--border-color);
+  overflow: visible;
+}
+
+.site-header::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-text) 38%, var(--warm-text) 72%, var(--tirol-red, #9e2a2b) 100%);
+  pointer-events: none;
+}
+
+.nav-container {
+  padding-top: 1.05rem;
+  padding-bottom: 0.9rem;
+}
+
+.logo {
+  gap: 0.6rem;
+}
+
+.logo-icon {
+  color: var(--accent-text);
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.logo-wordmark {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.28rem;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+.logo-tld {
+  color: var(--warm-text);
+  font-weight: 600;
+}
+
+@media (min-width: 1161px) {
+  .primary-nav ul {
+    gap: 0.25rem;
+  }
+
+  .primary-nav a {
+    position: relative;
+    background: transparent !important;
+    border-radius: 6px;
+    padding: 0.42rem 0.62rem;
+    font-size: 0.89rem;
+    font-weight: 560;
+    color: var(--text-secondary);
+    transition: color 0.18s ease;
+  }
+
+  .primary-nav a::after {
+    content: "";
+    position: absolute;
+    left: 0.62rem;
+    right: 0.62rem;
+    bottom: 0.16rem;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--warm-text));
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.24s var(--ease-out);
+  }
+
+  .primary-nav a:hover {
+    color: var(--text-primary);
+  }
+
+  .primary-nav a:hover::after,
+  .primary-nav a.active::after,
+  .primary-nav a[aria-current="page"]::after {
+    transform: scaleX(1);
+  }
+
+  .primary-nav a.active,
+  .primary-nav a[aria-current="page"] {
+    color: var(--accent-text);
+    font-weight: 680;
+  }
+}
+
+/* 3. Typografie & Kapitel-Trenner im Magazin-Stil */
+h1,
+h2 {
+  font-family: var(--font-display);
+  letter-spacing: -0.022em;
+  font-optical-sizing: auto;
+}
+
+main > section + section {
+  position: relative;
+  padding-top: clamp(2.8rem, 5vw, 4.1rem);
+  border-top: 1px solid var(--border-color);
+}
+
+main > section + section::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 48px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--warm-text));
+}
+
+.badge {
+  border-radius: 6px;
+  border: 1px solid var(--warm-border);
+  background: var(--warm-soft);
+  color: var(--warm-text);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  padding: 0.3rem 0.68rem;
+}
+
+/* Unterseiten-Hero als alpiner Kapitelkopf */
+.hero:not(.hero--home) .hero-text {
+  padding-left: clamp(1rem, 2.2vw, 1.5rem);
+  border-left: 3px solid var(--warm-text);
+}
+
+/* 4. Startseite: Full-Bleed Terfens Panorama-Bühne */
+.hero--home {
+  display: block;
+  padding-top: clamp(0.9rem, 2vw, 1.35rem);
+  padding-bottom: clamp(1.75rem, 3.2vw, 2.5rem);
+}
+
+.hero-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(430px, 62dvh, 620px);
+  border-radius: calc(var(--radius) + 4px);
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-elevated);
+  background-color: #111613;
+}
+
+.hero-stage-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin: 0;
+  z-index: 1;
+}
+
+.hero-stage-media .img-trigger {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero-stage-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  transition: transform 0.9s var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-stage:hover .hero-stage-media img {
+    transform: scale(1.028);
+  }
+}
+
+.hero-stage-media .img-placeholder-hint {
+  display: none;
+}
+
+.hero-stage-media .zoom-badge {
+  top: 1rem;
+  right: 1rem;
+  bottom: auto;
+  z-index: 4;
+}
+
+.hero-stage-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(17, 22, 19, 0.14) 0%, rgba(17, 22, 19, 0.24) 40%, rgba(17, 22, 19, 0.88) 100%),
+    linear-gradient(90deg, rgba(17, 22, 19, 0.56) 0%, rgba(17, 22, 19, 0.18) 58%, rgba(17, 22, 19, 0.04) 100%);
+}
+
+.hero-stage-content {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+  width: 100%;
+  max-width: 760px;
+  padding: clamp(1.5rem, 4.2vw, 3.25rem);
+  color: #faf7f0;
+}
+
+.hero-stage-content .hero-actions {
+  pointer-events: auto;
+}
+
+.hero-coords {
+  font-size: 0.77rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ebb061;
+  margin-bottom: 0.72rem;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
+}
+
+.hero-stage-content h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 5.2vw, 3.95rem);
+  font-weight: 680;
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+  color: #faf7f0;
+  margin-bottom: 0.85rem;
+  text-shadow: 0 3px 26px rgba(0, 0, 0, 0.42);
+}
+
+.hero-lead {
+  font-size: clamp(0.98rem, 1.45vw, 1.12rem);
+  line-height: 1.58;
+  color: rgba(250, 247, 240, 0.92);
+  max-width: 56ch;
+  margin-bottom: 1.45rem;
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.38);
+}
+
+.btn-hero-ghost {
+  background: rgba(250, 247, 240, 0.14);
+  color: #faf7f0;
+  border: 1px solid rgba(250, 247, 240, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.btn-hero-ghost:hover {
+  background: rgba(250, 247, 240, 0.26);
+  border-color: rgba(250, 247, 240, 0.72);
+  color: #ffffff;
+}
+
+.btn-hero-ghost:focus-visible {
+  outline: 2px solid #ebb061;
+  outline-offset: 2px;
+}
+
+.hero-stage-credit {
+  margin-top: 0.55rem;
+  text-align: right;
+}
+
+/* Architektonische Gipfeltafel */
+.stats-bar--editorial {
+  margin-top: 1.15rem;
+  padding: 1.2rem 1.45rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+.stats-bar--editorial .stat-item {
+  border-left-color: var(--warm-border);
+}
+
+.stats-bar--editorial .stat-label {
+  color: var(--warm-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.stats-bar--editorial .stat-value {
+  font-family: var(--font-display);
+  font-size: clamp(1.18rem, 2vw, 1.46rem);
+  font-weight: 660;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+@media (max-width: 640px) {
+  .hero-stage {
+    min-height: 455px;
+    border-radius: var(--radius);
+  }
+
+  .hero-stage-content {
+    padding: 1.3rem 1.15rem;
+  }
+
+  .hero-coords {
+    font-size: 0.69rem;
+    letter-spacing: 0.09em;
+  }
+
+  .hero-stage-credit {
+    text-align: left;
+  }
+
+  .stats-bar--editorial {
+    padding: 1rem 1rem;
+  }
+}
+
+/* 5. Taktile Alpin-Magazin-Karten & Fraunces-Überschriften */
+.info-card,
+.tip-card,
+.photo-card,
+.tour-card,
+.weather-card,
+.home-events-card,
+.map-wrapper,
+.daily-hub,
+.explorer-pass {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--shadow-card);
+}
+
+[data-theme="light"] .info-card,
+[data-theme="light"] .tip-card,
+[data-theme="light"] .photo-card,
+[data-theme="light"] .tour-card,
+[data-theme="light"] .weather-card,
+[data-theme="light"] .home-events-card,
+[data-theme="light"] .map-wrapper,
+[data-theme="light"] .daily-hub,
+[data-theme="light"] .explorer-pass {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), var(--shadow-card);
+}
+
+.info-card h3,
+.tip-card h3,
+.photo-caption h2,
+.photo-caption h3,
+.tour-body h2,
+.tour-body h3,
+.home-events-title {
+  font-family: var(--font-display);
+  font-weight: 630;
+  letter-spacing: -0.018em;
+}
+
+.tip-kicker,
+.info-card .label {
+  color: var(--warm-text);
+  letter-spacing: 0.08em;
+}
+
+.photo-card .img-frame.card-img {
+  aspect-ratio: 16 / 10;
+}
+
+/* 6. Karwendel-Bergkamm-Silhouette im Footer */
+footer {
+  position: relative;
+  margin-top: 5.5rem;
+  background-color: var(--bg-secondary);
+  border-top: 0;
+}
+
+footer::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: clamp(38px, 5vw, 68px);
+  background-color: var(--bg-secondary);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 80' preserveAspectRatio='none'%3E%3Cpath d='M0 80 L0 56 L92 36 L168 48 L268 18 L344 40 L422 26 L516 52 L608 12 L688 38 L764 24 L860 50 L956 14 L1042 42 L1128 22 L1220 46 L1320 20 L1392 40 L1440 30 L1440 80 Z' fill='%23000'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 80' preserveAspectRatio='none'%3E%3Cpath d='M0 80 L0 56 L92 36 L168 48 L268 18 L344 40 L422 26 L516 52 L608 12 L688 38 L764 24 L860 50 L956 14 L1042 42 L1128 22 L1220 46 L1320 20 L1392 40 L1440 30 L1440 80 Z' fill='%23000'/%3E%3C/svg%3E");
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.footer-logo .logo-wordmark {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.24rem;
+}
+
+.footer-heading {
+  color: var(--warm-text);
+  letter-spacing: 0.085em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-stage-media img,
+  .primary-nav a::after {
+    transition: none !important;
+  }
+
+  .hero-stage:hover .hero-stage-media img {
+    transform: none !important;
+  }
+}
+
+@media print {
+  body::after,
+  footer::before,
+  .site-header::before {
+    display: none !important;
+  }
+}
+
 

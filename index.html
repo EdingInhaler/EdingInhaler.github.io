@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="de-AT" data-theme="dark">
+<html lang="de-AT" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101311">
+  <meta name="theme-color" content="#f7f3eb">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://ipwho.is https://ipapi.co https://api.bigdatacloud.net https://guessr-api.terfens.me https://chat.terfens.me https://schach.terfens.me https://besirunner.terfens.me; frame-src https://www.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Terfens in Tirol – Gemeinde, Natur &amp; Ausflugsziele | terfens.me</title>
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Panoramablick auf Terfens in Tirol mit Pfarrkirche St. Juliana und den Bergen im Hintergrund">
   <meta name="twitter:card" content="summary_large_image">
   <!-- Inline SVG Favicon (Bergsilhouette) -->
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101311'/%3E%3Cpolygon points='8,45 26,16 42,45' fill='%23226b44'/%3E%3Cpolygon points='26,45 42,22 56,45' fill='%235cd390'/%3E%3Crect x='14' y='50' width='36' height='3' rx='1.5' fill='%23e0b262'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111613'/%3E%3Cpolygon points='8,45 26,16 42,45' fill='%231d5a43'/%3E%3Cpolygon points='26,45 42,22 56,45' fill='%236cd9ad'/%3E%3Crect x='14' y='50' width='36' height='3' rx='1.5' fill='%23ebb061'/%3E%3C/svg%3E">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -114,25 +114,47 @@
   </header>
 
   <main id="main-content" tabindex="-1">
-    <!-- Hero Bereich -->
-    <section class="hero reveal">
-      <div class="hero-text">
-        <span class="badge">Tirol &middot; Bezirk Schwaz &middot; Österreich</span>
-        <h1>Willkommen in Terfens</h1>
-        <p>
-          Eingebettet auf einer sonnigen Mittelgebirgsterrasse am Nordufer des Inns,
-          zwischen Schwaz und Innsbruck, verbindet Terfens alpine Natur mit
-          gewachsener Tiroler Dorfgeschichte.
-        </p>
-        <div class="hero-actions">
-          <a href="#highlights" class="btn btn-primary">Highlights entdecken</a>
-          <a href="#karte" class="btn btn-secondary">Zur Karte</a>
-          <a href="guessr.html" class="btn btn-secondary">TerfensGuessr spielen</a>
+    <!-- Hero Bereich: Full-Bleed Terfens Panorama-Bühne -->
+    <section class="hero hero--home reveal">
+      <div class="hero-stage">
+        <div class="img-frame panorama hero-stage-media">
+          <button type="button" class="img-trigger" aria-label="Panoramablick auf Terfens im Tiroler Inntal vergrößern">
+            <img
+              src="assets/img/terfens-panorama-1280.webp"
+              srcset="assets/img/terfens-panorama-640.webp 640w, assets/img/terfens-panorama-1280.webp 1280w, assets/img/terfens-panorama-1600.webp 1600w"
+              sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 720px) calc(100vw - 3rem), min(1132px, calc(100vw - 3rem))"
+              width="1280"
+              height="857"
+              fetchpriority="high"
+              decoding="sync"
+              data-full-url="assets/img/terfens-panorama-1600.webp"
+              data-artist="Haneburger"
+              data-license="Gemeinfrei / Public Domain"
+              data-source-url="https://commons.wikimedia.org/wiki/File:Terfens_from_west.JPG"
+              alt="Panoramablick auf Terfens im Tiroler Inntal mit Pfarrkirche St. Juliana">
+            <span class="img-placeholder-hint"><strong>Panoramablick auf Terfens im Tiroler Inntal</strong></span>
+          </button>
+        </div>
+        <div class="hero-stage-scrim" aria-hidden="true"></div>
+        <div class="hero-stage-content">
+          <p class="hero-coords">47&deg;&nbsp;20&prime;&nbsp;N &middot; 11&deg;&nbsp;39&prime;&nbsp;O &middot; 591&nbsp;m&nbsp;ü.&nbsp;A. &middot; Bezirk Schwaz</p>
+          <h1>Willkommen in Terfens</h1>
+          <p class="hero-lead">
+            Eingebettet auf einer sonnigen Mittelgebirgsterrasse am Nordufer des Inns,
+            zwischen Schwaz und Innsbruck, verbindet Terfens alpine Natur mit
+            gewachsener Tiroler Dorfgeschichte.
+          </p>
+          <div class="hero-actions">
+            <a href="#highlights" class="btn btn-primary">Highlights entdecken</a>
+            <a href="#karte" class="btn btn-hero-ghost">Zur Karte</a>
+            <a href="guessr.html" class="btn btn-hero-ghost">TerfensGuessr spielen</a>
+          </div>
         </div>
       </div>
+      <div class="photo-credit hero-stage-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Terfens_from_west.JPG" target="_blank" rel="noopener noreferrer">Gemeinfrei / Public Domain (Wikimedia)</a></div>
 
-      <!-- Kompakte Kennzahlen-Leiste -->
-      <ul class="stats-bar" aria-label="Gemeinde-Eckdaten">
+      <!-- Architektonische Gipfeltafel / Gemeinde-Eckdaten -->
+      <ul class="stats-bar stats-bar--editorial" aria-label="Gemeinde-Eckdaten">
         <li class="stat-item">
           <span class="stat-label">Seehöhe</span>
           <span class="stat-value" data-count-to="591" data-count-decimals="0" data-count-suffix="&nbsp;m&nbsp;ü.&nbsp;A.">591&nbsp;m&nbsp;ü.&nbsp;A.</span>
@@ -150,28 +172,6 @@
           <span class="stat-value" data-count-to="15.22" data-count-decimals="2" data-count-suffix="&nbsp;km²">15,22&nbsp;km&sup2;</span>
         </li>
       </ul>
-
-      <div class="media-block">
-        <div class="img-frame panorama">
-          <button type="button" class="img-trigger" aria-label="Panoramablick auf Terfens im Tiroler Inntal vergrößern">
-            <img
-              src="assets/img/terfens-panorama-1280.webp"
-              srcset="assets/img/terfens-panorama-640.webp 640w, assets/img/terfens-panorama-1280.webp 1280w, assets/img/terfens-panorama-1600.webp 1600w"
-              sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 720px) calc(100vw - 3rem), min(1092px, calc(100vw - 3rem))"
-              width="1280"
-              height="857"
-              fetchpriority="high"
-              decoding="sync"
-              data-full-url="assets/img/terfens-panorama-1600.webp"
-              data-artist="Haneburger"
-              data-license="Gemeinfrei / Public Domain"
-              data-source-url="https://commons.wikimedia.org/wiki/File:Terfens_from_west.JPG"
-              alt="Panoramablick auf Terfens im Tiroler Inntal mit Pfarrkirche St. Juliana">
-            <span class="img-placeholder-hint"><strong>Panoramablick auf Terfens im Tiroler Inntal</strong></span>
-          </button>
-        </div>
-        <div class="photo-credit">Foto: Haneburger &middot; <a href="https://commons.wikimedia.org/wiki/File:Terfens_from_west.JPG" target="_blank" rel="noopener noreferrer">Gemeinfrei / Public Domain (Wikimedia)</a></div>
-      </div>
     </section>
 
     <!-- Eckdaten & Ortsteile -->

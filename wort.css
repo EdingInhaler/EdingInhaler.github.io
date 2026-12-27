@@ -157,8 +157,8 @@
 }
 
 .wort-tile.is-correct {
-  background: #226b44;
-  border-color: #226b44;
+  background: var(--accent);
+  border-color: var(--accent);
   color: #ffffff;
 }
 
@@ -288,8 +288,8 @@
 }
 
 .wort-key.is-correct {
-  background: #226b44;
-  border-color: #226b44;
+  background: var(--accent);
+  border-color: var(--accent);
   color: #ffffff;
 }
 
@@ -338,7 +338,7 @@
 }
 
 .wort-legend--correct {
-  background: #226b44;
+  background: var(--accent);
   color: #ffffff;
 }
 
