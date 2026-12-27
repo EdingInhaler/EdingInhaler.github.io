@@ -36,6 +36,8 @@ const toPublicUser = (row) => {
     dailyLastDate: row.daily_last_date ?? '',
     fairplayWarnings: row.fairplay_warnings ?? 0,
     fairplayRestricted: Boolean(row.fairplay_restricted),
+    banned: Boolean(row.banned),
+    banReason: row.ban_reason ?? '',
     createdAt: row.created_at
   };
 };
@@ -184,6 +186,17 @@ export class SchachDatabase {
       );
 
       CREATE INDEX IF NOT EXISTS idx_fairplay_reports_reported ON fairplay_reports(reported_user_id, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS admin_audit_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        action TEXT NOT NULL,
+        target TEXT NOT NULL DEFAULT '',
+        details TEXT NOT NULL DEFAULT '',
+        admin_ip TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_log(created_at DESC, id DESC);
     `);
 
     // Idempotent column migrations for pre-existing databases
@@ -193,6 +206,9 @@ export class SchachDatabase {
     this.addColumnIfMissing('users', 'daily_last_date', "TEXT NOT NULL DEFAULT ''");
     this.addColumnIfMissing('users', 'fairplay_warnings', 'INTEGER NOT NULL DEFAULT 0');
     this.addColumnIfMissing('users', 'fairplay_restricted', 'INTEGER NOT NULL DEFAULT 0');
+    this.addColumnIfMissing('users', 'banned', 'INTEGER NOT NULL DEFAULT 0');
+    this.addColumnIfMissing('users', 'ban_reason', "TEXT NOT NULL DEFAULT ''");
+    this.addColumnIfMissing('fairplay_reports', 'status', "TEXT NOT NULL DEFAULT 'open'");
   }
 
   addColumnIfMissing(table, column, definition) {
@@ -283,6 +299,13 @@ export class SchachDatabase {
     const candidateBuf = Buffer.from(candidateHex, 'hex');
     if (!row || expectedBuf.length !== candidateBuf.length) return null;
     if (!timingSafeEqual(expectedBuf, candidateBuf)) return null;
+    if (row.banned) {
+      const reason = String(row.ban_reason || '').trim();
+      throw Object.assign(
+        new Error(reason ? `Konto gesperrt: ${reason}` : 'Dieses Konto wurde gesperrt.'),
+        { status: 403, code: 'ACCOUNT_BANNED' }
+      );
+    }
     return toPublicUser(row);
   }
 
@@ -298,6 +321,13 @@ export class SchachDatabase {
     const candidateBuf = Buffer.from(candidateHex, 'hex');
     if (!row || expectedBuf.length !== candidateBuf.length) return null;
     if (!timingSafeEqual(expectedBuf, candidateBuf)) return null;
+    if (row.banned) {
+      const reason = String(row.ban_reason || '').trim();
+      throw Object.assign(
+        new Error(reason ? `Konto gesperrt: ${reason}` : 'Dieses Konto wurde gesperrt.'),
+        { status: 403, code: 'ACCOUNT_BANNED' }
+      );
+    }
     return toPublicUser(row);
   }
 
@@ -325,7 +355,7 @@ export class SchachDatabase {
       SELECT u.*
       FROM sessions s
       JOIN users u ON u.id = s.user_id
-      WHERE s.token = ? AND s.expires_at > ?
+      WHERE s.token = ? AND s.expires_at > ? AND u.banned = 0
     `).get(token, now);
     return toPublicUser(row);
   }
@@ -702,6 +732,232 @@ export class SchachDatabase {
       restricted: Boolean(row.fairplay_restricted),
       recentFlags
     };
+  }
+
+  getAdminOverviewStats() {
+    const users = this.db.prepare(`
+      SELECT
+        COUNT(*) AS total,
+        SUM(CASE WHEN banned = 1 THEN 1 ELSE 0 END) AS banned,
+        SUM(CASE WHEN fairplay_restricted = 1 THEN 1 ELSE 0 END) AS restricted
+      FROM users
+    `).get();
+    const games = this.db.prepare('SELECT COUNT(*) AS total FROM games').get();
+    const flags = this.db.prepare('SELECT COUNT(*) AS total FROM fairplay_flags').get();
+    const reports = this.db.prepare(`
+      SELECT
+        COUNT(*) AS total,
+        SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_count
+      FROM fairplay_reports
+    `).get();
+    return {
+      totalUsers: Number(users?.total || 0),
+      bannedUsers: Number(users?.banned || 0),
+      restrictedUsers: Number(users?.restricted || 0),
+      totalGames: Number(games?.total || 0),
+      totalFlags: Number(flags?.total || 0),
+      openReports: Number(reports?.open_count || 0),
+      totalReports: Number(reports?.total || 0)
+    };
+  }
+
+  listUsersForAdmin({ search = '', limit = 100 } = {}) {
+    const safeLimit = Math.max(1, Math.min(250, Math.floor(Number(limit) || 100)));
+    const q = String(search || '').trim().toLowerCase();
+    const sql = q
+      ? `
+        SELECT u.*, (SELECT COUNT(*) FROM fairplay_flags f WHERE f.user_id = u.id) AS flag_count
+        FROM users u
+        WHERE u.username_lower LIKE ?
+        ORDER BY u.fairplay_restricted DESC, u.banned DESC, u.fairplay_warnings DESC, u.created_at DESC, u.id DESC
+        LIMIT ?
+      `
+      : `
+        SELECT u.*, (SELECT COUNT(*) FROM fairplay_flags f WHERE f.user_id = u.id) AS flag_count
+        FROM users u
+        ORDER BY u.fairplay_restricted DESC, u.banned DESC, u.fairplay_warnings DESC, u.created_at DESC, u.id DESC
+        LIMIT ?
+      `;
+    const rows = q
+      ? this.db.prepare(sql).all(`%${q}%`, safeLimit)
+      : this.db.prepare(sql).all(safeLimit);
+    return rows.map((row) => ({
+      ...toPublicUser(row),
+      flagCount: Number(row.flag_count || 0)
+    }));
+  }
+
+  listFairPlayFlagsForAdmin(limit = 100) {
+    const safeLimit = Math.max(1, Math.min(250, Math.floor(Number(limit) || 100)));
+    const rows = this.db.prepare(`
+      SELECT f.id, f.game_id, f.user_id, f.score, f.reasons, f.stats_json, f.created_at,
+             u.username, u.fairplay_warnings, u.fairplay_restricted, u.banned
+      FROM fairplay_flags f
+      JOIN users u ON u.id = f.user_id
+      ORDER BY f.created_at DESC, f.id DESC
+      LIMIT ?
+    `).all(safeLimit);
+    return rows.map((row) => {
+      let stats = {};
+      try {
+        stats = row.stats_json ? JSON.parse(row.stats_json) : {};
+      } catch {
+        stats = {};
+      }
+      return {
+        id: row.id,
+        gameId: row.game_id,
+        userId: row.user_id,
+        username: row.username,
+        score: Number(row.score || 0),
+        reasons: row.reasons ? row.reasons.split(',').filter(Boolean) : [],
+        stats,
+        userWarnings: Number(row.fairplay_warnings || 0),
+        userRestricted: Boolean(row.fairplay_restricted),
+        userBanned: Boolean(row.banned),
+        createdAt: row.created_at
+      };
+    });
+  }
+
+  listFairPlayReportsForAdmin(limit = 100) {
+    const safeLimit = Math.max(1, Math.min(250, Math.floor(Number(limit) || 100)));
+    const rows = this.db.prepare(`
+      SELECT r.id, r.game_id, r.reporter_user_id, r.reported_user_id, r.reason, r.details, r.status, r.created_at,
+             rep.username AS reporter_name,
+             tgt.username AS reported_name,
+             tgt.banned AS reported_banned,
+             tgt.fairplay_restricted AS reported_restricted
+      FROM fairplay_reports r
+      LEFT JOIN users rep ON rep.id = r.reporter_user_id
+      LEFT JOIN users tgt ON tgt.id = r.reported_user_id
+      ORDER BY CASE WHEN r.status = 'open' THEN 0 ELSE 1 END, r.created_at DESC, r.id DESC
+      LIMIT ?
+    `).all(safeLimit);
+    return rows.map((row) => ({
+      id: row.id,
+      gameId: row.game_id,
+      reporterUserId: row.reporter_user_id,
+      reporterName: row.reporter_name || 'Gelöscht',
+      reportedUserId: row.reported_user_id,
+      reportedName: row.reported_name || null,
+      reportedBanned: Boolean(row.reported_banned),
+      reportedRestricted: Boolean(row.reported_restricted),
+      reason: row.reason,
+      details: row.details || '',
+      status: row.status || 'open',
+      createdAt: row.created_at
+    }));
+  }
+
+  setUserFairPlayRestricted(userId, restricted) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const res = this.db.prepare('UPDATE users SET fairplay_restricted = ? WHERE id = ?').run(restricted ? 1 : 0, id);
+    if (Number(res.changes || 0) === 0) return null;
+    return this.getUserPublicById(id);
+  }
+
+  setUserBanned(userId, banned, reason = '') {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const cleanReason = banned ? String(reason || '').trim().slice(0, 200) : '';
+    this.db.exec('BEGIN IMMEDIATE;');
+    try {
+      const res = this.db.prepare('UPDATE users SET banned = ?, ban_reason = ? WHERE id = ?').run(banned ? 1 : 0, cleanReason, id);
+      if (Number(res.changes || 0) === 0) {
+        this.db.exec('COMMIT;');
+        return null;
+      }
+      if (banned) {
+        this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+      }
+      this.db.exec('COMMIT;');
+      return this.getUserPublicById(id);
+    } catch (err) {
+      try { this.db.exec('ROLLBACK;'); } catch {}
+      throw err;
+    }
+  }
+
+  clearUserFairPlayFlags(userId) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    this.db.exec('BEGIN IMMEDIATE;');
+    try {
+      const exists = this.db.prepare('SELECT id FROM users WHERE id = ?').get(id);
+      if (!exists) {
+        this.db.exec('COMMIT;');
+        return null;
+      }
+      this.db.prepare('DELETE FROM fairplay_flags WHERE user_id = ?').run(id);
+      this.db.prepare('UPDATE users SET fairplay_warnings = 0, fairplay_restricted = 0 WHERE id = ?').run(id);
+      this.db.exec('COMMIT;');
+      return this.getUserPublicById(id);
+    } catch (err) {
+      try { this.db.exec('ROLLBACK;'); } catch {}
+      throw err;
+    }
+  }
+
+  revokeUserSessions(userId) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return 0;
+    const res = this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+    return Number(res.changes || 0);
+  }
+
+  deleteUserById(userId) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return false;
+    const res = this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    return Number(res.changes || 0) > 0;
+  }
+
+  updateFairPlayReportStatus(reportId, status) {
+    const id = Number(reportId);
+    const allowed = new Set(['open', 'reviewed', 'dismissed']);
+    if (!Number.isInteger(id) || id <= 0 || !allowed.has(status)) return null;
+    const res = this.db.prepare('UPDATE fairplay_reports SET status = ? WHERE id = ?').run(status, id);
+    if (Number(res.changes || 0) === 0) return null;
+    const row = this.db.prepare('SELECT * FROM fairplay_reports WHERE id = ?').get(id);
+    return row
+      ? {
+          id: row.id,
+          gameId: row.game_id,
+          reason: row.reason,
+          status: row.status,
+          createdAt: row.created_at
+        }
+      : null;
+  }
+
+  recordAdminAudit({ action, target = '', details = '', adminIp = '' }) {
+    const cleanAction = String(action || '').trim().slice(0, 64);
+    if (!cleanAction) return;
+    this.db.prepare(
+      'INSERT INTO admin_audit_log (action, target, details, admin_ip) VALUES (?, ?, ?, ?)'
+    ).run(
+      cleanAction,
+      String(target || '').trim().slice(0, 80),
+      String(details || '').trim().slice(0, 300),
+      String(adminIp || '').trim().slice(0, 64)
+    );
+  }
+
+  listAdminAuditLog(limit = 100) {
+    const safeLimit = Math.max(1, Math.min(250, Math.floor(Number(limit) || 100)));
+    const rows = this.db.prepare(
+      'SELECT id, action, target, details, admin_ip, created_at FROM admin_audit_log ORDER BY id DESC LIMIT ?'
+    ).all(safeLimit);
+    return rows.map((row) => ({
+      id: row.id,
+      action: row.action,
+      target: row.target,
+      details: row.details,
+      adminIp: row.admin_ip,
+      createdAt: row.created_at
+    }));
   }
 
   close() {

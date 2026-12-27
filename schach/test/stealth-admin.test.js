@@ -1,0 +1,241 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { normalizeAdminPath } from '../server/admin/admin-router.js';
+
+process.env.SCHACH_NO_LISTEN = '1';
+const { createServerApp } = await import('../server/main.js');
+const schachRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+test('normalizeAdminPath enforces stealth slug rules and blocks reserved prefixes', () => {
+  assert.equal(normalizeAdminPath(''), '');
+  assert.equal(normalizeAdminPath('short'), '');
+  assert.equal(normalizeAdminPath('api'), '');
+  assert.equal(normalizeAdminPath('/socket.io/'), '');
+  assert.equal(normalizeAdminPath('invalid path with spaces'), '');
+  assert.equal(normalizeAdminPath('/ctrl_9f8e7d6c5b4a/'), 'ctrl_9f8e7d6c5b4a');
+});
+
+test('stealth admin panel is disabled by default when env vars are unset', async () => {
+  const server = createServerApp({ dbPath: ':memory:', adminPath: '', adminToken: '' });
+  await new Promise((res) => server.httpServer.listen(0, '127.0.0.1', res));
+  const { port } = server.httpServer.address();
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    const res = await fetch(`${base}/api/admin/overview`);
+    assert.equal(res.status, 404);
+    const body = await res.json();
+    assert.equal(body.error, 'Not found');
+  } finally {
+    await new Promise((res) => server.io.close(() => server.httpServer.close(res)));
+    server.dispose();
+  }
+});
+
+test('stealth admin serves secret UI with noindex/no-store headers and enforces full moderation lifecycle', async () => {
+  const secretPath = 'ctrl_test_9a8b7c6d5e4f';
+  const secretToken = 'super-secret-admin-token-123456';
+  const server = createServerApp({
+    dbPath: ':memory:',
+    adminPath: secretPath,
+    adminToken: secretToken
+  });
+  await new Promise((res) => server.httpServer.listen(0, '127.0.0.1', res));
+  const { port } = server.httpServer.address();
+  const base = `http://127.0.0.1:${port}`;
+  const adminBase = `${base}/${secretPath}`;
+
+  try {
+    // Secret HTML page responds with stealth headers
+    const pageRes = await fetch(adminBase);
+    assert.equal(pageRes.status, 200);
+    assert.equal(pageRes.headers.get('x-robots-tag'), 'noindex, nofollow, noarchive');
+    assert.match(pageRes.headers.get('cache-control') || '', /no-store/);
+    assert.equal(pageRes.headers.get('referrer-policy'), 'no-referrer');
+    const html = await pageRes.text();
+    assert.ok(html.includes(`data-base-path="/${secretPath}"`));
+
+    // Unauthenticated API access rejected
+    const unauthOverview = await fetch(`${adminBase}/api/overview`);
+    assert.equal(unauthOverview.status, 401);
+
+    // Wrong token rejected
+    const badLogin = await fetch(`${adminBase}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: 'wrong-token-value-123456' })
+    });
+    assert.equal(badLogin.status, 401);
+
+    // Valid login sets HttpOnly SameSite=Strict cookie scoped to secret path
+    const goodLogin = await fetch(`${adminBase}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: secretToken })
+    });
+    assert.equal(goodLogin.status, 200);
+    const setCookie = goodLogin.headers.get('set-cookie') || '';
+    assert.ok(setCookie.includes('HttpOnly'));
+    assert.ok(setCookie.includes('SameSite=Strict'));
+    assert.ok(setCookie.includes(`Path=/${secretPath}`));
+    const adminCookie = setCookie.split(';')[0];
+
+    // Create a player account, flag it, and file a report
+    const regRes = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'SuspectOne', password: 'password123' })
+    });
+    assert.equal(regRes.status, 201);
+    const playerCookie = regRes.headers.get('set-cookie').split(';')[0];
+    const { user: player } = await regRes.json();
+
+    const repUserRes = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'ReporterOne', password: 'password123' })
+    });
+    assert.equal(repUserRes.status, 201);
+    const reporterCookie = repUserRes.headers.get('set-cookie').split(';')[0];
+
+    server.db.recordFairPlayFlag({
+      gameId: 'TESTG1',
+      userId: player.id,
+      score: 78,
+      reasons: ['frequent_tab_switching'],
+      stats: { tabSwitches: 8 }
+    });
+
+    const repRes = await fetch(`${base}/api/fairplay/report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: reporterCookie },
+      body: JSON.stringify({ gameId: 'TESTG1', reason: 'engine', details: 'Verdächtig' })
+    });
+    assert.equal(repRes.status, 201);
+    const { report } = await repRes.json();
+
+    // Overview & fairplay endpoints
+    const ovRes = await fetch(`${adminBase}/api/overview`, { headers: { Cookie: adminCookie } });
+    assert.equal(ovRes.status, 200);
+    const ov = await ovRes.json();
+    assert.equal(ov.stats.totalUsers, 2);
+    assert.equal(ov.stats.totalFlags, 1);
+    assert.equal(ov.stats.openReports, 1);
+
+    const fpRes = await fetch(`${adminBase}/api/fairplay`, { headers: { Cookie: adminCookie } });
+    assert.equal(fpRes.status, 200);
+    const fp = await fpRes.json();
+    assert.equal(fp.flags.length, 1);
+    assert.equal(fp.reports.length, 1);
+
+    // Users list
+    const usersRes = await fetch(`${adminBase}/api/users?q=suspect`, { headers: { Cookie: adminCookie } });
+    assert.equal(usersRes.status, 200);
+    const usersData = await usersRes.json();
+    assert.equal(usersData.items.length, 1);
+    assert.equal(usersData.items[0].username, 'SuspectOne');
+
+    // Restrict & unrestrict
+    const restrictRes = await fetch(`${adminBase}/api/users/${player.id}/restrict`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ restricted: true })
+    });
+    assert.equal(restrictRes.status, 200);
+    assert.equal((await restrictRes.json()).user.fairplayRestricted, true);
+
+    // Clear flags
+    const clearRes = await fetch(`${adminBase}/api/users/${player.id}/clear-flags`, {
+      method: 'POST',
+      headers: { Cookie: adminCookie }
+    });
+    assert.equal(clearRes.status, 200);
+    const cleared = (await clearRes.json()).user;
+    assert.equal(cleared.fairplayWarnings, 0);
+    assert.equal(cleared.fairplayRestricted, false);
+
+    // Ban invalidates existing user session and blocks subsequent login with 403
+    const banRes = await fetch(`${adminBase}/api/users/${player.id}/ban`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ banned: true, reason: 'Engine-Nutzung' })
+    });
+    assert.equal(banRes.status, 200);
+    assert.equal((await banRes.json()).user.banned, true);
+
+    const meAfterBan = await fetch(`${base}/api/auth/me`, { headers: { Cookie: playerCookie } });
+    assert.equal((await meAfterBan.json()).user, null);
+
+    const loginAfterBan = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'SuspectOne', password: 'password123' })
+    });
+    assert.equal(loginAfterBan.status, 403);
+    assert.equal((await loginAfterBan.json()).banned, true);
+
+    // Unban restores login
+    const unbanRes = await fetch(`${adminBase}/api/users/${player.id}/ban`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ banned: false })
+    });
+    assert.equal(unbanRes.status, 200);
+    assert.equal((await unbanRes.json()).user.banned, false);
+
+    const loginAfterUnban = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'SuspectOne', password: 'password123' })
+    });
+    assert.equal(loginAfterUnban.status, 200);
+
+    // Report status update
+    const repStatusRes = await fetch(`${adminBase}/api/reports/${report.id}/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ status: 'reviewed' })
+    });
+    assert.equal(repStatusRes.status, 200);
+    assert.equal((await repStatusRes.json()).report.status, 'reviewed');
+
+    // Delete user
+    const delRes = await fetch(`${adminBase}/api/users/${player.id}`, {
+      method: 'DELETE',
+      headers: { Cookie: adminCookie }
+    });
+    assert.equal(delRes.status, 200);
+    assert.equal(server.db.getUserPublicById(player.id), null);
+
+    // Audit log captured all actions
+    const auditRes = await fetch(`${adminBase}/api/audit`, { headers: { Cookie: adminCookie } });
+    assert.equal(auditRes.status, 200);
+    const { items: auditItems } = await auditRes.json();
+    const actions = new Set(auditItems.map((a) => a.action));
+    assert.ok(actions.has('admin_login'));
+    assert.ok(actions.has('admin_login_failed'));
+    assert.ok(actions.has('user_restrict'));
+    assert.ok(actions.has('user_clear_flags'));
+    assert.ok(actions.has('user_ban'));
+    assert.ok(actions.has('user_unban'));
+    assert.ok(actions.has('report_status'));
+    assert.ok(actions.has('user_delete'));
+  } finally {
+    await new Promise((res) => server.io.close(() => server.httpServer.close(res)));
+    server.dispose();
+  }
+});
+
+test('public build output and service worker do not leak any admin files or references', () => {
+  const pubDir = resolve(schachRoot, 'server/public');
+  if (!existsSync(pubDir)) return;
+  const entries = readdirSync(pubDir);
+  assert.ok(!entries.some((name) => name.toLowerCase().includes('admin')), `Found admin file in server/public: ${entries.join(', ')}`);
+  const swPath = resolve(pubDir, 'sw.js');
+  if (existsSync(swPath)) {
+    const swText = readFileSync(swPath, 'utf8');
+    assert.ok(!swText.toLowerCase().includes('admin'), 'sw.js must not reference admin assets');
+  }
+});

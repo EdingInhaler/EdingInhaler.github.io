@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="de-AT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#1b1917">
+  <title>Stealth Admin</title>
+  <link rel="stylesheet" href="__BASE_PATH__/styles.css">
+  <script src="__BASE_PATH__/app.js" defer></script>
+</head>
+<body data-base-path="__BASE_PATH__">
+  <section id="login-view" class="login-backdrop">
+    <div class="login-card">
+      <div class="brand-row">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1>Terfens Schach &middot; Admin</h1>
+      </div>
+      <p class="muted">Geschützter Moderationsbereich. Bitte Admin-Token eingeben.</p>
+      <form id="login-form" novalidate>
+        <label for="token-input">Admin-Token</label>
+        <input id="token-input" type="password" autocomplete="current-password" placeholder="ADMIN_TOKEN" required>
+        <button id="login-btn" type="submit" class="btn btn-primary">Anmelden</button>
+        <p id="login-error" class="form-error" role="alert"></p>
+      </form>
+    </div>
+  </section>
+
+  <div id="dashboard-view" class="app-shell is-hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <strong>Stealth Moderation</strong>
+        <span id="live-pill" class="pill pill-ok">Verbunden</span>
+      </div>
+      <div class="topbar-right">
+        <button id="refresh-btn" type="button" class="btn btn-ghost">Aktualisieren</button>
+        <button id="logout-btn" type="button" class="btn btn-danger-outline">Abmelden</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Admin-Bereiche">
+      <button type="button" class="tab-btn is-active" data-tab="overview" role="tab" aria-selected="true">Übersicht &amp; Räume</button>
+      <button type="button" class="tab-btn" data-tab="fairplay" role="tab" aria-selected="false">Fair-Play &amp; Meldungen</button>
+      <button type="button" class="tab-btn" data-tab="users" role="tab" aria-selected="false">Benutzer</button>
+      <button type="button" class="tab-btn" data-tab="audit" role="tab" aria-selected="false">Audit-Log</button>
+    </nav>
+
+    <p id="status-banner" class="status-banner is-hidden" role="status"></p>
+
+    <main class="content">
+      <section id="tab-overview" class="tab-panel" role="tabpanel">
+        <div id="kpi-grid" class="kpi-grid"></div>
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2>Live-Räume &amp; Partien</h2>
+            <span id="rooms-count" class="muted">0 Räume</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Raum-ID</th>
+                  <th>Status</th>
+                  <th>Modus</th>
+                  <th>Weiß (Tab-Wechsel)</th>
+                  <th>Schwarz (Tab-Wechsel)</th>
+                  <th>Züge</th>
+                  <th>Zuschauer</th>
+                  <th>Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="rooms-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-fairplay" class="tab-panel is-hidden" role="tabpanel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2>Spieler-Meldungen</h2>
+            <span id="reports-count" class="muted">0 Meldungen</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Zeit</th>
+                  <th>Partie</th>
+                  <th>Melder</th>
+                  <th>Gemeldeter Spieler</th>
+                  <th>Grund &amp; Details</th>
+                  <th>Status</th>
+                  <th>Aktionen</th>
+                </tr>
+              </thead>
+              <tbody id="reports-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2>Automatische Anti-Cheat-Flags</h2>
+            <span id="flags-count" class="muted">0 Flags</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Zeit</th>
+                  <th>Spieler</th>
+                  <th>Partie</th>
+                  <th>Score</th>
+                  <th>Muster / Gründe</th>
+                  <th>Status</th>
+                  <th>Aktionen</th>
+                </tr>
+              </thead>
+              <tbody id="flags-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-users" class="tab-panel is-hidden" role="tabpanel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2>Benutzerverwaltung</h2>
+            <div class="search-row">
+              <input id="user-search" type="search" placeholder="Benutzername suchen…">
+              <button id="user-search-btn" type="button" class="btn btn-ghost">Suchen</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Benutzer</th>
+                  <th>Elo (Bu / Bl / Ra)</th>
+                  <th>Partien</th>
+                  <th>Fair-Play</th>
+                  <th>Status</th>
+                  <th>Aktionen</th>
+                </tr>
+              </thead>
+              <tbody id="users-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-audit" class="tab-panel is-hidden" role="tabpanel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2>Admin Audit-Log</h2>
+            <span id="audit-count" class="muted">0 Einträge</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Zeitpunkt</th>
+                  <th>Aktion</th>
+                  <th>Ziel</th>
+                  <th>Details</th>
+                  <th>IP</th>
+                </tr>
+              </thead>
+              <tbody id="audit-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
 import { SchachDatabase, defaultDbPath } from './db.js';
+import { createStealthAdminRouter, normalizeAdminPath } from './admin/admin-router.js';
 import { VALID_CATEGORIES } from './elo.js';
 import { GameManager } from './game-manager.js';
 import {
@@ -37,7 +38,9 @@ export const createServerApp = ({
   maxRooms,
   allowedOrigins = parseExtraOrigins(process.env.ALLOWED_ORIGINS),
   nodeEnv = process.env.NODE_ENV || 'development',
-  requireAuthForSocket = true
+  requireAuthForSocket = true,
+  adminPath = process.env.ADMIN_PATH || '',
+  adminToken = process.env.ADMIN_TOKEN || ''
 } = {}) => {
   const allowLocalhost = nodeEnv !== 'production';
   const originOpts = { allowLocalhost };
@@ -196,7 +199,11 @@ export const createServerApp = ({
       const session = db.createSession(user.id);
       response.setHeader('Set-Cookie', buildSessionCookie(session.token, { secure: isSecureRequest(request) }));
       response.json({ user });
-    } catch {
+    } catch (error) {
+      if (error?.status === 403) {
+        response.status(403).json({ error: error.message || 'Dieses Konto wurde gesperrt.', banned: true });
+        return;
+      }
       response.status(500).json({ error: 'Anmeldung fehlgeschlagen.' });
     }
   });
@@ -374,6 +381,28 @@ export const createServerApp = ({
     response.json(profile);
   });
 
+  app.use('/api', (_request, response) => {
+    response.status(404).json({ error: 'Not found' });
+  });
+
+  const normalizedAdminPath = normalizeAdminPath(adminPath);
+  const validAdminToken = typeof adminToken === 'string' && adminToken.trim().length >= 16;
+  const adminInstance = normalizedAdminPath && validAdminToken
+    ? createStealthAdminRouter({
+        mountPath: normalizedAdminPath,
+        adminToken: adminToken.trim(),
+        db,
+        games,
+        io,
+        allowedOrigins,
+        originOpts,
+        isSecureRequest
+      })
+    : null;
+  if (adminInstance) {
+    app.use(`/${normalizedAdminPath}`, adminInstance.router);
+  }
+
   app.use('/engine', express.static(resolve(builtClient, 'engine'), {
     index: false,
     maxAge: '1y',
@@ -431,6 +460,7 @@ export const createServerApp = ({
   });
 
   const dispose = () => {
+    adminInstance?.dispose();
     games.dispose();
     authLimiter.dispose();
     apiLimiter.dispose();

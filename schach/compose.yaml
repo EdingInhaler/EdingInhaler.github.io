@@ -21,6 +21,8 @@ services:
       RECONNECT_GRACE_MS: 60000
       ALLOWED_ORIGINS: https://schach.terfens.me
       NODE_OPTIONS: "--max-old-space-size=320"
+      ADMIN_PATH: ${ADMIN_PATH:-}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
     volumes:
       - schach_data:/app/data
     mem_limit: 512m

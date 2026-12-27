@@ -203,6 +203,88 @@ export class GameManager {
     return count;
   }
 
+  queueCount() {
+    let count = 0;
+    for (const entries of this.queues.values()) {
+      if (Array.isArray(entries)) count += entries.length;
+    }
+    return count;
+  }
+
+  listActiveRoomsForAdmin() {
+    const items = [];
+    for (const game of this.games.values()) {
+      items.push({
+        id: game.id,
+        status: game.status,
+        timeControl: game.timeControlId,
+        category: game.category,
+        movesCount: game.chess.history().length,
+        white: game.players.w
+          ? {
+              name: game.players.w.name,
+              userId: game.players.w.userId ?? null,
+              connected: Boolean(game.players.w.connected),
+              tabSwitches: game.fairplay?.w?.tabSwitches ?? 0
+            }
+          : null,
+        black: game.players.b
+          ? {
+              name: game.players.b.name,
+              userId: game.players.b.userId ?? null,
+              connected: Boolean(game.players.b.connected),
+              tabSwitches: game.fairplay?.b?.tabSwitches ?? 0
+            }
+          : null,
+        spectators: game.spectators?.size ?? 0,
+        createdAt: game.createdAt ? new Date(game.createdAt).toISOString() : null
+      });
+    }
+    return items.sort((a, b) => {
+      const order = { active: 0, waiting: 1, finished: 2 };
+      return (order[a.status] ?? 9) - (order[b.status] ?? 9);
+    });
+  }
+
+  disconnectUserSockets(userId, reason = 'Sitzung wurde beendet.') {
+    const targetId = Number(userId);
+    if (!Number.isInteger(targetId) || targetId <= 0 || !this.io?.sockets?.sockets) return 0;
+    let disconnected = 0;
+    for (const socket of this.io.sockets.sockets.values()) {
+      if (socket.data?.user?.id === targetId) {
+        this.emitError(socket, reason);
+        socket.disconnect(true);
+        disconnected += 1;
+      }
+    }
+    return disconnected;
+  }
+
+  forceAbortGame(gameId, reason = 'admin_abort') {
+    const cleanId = String(gameId || '').trim().toUpperCase();
+    const game = this.games.get(cleanId);
+    if (!game || game.status === 'finished') return false;
+    if (game.status === 'active') {
+      this.finish(game, '1/2-1/2', reason);
+      return true;
+    }
+    // Waiting room: notify players, unlink sessions, delete room
+    this.io.to(game.id).emit('game:error', { message: 'Dieser Raum wurde von einem Administrator geschlossen.' });
+    this.io.to(game.id).emit('room:closed', { gameId: game.id });
+    for (const color of ['w', 'b']) {
+      const tok = game.players[color]?.token;
+      if (!tok) continue;
+      const sess = this.sessions.get(tok);
+      if (sess && sess.gameId === game.id) {
+        sess.gameId = null;
+        sess.color = null;
+      }
+    }
+    this.games.delete(game.id);
+    this.broadcastLobbyStats();
+    return true;
+  }
+
   lobbyStatsPayload() {
     const onlinePlayers = this.io?.engine?.clientsCount ?? this.io?.sockets?.sockets?.size ?? 0;
     let activeGames = 0;
