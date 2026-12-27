@@ -19,11 +19,12 @@ services:
       DATA_DIR: /app/data
       MAX_ROOMS: 100
       RECONNECT_GRACE_MS: 60000
-      ALLOWED_ORIGINS: https://schach.terfens.me
+      ALLOWED_ORIGINS: https://schach.terfens.me,https://terfens.me,https://www.terfens.me
       NODE_OPTIONS: "--max-old-space-size=320"
       ADMIN_PATH: ${ADMIN_PATH:-}
       ADMIN_TOKEN: ${ADMIN_TOKEN:-}
       MAX_ACCOUNTS_PER_IP: ${MAX_ACCOUNTS_PER_IP:-1}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-.terfens.me}
     volumes:
       - schach_data:/app/data
     mem_limit: 512m

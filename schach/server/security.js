@@ -1,7 +1,9 @@
 export const SESSION_COOKIE_NAME = 'schach_sid';
 
 const DEFAULT_ALLOWED_ORIGINS = new Set([
-  'https://schach.terfens.me'
+  'https://schach.terfens.me',
+  'https://terfens.me',
+  'https://www.terfens.me'
 ]);
 
 export const parseExtraOrigins = (raw) => {
@@ -129,7 +131,23 @@ export const parseCookies = (header) => {
   return cookies;
 };
 
-export const buildSessionCookie = (token, { secure = false, maxAgeSec = 30 * 86400 } = {}) => {
+export const resolveCookieDomain = (request, configuredDomain) => {
+  const raw = String(configuredDomain || '').trim().toLowerCase();
+  if (!raw || !/^\.?[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(raw)) return '';
+  const host = String(request?.headers?.['x-forwarded-host'] || request?.headers?.host || '')
+    .split(',')[0]
+    .trim()
+    .split(':')[0]
+    .toLowerCase();
+  if (!host || host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return '';
+  const bare = raw.startsWith('.') ? raw.slice(1) : raw;
+  if (host === bare || host.endsWith(`.${bare}`)) {
+    return `.${bare}`;
+  }
+  return '';
+};
+
+export const buildSessionCookie = (token, { secure = false, maxAgeSec = 30 * 86400, domain = '' } = {}) => {
   const parts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'Path=/',
@@ -137,11 +155,12 @@ export const buildSessionCookie = (token, { secure = false, maxAgeSec = 30 * 864
     'SameSite=Lax',
     `Max-Age=${Math.max(0, Math.floor(maxAgeSec))}`
   ];
+  if (domain) parts.push(`Domain=${domain}`);
   if (secure) parts.push('Secure');
   return parts.join('; ');
 };
 
-export const clearSessionCookie = ({ secure = false } = {}) => {
+export const clearSessionCookie = ({ secure = false, domain = '' } = {}) => {
   const parts = [
     `${SESSION_COOKIE_NAME}=`,
     'Path=/',
@@ -149,6 +168,7 @@ export const clearSessionCookie = ({ secure = false } = {}) => {
     'SameSite=Lax',
     'Max-Age=0'
   ];
+  if (domain) parts.push(`Domain=${domain}`);
   if (secure) parts.push('Secure');
   return parts.join('; ');
 };

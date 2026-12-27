@@ -3368,3 +3368,261 @@ function initProjectStatusBadges() {
       if (timer) clearTimeout(timer);
     });
 }
+
+/* ==================== Cross-Project SSO Account Button & Modal ==================== */
+(() => {
+  const API_BASE = "https://schach.terfens.me";
+  let currentUser = null;
+  let authMode = "login";
+  let modalEl = null;
+  let accountBtn = null;
+
+  const mk = (tag, attrs = {}, children = []) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "text") node.textContent = String(v ?? "");
+      else if (k === "className") node.className = v;
+      else if (k === "onClick") node.addEventListener("click", v);
+      else if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+    }
+    for (const c of children) {
+      if (c === null || c === undefined) continue;
+      node.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
+    }
+    return node;
+  };
+
+  const dispatchChange = () => {
+    try {
+      window.dispatchEvent(new CustomEvent("terfens:auth-change", { detail: { user: currentUser } }));
+    } catch (_) {}
+  };
+
+  const updateButton = () => {
+    if (!accountBtn) return;
+    accountBtn.replaceChildren();
+    if (currentUser) {
+      accountBtn.classList.add("is-logged-in");
+      accountBtn.classList.toggle("is-admin", Boolean(currentUser.isAdmin));
+      accountBtn.setAttribute("aria-label", `Konto: ${currentUser.username}`);
+      accountBtn.appendChild(mk("span", { className: "sso-btn-label", text: currentUser.username }));
+      if (currentUser.isAdmin) {
+        accountBtn.appendChild(mk("span", { className: "sso-admin-pill", text: "ADMIN" }));
+      }
+    } else {
+      accountBtn.classList.remove("is-logged-in", "is-admin");
+      accountBtn.setAttribute("aria-label", "Anmelden");
+      accountBtn.appendChild(mk("span", { className: "sso-btn-label", text: "Anmelden" }));
+    }
+  };
+
+  const fetchAuth = async (path, options = {}) => {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+    try {
+      const res = await fetch(`${API_BASE}${path}`, {
+        credentials: "include",
+        headers: {
+          ...(options.body ? { "Content-Type": "application/json" } : {}),
+          ...(options.headers || {})
+        },
+        signal: controller ? controller.signal : undefined,
+        ...options
+      });
+      const data = await res.json().catch(() => ({}));
+      return { ok: res.ok, status: res.status, data };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  const refresh = async () => {
+    try {
+      const { ok, data } = await fetchAuth("/api/auth/me");
+      currentUser = ok && data && data.user ? data.user : null;
+    } catch (_) {
+      currentUser = null;
+    }
+    updateButton();
+    if (modalEl && !modalEl.hidden) renderModalContent();
+    dispatchChange();
+    return currentUser;
+  };
+
+  const closeModal = () => {
+    if (modalEl) modalEl.hidden = true;
+  };
+
+  const renderModalContent = () => {
+    if (!modalEl) return;
+    const body = modalEl.querySelector(".sso-modal-body");
+    if (!body) return;
+    body.replaceChildren();
+
+    if (currentUser) {
+      const nameRow = mk("div", { className: "sso-profile-head" }, [
+        mk("strong", { text: currentUser.username }),
+        currentUser.isAdmin ? mk("span", { className: "sso-admin-pill", text: "ADMIN" }) : null
+      ]);
+      const elos = mk("div", { className: "sso-elo-grid" }, [
+        mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Bullet" }), mk("strong", { text: String(currentUser.eloBullet ?? 1200) })]),
+        mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Blitz" }), mk("strong", { text: String(currentUser.eloBlitz ?? 1200) })]),
+        mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Rapid" }), mk("strong", { text: String(currentUser.eloRapid ?? 1200) })])
+      ]);
+      const links = mk("div", { className: "sso-links" }, [
+        mk("a", { href: "https://schach.terfens.me", className: "sso-btn sso-btn-secondary", text: "Terfens Schach öffnen" }),
+        currentUser.isAdmin
+          ? mk("a", { href: "admin.html", className: "sso-btn sso-btn-primary", text: "Admin-Zentrale öffnen" })
+          : null
+      ]);
+      const logoutBtn = mk("button", {
+        type: "button",
+        className: "sso-btn sso-btn-danger",
+        text: "Abmelden",
+        onClick: async () => {
+          try { await fetchAuth("/api/auth/logout", { method: "POST" }); } catch (_) {}
+          currentUser = null;
+          updateButton();
+          dispatchChange();
+          closeModal();
+        }
+      });
+      body.appendChild(nameRow);
+      body.appendChild(mk("p", { className: "sso-sub", text: "Dein Login gilt automatisch für terfens.me und Terfens Schach." }));
+      body.appendChild(elos);
+      body.appendChild(links);
+      body.appendChild(logoutBtn);
+      return;
+    }
+
+    const tabs = mk("div", { className: "sso-tabs" }, [
+      mk("button", {
+        type: "button",
+        className: `sso-tab${authMode === "login" ? " is-active" : ""}`,
+        text: "Anmelden",
+        onClick: () => { authMode = "login"; renderModalContent(); }
+      }),
+      mk("button", {
+        type: "button",
+        className: `sso-tab${authMode === "register" ? " is-active" : ""}`,
+        text: "Registrieren",
+        onClick: () => { authMode = "register"; renderModalContent(); }
+      })
+    ]);
+
+    const userInput = mk("input", {
+      type: "text",
+      className: "sso-input",
+      placeholder: "Benutzername (3–20 Zeichen)",
+      autocomplete: "username",
+      minlength: "3",
+      maxlength: "20",
+      required: "required"
+    });
+    const pwInput = mk("input", {
+      type: "password",
+      className: "sso-input",
+      placeholder: "Passwort (min. 6 Zeichen)",
+      autocomplete: authMode === "login" ? "current-password" : "new-password",
+      minlength: "6",
+      maxlength: "128",
+      required: "required"
+    });
+    const errEl = mk("p", { className: "sso-error", role: "alert" });
+    const submitBtn = mk("button", {
+      type: "submit",
+      className: "sso-btn sso-btn-primary",
+      text: authMode === "login" ? "Anmelden" : "Konto erstellen"
+    });
+
+    const form = mk("form", { className: "sso-form" }, [userInput, pwInput, submitBtn, errEl]);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errEl.textContent = "";
+      submitBtn.disabled = true;
+      try {
+        const endpoint = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
+        const { ok, data } = await fetchAuth(endpoint, {
+          method: "POST",
+          body: JSON.stringify({ username: userInput.value.trim(), password: pwInput.value })
+        });
+        if (!ok) {
+          errEl.textContent = (data && data.error) || "Anmeldung fehlgeschlagen.";
+          return;
+        }
+        currentUser = data.user || null;
+        updateButton();
+        dispatchChange();
+        renderModalContent();
+      } catch (_) {
+        errEl.textContent = "Server aktuell nicht erreichbar (evtl. im Schlafmodus).";
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    body.appendChild(mk("p", { className: "sso-sub", text: "Ein Konto für ganz terfens.me & Terfens Schach." }));
+    body.appendChild(tabs);
+    body.appendChild(form);
+  };
+
+  const ensureModal = () => {
+    if (modalEl) return modalEl;
+    modalEl = mk("div", {
+      id: "terfens-account-modal",
+      className: "sso-modal-backdrop",
+      hidden: "hidden",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-labelledby": "sso-modal-title"
+    }, [
+      mk("div", { className: "sso-modal-card" }, [
+        mk("div", { className: "sso-modal-head" }, [
+          mk("h2", { id: "sso-modal-title", text: "terfens.me Konto" }),
+          mk("button", { type: "button", className: "sso-close-btn", "aria-label": "Schließen", text: "×", onClick: closeModal })
+        ]),
+        mk("div", { className: "sso-modal-body" })
+      ])
+    ]);
+    modalEl.addEventListener("click", (e) => {
+      if (e.target === modalEl) closeModal();
+    });
+    document.body.appendChild(modalEl);
+    return modalEl;
+  };
+
+  const openModal = () => {
+    const m = ensureModal();
+    m.hidden = false;
+    renderModalContent();
+  };
+
+  const initTerfensAccountSSO = () => {
+    const utils = document.querySelector(".header-utilities");
+    if (!utils || document.getElementById("terfens-account-btn")) return;
+    accountBtn = mk("button", {
+      type: "button",
+      id: "terfens-account-btn",
+      className: "terfens-account-btn",
+      "aria-label": "Anmelden",
+      onClick: openModal
+    }, [mk("span", { className: "sso-btn-label", text: "Anmelden" })]);
+    const themeBtn = document.getElementById("theme-toggle");
+    if (themeBtn && themeBtn.parentNode === utils) utils.insertBefore(accountBtn, themeBtn);
+    else utils.appendChild(accountBtn);
+    refresh();
+  };
+
+  window.TerfensAuth = {
+    getUser: () => currentUser,
+    refresh,
+    openModal,
+    apiBase: API_BASE
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initTerfensAccountSSO);
+  } else {
+    initTerfensAccountSSO();
+  }
+})();

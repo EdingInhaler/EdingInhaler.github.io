@@ -529,3 +529,53 @@
   }
 }
 
+
+/* Unified SSO Moderation Hub */
+.mod-hub-section {
+  margin-bottom: 2.5rem;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.mod-hub-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0 0.75rem;
+}
+
+.mod-hub-search {
+  margin-bottom: 0.75rem;
+}
+
+.mod-hub-ip-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.mod-hub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.mod-admin-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.4rem;
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: #fef3c7;
+  color: #78350f;
+  border: 1px solid #d97706;
+}
+
+[data-theme="dark"] .mod-admin-pill {
+  background: rgba(235, 176, 97, 0.2);
+  color: #fde68a;
+  border-color: rgba(235, 176, 97, 0.55);
+}

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f7f3eb">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://eeefwmlwddvsluioeneg.supabase.co https://schach.terfens.me; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="robots" content="noindex, nofollow">
   <title>Besucher-Log | terfens.me</title>
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
@@ -41,9 +41,136 @@
   </header>
 
   <main id="main-content" tabindex="-1">
+    <section id="sso-mod-section" class="first-fold mod-hub-section" aria-label="Terfens Nutzer und Moderation">
+      <span class="badge">SSO Admin-Zentrale</span>
+      <h1>Terfens Nutzer &amp; Moderation</h1>
+      <p class="section-subtitle">Gilt übergreifend für terfens.me und Terfens Schach (nur mit Admin-Konto zugänglich).</p>
+
+      <div id="mod-auth-gate" class="admin-box">
+        <p id="mod-auth-msg" class="status-msg">Bitte melde dich mit deinem Terfens-Admin-Konto an.</p>
+        <div class="admin-controls">
+          <button type="button" id="mod-open-login-btn" class="admin-btn">Mit Admin-Konto anmelden</button>
+          <button type="button" id="mod-refresh-all-btn" class="admin-btn secondary is-hidden">Aktualisieren</button>
+        </div>
+      </div>
+
+      <div id="mod-hub-body" class="is-hidden">
+        <div id="mod-hub-kpis" class="admin-kpis" role="region" aria-label="Moderation-Kennzahlen"></div>
+        <div class="mod-hub-tabs" id="mod-hub-tabs" role="tablist" aria-label="Moderations-Bereiche">
+          <button type="button" class="admin-btn mod-hub-tab is-active" data-hub-tab="users" role="tab" aria-selected="true">Benutzer</button>
+          <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="ipbans" role="tab" aria-selected="false">IP-Bans</button>
+          <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="fairplay" role="tab" aria-selected="false">Fair-Play</button>
+          <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="rooms" role="tab" aria-selected="false">Live-Räume</button>
+          <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="audit" role="tab" aria-selected="false">Audit-Log</button>
+        </div>
+        <p id="mod-hub-status" class="status-msg" role="status"></p>
+
+        <div data-hub-panel="users">
+          <div class="admin-controls mod-hub-search">
+            <input type="search" id="mod-hub-user-search" class="admin-input" placeholder="Benutzername suchen …">
+            <button type="button" id="mod-hub-user-search-btn" class="admin-btn secondary">Suchen</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Benutzer</th>
+                  <th scope="col">Elo (Bu / Bl / Ra)</th>
+                  <th scope="col">IP</th>
+                  <th scope="col">Fair-Play</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Aktionen</th>
+                </tr>
+              </thead>
+              <tbody id="mod-hub-users-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div data-hub-panel="ipbans" class="is-hidden">
+          <form id="mod-hub-ip-form" class="admin-box mod-hub-ip-form" novalidate>
+            <input type="text" id="mod-hub-ip-input" class="admin-input" placeholder="IP-Adresse (z. B. 203.0.113.10)" required>
+            <input type="text" id="mod-hub-ip-reason" class="admin-input" placeholder="Grund (optional)">
+            <select id="mod-hub-ip-duration" class="admin-select" aria-label="Sperrdauer">
+              <option value="">Permanent</option>
+              <option value="24">24 Stunden</option>
+              <option value="168">7 Tage</option>
+              <option value="720">30 Tage</option>
+            </select>
+            <button type="submit" class="admin-btn danger">IP sperren</button>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">IP-Adresse</th>
+                  <th scope="col">Grund</th>
+                  <th scope="col">Ablauf</th>
+                  <th scope="col">Erstellt</th>
+                  <th scope="col">Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="mod-hub-ipbans-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div data-hub-panel="fairplay" class="is-hidden">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Typ</th>
+                  <th scope="col">Partie</th>
+                  <th scope="col">Details</th>
+                  <th scope="col">Status / Score</th>
+                  <th scope="col">Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="mod-hub-fairplay-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div data-hub-panel="rooms" class="is-hidden">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Raum</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Spieler</th>
+                  <th scope="col">Modus / Züge</th>
+                  <th scope="col">Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="mod-hub-rooms-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div data-hub-panel="audit" class="is-hidden">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Zeitpunkt</th>
+                  <th scope="col">Aktion</th>
+                  <th scope="col">Ziel</th>
+                  <th scope="col">Details</th>
+                  <th scope="col">IP</th>
+                </tr>
+              </thead>
+              <tbody id="mod-hub-audit-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="first-fold">
       <span class="badge">Privater Bereich</span>
-      <h1>Besucher-Übersicht (IP &amp; GPS)</h1>
+      <h2>Besucher-Übersicht (IP &amp; GPS)</h2>
       <p class="section-subtitle">Nur mit deinem Supabase-Passwort abrufbar.</p>
 
       <div class="admin-box">

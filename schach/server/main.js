@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
 import { SchachDatabase, defaultDbPath } from './db.js';
-import { createStealthAdminRouter, normalizeAdminPath } from './admin/admin-router.js';
+import { createModApiRouter, createStealthAdminRouter, normalizeAdminPath } from './admin/admin-router.js';
 import { VALID_CATEGORIES } from './elo.js';
 import { GameManager } from './game-manager.js';
 import {
@@ -20,6 +20,7 @@ import {
   isAllowedOrigin,
   parseCookies,
   parseExtraOrigins,
+  resolveCookieDomain,
   sanitizeText
 } from './security.js';
 
@@ -41,7 +42,8 @@ export const createServerApp = ({
   requireAuthForSocket = true,
   adminPath = process.env.ADMIN_PATH || '',
   adminToken = process.env.ADMIN_TOKEN || '',
-  maxAccountsPerIp = process.env.MAX_ACCOUNTS_PER_IP ?? '1'
+  maxAccountsPerIp = process.env.MAX_ACCOUNTS_PER_IP ?? '1',
+  cookieDomain = process.env.COOKIE_DOMAIN || ''
 } = {}) => {
   const allowLocalhost = nodeEnv !== 'production';
   const originOpts = { allowLocalhost };
@@ -80,6 +82,30 @@ export const createServerApp = ({
     next();
   });
 
+  const sessionUserFromRequest = (request) => {
+    const cookies = parseCookies(request.headers.cookie);
+    const token = cookies[SESSION_COOKIE_NAME];
+    if (!token) return { token: null, user: null };
+    return { token, user: db.getUserBySessionToken(token) };
+  };
+
+  app.use(['/api/auth', '/api/mod'], (request, response, next) => {
+    const origin = request.headers.origin;
+    if (origin && isAllowedOrigin(origin, allowedOrigins, originOpts)) {
+      response.setHeader('Access-Control-Allow-Origin', origin);
+      response.setHeader('Access-Control-Allow-Credentials', 'true');
+      response.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+      response.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      response.setHeader('Vary', 'Origin');
+      response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    }
+    if (request.method === 'OPTIONS') {
+      response.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.use('/api', (request, response, next) => {
     if (!isAllowedHttpMutation(request, allowedOrigins, originOpts)) {
       response.status(403).json({ error: 'Ungültige Anfrage-Herkunft.' });
@@ -90,6 +116,11 @@ export const createServerApp = ({
 
   app.use('/api', (request, response, next) => {
     if (request.path === '/health' || request.path === '/leaderboard') {
+      next();
+      return;
+    }
+    const { user } = sessionUserFromRequest(request);
+    if (user?.isAdmin) {
       next();
       return;
     }
@@ -119,13 +150,6 @@ export const createServerApp = ({
       return;
     }
     next();
-  };
-
-  const sessionUserFromRequest = (request) => {
-    const cookies = parseCookies(request.headers.cookie);
-    const token = cookies[SESSION_COOKIE_NAME];
-    if (!token) return { token: null, user: null };
-    return { token, user: db.getUserBySessionToken(token) };
   };
 
   const requireAuth = (request, response, next) => {
@@ -219,7 +243,8 @@ export const createServerApp = ({
       const { username, password } = request.body || {};
       const user = await db.registerUserAsync(username, password, { ip: clientIp });
       const session = db.createSession(user.id);
-      response.setHeader('Set-Cookie', buildSessionCookie(session.token, { secure: isSecureRequest(request) }));
+      const domain = resolveCookieDomain(request, cookieDomain);
+      response.setHeader('Set-Cookie', buildSessionCookie(session.token, { secure: isSecureRequest(request), domain }));
       response.status(201).json({ user });
     } catch (error) {
       const status = Number.isInteger(error?.status) ? error.status : 500;
@@ -238,7 +263,8 @@ export const createServerApp = ({
       }
       db.touchUserIp(user.id, getClientIp(request));
       const session = db.createSession(user.id);
-      response.setHeader('Set-Cookie', buildSessionCookie(session.token, { secure: isSecureRequest(request) }));
+      const domain = resolveCookieDomain(request, cookieDomain);
+      response.setHeader('Set-Cookie', buildSessionCookie(session.token, { secure: isSecureRequest(request), domain }));
       response.json({ user });
     } catch (error) {
       if (error?.status === 403) {
@@ -252,7 +278,16 @@ export const createServerApp = ({
   app.post('/api/auth/logout', requireRateLimit(authLimiter), (request, response) => {
     const { token } = sessionUserFromRequest(request);
     if (token) db.deleteSession(token);
-    response.setHeader('Set-Cookie', clearSessionCookie({ secure: isSecureRequest(request) }));
+    const secure = isSecureRequest(request);
+    const domain = resolveCookieDomain(request, cookieDomain);
+    if (domain) {
+      response.setHeader('Set-Cookie', [
+        clearSessionCookie({ secure, domain }),
+        clearSessionCookie({ secure })
+      ]);
+    } else {
+      response.setHeader('Set-Cookie', clearSessionCookie({ secure }));
+    }
     response.json({ ok: true });
   });
 
@@ -422,6 +457,16 @@ export const createServerApp = ({
     response.json(profile);
   });
 
+  const getSessionUser = (request) => sessionUserFromRequest(request).user;
+  const modApi = createModApiRouter({
+    db,
+    games,
+    io,
+    maxAccountsPerIp: safeMaxAccountsPerIp,
+    getSessionUser
+  });
+  app.use('/api/mod', modApi.router);
+
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found' });
   });
@@ -438,7 +483,8 @@ export const createServerApp = ({
         allowedOrigins,
         originOpts,
         isSecureRequest,
-        maxAccountsPerIp: safeMaxAccountsPerIp
+        maxAccountsPerIp: safeMaxAccountsPerIp,
+        getSessionUser
       })
     : null;
   if (adminInstance) {
@@ -502,6 +548,7 @@ export const createServerApp = ({
   });
 
   const dispose = () => {
+    modApi.dispose();
     adminInstance?.dispose();
     games.dispose();
     authLimiter.dispose();

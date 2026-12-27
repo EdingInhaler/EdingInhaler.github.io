@@ -2889,3 +2889,127 @@ textarea {
   box-sizing: border-box;
 }
 
+
+/* Admin role badge & in-app moderation modal */
+.acct-name-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+
+.admin-role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  background: rgba(235, 176, 97, 0.22);
+  border: 1px solid rgba(235, 176, 97, 0.55);
+  color: #f6cf8e;
+}
+
+.acct-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.mod-panel-card {
+  width: min(760px, 95vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.mod-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mod-panel-head h3 {
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.mod-panel-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mod-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.mod-body {
+  overflow-y: auto;
+  padding-right: 2px;
+  flex: 1;
+}
+
+.mod-search-row,
+.mod-ip-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.mod-search-row input,
+.mod-ip-form input,
+.mod-ip-form select {
+  flex: 1;
+  min-width: 130px;
+  background: #1d1c19;
+  color: #f2f0ec;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.88rem;
+}
+
+.mod-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mod-item {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mod-item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mod-item-meta {
+  font-size: 0.78rem;
+  color: #b4afa8;
+}
+
+.mod-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

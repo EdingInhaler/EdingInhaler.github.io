@@ -38,6 +38,7 @@ const toPublicUser = (row) => {
     fairplayRestricted: Boolean(row.fairplay_restricted),
     banned: Boolean(row.banned),
     banReason: row.ban_reason ?? '',
+    isAdmin: Boolean(row.is_admin),
     createdAt: row.created_at
   };
 };
@@ -220,6 +221,7 @@ export class SchachDatabase {
     this.addColumnIfMissing('users', 'ban_reason', "TEXT NOT NULL DEFAULT ''");
     this.addColumnIfMissing('users', 'registered_ip', "TEXT NOT NULL DEFAULT ''");
     this.addColumnIfMissing('users', 'last_ip', "TEXT NOT NULL DEFAULT ''");
+    this.addColumnIfMissing('users', 'is_admin', 'INTEGER NOT NULL DEFAULT 0');
     this.addColumnIfMissing('fairplay_reports', 'status', "TEXT NOT NULL DEFAULT 'open'");
     this.db.exec('CREATE INDEX IF NOT EXISTS idx_users_registered_ip ON users(registered_ip);');
   }
@@ -698,7 +700,8 @@ export class SchachDatabase {
       const totals = this.db.prepare(
         'SELECT COUNT(*) AS total, SUM(CASE WHEN score >= 85 THEN 1 ELSE 0 END) AS severe FROM fairplay_flags WHERE user_id = ?'
       ).get(userId);
-      const shouldRestrict = Number(totals?.total || 0) >= 3 || Number(totals?.severe || 0) >= 2;
+      const userRow = this.db.prepare('SELECT is_admin FROM users WHERE id = ?').get(userId);
+      const shouldRestrict = !userRow?.is_admin && (Number(totals?.total || 0) >= 3 || Number(totals?.severe || 0) >= 2);
       if (shouldRestrict) {
         this.db.prepare('UPDATE users SET fairplay_restricted = 1 WHERE id = ?').run(userId);
       }
@@ -754,7 +757,8 @@ export class SchachDatabase {
       SELECT
         COUNT(*) AS total,
         SUM(CASE WHEN banned = 1 THEN 1 ELSE 0 END) AS banned,
-        SUM(CASE WHEN fairplay_restricted = 1 THEN 1 ELSE 0 END) AS restricted
+        SUM(CASE WHEN fairplay_restricted = 1 THEN 1 ELSE 0 END) AS restricted,
+        SUM(CASE WHEN is_admin = 1 THEN 1 ELSE 0 END) AS admins
       FROM users
     `).get();
     const games = this.db.prepare('SELECT COUNT(*) AS total FROM games').get();
@@ -770,6 +774,7 @@ export class SchachDatabase {
     ).get(Date.now());
     return {
       totalUsers: Number(users?.total || 0),
+      adminUsers: Number(users?.admins || 0),
       bannedUsers: Number(users?.banned || 0),
       restrictedUsers: Number(users?.restricted || 0),
       totalGames: Number(games?.total || 0),
@@ -788,13 +793,13 @@ export class SchachDatabase {
         SELECT u.*, (SELECT COUNT(*) FROM fairplay_flags f WHERE f.user_id = u.id) AS flag_count
         FROM users u
         WHERE u.username_lower LIKE ?
-        ORDER BY u.fairplay_restricted DESC, u.banned DESC, u.fairplay_warnings DESC, u.created_at DESC, u.id DESC
+        ORDER BY u.is_admin DESC, u.fairplay_restricted DESC, u.banned DESC, u.fairplay_warnings DESC, u.created_at DESC, u.id DESC
         LIMIT ?
       `
       : `
         SELECT u.*, (SELECT COUNT(*) FROM fairplay_flags f WHERE f.user_id = u.id) AS flag_count
         FROM users u
-        ORDER BY u.fairplay_restricted DESC, u.banned DESC, u.fairplay_warnings DESC, u.created_at DESC, u.id DESC
+        ORDER BY u.is_admin DESC, u.fairplay_restricted DESC, u.banned DESC, u.fairplay_warnings DESC, u.created_at DESC, u.id DESC
         LIMIT ?
       `;
     const rows = q
@@ -871,9 +876,30 @@ export class SchachDatabase {
     }));
   }
 
+  setUserAdmin(userId, isAdmin) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const exists = this.db.prepare('SELECT id FROM users WHERE id = ?').get(id);
+    if (!exists) return null;
+    if (isAdmin) {
+      this.db.prepare(
+        "UPDATE users SET is_admin = 1, banned = 0, ban_reason = '', fairplay_restricted = 0 WHERE id = ?"
+      ).run(id);
+    } else {
+      this.db.prepare('UPDATE users SET is_admin = 0 WHERE id = ?').run(id);
+    }
+    return this.getUserPublicById(id);
+  }
+
   setUserFairPlayRestricted(userId, restricted) {
     const id = Number(userId);
     if (!Number.isInteger(id) || id <= 0) return null;
+    if (restricted) {
+      const target = this.db.prepare('SELECT is_admin FROM users WHERE id = ?').get(id);
+      if (target?.is_admin) {
+        throw Object.assign(new Error('Admin-Accounts können nicht eingeschränkt werden.'), { status: 403 });
+      }
+    }
     const res = this.db.prepare('UPDATE users SET fairplay_restricted = ? WHERE id = ?').run(restricted ? 1 : 0, id);
     if (Number(res.changes || 0) === 0) return null;
     return this.getUserPublicById(id);
@@ -885,11 +911,15 @@ export class SchachDatabase {
     const cleanReason = banned ? String(reason || '').trim().slice(0, 200) : '';
     this.db.exec('BEGIN IMMEDIATE;');
     try {
-      const res = this.db.prepare('UPDATE users SET banned = ?, ban_reason = ? WHERE id = ?').run(banned ? 1 : 0, cleanReason, id);
-      if (Number(res.changes || 0) === 0) {
+      const target = this.db.prepare('SELECT id, is_admin FROM users WHERE id = ?').get(id);
+      if (!target) {
         this.db.exec('COMMIT;');
         return null;
       }
+      if (banned && target.is_admin) {
+        throw Object.assign(new Error('Admin-Accounts können nicht gesperrt werden.'), { status: 403 });
+      }
+      this.db.prepare('UPDATE users SET banned = ?, ban_reason = ? WHERE id = ?').run(banned ? 1 : 0, cleanReason, id);
       if (banned) {
         this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
       }
@@ -931,6 +961,10 @@ export class SchachDatabase {
   deleteUserById(userId) {
     const id = Number(userId);
     if (!Number.isInteger(id) || id <= 0) return false;
+    const target = this.db.prepare('SELECT is_admin FROM users WHERE id = ?').get(id);
+    if (target?.is_admin) {
+      throw Object.assign(new Error('Admin-Accounts können nicht gelöscht werden.'), { status: 403 });
+    }
     const res = this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
     return Number(res.changes || 0) > 0;
   }

@@ -387,3 +387,175 @@ test('IP bans block HTTP API and Socket.IO handshake, keep /api/health & admin o
     server.dispose();
   }
 });
+
+test('admin accounts have full ban/restrict/kick/delete immunity, access /api/mod & stealth panel, and cannot promote others', async () => {
+  const secretPath = 'ctrl_admin_role_12345';
+  const secretToken = 'super-secret-owner-token-99999';
+  const server = createServerApp({
+    dbPath: ':memory:',
+    adminPath: secretPath,
+    adminToken: secretToken,
+    maxAccountsPerIp: 1
+  });
+  await new Promise((res) => server.httpServer.listen(0, '127.0.0.1', res));
+  const { port } = server.httpServer.address();
+  const base = `http://127.0.0.1:${port}`;
+  const adminBase = `${base}/${secretPath}`;
+
+  try {
+    // Owner login
+    const ownerLogin = await fetch(`${adminBase}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: secretToken })
+    });
+    const ownerCookie = ownerLogin.headers.get('set-cookie').split(';')[0];
+
+    // Register two normal users
+    const rAdmin = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.20' },
+      body: JSON.stringify({ username: 'BossUser', password: 'password123' })
+    });
+    const adminUserCookie = rAdmin.headers.get('set-cookie').split(';')[0];
+    const { user: boss } = await rAdmin.json();
+
+    const rNorm = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.21' },
+      body: JSON.stringify({ username: 'NormalUser', password: 'password123' })
+    });
+    const normalCookie = rNorm.headers.get('set-cookie').split(';')[0];
+    const { user: normal } = await rNorm.json();
+
+    // Non-admin rejected on /api/mod/*
+    const normMod = await fetch(`${base}/api/mod/overview`, { headers: { Cookie: normalCookie } });
+    assert.equal(normMod.status, 403);
+
+    // Owner promotes BossUser to Admin
+    const promoteRes = await fetch(`${adminBase}/api/users/${boss.id}/admin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ isAdmin: true })
+    });
+    assert.equal(promoteRes.status, 200);
+    assert.equal((await promoteRes.json()).user.isAdmin, true);
+
+    // Admin immunity: 3+ fair-play flags do NOT auto-restrict BossUser
+    for (let i = 1; i <= 4; i += 1) {
+      const flag = server.db.recordFairPlayFlag({ gameId: `FG${i}`, userId: boss.id, score: 92, reasons: ['robotic_move_cadence'] });
+      assert.equal(flag.restricted, false);
+    }
+
+    // Admin immunity: ban, restrict, kick, delete all return 403
+    const tryBan = await fetch(`${adminBase}/api/users/${boss.id}/ban`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ banned: true, reason: 'test' })
+    });
+    assert.equal(tryBan.status, 403);
+
+    const tryRestrict = await fetch(`${adminBase}/api/users/${boss.id}/restrict`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ restricted: true })
+    });
+    assert.equal(tryRestrict.status, 403);
+
+    const tryKick = await fetch(`${adminBase}/api/users/${boss.id}/kick`, {
+      method: 'POST',
+      headers: { Cookie: ownerCookie }
+    });
+    assert.equal(tryKick.status, 403);
+
+    const tryDelete = await fetch(`${adminBase}/api/users/${boss.id}`, {
+      method: 'DELETE',
+      headers: { Cookie: ownerCookie }
+    });
+    assert.equal(tryDelete.status, 403);
+
+    // Promoted Admin can access Stealth Admin Panel via schach_sid (role === 'admin')
+    const meStealth = await fetch(`${adminBase}/api/me`, { headers: { Cookie: adminUserCookie } });
+    const meData = await meStealth.json();
+    assert.equal(meData.authenticated, true);
+    assert.equal(meData.role, 'admin');
+
+    // Promoted Admin CANNOT promote/demote others
+    const tryPromote = await fetch(`${adminBase}/api/users/${normal.id}/admin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminUserCookie },
+      body: JSON.stringify({ isAdmin: true })
+    });
+    assert.equal(tryPromote.status, 403);
+
+    // Promoted Admin can use /api/mod/* to ban NormalUser
+    const modOverview = await fetch(`${base}/api/mod/overview`, { headers: { Cookie: adminUserCookie } });
+    assert.equal(modOverview.status, 200);
+    const modBan = await fetch(`${base}/api/mod/users/${normal.id}/ban`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminUserCookie },
+      body: JSON.stringify({ banned: true, reason: 'Beleidigung' })
+    });
+    assert.equal(modBan.status, 200);
+    assert.equal((await modBan.json()).user.banned, true);
+
+    // Audit log records grant and admin actor name
+    const auditRes = await fetch(`${base}/api/mod/audit`, { headers: { Cookie: adminUserCookie } });
+    const auditItems = (await auditRes.json()).items;
+    assert.ok(auditItems.some((a) => a.action === 'user_admin_grant'));
+    assert.ok(auditItems.some((a) => a.action === 'user_ban' && a.details.includes('[BossUser]')));
+  } finally {
+    await new Promise((res) => server.io.close(() => server.httpServer.close(res)));
+    server.dispose();
+  }
+});
+
+test('cross-subdomain SSO sets Domain=.terfens.me and returns credentialed CORS for terfens.me', async () => {
+  const server = createServerApp({
+    dbPath: ':memory:',
+    cookieDomain: '.terfens.me',
+    nodeEnv: 'production'
+  });
+  await new Promise((res) => server.httpServer.listen(0, '127.0.0.1', res));
+  const { port } = server.httpServer.address();
+  const base = `http://127.0.0.1:${port}`;
+
+  try {
+    // Preflight OPTIONS
+    const pre = await fetch(`${base}/api/auth/login`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://terfens.me',
+        'X-Forwarded-Host': 'schach.terfens.me',
+        'X-Forwarded-Proto': 'https'
+      }
+    });
+    assert.equal(pre.status, 204);
+    assert.equal(pre.headers.get('access-control-allow-origin'), 'https://terfens.me');
+    assert.equal(pre.headers.get('access-control-allow-credentials'), 'true');
+
+    // Register via terfens.me Origin
+    const reg = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://terfens.me',
+        'X-Forwarded-Host': 'schach.terfens.me',
+        'X-Forwarded-Proto': 'https',
+        'CF-Connecting-IP': '203.0.113.88'
+      },
+      body: JSON.stringify({ username: 'SsoUser', password: 'password123' })
+    });
+    assert.equal(reg.status, 201);
+    assert.equal(reg.headers.get('access-control-allow-origin'), 'https://terfens.me');
+    assert.equal(reg.headers.get('access-control-allow-credentials'), 'true');
+    const cookie = reg.headers.get('set-cookie') || '';
+    assert.ok(cookie.includes('Domain=.terfens.me'), `Expected Domain=.terfens.me, got: ${cookie}`);
+    assert.ok(cookie.includes('HttpOnly'));
+    assert.ok(cookie.includes('SameSite=Lax'));
+    assert.ok(cookie.includes('Secure'));
+  } finally {
+    await new Promise((res) => server.io.close(() => server.httpServer.close(res)));
+    server.dispose();
+  }
+});

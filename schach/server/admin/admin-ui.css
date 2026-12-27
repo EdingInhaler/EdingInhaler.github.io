@@ -383,6 +383,13 @@ select:focus {
   color: var(--muted);
 }
 
+.pill-admin {
+  background: rgba(235, 176, 97, 0.2);
+  color: #f6cf8e;
+  border: 1px solid rgba(235, 176, 97, 0.5);
+  margin-left: 0.4rem;
+}
+
 .empty-cell {
   text-align: center !important;
   color: var(--muted);

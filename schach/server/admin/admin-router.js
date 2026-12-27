@@ -46,147 +46,29 @@ const clearAdminCookie = ({ mountPath, secure = false } = {}) => {
   return parts.join('; ');
 };
 
-export const createStealthAdminRouter = ({
-  mountPath,
-  adminToken,
+const makeRateLimitMiddleware = (limiter) => (request, response, next) => {
+  const check = limiter.check(getClientIp(request));
+  if (!check.allowed) {
+    response.setHeader('Retry-After', String(check.retryAfterSec));
+    response.status(429).json({ error: 'Zu viele Anfragen. Bitte warte kurz.' });
+    return;
+  }
+  next();
+};
+
+const attachModerationRoutes = (router, {
+  prefix = '',
   db,
   games,
   io,
-  allowedOrigins = [],
-  originOpts = {},
-  isSecureRequest = () => false,
-  maxAccountsPerIp = 1
+  maxAccountsPerIp = 1,
+  requireActor,
+  audit,
+  requireApiLimit
 }) => {
-  const router = express.Router();
-  const expectedTokenDigest = sha256(String(adminToken || '').trim());
-  const sessions = new Map();
-  const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 });
-  const apiLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 120 });
+  const p = (sub) => `${prefix}${sub}`;
 
-  const uiHtml = readFileSync(resolve(adminDir, 'admin-ui.html'), 'utf8').replaceAll('__BASE_PATH__', `/${mountPath}`);
-  const uiCss = readFileSync(resolve(adminDir, 'admin-ui.css'), 'utf8');
-  const uiJs = readFileSync(resolve(adminDir, 'admin-ui.js'), 'utf8');
-
-  const pruneSessions = (now = Date.now()) => {
-    for (const [tok, sess] of sessions.entries()) {
-      if (!sess || sess.expiresAt <= now) sessions.delete(tok);
-    }
-  };
-  const pruneTimer = setInterval(() => pruneSessions(), 5 * 60 * 1000);
-  pruneTimer.unref?.();
-
-  const getAdminSession = (request) => {
-    const cookies = parseCookies(request.headers.cookie);
-    const token = cookies[ADMIN_COOKIE_NAME];
-    if (!token) return null;
-    const sess = sessions.get(token);
-    if (!sess || sess.expiresAt <= Date.now()) {
-      sessions.delete(token);
-      return null;
-    }
-    return { token, ...sess };
-  };
-
-  // Stealth security headers for every response inside the secret admin path
-  router.use((_request, response, next) => {
-    response.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
-    response.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-    response.setHeader('Pragma', 'no-cache');
-    response.setHeader('Referrer-Policy', 'no-referrer');
-    response.setHeader(
-      'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-    );
-    next();
-  });
-
-  router.use('/api', (request, response, next) => {
-    if (!isAllowedHttpMutation(request, allowedOrigins, originOpts)) {
-      response.status(403).json({ error: 'Ungültige Anfrage-Herkunft.' });
-      return;
-    }
-    next();
-  });
-
-  const requireRateLimit = (limiter) => (request, response, next) => {
-    const check = limiter.check(getClientIp(request));
-    if (!check.allowed) {
-      response.setHeader('Retry-After', String(check.retryAfterSec));
-      response.status(429).json({ error: 'Zu viele Anfragen. Bitte warte kurz.' });
-      return;
-    }
-    next();
-  };
-
-  const requireAdmin = (request, response, next) => {
-    const sess = getAdminSession(request);
-    if (!sess) {
-      response.status(401).json({ error: 'Admin-Sitzung erforderlich.' });
-      return;
-    }
-    request.adminSession = sess;
-    next();
-  };
-
-  const audit = (request, action, target = '', details = '') => {
-    try {
-      db.recordAdminAudit({
-        action,
-        target,
-        details,
-        adminIp: getClientIp(request)
-      });
-    } catch (err) {
-      console.error('Failed to record admin audit log:', err?.message || err);
-    }
-  };
-
-  router.get('/', (_request, response) => {
-    response.type('html').send(uiHtml);
-  });
-
-  router.get('/styles.css', (_request, response) => {
-    response.type('text/css').send(uiCss);
-  });
-
-  router.get('/app.js', (_request, response) => {
-    response.type('application/javascript').send(uiJs);
-  });
-
-  router.get('/api/me', requireRateLimit(apiLimiter), (request, response) => {
-    response.json({ authenticated: Boolean(getAdminSession(request)) });
-  });
-
-  router.post('/api/login', requireRateLimit(loginLimiter), (request, response) => {
-    const candidate = String(request.body?.token ?? '').trim();
-    const candidateDigest = sha256(candidate);
-    if (!candidate || !timingSafeEqual(candidateDigest, expectedTokenDigest)) {
-      audit(request, 'admin_login_failed', '', 'Ungültiges Admin-Token');
-      response.status(401).json({ error: 'Ungültiges Admin-Token.' });
-      return;
-    }
-    pruneSessions();
-    const token = randomBytes(32).toString('base64url');
-    sessions.set(token, {
-      expiresAt: Date.now() + ADMIN_SESSION_TTL_MS,
-      ip: getClientIp(request)
-    });
-    audit(request, 'admin_login', 'admin', 'Anmeldung erfolgreich');
-    response.setHeader('Set-Cookie', buildAdminCookie(token, { mountPath, secure: isSecureRequest(request) }));
-    response.json({ ok: true });
-  });
-
-  router.post('/api/logout', requireRateLimit(apiLimiter), (request, response) => {
-    const sess = getAdminSession(request);
-    if (sess) {
-      sessions.delete(sess.token);
-      audit(request, 'admin_logout', 'admin', 'Abmeldung');
-    }
-    response.setHeader('Set-Cookie', clearAdminCookie({ mountPath, secure: isSecureRequest(request) }));
-    response.json({ ok: true });
-  });
-
-  router.get('/api/overview', requireRateLimit(apiLimiter), requireAdmin, (_request, response) => {
+  router.get(p('/overview'), requireApiLimit, requireActor, (_request, response) => {
     response.json({
       stats: db.getAdminOverviewStats(),
       config: {
@@ -202,27 +84,27 @@ export const createStealthAdminRouter = ({
     });
   });
 
-  router.get('/api/users', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
+  router.get(p('/users'), requireApiLimit, requireActor, (request, response) => {
     const search = sanitizeText(request.query?.q || '', 40);
     response.json({ items: db.listUsersForAdmin({ search, limit: 150 }) });
   });
 
-  router.get('/api/fairplay', requireRateLimit(apiLimiter), requireAdmin, (_request, response) => {
+  router.get(p('/fairplay'), requireApiLimit, requireActor, (_request, response) => {
     response.json({
       flags: db.listFairPlayFlagsForAdmin(100),
       reports: db.listFairPlayReportsForAdmin(100)
     });
   });
 
-  router.get('/api/audit', requireRateLimit(apiLimiter), requireAdmin, (_request, response) => {
+  router.get(p('/audit'), requireApiLimit, requireActor, (_request, response) => {
     response.json({ items: db.listAdminAuditLog(100) });
   });
 
-  router.get('/api/ip-bans', requireRateLimit(apiLimiter), requireAdmin, (_request, response) => {
+  router.get(p('/ip-bans'), requireApiLimit, requireActor, (_request, response) => {
     response.json({ items: db.listIpBans(200), maxAccountsPerIp });
   });
 
-  router.post('/api/ip-bans', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
+  router.post(p('/ip-bans'), requireApiLimit, requireActor, (request, response) => {
     const ip = normalizeIp(request.body?.ip || '');
     if (!IP_INPUT_RE.test(ip)) {
       response.status(400).json({ error: 'Ungültige IP-Adresse.' });
@@ -246,7 +128,7 @@ export const createStealthAdminRouter = ({
     response.status(201).json({ ban, disconnected });
   });
 
-  router.delete('/api/ip-bans/:id', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
+  router.delete(p('/ip-bans/:id'), requireApiLimit, requireActor, (request, response) => {
     const removed = db.removeIpBan(Number(request.params.id));
     if (!removed) {
       response.status(404).json({ error: 'IP-Ban nicht gefunden.' });
@@ -256,49 +138,65 @@ export const createStealthAdminRouter = ({
     response.json({ ok: true, removed });
   });
 
-  router.post('/api/users/:id/restrict', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
-    const userId = Number(request.params.id);
-    const restricted = Boolean(request.body?.restricted);
-    const user = db.setUserFairPlayRestricted(userId, restricted);
-    if (!user) {
-      response.status(404).json({ error: 'Benutzer nicht gefunden.' });
-      return;
-    }
-    audit(request, restricted ? 'user_restrict' : 'user_unrestrict', user.username, `id=${user.id}`);
-    response.json({ user });
-  });
-
-  router.post('/api/users/:id/ban', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
-    const userId = Number(request.params.id);
-    const banned = Boolean(request.body?.banned);
-    const banIp = Boolean(request.body?.banIp);
-    const reason = sanitizeText(request.body?.reason || '', 160);
-    const ips = banned && banIp ? db.getUserAdminIps(userId) : null;
-    const user = db.setUserBanned(userId, banned, reason);
-    if (!user) {
-      response.status(404).json({ error: 'Benutzer nicht gefunden.' });
-      return;
-    }
-    let disconnected = banned
-      ? games.disconnectUserSockets(user.id, reason ? `Konto gesperrt: ${reason}` : 'Dein Konto wurde gesperrt.')
-      : 0;
-    let bannedIp = null;
-    if (banned && banIp && ips) {
-      const targetIp = normalizeIp(ips.lastIp || ips.registeredIp);
-      if (targetIp && IP_INPUT_RE.test(targetIp)) {
-        bannedIp = db.addIpBan({ ip: targetIp, reason: reason || `Account-Ban (${user.username})`, durationHours: null });
-        disconnected += games.disconnectIpSockets(
-          targetIp,
-          reason ? `Diese IP-Adresse wurde gesperrt: ${reason}` : 'Diese IP-Adresse wurde gesperrt.'
-        );
-        audit(request, 'ip_ban', targetIp, `Mit Konto ${user.username} gesperrt`);
+  router.post(p('/users/:id/restrict'), requireApiLimit, requireActor, (request, response) => {
+    try {
+      const userId = Number(request.params.id);
+      const restricted = Boolean(request.body?.restricted);
+      const user = db.setUserFairPlayRestricted(userId, restricted);
+      if (!user) {
+        response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+        return;
       }
+      audit(request, restricted ? 'user_restrict' : 'user_unrestrict', user.username, `id=${user.id}`);
+      response.json({ user });
+    } catch (error) {
+      if (error?.status === 403) {
+        response.status(403).json({ error: error.message });
+        return;
+      }
+      response.status(500).json({ error: 'Aktion fehlgeschlagen.' });
     }
-    audit(request, banned ? 'user_ban' : 'user_unban', user.username, reason || `id=${user.id}`);
-    response.json({ user, disconnected, bannedIp });
   });
 
-  router.post('/api/users/:id/clear-flags', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
+  router.post(p('/users/:id/ban'), requireApiLimit, requireActor, (request, response) => {
+    try {
+      const userId = Number(request.params.id);
+      const banned = Boolean(request.body?.banned);
+      const banIp = Boolean(request.body?.banIp);
+      const reason = sanitizeText(request.body?.reason || '', 160);
+      const ips = banned && banIp ? db.getUserAdminIps(userId) : null;
+      const user = db.setUserBanned(userId, banned, reason);
+      if (!user) {
+        response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+        return;
+      }
+      let disconnected = banned
+        ? games.disconnectUserSockets(user.id, reason ? `Konto gesperrt: ${reason}` : 'Dein Konto wurde gesperrt.')
+        : 0;
+      let bannedIp = null;
+      if (banned && banIp && ips) {
+        const targetIp = normalizeIp(ips.lastIp || ips.registeredIp);
+        if (targetIp && IP_INPUT_RE.test(targetIp)) {
+          bannedIp = db.addIpBan({ ip: targetIp, reason: reason || `Account-Ban (${user.username})`, durationHours: null });
+          disconnected += games.disconnectIpSockets(
+            targetIp,
+            reason ? `Diese IP-Adresse wurde gesperrt: ${reason}` : 'Diese IP-Adresse wurde gesperrt.'
+          );
+          audit(request, 'ip_ban', targetIp, `Mit Konto ${user.username} gesperrt`);
+        }
+      }
+      audit(request, banned ? 'user_ban' : 'user_unban', user.username, reason || `id=${user.id}`);
+      response.json({ user, disconnected, bannedIp });
+    } catch (error) {
+      if (error?.status === 403) {
+        response.status(403).json({ error: error.message });
+        return;
+      }
+      response.status(500).json({ error: 'Aktion fehlgeschlagen.' });
+    }
+  });
+
+  router.post(p('/users/:id/clear-flags'), requireApiLimit, requireActor, (request, response) => {
     const userId = Number(request.params.id);
     const user = db.clearUserFairPlayFlags(userId);
     if (!user) {
@@ -309,11 +207,15 @@ export const createStealthAdminRouter = ({
     response.json({ user });
   });
 
-  router.post('/api/users/:id/kick', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
+  router.post(p('/users/:id/kick'), requireApiLimit, requireActor, (request, response) => {
     const userId = Number(request.params.id);
     const user = db.getUserPublicById(userId);
     if (!user) {
       response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+      return;
+    }
+    if (user.isAdmin) {
+      response.status(403).json({ error: 'Admin-Accounts können nicht gekickt werden.' });
       return;
     }
     const revoked = db.revokeUserSessions(user.id);
@@ -322,24 +224,36 @@ export const createStealthAdminRouter = ({
     response.json({ ok: true, revoked, disconnected });
   });
 
-  router.delete('/api/users/:id', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
-    const userId = Number(request.params.id);
-    const user = db.getUserPublicById(userId);
-    if (!user) {
-      response.status(404).json({ error: 'Benutzer nicht gefunden.' });
-      return;
+  router.delete(p('/users/:id'), requireApiLimit, requireActor, (request, response) => {
+    try {
+      const userId = Number(request.params.id);
+      const user = db.getUserPublicById(userId);
+      if (!user) {
+        response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+        return;
+      }
+      if (user.isAdmin) {
+        response.status(403).json({ error: 'Admin-Accounts können nicht gelöscht werden.' });
+        return;
+      }
+      games.disconnectUserSockets(user.id, 'Dieses Konto wurde entfernt.');
+      const deleted = db.deleteUserById(user.id);
+      if (!deleted) {
+        response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+        return;
+      }
+      audit(request, 'user_delete', user.username, `id=${user.id}`);
+      response.json({ ok: true });
+    } catch (error) {
+      if (error?.status === 403) {
+        response.status(403).json({ error: error.message });
+        return;
+      }
+      response.status(500).json({ error: 'Benutzer konnte nicht gelöscht werden.' });
     }
-    games.disconnectUserSockets(user.id, 'Dieses Konto wurde entfernt.');
-    const deleted = db.deleteUserById(user.id);
-    if (!deleted) {
-      response.status(404).json({ error: 'Benutzer nicht gefunden.' });
-      return;
-    }
-    audit(request, 'user_delete', user.username, `id=${user.id}`);
-    response.json({ ok: true });
   });
 
-  router.post('/api/reports/:id/status', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
+  router.post(p('/reports/:id/status'), requireApiLimit, requireActor, (request, response) => {
     const reportId = Number(request.params.id);
     const status = String(request.body?.status || '').trim();
     if (!['open', 'reviewed', 'dismissed'].includes(status)) {
@@ -355,7 +269,7 @@ export const createStealthAdminRouter = ({
     response.json({ report });
   });
 
-  router.post('/api/rooms/:id/abort', requireRateLimit(apiLimiter), requireAdmin, (request, response) => {
+  router.post(p('/rooms/:id/abort'), requireApiLimit, requireActor, (request, response) => {
     const roomId = sanitizeText(request.params.id || '', 24).toUpperCase();
     const ok = games.forceAbortGame(roomId, 'admin_abort');
     if (!ok) {
@@ -364,6 +278,244 @@ export const createStealthAdminRouter = ({
     }
     audit(request, 'room_abort', roomId, 'Von Admin abgebrochen');
     response.json({ ok: true });
+  });
+};
+
+export const createModApiRouter = ({
+  db,
+  games,
+  io,
+  maxAccountsPerIp = 1,
+  getSessionUser = () => null
+}) => {
+  const router = express.Router();
+  const apiLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 120 });
+  const requireApiLimit = makeRateLimitMiddleware(apiLimiter);
+
+  const requireAdminAccount = (request, response, next) => {
+    const user = getSessionUser(request);
+    if (!user || !user.isAdmin || user.banned) {
+      response.status(403).json({ error: 'Admin-Rechte erforderlich.' });
+      return;
+    }
+    request.adminActor = { role: 'admin', name: user.username, userId: user.id };
+    next();
+  };
+
+  const audit = (request, action, target = '', details = '') => {
+    try {
+      const actorLabel = request.adminActor?.name ? `[${request.adminActor.name}] ` : '';
+      db.recordAdminAudit({
+        action,
+        target,
+        details: `${actorLabel}${details}`.trim(),
+        adminIp: getClientIp(request)
+      });
+    } catch (err) {
+      console.error('Failed to record admin audit log:', err?.message || err);
+    }
+  };
+
+  attachModerationRoutes(router, {
+    prefix: '',
+    db,
+    games,
+    io,
+    maxAccountsPerIp,
+    requireActor: requireAdminAccount,
+    audit,
+    requireApiLimit
+  });
+
+  router.use((_request, response) => {
+    response.status(404).json({ error: 'Not found' });
+  });
+
+  return {
+    router,
+    dispose: () => apiLimiter.dispose()
+  };
+};
+
+export const createStealthAdminRouter = ({
+  mountPath,
+  adminToken,
+  db,
+  games,
+  io,
+  allowedOrigins = [],
+  originOpts = {},
+  isSecureRequest = () => false,
+  maxAccountsPerIp = 1,
+  getSessionUser = () => null
+}) => {
+  const router = express.Router();
+  const expectedTokenDigest = sha256(String(adminToken || '').trim());
+  const sessions = new Map();
+  const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 });
+  const apiLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 120 });
+  const requireLoginLimit = makeRateLimitMiddleware(loginLimiter);
+  const requireApiLimit = makeRateLimitMiddleware(apiLimiter);
+
+  const uiHtml = readFileSync(resolve(adminDir, 'admin-ui.html'), 'utf8').replaceAll('__BASE_PATH__', `/${mountPath}`);
+  const uiCss = readFileSync(resolve(adminDir, 'admin-ui.css'), 'utf8');
+  const uiJs = readFileSync(resolve(adminDir, 'admin-ui.js'), 'utf8');
+
+  const pruneSessions = (now = Date.now()) => {
+    for (const [tok, sess] of sessions.entries()) {
+      if (!sess || sess.expiresAt <= now) sessions.delete(tok);
+    }
+  };
+  const pruneTimer = setInterval(() => pruneSessions(), 5 * 60 * 1000);
+  pruneTimer.unref?.();
+
+  const getOwnerSession = (request) => {
+    const cookies = parseCookies(request.headers.cookie);
+    const token = cookies[ADMIN_COOKIE_NAME];
+    if (!token) return null;
+    const sess = sessions.get(token);
+    if (!sess || sess.expiresAt <= Date.now()) {
+      sessions.delete(token);
+      return null;
+    }
+    return { token, ...sess };
+  };
+
+  const getAdminActor = (request) => {
+    const ownerSess = getOwnerSession(request);
+    if (ownerSess) {
+      return { role: 'owner', name: 'Owner', sessionToken: ownerSess.token };
+    }
+    const user = getSessionUser(request);
+    if (user && user.isAdmin && !user.banned) {
+      return { role: 'admin', name: user.username, userId: user.id };
+    }
+    return null;
+  };
+
+  // Stealth security headers for every response inside the secret admin path
+  router.use((_request, response, next) => {
+    response.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    response.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    response.setHeader('Pragma', 'no-cache');
+    response.setHeader('Referrer-Policy', 'no-referrer');
+    response.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    );
+    next();
+  });
+
+  router.use('/api', (request, response, next) => {
+    if (!isAllowedHttpMutation(request, allowedOrigins, originOpts)) {
+      response.status(403).json({ error: 'Ungültige Anfrage-Herkunft.' });
+      return;
+    }
+    next();
+  });
+
+  const requireAdmin = (request, response, next) => {
+    const actor = getAdminActor(request);
+    if (!actor) {
+      response.status(401).json({ error: 'Admin-Sitzung erforderlich.' });
+      return;
+    }
+    request.adminActor = actor;
+    next();
+  };
+
+  const audit = (request, action, target = '', details = '') => {
+    try {
+      const prefix = request.adminActor?.name && request.adminActor.role !== 'owner'
+        ? `[${request.adminActor.name}] `
+        : '';
+      db.recordAdminAudit({
+        action,
+        target,
+        details: `${prefix}${details}`.trim(),
+        adminIp: getClientIp(request)
+      });
+    } catch (err) {
+      console.error('Failed to record admin audit log:', err?.message || err);
+    }
+  };
+
+  router.get('/', (_request, response) => {
+    response.type('html').send(uiHtml);
+  });
+
+  router.get('/styles.css', (_request, response) => {
+    response.type('text/css').send(uiCss);
+  });
+
+  router.get('/app.js', (_request, response) => {
+    response.type('application/javascript').send(uiJs);
+  });
+
+  router.get('/api/me', requireApiLimit, (request, response) => {
+    const actor = getAdminActor(request);
+    response.json({
+      authenticated: Boolean(actor),
+      role: actor?.role || null,
+      username: actor?.name || null
+    });
+  });
+
+  router.post('/api/login', requireLoginLimit, (request, response) => {
+    const candidate = String(request.body?.token ?? '').trim();
+    const candidateDigest = sha256(candidate);
+    if (!candidate || !timingSafeEqual(candidateDigest, expectedTokenDigest)) {
+      audit(request, 'admin_login_failed', '', 'Ungültiges Admin-Token');
+      response.status(401).json({ error: 'Ungültiges Admin-Token.' });
+      return;
+    }
+    pruneSessions();
+    const token = randomBytes(32).toString('base64url');
+    sessions.set(token, {
+      expiresAt: Date.now() + ADMIN_SESSION_TTL_MS,
+      ip: getClientIp(request)
+    });
+    audit(request, 'admin_login', 'admin', 'Anmeldung erfolgreich');
+    response.setHeader('Set-Cookie', buildAdminCookie(token, { mountPath, secure: isSecureRequest(request) }));
+    response.json({ ok: true, role: 'owner', username: 'Owner' });
+  });
+
+  router.post('/api/logout', requireApiLimit, (request, response) => {
+    const sess = getOwnerSession(request);
+    if (sess) {
+      sessions.delete(sess.token);
+      audit(request, 'admin_logout', 'admin', 'Abmeldung');
+    }
+    response.setHeader('Set-Cookie', clearAdminCookie({ mountPath, secure: isSecureRequest(request) }));
+    response.json({ ok: true });
+  });
+
+  // Owner-only: promote / demote Admin accounts
+  router.post('/api/users/:id/admin', requireApiLimit, requireAdmin, (request, response) => {
+    if (request.adminActor?.role !== 'owner') {
+      response.status(403).json({ error: 'Nur der Super-Admin (ADMIN_TOKEN) darf Admin-Rechte vergeben oder entziehen.' });
+      return;
+    }
+    const userId = Number(request.params.id);
+    const isAdmin = Boolean(request.body?.isAdmin);
+    const user = db.setUserAdmin(userId, isAdmin);
+    if (!user) {
+      response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+      return;
+    }
+    audit(request, isAdmin ? 'user_admin_grant' : 'user_admin_revoke', user.username, `id=${user.id}`);
+    response.json({ user });
+  });
+
+  attachModerationRoutes(router, {
+    prefix: '/api',
+    db,
+    games,
+    io,
+    maxAccountsPerIp,
+    requireActor: requireAdmin,
+    audit,
+    requireApiLimit
   });
 
   router.use('/api', (_request, response) => {

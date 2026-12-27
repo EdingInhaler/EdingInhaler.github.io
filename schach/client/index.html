@@ -1139,7 +1139,10 @@
 
                 <div id="auth-logged-in" hidden>
                   <div class="account-profile-summary">
-                    <strong id="acct-username">—</strong>
+                    <div class="acct-name-row">
+                      <strong id="acct-username">—</strong>
+                      <span id="acct-admin-badge" class="admin-role-badge" hidden>ADMIN</span>
+                    </div>
                     <div class="acct-elos">
                       <span>Bullet <b id="acct-elo-bullet">1200</b></span>
                       <span>Blitz <b id="acct-elo-blitz">1200</b></span>
@@ -1148,7 +1151,10 @@
                     <div class="acct-record" id="acct-record">0 Partien</div>
                     <div class="fairplay-status-badge is-ok" id="acct-fairplay-status">Fair-Play-Status: Einwandfrei ✓</div>
                   </div>
-                  <button type="button" class="btn btn-danger" id="auth-logout-btn" data-i18n="logout">Abmelden</button>
+                  <div class="acct-actions-row">
+                    <button type="button" class="btn btn-secondary" id="open-mod-panel-btn" hidden>🛡️ Admin-Panel</button>
+                    <button type="button" class="btn btn-danger" id="auth-logout-btn" data-i18n="logout">Abmelden</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1283,6 +1289,55 @@
         <div class="profile-games-section">
           <h4 data-i18n="profile_recent_games">Letzte 10 Partien</h4>
           <div class="archive-list profile-games-list" id="profile-games-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-App Admin Moderation Modal (shown only to isAdmin accounts via /api/mod/*) -->
+    <div class="modal-backdrop mod-modal-backdrop" id="mod-panel-modal" hidden role="dialog" aria-modal="true" aria-labelledby="mod-panel-title">
+      <div class="modal-card mod-panel-card">
+        <div class="mod-panel-head">
+          <h3 id="mod-panel-title">🛡️ Admin-Moderation</h3>
+          <div class="mod-panel-head-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="mod-refresh-btn">Aktualisieren</button>
+            <button type="button" class="modal-close-btn" id="mod-panel-close" aria-label="Schließen">×</button>
+          </div>
+        </div>
+        <div class="mod-tabs" id="mod-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-mod-tab="users" role="tab">Benutzer</button>
+          <button type="button" class="tab-btn" data-mod-tab="ipbans" role="tab">IP-Bans</button>
+          <button type="button" class="tab-btn" data-mod-tab="fairplay" role="tab">Fair-Play</button>
+          <button type="button" class="tab-btn" data-mod-tab="rooms" role="tab">Live-Räume</button>
+        </div>
+        <p id="mod-status-msg" class="status-note" hidden></p>
+        <div class="mod-body">
+          <div data-mod-panel="users">
+            <div class="mod-search-row">
+              <input id="mod-user-search" type="search" placeholder="Benutzername suchen…">
+              <button type="button" class="btn btn-secondary btn-sm" id="mod-user-search-btn">Suchen</button>
+            </div>
+            <div class="mod-list" id="mod-users-list"></div>
+          </div>
+          <div data-mod-panel="ipbans" hidden>
+            <form id="mod-ip-ban-form" class="mod-ip-form">
+              <input id="mod-ip-input" type="text" placeholder="IP-Adresse" required>
+              <input id="mod-ip-reason" type="text" placeholder="Grund (optional)">
+              <select id="mod-ip-duration">
+                <option value="">Permanent</option>
+                <option value="24">24 h</option>
+                <option value="168">7 Tage</option>
+                <option value="720">30 Tage</option>
+              </select>
+              <button type="submit" class="btn btn-danger btn-sm">IP sperren</button>
+            </form>
+            <div class="mod-list" id="mod-ipbans-list"></div>
+          </div>
+          <div data-mod-panel="fairplay" hidden>
+            <div class="mod-list" id="mod-fairplay-list"></div>
+          </div>
+          <div data-mod-panel="rooms" hidden>
+            <div class="mod-list" id="mod-rooms-list"></div>
+          </div>
         </div>
       </div>
     </div>

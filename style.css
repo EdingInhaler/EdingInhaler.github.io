@@ -5474,3 +5474,241 @@ footer::before {
 }
 
 
+
+/* Cross-Project SSO Account Button & Modal */
+.terfens-account-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 36px;
+  padding: 0 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.terfens-account-btn:hover {
+  border-color: var(--accent);
+}
+
+.terfens-account-btn.is-logged-in {
+  border-color: var(--accent);
+}
+
+.terfens-account-btn.is-admin {
+  border-color: #c88d2c;
+}
+
+.sso-btn-label {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sso-admin-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  background: #fef3c7;
+  color: #78350f;
+  border: 1px solid #d97706;
+}
+
+[data-theme="dark"] .sso-admin-pill {
+  background: rgba(235, 176, 97, 0.2);
+  color: #fde68a;
+  border-color: rgba(235, 176, 97, 0.55);
+}
+
+.sso-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 20, 17, 0.62);
+  backdrop-filter: blur(4px);
+}
+
+.sso-modal-backdrop[hidden] {
+  display: none !important;
+}
+
+.sso-modal-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 1.25rem;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+
+.sso-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.sso-modal-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.sso-close-btn {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sso-sub {
+  margin: 0 0 0.85rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.sso-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+  margin-bottom: 0.85rem;
+}
+
+.sso-tab {
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-primary);
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sso-tab.is-active {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+.sso-form {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.sso-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.95rem;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: inherit;
+}
+
+.sso-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 0.58rem 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.sso-btn-primary {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.sso-btn-secondary {
+  background: transparent;
+  color: var(--text-primary);
+  border-color: var(--border-color);
+}
+
+.sso-btn-danger {
+  width: 100%;
+  margin-top: 0.65rem;
+  background: #b91c1c;
+  color: #ffffff;
+}
+
+.sso-error {
+  margin: 0;
+  min-height: 1.1em;
+  font-size: 0.86rem;
+  color: #b91c1c;
+}
+
+[data-theme="dark"] .sso-error {
+  color: #fca5a5;
+}
+
+.sso-profile-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+  font-size: 1.05rem;
+}
+
+.sso-elo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+.sso-elo-box {
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 0.5rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.8rem;
+}
+
+.sso-links {
+  display: grid;
+  gap: 0.5rem;
+}
+
+@media (max-width: 480px) {
+  .terfens-account-btn {
+    padding: 0 0.55rem;
+    font-size: 0.78rem;
+  }
+  .sso-btn-label {
+    max-width: 72px;
+  }
+}

@@ -44,6 +44,7 @@
   };
 
   let activeTab = 'overview';
+  let currentRole = null;
   let statusTimer = null;
 
   const el = (tag, attrs = {}, children = []) => {
@@ -327,52 +328,70 @@
           ? `Reg: ${u.registeredIp}`
           : '';
 
-        const actions = [
-          el('button', {
-            type: 'button',
-            className: 'btn btn-sm btn-warn',
-            text: u.fairplayRestricted ? 'Freigeben' : 'Einschränken',
-            onClick: () => restrictUser(u.id, u.username, !u.fairplayRestricted)
-          }),
-          el('button', {
-            type: 'button',
-            className: 'btn btn-sm btn-danger',
-            text: u.banned ? 'Entsperren' : 'Sperren',
-            onClick: () => banUser(u.id, u.username, !u.banned)
-          }),
-          !u.banned && (u.lastIp || u.registeredIp)
-            ? el('button', {
-                type: 'button',
-                className: 'btn btn-sm btn-danger-outline',
-                text: 'IP bannen',
-                onClick: () => banUser(u.id, u.username, true, true)
-              })
-            : null,
-          el('button', {
-            type: 'button',
-            className: 'btn btn-sm btn-ghost',
-            text: 'Kick',
-            onClick: () => kickUser(u.id, u.username)
-          }),
-          u.flagCount > 0 || u.fairplayWarnings > 0
-            ? el('button', {
-                type: 'button',
-                className: 'btn btn-sm btn-ghost',
-                text: 'Flags löschen',
-                onClick: () => clearFlags(u.id, u.username)
-              })
-            : null,
-          el('button', {
-            type: 'button',
-            className: 'btn btn-sm btn-danger-outline',
-            text: 'Löschen',
-            onClick: () => deleteUser(u.id, u.username)
-          })
-        ];
+        const actions = [];
+        if (currentRole === 'owner') {
+          actions.push(
+            el('button', {
+              type: 'button',
+              className: u.isAdmin ? 'btn btn-sm btn-ghost' : 'btn btn-sm btn-primary',
+              text: u.isAdmin ? 'Admin entziehen' : 'Admin geben',
+              onClick: () => toggleAdmin(u.id, u.username, !u.isAdmin)
+            })
+          );
+        }
+        if (u.isAdmin) {
+          actions.push(el('span', { className: 'pill pill-admin', text: 'Geschützt' }));
+        } else {
+          actions.push(
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-warn',
+              text: u.fairplayRestricted ? 'Freigeben' : 'Einschränken',
+              onClick: () => restrictUser(u.id, u.username, !u.fairplayRestricted)
+            }),
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-danger',
+              text: u.banned ? 'Entsperren' : 'Sperren',
+              onClick: () => banUser(u.id, u.username, !u.banned)
+            }),
+            !u.banned && (u.lastIp || u.registeredIp)
+              ? el('button', {
+                  type: 'button',
+                  className: 'btn btn-sm btn-danger-outline',
+                  text: 'IP bannen',
+                  onClick: () => banUser(u.id, u.username, true, true)
+                })
+              : null,
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-ghost',
+              text: 'Kick',
+              onClick: () => kickUser(u.id, u.username)
+            }),
+            u.flagCount > 0 || u.fairplayWarnings > 0
+              ? el('button', {
+                  type: 'button',
+                  className: 'btn btn-sm btn-ghost',
+                  text: 'Flags löschen',
+                  onClick: () => clearFlags(u.id, u.username)
+                })
+              : null,
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-danger-outline',
+              text: 'Löschen',
+              onClick: () => deleteUser(u.id, u.username)
+            })
+          );
+        }
 
         return el('tr', {}, [
           el('td', {}, [
-            el('strong', { text: u.username }),
+            el('div', {}, [
+              el('strong', { text: u.username }),
+              u.isAdmin ? el('span', { className: 'pill pill-admin', text: 'ADMIN' }) : null
+            ]),
             el('div', { className: 'muted', text: `ID ${u.id} · seit ${formatTime(u.createdAt)}` })
           ]),
           el('td', { text: `${u.eloBullet} / ${u.eloBlitz} / ${u.eloRapid}` }),
@@ -581,6 +600,23 @@
     }
   };
 
+  const toggleAdmin = async (userId, username, isAdmin) => {
+    const msg = isAdmin
+      ? `"${username}" Admin-Rechte geben? (Immunität gegen Ban/Kick/Löschen + Zugriff auf Moderation)`
+      : `"${username}" die Admin-Rechte wieder entziehen?`;
+    if (!window.confirm(msg)) return;
+    try {
+      await fetchJson(`/users/${userId}/admin`, {
+        method: 'POST',
+        body: JSON.stringify({ isAdmin })
+      });
+      showBanner(`${username}: ${isAdmin ? 'Admin-Rechte erteilt' : 'Admin-Rechte entzogen'}.`);
+      await refreshActiveTab();
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  };
+
   if (ipBanForm) {
     ipBanForm.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -634,10 +670,11 @@
     }
     loginBtn.disabled = true;
     try {
-      await fetchJson('/login', {
+      const res = await fetchJson('/login', {
         method: 'POST',
         body: JSON.stringify({ token })
       });
+      currentRole = res.role || 'owner';
       setAuthenticated(true);
       await refreshActiveTab();
     } catch (err) {
@@ -651,6 +688,7 @@
     try {
       await fetchJson('/logout', { method: 'POST' });
     } catch {}
+    currentRole = null;
     setAuthenticated(false);
   });
 
@@ -667,12 +705,15 @@
     try {
       const me = await fetchJson('/me');
       if (me.authenticated) {
+        currentRole = me.role || null;
         setAuthenticated(true);
         await refreshActiveTab();
       } else {
+        currentRole = null;
         setAuthenticated(false);
       }
     } catch {
+      currentRole = null;
       setAuthenticated(false);
     }
   };

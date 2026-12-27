@@ -3329,6 +3329,10 @@ const renderAccountState = () => {
   $('#auth-logged-in').hidden = !loggedIn;
   const authGate = $('#auth-gate');
   if (authGate) authGate.hidden = loggedIn;
+  const adminBadge = $('#acct-admin-badge');
+  const openModBtn = $('#open-mod-panel-btn');
+  if (adminBadge) adminBadge.hidden = !(state.user && state.user.isAdmin);
+  if (openModBtn) openModBtn.hidden = !(state.user && state.user.isAdmin);
   const fpBadge = $('#acct-fairplay-status');
   if (state.user) {
     $('#acct-username').textContent = state.user.username;
@@ -4299,3 +4303,275 @@ openingsModal?.addEventListener('click', (e) => {
   if (e.target === openingsModal) openingsModal.hidden = true;
 });
 openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearch.value));
+
+// -------------------- In-App Admin Moderation Modal (/api/mod/*) --------------------
+(() => {
+  const openBtn = $('#open-mod-panel-btn');
+  const modal = $('#mod-panel-modal');
+  const closeBtn = $('#mod-panel-close');
+  const refreshBtn = $('#mod-refresh-btn');
+  const statusMsg = $('#mod-status-msg');
+  const usersList = $('#mod-users-list');
+  const userSearch = $('#mod-user-search');
+  const userSearchBtn = $('#mod-user-search-btn');
+  const ipBansList = $('#mod-ipbans-list');
+  const ipBanForm = $('#mod-ip-ban-form');
+  const ipInput = $('#mod-ip-input');
+  const ipReason = $('#mod-ip-reason');
+  const ipDuration = $('#mod-ip-duration');
+  const fairplayList = $('#mod-fairplay-list');
+  const roomsList = $('#mod-rooms-list');
+  const tabsWrap = $('#mod-tabs');
+  if (!openBtn || !modal) return;
+
+  let activeTab = 'users';
+
+  const makeEl = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  };
+
+  const setModStatus = (text, isErr = false) => {
+    if (!statusMsg) return;
+    if (!text) {
+      statusMsg.hidden = true;
+      return;
+    }
+    statusMsg.hidden = false;
+    statusMsg.textContent = text;
+    statusMsg.className = isErr ? 'status-note error' : 'status-note ok';
+  };
+
+  const modFetch = async (path, opts = {}) => {
+    const res = await fetch(`/api/mod${path}`, {
+      credentials: 'same-origin',
+      headers: {
+        ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(opts.headers || {})
+      },
+      ...opts
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Fehler (${res.status})`);
+    return data;
+  };
+
+  const mkBtn = (label, cls, onClick) => {
+    const b = makeEl('button', cls, label);
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  };
+
+  const loadModUsers = async () => {
+    const q = encodeURIComponent((userSearch?.value || '').trim());
+    const data = await modFetch(`/users${q ? `?q=${q}` : ''}`);
+    const items = data.items || [];
+    usersList.replaceChildren();
+    if (!items.length) {
+      usersList.appendChild(makeEl('p', 'mod-item-meta', 'Keine Benutzer gefunden.'));
+      return;
+    }
+    for (const u of items) {
+      const card = makeEl('div', 'mod-item');
+      const top = makeEl('div', 'mod-item-top');
+      const title = makeEl('div');
+      title.appendChild(makeEl('strong', '', u.username));
+      if (u.isAdmin) {
+        const b = makeEl('span', 'admin-role-badge', 'ADMIN');
+        b.style.marginLeft = '6px';
+        title.appendChild(b);
+      }
+      top.appendChild(title);
+      const statusText = u.banned ? 'Gesperrt' : u.fairplayRestricted ? 'Eingeschränkt' : 'OK';
+      top.appendChild(makeEl('span', 'mod-item-meta', statusText));
+      card.appendChild(top);
+      card.appendChild(makeEl('div', 'mod-item-meta', `Elo ${u.eloBullet}/${u.eloBlitz}/${u.eloRapid} · IP: ${u.lastIp || u.registeredIp || '–'} · Warn: ${u.fairplayWarnings}`));
+      const actions = makeEl('div', 'mod-item-actions');
+      if (u.isAdmin) {
+        actions.appendChild(makeEl('span', 'mod-item-meta', 'Geschützt vor Ban/Kick/Löschen'));
+      } else {
+        actions.appendChild(mkBtn(u.fairplayRestricted ? 'Freigeben' : 'Einschränken', 'btn btn-secondary btn-sm', async () => {
+          try {
+            await modFetch(`/users/${u.id}/restrict`, { method: 'POST', body: JSON.stringify({ restricted: !u.fairplayRestricted }) });
+            setModStatus(`${u.username}: aktualisiert.`);
+            await loadModUsers();
+          } catch (err) { setModStatus(err.message, true); }
+        }));
+        actions.appendChild(mkBtn(u.banned ? 'Entsperren' : 'Sperren', 'btn btn-danger btn-sm', async () => {
+          let reason = '';
+          if (!u.banned) {
+            const inp = window.prompt(`Sperrgrund für "${u.username}":`, 'Fair-Play-Verstoß');
+            if (inp === null) return;
+            reason = inp.trim();
+          }
+          try {
+            await modFetch(`/users/${u.id}/ban`, { method: 'POST', body: JSON.stringify({ banned: !u.banned, reason }) });
+            setModStatus(`${u.username}: ${u.banned ? 'entsperrt' : 'gesperrt'}.`);
+            await loadModUsers();
+          } catch (err) { setModStatus(err.message, true); }
+        }));
+        if (!u.banned && (u.lastIp || u.registeredIp)) {
+          actions.appendChild(mkBtn('IP bannen', 'btn btn-danger btn-sm', async () => {
+            const inp = window.prompt(`Konto "${u.username}" + IP sperren — Grund:`, 'Fair-Play-Verstoß');
+            if (inp === null) return;
+            try {
+              const r = await modFetch(`/users/${u.id}/ban`, { method: 'POST', body: JSON.stringify({ banned: true, banIp: true, reason: inp.trim() }) });
+              setModStatus(`${u.username} gesperrt${r.bannedIp ? ` (+ IP ${r.bannedIp.ip})` : ''}.`);
+              await loadModUsers();
+            } catch (err) { setModStatus(err.message, true); }
+          }));
+        }
+        actions.appendChild(mkBtn('Kick', 'btn btn-secondary btn-sm', async () => {
+          try {
+            await modFetch(`/users/${u.id}/kick`, { method: 'POST' });
+            setModStatus(`${u.username}: gekickt.`);
+          } catch (err) { setModStatus(err.message, true); }
+        }));
+      }
+      card.appendChild(actions);
+      usersList.appendChild(card);
+    }
+  };
+
+  const loadModIpBans = async () => {
+    const data = await modFetch('/ip-bans');
+    const items = data.items || [];
+    ipBansList.replaceChildren();
+    if (!items.length) {
+      ipBansList.appendChild(makeEl('p', 'mod-item-meta', 'Keine aktiven IP-Bans.'));
+      return;
+    }
+    for (const ban of items) {
+      const card = makeEl('div', 'mod-item');
+      const top = makeEl('div', 'mod-item-top');
+      top.appendChild(makeEl('strong', '', ban.ip));
+      top.appendChild(mkBtn('Entbannen', 'btn btn-secondary btn-sm', async () => {
+        try {
+          await modFetch(`/ip-bans/${ban.id}`, { method: 'DELETE' });
+          setModStatus(`IP ${ban.ip} entbannt.`);
+          await loadModIpBans();
+        } catch (err) { setModStatus(err.message, true); }
+      }));
+      card.appendChild(top);
+      card.appendChild(makeEl('div', 'mod-item-meta', `Grund: ${ban.reason || '–'} · Ablauf: ${ban.expiresAt ? new Date(ban.expiresAt).toLocaleString('de-AT') : 'Permanent'}`));
+      ipBansList.appendChild(card);
+    }
+  };
+
+  const loadModFairPlay = async () => {
+    const data = await modFetch('/fairplay');
+    fairplayList.replaceChildren();
+    const reports = data.reports || [];
+    const flags = data.flags || [];
+    if (!reports.length && !flags.length) {
+      fairplayList.appendChild(makeEl('p', 'mod-item-meta', 'Keine Meldungen oder Anti-Cheat-Flags.'));
+      return;
+    }
+    for (const r of reports) {
+      const card = makeEl('div', 'mod-item');
+      card.appendChild(makeEl('strong', '', `Meldung #${r.id} · ${r.reason} (${r.status})`));
+      card.appendChild(makeEl('div', 'mod-item-meta', `${r.reporterName} → ${r.reportedName || '–'} · Partie ${r.gameId}${r.details ? ` · ${r.details}` : ''}`));
+      const actions = makeEl('div', 'mod-item-actions');
+      if (r.status !== 'reviewed') {
+        actions.appendChild(mkBtn('Geprüft', 'btn btn-secondary btn-sm', async () => {
+          try { await modFetch(`/reports/${r.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'reviewed' }) }); await loadModFairPlay(); } catch (err) { setModStatus(err.message, true); }
+        }));
+      }
+      if (r.status !== 'dismissed') {
+        actions.appendChild(mkBtn('Verwerfen', 'btn btn-secondary btn-sm', async () => {
+          try { await modFetch(`/reports/${r.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'dismissed' }) }); await loadModFairPlay(); } catch (err) { setModStatus(err.message, true); }
+        }));
+      }
+      card.appendChild(actions);
+      fairplayList.appendChild(card);
+    }
+    for (const f of flags) {
+      const card = makeEl('div', 'mod-item');
+      card.appendChild(makeEl('strong', '', `Flag: ${f.username} (Score ${f.score})`));
+      card.appendChild(makeEl('div', 'mod-item-meta', `Partie ${f.gameId} · ${(f.reasons || []).join(', ')}`));
+      fairplayList.appendChild(card);
+    }
+  };
+
+  const loadModRooms = async () => {
+    const data = await modFetch('/overview');
+    const rooms = data.rooms || [];
+    roomsList.replaceChildren();
+    if (!rooms.length) {
+      roomsList.appendChild(makeEl('p', 'mod-item-meta', 'Keine aktiven oder wartenden Räume.'));
+      return;
+    }
+    for (const r of rooms) {
+      const card = makeEl('div', 'mod-item');
+      const top = makeEl('div', 'mod-item-top');
+      top.appendChild(makeEl('strong', '', `${r.id} (${r.status})`));
+      if (r.status !== 'finished') {
+        top.appendChild(mkBtn('Abbrechen', 'btn btn-danger btn-sm', async () => {
+          try {
+            await modFetch(`/rooms/${encodeURIComponent(r.id)}/abort`, { method: 'POST' });
+            setModStatus(`Raum ${r.id} abgebrochen.`);
+            await loadModRooms();
+          } catch (err) { setModStatus(err.message, true); }
+        }));
+      }
+      card.appendChild(top);
+      card.appendChild(makeEl('div', 'mod-item-meta', `${r.white?.name || '–'} vs ${r.black?.name || '–'} · ${r.timeControl} · ${r.movesCount} Züge`));
+      roomsList.appendChild(card);
+    }
+  };
+
+  const refreshModTab = async () => {
+    setModStatus('');
+    try {
+      if (activeTab === 'users') await loadModUsers();
+      else if (activeTab === 'ipbans') await loadModIpBans();
+      else if (activeTab === 'fairplay') await loadModFairPlay();
+      else if (activeTab === 'rooms') await loadModRooms();
+    } catch (err) {
+      setModStatus(err.message, true);
+    }
+  };
+
+  openBtn.addEventListener('click', () => {
+    modal.hidden = false;
+    refreshModTab();
+  });
+  closeBtn?.addEventListener('click', () => { modal.hidden = true; });
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+  refreshBtn?.addEventListener('click', refreshModTab);
+  userSearchBtn?.addEventListener('click', refreshModTab);
+  userSearch?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); refreshModTab(); } });
+  tabsWrap?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mod-tab]');
+    if (!btn) return;
+    activeTab = btn.dataset.modTab;
+    tabsWrap.querySelectorAll('[data-mod-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+    modal.querySelectorAll('[data-mod-panel]').forEach((p) => { p.hidden = p.dataset.modPanel !== activeTab; });
+    refreshModTab();
+  });
+  ipBanForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ip = ipInput.value.trim();
+    if (!ip) return;
+    try {
+      await modFetch('/ip-bans', {
+        method: 'POST',
+        body: JSON.stringify({
+          ip,
+          reason: ipReason.value.trim(),
+          durationHours: ipDuration.value ? Number(ipDuration.value) : null
+        })
+      });
+      ipInput.value = '';
+      ipReason.value = '';
+      ipDuration.value = '';
+      setModStatus(`IP ${ip} gesperrt.`);
+      await loadModIpBans();
+    } catch (err) {
+      setModStatus(err.message, true);
+    }
+  });
+})();
