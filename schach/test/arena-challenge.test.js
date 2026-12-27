@@ -156,3 +156,29 @@ test('Blitz-Arena: join, pair 3+2 match, and award points + win streak bonus', (
     gm.dispose();
   }
 });
+
+test('Blitz-Arena reset: rejects non-admin and clears standings for admin', () => {
+  const { io, createSocket } = createFakeIo();
+  const gm = new GameManager(io);
+  try {
+    const player = createSocket('p1', { id: 'u1', username: 'alice', isAdmin: false });
+    const admin = createSocket('adm', { id: 'u2', username: 'boss', isAdmin: true });
+    gm.attach(player);
+    gm.attach(admin);
+
+    player.trigger('arena:join');
+    assert.equal(gm.arena.players.size, 1);
+
+    // Non-admin cannot reset
+    player.trigger('arena:reset');
+    assert.equal(gm.arena.players.size, 1);
+    assert.ok(player.events('game:error').length >= 1);
+
+    // Admin resets cleanly
+    admin.trigger('arena:reset');
+    assert.equal(gm.arena.players.size, 0);
+    assert.equal(admin.events('arena:state').at(-1).payload.standings.length, 0);
+  } finally {
+    gm.dispose();
+  }
+});

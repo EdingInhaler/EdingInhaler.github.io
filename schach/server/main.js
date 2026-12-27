@@ -89,7 +89,7 @@ export const createServerApp = ({
     return { token, user: db.getUserBySessionToken(token) };
   };
 
-  app.use(['/api/auth', '/api/mod'], (request, response, next) => {
+  app.use(['/api/auth', '/api/mod', '/api/announcement'], (request, response, next) => {
     const origin = request.headers.origin;
     if (origin && isAllowedOrigin(origin, allowedOrigins, originOpts)) {
       response.setHeader('Access-Control-Allow-Origin', origin);

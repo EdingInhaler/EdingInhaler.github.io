@@ -108,6 +108,7 @@ export class GameManager {
     socket.on('arena:join', this.guardSocket(socket, () => this.joinArena(socket)));
     socket.on('arena:leave', this.guardSocket(socket, () => this.leaveArena(socket)));
     socket.on('arena:pair', this.guardSocket(socket, () => this.pairArena(socket)));
+    socket.on('arena:reset', this.guardSocket(socket, () => this.resetArena(socket)));
     socket.on('game:move', this.guardSocket(socket, (payload = {}) => this.move(socket, payload)));
     socket.on('game:resign', this.guardSocket(socket, () => this.resign(socket)));
     socket.on('game:draw:offer', this.guardSocket(socket, () => this.offerDraw(socket)));
@@ -968,6 +969,15 @@ export class GameManager {
       const s2 = this.newSession(socket, entry.name);
       this.createMatch(s1, s2, this.arena.timeControl, TIME_CONTROLS[this.arena.timeControl], { arenaGame: true });
     }
+    this.broadcastArenaState();
+  }
+
+  resetArena(socket) {
+    const user = this.userForSocket(socket);
+    if (!user?.isAdmin) {
+      return this.emitError(socket, 'Nur für Admins.');
+    }
+    this.arena.players.clear();
     this.broadcastArenaState();
   }
 

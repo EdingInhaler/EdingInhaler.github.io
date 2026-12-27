@@ -2049,16 +2049,58 @@ function readQuizWortLocalRecord() {
   };
 }
 
+function getViennaTodayKey() {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Vienna",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(new Date());
+    const map = {};
+    for (const p of parts) map[p.type] = p.value;
+    if (map.year && map.month && map.day) return `${map.year}-${map.month}-${map.day}`;
+  } catch {}
+  return new Date().toISOString().slice(0, 10);
+}
+
+function readDailyPassStatus() {
+  const today = getViennaTodayKey();
+  const safeJson = (key) => {
+    try {
+      const raw = typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  };
+  const guessr = safeJson("terfens-guessr-daily-v1");
+  const quiz = safeJson("terfens_quiz_daily_v1");
+  const wort = safeJson("terfens_wort_daily_v1");
+  const zeit = safeJson("terfens_zeitreise_daily_v1");
+
+  const items = [
+    { id: "guessr", label: "Guessr", url: "guessr.html", done: Boolean(guessr && guessr.dateKey === today) },
+    { id: "quiz", label: "Quiz", url: "quiz.html", done: Boolean(quiz && quiz.dateKey === today) },
+    { id: "wort", label: "Wort", url: "wort.html", done: Boolean(wort && wort.dateKey === today && (wort.status === "won" || wort.status === "lost")) },
+    { id: "zeitreise", label: "Zeitreise", url: "zeitreise.html", done: Boolean(zeit && zeit.dateKey === today) }
+  ];
+  const doneCount = items.filter((i) => i.done).length;
+  return { today, items, doneCount, total: items.length, complete: doneCount === items.length };
+}
+
 async function fetchHallOfFame() {
-  const [guessrData, schachData, besiData] = await Promise.all([
+  const [guessrData, schachData, besiData, odysseyData] = await Promise.all([
     fetchJsonWithTimeout("https://guessr-api.terfens.me/api/leaderboard"),
     fetchJsonWithTimeout("https://schach.terfens.me/api/leaderboard?category=blitz"),
-    fetchJsonWithTimeout("https://besirunner.terfens.me/api/leaderboard")
+    fetchJsonWithTimeout("https://besirunner.terfens.me/api/leaderboard"),
+    fetchJsonWithTimeout("https://odyssey9.terfens.me/api/highscores")
   ]);
 
   const guessrTop = Array.isArray(guessrData?.items) ? guessrData.items[0] : (Array.isArray(guessrData) ? guessrData[0] : null);
   const schachTop = Array.isArray(schachData?.items) ? schachData.items[0] : null;
   const besiTop = Array.isArray(besiData?.solo) ? besiData.solo[0] : null;
+  const odysseyTop = Array.isArray(odysseyData?.items) ? odysseyData.items[0] : null;
 
   return [
     {
@@ -2081,6 +2123,13 @@ async function fetchHallOfFame() {
       leader: besiTop?.name || "–",
       score: Number.isFinite(Number(besiTop?.score)) ? `${Math.round(Number(besiTop.score)).toLocaleString("de-AT")} Pkt.` : "Kein Abruf",
       url: "https://besirunner.terfens.me"
+    },
+    {
+      id: "odyssey9",
+      game: "Odyssey 9",
+      leader: odysseyTop?.name || "–",
+      score: Number.isFinite(Number(odysseyTop?.score)) ? `${Math.round(Number(odysseyTop.score)).toLocaleString("de-AT")} Pkt.` : "Kein Abruf",
+      url: "https://odyssey9.terfens.me"
     },
     readZeitreiseLocalRecord(),
     readQuizWortLocalRecord()
@@ -2115,13 +2164,17 @@ function buildChampionSummary(entries) {
   }
   return {
     title: "Noch offen",
-    sub: `Sichere dir den #1-Titel in Schach, BESI, Guessr, Zeitreise & Quiz/Wort`
+    sub: "Sichere dir den #1-Titel in Schach, BESI, Odyssey 9, Guessr, Zeitreise & Quiz/Wort"
   };
 }
 
 function renderHallOfFameHtml(entries) {
   if (!Array.isArray(entries) || !entries.length) return "";
   const champion = buildChampionSummary(entries);
+  const daily = readDailyPassStatus();
+  const dailyPills = daily.items
+    .map((item) => `<a class="daily-pass-pill${item.done ? " is-done" : ""}" href="${escapeHtml(item.url)}">${item.done ? "&#10003;" : "&#9675;"} ${escapeHtml(item.label)}</a>`)
+    .join("");
   const cards = entries
     .map((entry) => {
       const link = sanitizeLiveServiceUrl(entry.url);
@@ -2140,6 +2193,10 @@ function renderHallOfFameHtml(entries) {
       <div class="live-services-head">
         <span class="live-services-title">Terfens Hall of Fame (#1 Rekorde)</span>
         <span class="live-services-note">First-Party-Abruf</span>
+      </div>
+      <div class="daily-pass-bar" role="region" aria-label="Terfens Tages-Pass">
+        <span class="daily-pass-title">🗓️ Terfens Tages-Pass (${daily.doneCount}/${daily.total})</span>
+        <div class="daily-pass-pills">${dailyPills}</div>
       </div>
       <div class="hof-champion-card" role="region" aria-label="Terfens-Champion">
         <span class="hof-champion-label">🏆 Terfens-Champion</span>
@@ -3607,6 +3664,20 @@ function initProjectStatusBadges() {
         mk("div", { className: "sso-elo-box" }, [mk("span", { text: "Zeitreise" }), mk("strong", { text: local.zeitBest > 0 ? local.zeitBest.toLocaleString("de-AT") : "–" })])
       ]);
 
+      const daily = typeof readDailyPassStatus === "function"
+        ? readDailyPassStatus()
+        : { items: [], doneCount: 0, total: 4, complete: false };
+      const dailyWrap = mk("div", { className: "sso-badges-section" }, [
+        mk("h3", { className: "sso-section-title", text: `🗓️ Tages-Pass (${daily.doneCount}/${daily.total})` }),
+        mk("div", { className: "daily-pass-pills" }, daily.items.map((item) =>
+          mk("a", {
+            href: item.url,
+            className: `daily-pass-pill${item.done ? " is-done" : ""}`,
+            text: `${item.done ? "✓" : "○"} ${item.label}`
+          })
+        ))
+      ]);
+
       const badges = [
         { icon: "🌟", label: "Terfens-Mitglied", unlocked: true },
         { icon: "♟️", label: "Erste Partie", unlocked: gamesPlayed >= 1 },
@@ -3615,6 +3686,7 @@ function initProjectStatusBadges() {
         { icon: "🧠", label: "Quiz-Profi", unlocked: local.quizBest >= 8 || local.quizStreak >= 3 },
         { icon: "🔤", label: "Wort-Fuchs", unlocked: local.wortWins >= 1 },
         { icon: "🕰️", label: "Zeitreisender", unlocked: local.zeitBest > 0 },
+        { icon: "🔥", label: "Tages-Pass 4/4", unlocked: Boolean(daily.complete) },
         { icon: "🛡️", label: "Admin", unlocked: Boolean(currentUser.isAdmin) }
       ];
       const badgeWrap = mk("div", { className: "sso-badges-section" }, [
@@ -3646,6 +3718,7 @@ function initProjectStatusBadges() {
       body.appendChild(mk("p", { className: "sso-sub", text: "Dein Profil & Erfolge für terfens.me und Terfens Schach." }));
       body.appendChild(elos);
       if (bilanz) body.appendChild(bilanz);
+      body.appendChild(dailyWrap);
       body.appendChild(mk("h3", { className: "sso-section-title", text: "Lokale Mini-Game-Rekorde" }));
       body.appendChild(localGrid);
       body.appendChild(badgeWrap);
@@ -3784,5 +3857,55 @@ function initProjectStatusBadges() {
     document.addEventListener("DOMContentLoaded", initTerfensAccountSSO);
   } else {
     initTerfensAccountSSO();
+  }
+})();
+
+/* ==================== Global Live Announcement Banner ==================== */
+(() => {
+  const DISMISS_KEY = "terfens-announcement-dismissed";
+  const initAnnouncementBanner = async () => {
+    if (!document.body || typeof document.body.hasAttribute !== "function" || document.body.hasAttribute("data-no-tracker")) return;
+    const header = typeof document.querySelector === "function" ? document.querySelector(".site-header") : null;
+    if (!header || document.querySelector(".site-announcement-banner")) return;
+    let data = null;
+    try {
+      data = await fetchJsonWithTimeout("https://schach.terfens.me/api/announcement", 3500);
+    } catch {
+      return;
+    }
+    if (!data || typeof data !== "object") return;
+    const rawMsg = String(data.announcement || "").trim();
+    const isMaint = Boolean(data.maintenanceMode);
+    if (!rawMsg && !isMaint) return;
+    const text = isMaint
+      ? (rawMsg ? `⚠️ Wartungsmodus: ${rawMsg}` : "⚠️ Wartungsmodus aktiv – einige Live-Dienste sind kurzzeitig pausiert.")
+      : `📢 ${rawMsg}`;
+    try {
+      if (window.sessionStorage.getItem(DISMISS_KEY) === text) return;
+    } catch {}
+
+    const banner = document.createElement("div");
+    banner.className = `site-announcement-banner${isMaint ? " is-maintenance" : ""}`;
+    banner.setAttribute("role", "status");
+    const msgEl = document.createElement("span");
+    msgEl.className = "site-announcement-text";
+    msgEl.textContent = text;
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "site-announcement-close";
+    closeBtn.setAttribute("aria-label", "Hinweis schließen");
+    closeBtn.textContent = "×";
+    closeBtn.addEventListener("click", () => {
+      try { window.sessionStorage.setItem(DISMISS_KEY, text); } catch {}
+      banner.remove();
+    });
+    banner.append(msgEl, closeBtn);
+    header.insertAdjacentElement("afterend", banner);
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initAnnouncementBanner);
+  } else {
+    initAnnouncementBanner();
   }
 })();

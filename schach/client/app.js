@@ -3209,6 +3209,7 @@ const renderArenaState = () => {
   const joinBtn = $('#arena-join-btn');
   const pairBtn = $('#arena-pair-btn');
   const leaveBtn = $('#arena-leave-btn');
+  const resetBtn = $('#arena-reset-btn');
   const statusEl = $('#arena-status-text');
   if (joinBtn) joinBtn.hidden = Boolean(st.joined);
   if (pairBtn) {
@@ -3217,6 +3218,7 @@ const renderArenaState = () => {
     pairBtn.disabled = Boolean(st.waiting);
   }
   if (leaveBtn) leaveBtn.hidden = !st.joined;
+  if (resetBtn) resetBtn.hidden = !Boolean(state.user?.isAdmin);
   if (statusEl) {
     statusEl.textContent = st.waiting
       ? 'Du wartest auf einen Arena-Gegner (3+2) …'
@@ -3241,7 +3243,7 @@ const renderArenaState = () => {
     const nameEl = document.createElement('strong');
     const rankSpan = document.createElement('span');
     rankSpan.className = 'arena-standing-rank';
-    rankSpan.textContent = `#${item.rank}`;
+    rankSpan.textContent = item.rank === 1 && item.points > 0 ? '👑' : `#${item.rank}`;
     nameEl.append(rankSpan, document.createTextNode(item.name));
     const sub = document.createElement('small');
     const statusTxt = item.inGame ? ' · spielt' : (item.waiting ? ' · sucht' : '');
@@ -3695,6 +3697,10 @@ $('#direct-challenge-decline')?.addEventListener('click', () => {
 $('#arena-join-btn')?.addEventListener('click', () => socket.emit('arena:join'));
 $('#arena-pair-btn')?.addEventListener('click', () => socket.emit('arena:pair'));
 $('#arena-leave-btn')?.addEventListener('click', () => socket.emit('arena:leave'));
+$('#arena-reset-btn')?.addEventListener('click', () => {
+  if (!window.confirm('Blitz-Arena-Rangliste wirklich für alle zurücksetzen?')) return;
+  socket.emit('arena:reset');
+});
 
 // Friend rooms
 $('#create-room').addEventListener('click', () => {

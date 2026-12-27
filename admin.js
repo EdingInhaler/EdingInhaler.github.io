@@ -3121,3 +3121,157 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 })();
 
+/* ==================== Odyssey 9 Live Overview & Project Shortcuts ==================== */
+(() => {
+  const ODYSSEY_BASE = "https://odyssey9.terfens.me";
+  const topPill = document.getElementById("hub-odyssey-status");
+  const topPillText = document.getElementById("hub-odyssey-status-text");
+  const panelPill = document.getElementById("odyssey-panel-status");
+  const panelPillText = document.getElementById("odyssey-panel-status-text");
+  const refreshBtn = document.getElementById("odyssey-refresh-btn");
+  const statusMsg = document.getElementById("odyssey-status-msg");
+  const kpisEl = document.getElementById("odyssey-kpis");
+  const roomsBody = document.getElementById("odyssey-rooms-body");
+  const scoresBody = document.getElementById("odyssey-scores-body");
+
+  const el = (tag, attrs = {}, children = []) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "text") node.textContent = String(v ?? "");
+      else if (k === "className") node.className = v;
+      else if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+    }
+    for (const c of children) {
+      if (c === null || c === undefined) continue;
+      node.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
+    }
+    return node;
+  };
+
+  const setPill = (state, text) => {
+    const cls = state === "online" ? "server-pill is-online" : state === "offline" ? "server-pill is-offline" : "server-pill is-checking";
+    if (topPill && topPillText) { topPill.className = cls; topPillText.textContent = text; }
+    if (panelPill && panelPillText) { panelPill.className = cls; panelPillText.textContent = text; }
+  };
+
+  const fetchSafe = async (path) => {
+    try {
+      const res = await fetch(`${ODYSSEY_BASE}${path}`, { cache: "no-store" });
+      if (!res.ok) return null;
+      return await res.json().catch(() => null);
+    } catch {
+      return null;
+    }
+  };
+
+  if (kpisEl && roomsBody && scoresBody) {
+    let loadedOnce = false;
+
+    const loadOdyssey = async () => {
+      loadedOnce = true;
+      if (statusMsg) { statusMsg.textContent = ""; statusMsg.classList.remove("is-error"); }
+      const [health, roomsRes, scoresRes] = await Promise.all([
+        fetchSafe("/healthz"),
+        fetchSafe("/api/rooms"),
+        fetchSafe("/api/highscores")
+      ]);
+      const anyOnline = Boolean(health?.ok || roomsRes || scoresRes);
+      if (anyOnline) {
+        setPill("online", health ? `Odyssey 9 online · ${health.players ?? 0} Sp.` : "Odyssey 9 online");
+      } else {
+        setPill("offline", "Odyssey 9 offline / Schlafmodus");
+        if (statusMsg) {
+          statusMsg.textContent = "Odyssey 9 ist aktuell offline, im Schlafmodus oder wartet auf das Server-Update (CORS).";
+          statusMsg.classList.add("is-error");
+        }
+      }
+
+      const rooms = Array.isArray(roomsRes?.rooms) ? roomsRes.rooms : [];
+      const scores = Array.isArray(scoresRes?.items) ? scoresRes.items : [];
+      const topScore = scores[0];
+      const upMin = health ? Math.floor(Number(health.uptimeSec || 0) / 60) : 0;
+      const upLabel = health ? (upMin >= 60 ? `${Math.floor(upMin / 60)}h ${upMin % 60}m` : `${upMin}m`) : "–";
+
+      const cards = [
+        ["Status", health?.ok ? "Online" : anyOnline ? "Teilweise" : "Offline", health ? `Uptime: ${upLabel}` : "–"],
+        ["Räume / Spieler", health ? `${health.rooms ?? 0} / ${health.players ?? 0}` : `${rooms.length} öffentlich`, "Multiplayer"],
+        ["Top-Highscore", topScore ? `${Math.round(Number(topScore.score || 0)).toLocaleString("de-AT")} Pkt.` : "–", topScore?.name || "–"],
+        ["Version", health?.version ? String(health.version) : "–", "Odyssey 9"]
+      ];
+      kpisEl.replaceChildren(
+        ...cards.map(([label, val, sub]) =>
+          el("div", { className: "admin-kpi" }, [
+            el("span", { className: "admin-kpi-label", text: label }),
+            el("span", { className: "admin-kpi-val", text: String(val) }),
+            el("span", { className: "admin-kpi-sub", text: String(sub) })
+          ])
+        )
+      );
+
+      if (!rooms.length) {
+        roomsBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "4", text: anyOnline ? "Keine aktiven öffentlichen Räume." : "Nicht erreichbar." })]));
+      } else {
+        roomsBody.replaceChildren(
+          ...rooms.map((r) =>
+            el("tr", {}, [
+              el("td", { "data-label": "Code" }, [el("strong", { text: r.code || "–" })]),
+              el("td", { "data-label": "Host / Status", text: `${r.hostName || r.host || "–"} · ${r.phase || r.status || "lobby"}` }),
+              el("td", { "data-label": "Modus", text: r.mode || "coop" }),
+              el("td", { "data-label": "Spieler", text: `${r.playerCount ?? r.players ?? 0} / ${r.maxPlayers ?? 4}` })
+            ])
+          )
+        );
+      }
+
+      if (!scores.length) {
+        scoresBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "4", text: "Keine Highscores geladen." })]));
+      } else {
+        scoresBody.replaceChildren(
+          ...scores.slice(0, 10).map((s, idx) =>
+            el("tr", {}, [
+              el("td", { "data-label": "Rang", text: `#${idx + 1}` }),
+              el("td", { "data-label": "Spieler" }, [el("strong", { text: s.name || "–" })]),
+              el("td", { "data-label": "Modus / Ebene", text: `${String(s.mode || "solo").toUpperCase()} · Ebene ${s.depth ?? 1}` }),
+              el("td", { "data-label": "Punkte", text: Math.round(Number(s.score || 0)).toLocaleString("de-AT") })
+            ])
+          )
+        );
+      }
+    };
+
+    refreshBtn?.addEventListener("click", loadOdyssey);
+    window.addEventListener("terfens:admin-project-change", (e) => {
+      if (e.detail?.project === "odyssey9" && !loadedOnce) {
+        loadOdyssey();
+      }
+    });
+
+    fetchSafe("/healthz").then((h) => {
+      if (h?.ok) setPill("online", `Odyssey 9 online · ${h.players ?? 0} Sp.`);
+      else setPill("offline", "Odyssey 9 offline / Schlafmodus");
+    });
+  }
+
+  // Keyboard shortcuts 1–5 to switch between main project tabs
+  const tabKeys = {
+    "1": "moderation",
+    "2": "chat",
+    "3": "besi",
+    "4": "odyssey9",
+    "5": "visitors"
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const tag = (e.target?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable) return;
+    const project = tabKeys[e.key];
+    if (!project) return;
+    const btn = document.querySelector(`#admin-main-tabs [data-main-tab="${project}"]`);
+    if (btn) {
+      e.preventDefault();
+      btn.click();
+    }
+  });
+})();
+
+
