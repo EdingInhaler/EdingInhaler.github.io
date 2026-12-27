@@ -701,17 +701,21 @@ document.addEventListener("DOMContentLoaded", () => {
     return node;
   };
 
+  const pushToast = (msg, isError = false) => {
+    if (!toastStack || !msg) return;
+    const toast = el("div", { className: `hub-toast-item${isError ? " is-error" : ""}`, text: msg });
+    toastStack.appendChild(toast);
+    while (toastStack.children.length > 4) toastStack.firstChild.remove();
+    setTimeout(() => toast.remove(), 4200);
+  };
+  window.TerfensAdminToast = pushToast;
+
   const setHubStatus = (msg, isError = false) => {
     if (hubStatus) {
       hubStatus.textContent = msg;
       hubStatus.classList.toggle("is-error", Boolean(isError));
     }
-    if (toastStack && msg) {
-      const toast = el("div", { className: `hub-toast-item${isError ? " is-error" : ""}`, text: msg });
-      toastStack.appendChild(toast);
-      while (toastStack.children.length > 4) toastStack.firstChild.remove();
-      setTimeout(() => toast.remove(), 4200);
-    }
+    pushToast(msg, isError);
   };
 
   const modFetch = async (path, opts = {}) => {
@@ -1707,12 +1711,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
-  mainTabs?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-main-tab]");
-    if (!btn) return;
-    const target = btn.dataset.mainTab;
+  const switchMainProject = (target) => {
+    if (!target || !mainTabs) return;
     mainTabs.querySelectorAll("[data-main-tab]").forEach((b) => {
-      const cur = b === btn;
+      const cur = b.dataset.mainTab === target;
       b.classList.toggle("is-active", cur);
       b.classList.toggle("secondary", !cur);
       b.setAttribute("aria-selected", String(cur));
@@ -1720,6 +1722,13 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll("[data-main-panel]").forEach((p) => {
       p.classList.toggle("is-hidden", p.dataset.mainPanel !== target);
     });
+    window.dispatchEvent(new CustomEvent("terfens:admin-project-change", { detail: { project: target } }));
+  };
+
+  mainTabs?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-main-tab]");
+    if (!btn) return;
+    switchMainProject(btn.dataset.mainTab);
   });
 
   openLoginBtn?.addEventListener("click", () => {
@@ -1828,6 +1837,10 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const buildBaseCommands = () => [
+    { label: "Projekt: Terfens Schach", tag: "Projekt", run: () => switchMainProject("moderation") },
+    { label: "Projekt: Terfens Chat", tag: "Projekt", run: () => switchMainProject("chat") },
+    { label: "Projekt: BESI Super Run", tag: "Projekt", run: () => switchMainProject("besi") },
+    { label: "Projekt: Besucher-Log", tag: "Projekt", run: () => switchMainProject("visitors") },
     { label: "Benutzerverwaltung", tag: "Tab", run: () => switchHubTab("users") },
     { label: "Partien-Archiv", tag: "Tab", run: () => switchHubTab("games") },
     { label: "IP-Bans & Whitelist", tag: "Tab", run: () => switchHubTab("ipbans") },
@@ -2134,3 +2147,693 @@ document.addEventListener("DOMContentLoaded", () => {
   if (window.TerfensAuth) syncAuthState(window.TerfensAuth.getUser());
   checkServerHealth();
 })();
+
+/* ==================== Terfens Chat Admin Center ==================== */
+(() => {
+  const CHAT_API = "https://chat.terfens.me/api";
+  const topPill = document.getElementById("hub-chat-status");
+  const topPillText = document.getElementById("hub-chat-status-text");
+  const panelPill = document.getElementById("chat-panel-status");
+  const panelPillText = document.getElementById("chat-panel-status-text");
+
+  const authMsg = document.getElementById("chat-auth-msg");
+  const loginForm = document.getElementById("chat-login-form");
+  const loginUser = document.getElementById("chat-login-user");
+  const loginPass = document.getElementById("chat-login-pass");
+  const loginBtn = document.getElementById("chat-login-btn");
+  const refreshBtn = document.getElementById("chat-refresh-btn");
+  const logoutBtn = document.getElementById("chat-logout-btn");
+
+  const chatBody = document.getElementById("chat-hub-body");
+  const chatKpis = document.getElementById("chat-hub-kpis");
+  const chatTabs = document.getElementById("chat-hub-tabs");
+  const chatStatus = document.getElementById("chat-hub-status");
+
+  const userSearch = document.getElementById("chat-user-search");
+  const userSearchBtn = document.getElementById("chat-user-search-btn");
+  const usersBody = document.getElementById("chat-users-body");
+
+  const roomForm = document.getElementById("chat-room-form");
+  const roomName = document.getElementById("chat-room-name");
+  const roomDesc = document.getElementById("chat-room-desc");
+  const roomsBody = document.getElementById("chat-rooms-body");
+
+  const inviteForm = document.getElementById("chat-invite-form");
+  const inviteCode = document.getElementById("chat-invite-code");
+  const inviteMaxUses = document.getElementById("chat-invite-max-uses");
+  const inviteHours = document.getElementById("chat-invite-hours");
+  const invitesBody = document.getElementById("chat-invites-body");
+
+  const settingsForm = document.getElementById("chat-settings-form");
+  const setRegMode = document.getElementById("chat-set-reg-mode");
+  const setRateLimit = document.getElementById("chat-set-rate-limit");
+  const setMaxUpload = document.getElementById("chat-set-max-upload");
+  const escrowNote = document.getElementById("chat-escrow-note");
+
+  const auditExportBtn = document.getElementById("chat-audit-export-btn");
+  const auditBody = document.getElementById("chat-audit-body");
+
+  if (!chatBody || !authMsg) return;
+
+  let activeTab = "users";
+  let sessionChecked = false;
+  let lastAuditLogs = [];
+
+  const el = (tag, attrs = {}, children = []) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "text") node.textContent = String(v ?? "");
+      else if (k === "className") node.className = v;
+      else if (k === "onClick") node.addEventListener("click", v);
+      else if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+    }
+    for (const c of children) {
+      if (c === null || c === undefined) continue;
+      node.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
+    }
+    return node;
+  };
+
+  const setStatus = (msg, isError = false) => {
+    if (chatStatus) {
+      chatStatus.textContent = msg;
+      chatStatus.classList.toggle("is-error", Boolean(isError));
+    }
+    if (msg && typeof window.TerfensAdminToast === "function") {
+      window.TerfensAdminToast(msg, isError);
+    }
+  };
+
+  const setPill = (state, text) => {
+    const cls = state === "online" ? "server-pill is-online" : state === "offline" ? "server-pill is-offline" : "server-pill is-checking";
+    if (topPill && topPillText) { topPill.className = cls; topPillText.textContent = text; }
+    if (panelPill && panelPillText) { panelPill.className = cls; panelPillText.textContent = text; }
+  };
+
+  const fmtTime = (val) => {
+    if (!val) return "–";
+    const d = new Date(val);
+    return Number.isNaN(d.getTime()) ? String(val) : d.toLocaleString("de-AT");
+  };
+
+  const fmtMb = (bytes) => `${(Number(bytes || 0) / 1048576).toFixed(2)} MB`;
+
+  const chatFetch = async (path, opts = {}) => {
+    let res;
+    try {
+      res = await fetch(`${CHAT_API}${path}`, {
+        credentials: "include",
+        headers: {
+          ...(opts.body ? { "Content-Type": "application/json" } : {}),
+          ...(opts.headers || {})
+        },
+        ...opts
+      });
+    } catch {
+      throw new Error("Terfens Chat nicht erreichbar (Server offline oder CORS-Update auf dem Server noch nicht aktiv).");
+    }
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && path !== "/auth/login" && path !== "/auth/me") {
+      setAuthenticated(null);
+      throw new Error("Chat-Admin-Sitzung abgelaufen. Bitte neu anmelden.");
+    }
+    if (!res.ok) throw new Error(data.error || `Fehler (${res.status})`);
+    return data;
+  };
+
+  const checkChatHealth = async () => {
+    try {
+      const res = await fetch(`${CHAT_API}/health`, { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error("offline");
+      setPill("online", "Chat online");
+    } catch {
+      setPill("offline", "Chat offline / Schlafmodus");
+    }
+  };
+
+  const setAuthenticated = (user) => {
+    if (user && user.role === "admin") {
+      authMsg.textContent = `Angemeldet als Chat-Admin: ${user.displayName || user.username}`;
+      authMsg.classList.remove("is-error");
+      loginForm?.classList.add("is-hidden");
+      refreshBtn?.classList.remove("is-hidden");
+      logoutBtn?.classList.remove("is-hidden");
+      chatBody.classList.remove("is-hidden");
+    } else if (user) {
+      authMsg.textContent = `Angemeldet als "${user.username}" — keine Chat-Admin-Rechte.`;
+      authMsg.classList.add("is-error");
+      loginForm?.classList.remove("is-hidden");
+      refreshBtn?.classList.add("is-hidden");
+      logoutBtn?.classList.remove("is-hidden");
+      chatBody.classList.add("is-hidden");
+    } else {
+      authMsg.textContent = "Bitte melde dich mit deinem Terfens-Chat-Admin-Konto an.";
+      authMsg.classList.remove("is-error");
+      loginForm?.classList.remove("is-hidden");
+      refreshBtn?.classList.add("is-hidden");
+      logoutBtn?.classList.add("is-hidden");
+      chatBody.classList.add("is-hidden");
+    }
+  };
+
+  const loadStats = async () => {
+    const data = await chatFetch("/admin/stats");
+    const s = data.stats || {};
+    const cards = [
+      ["Benutzer / Online", `${s.total_users ?? 0} / ${s.online_users ?? 0}`, `${s.banned_users ?? 0} gesp. · ${s.muted_users ?? 0} gemutet`],
+      ["Räume & Kanäle", s.total_rooms ?? 0, `${s.total_channels ?? 0} Kanäle · ${s.total_groups ?? 0} Grp. · ${s.total_dms ?? 0} DMs`],
+      ["Nachrichten", s.total_messages ?? 0, `${s.total_attachments ?? 0} Anhänge (${fmtMb(s.attachment_bytes)})`],
+      ["DB / Blobs", fmtMb(s.db_bytes), `Blobs: ${fmtMb(s.blob_disk_bytes)} · Escrow: ${s.escrow_configured ? "aktiv" : "nein"}`]
+    ];
+    chatKpis?.replaceChildren(
+      ...cards.map(([label, val, sub]) =>
+        el("div", { className: "admin-kpi" }, [
+          el("span", { className: "admin-kpi-label", text: label }),
+          el("span", { className: "admin-kpi-val", text: String(val) }),
+          el("span", { className: "admin-kpi-sub", text: sub })
+        ])
+      )
+    );
+  };
+
+  const loadUsers = async () => {
+    const q = (userSearch?.value || "").trim();
+    const data = await chatFetch(`/admin/users${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+    const users = Array.isArray(data.users) ? data.users : [];
+    if (!users.length) {
+      usersBody?.replaceChildren(el("tr", {}, [el("td", { colSpan: "5", text: "Keine Benutzer gefunden." })]));
+      return;
+    }
+    usersBody?.replaceChildren(
+      ...users.map((u) => {
+        const isMuted = Boolean(u.mutedUntil && Number(u.mutedUntil) > Date.now());
+        const statusEl = u.isBanned
+          ? el("span", { className: "chat-status-pill is-danger", text: "Gesperrt" })
+          : isMuted
+            ? el("span", { className: "chat-status-pill is-warn", text: `Mute bis ${fmtTime(u.mutedUntil)}` })
+            : el("span", { className: "chat-status-pill is-ok", text: "OK" });
+        const actions = [];
+        if (u.role !== "admin") {
+          if (isMuted) {
+            actions.push(el("button", {
+              type: "button",
+              className: "admin-btn secondary",
+              text: "Entmuten",
+              onClick: async () => {
+                try {
+                  await chatFetch(`/admin/users/${u.id}/mute`, { method: "POST", body: JSON.stringify({ minutes: 0 }) });
+                  setStatus(`${u.username}: entmutet.`);
+                  await loadUsers();
+                } catch (err) { setStatus(err.message, true); }
+              }
+            }));
+          } else {
+            for (const [label, mins] of [["15m", 15], ["1h", 60], ["24h", 1440]]) {
+              actions.push(el("button", {
+                type: "button",
+                className: "admin-btn secondary",
+                text: `Mute ${label}`,
+                onClick: async () => {
+                  try {
+                    await chatFetch(`/admin/users/${u.id}/mute`, { method: "POST", body: JSON.stringify({ minutes: mins }) });
+                    setStatus(`${u.username}: für ${label} stummgeschaltet.`);
+                    await loadUsers();
+                  } catch (err) { setStatus(err.message, true); }
+                }
+              }));
+            }
+          }
+          actions.push(
+            u.isBanned
+              ? el("button", {
+                  type: "button",
+                  className: "admin-btn",
+                  text: "Entsperren",
+                  onClick: async () => {
+                    try {
+                      await chatFetch(`/admin/users/${u.id}/unban`, { method: "POST" });
+                      setStatus(`${u.username}: entsperrt.`);
+                      await refreshCurrent();
+                    } catch (err) { setStatus(err.message, true); }
+                  }
+                })
+              : el("button", {
+                  type: "button",
+                  className: "admin-btn danger",
+                  text: "Sperren",
+                  onClick: async () => {
+                    if (!window.confirm(`Chat-Account "${u.username}" sperren?`)) return;
+                    try {
+                      await chatFetch(`/admin/users/${u.id}/ban`, { method: "POST" });
+                      setStatus(`${u.username}: gesperrt.`);
+                      await refreshCurrent();
+                    } catch (err) { setStatus(err.message, true); }
+                  }
+                })
+          );
+        } else {
+          actions.push(el("span", { className: "mod-admin-pill", text: "ADMIN" }));
+        }
+        return el("tr", {}, [
+          el("td", { "data-label": "Benutzer" }, [
+            u.online ? el("span", { className: "chat-online-dot", title: "Gerade online" }) : null,
+            el("strong", { text: u.displayName || u.username }),
+            el("div", { className: "admin-chart-meta", text: `@${u.username}` })
+          ]),
+          el("td", { "data-label": "Rolle", text: u.role }),
+          el("td", { "data-label": "Status" }, [statusEl]),
+          el("td", { "data-label": "Zuletzt gesehen", text: fmtTime(u.lastSeenAt || u.createdAt) }),
+          el("td", { "data-label": "Aktionen" }, [el("div", { className: "mod-hub-actions" }, actions)])
+        ]);
+      })
+    );
+  };
+
+  const loadRooms = async () => {
+    const data = await chatFetch("/admin/rooms");
+    const rooms = Array.isArray(data.rooms) ? data.rooms : [];
+    if (!rooms.length) {
+      roomsBody?.replaceChildren(el("tr", {}, [el("td", { colSpan: "6", text: "Keine Räume vorhanden." })]));
+      return;
+    }
+    roomsBody?.replaceChildren(
+      ...rooms.map((r) =>
+        el("tr", {}, [
+          el("td", { "data-label": "Raum" }, [
+            el("strong", { text: r.name }),
+            r.description ? el("div", { className: "admin-chart-meta", text: r.description }) : null
+          ]),
+          el("td", { "data-label": "Typ", text: r.type }),
+          el("td", { "data-label": "Mitglieder", text: String(r.memberCount ?? 0) }),
+          el("td", { "data-label": "Nachrichten", text: String(r.messageCount ?? 0) }),
+          el("td", { "data-label": "Key-Ver.", text: `v${r.currentKeyVersion ?? 1}` }),
+          el("td", { "data-label": "Aktionen" }, [
+            el("div", { className: "mod-hub-actions" }, [
+              el("button", {
+                type: "button",
+                className: "admin-btn secondary",
+                text: "Umbenennen",
+                onClick: async () => {
+                  const next = window.prompt(`Neuer Name für "${r.name}":`, r.name);
+                  if (!next || !next.trim() || next.trim() === r.name) return;
+                  try {
+                    await chatFetch(`/admin/rooms/${r.id}`, { method: "PATCH", body: JSON.stringify({ name: next.trim(), description: r.description || "" }) });
+                    setStatus(`Raum umbenannt.`);
+                    await loadRooms();
+                  } catch (err) { setStatus(err.message, true); }
+                }
+              }),
+              el("button", {
+                type: "button",
+                className: "admin-btn danger",
+                text: "Löschen",
+                onClick: async () => {
+                  if (!window.confirm(`Raum "${r.name}" und alle Nachrichten unwiderruflich löschen?`)) return;
+                  try {
+                    await chatFetch(`/admin/rooms/${r.id}`, { method: "DELETE" });
+                    setStatus(`Raum "${r.name}" gelöscht.`);
+                    await refreshCurrent();
+                  } catch (err) { setStatus(err.message, true); }
+                }
+              })
+            ])
+          ])
+        ])
+      )
+    );
+  };
+
+  const loadInvites = async () => {
+    const data = await chatFetch("/admin/invites");
+    const invites = Array.isArray(data.invites) ? data.invites : [];
+    if (!invites.length) {
+      invitesBody?.replaceChildren(el("tr", {}, [el("td", { colSpan: "5", text: "Keine Invite-Codes vorhanden." })]));
+      return;
+    }
+    invitesBody?.replaceChildren(
+      ...invites.map((i) => {
+        const expired = i.expiresAt && Number(i.expiresAt) < Date.now();
+        const usedUp = i.usesCount >= i.maxUses;
+        const statusText = i.isRevoked ? "Widerrufen" : expired ? "Abgelaufen" : usedUp ? "Verbraucht" : "Aktiv";
+        const statusCls = statusText === "Aktiv" ? "is-ok" : "is-danger";
+        return el("tr", {}, [
+          el("td", { "data-label": "Code" }, [el("span", { className: "chat-code-pill", text: i.code })]),
+          el("td", { "data-label": "Nutzungen", text: `${i.usesCount} / ${i.maxUses}` }),
+          el("td", { "data-label": "Ablauf", text: i.expiresAt ? fmtTime(i.expiresAt) : "Keiner" }),
+          el("td", { "data-label": "Status" }, [el("span", { className: `chat-status-pill ${statusCls}`, text: statusText })]),
+          el("td", { "data-label": "Aktionen" }, [
+            el("div", { className: "mod-hub-actions" }, [
+              el("button", {
+                type: "button",
+                className: "admin-btn secondary",
+                text: "Kopieren",
+                onClick: async () => {
+                  try { await navigator.clipboard.writeText(i.code); setStatus(`Code ${i.code} kopiert.`); }
+                  catch { setStatus("Kopieren nicht möglich.", true); }
+                }
+              }),
+              !i.isRevoked ? el("button", {
+                type: "button",
+                className: "admin-btn danger",
+                text: "Widerrufen",
+                onClick: async () => {
+                  try {
+                    await chatFetch(`/admin/invites/${encodeURIComponent(i.code)}/revoke`, { method: "POST" });
+                    setStatus(`Invite ${i.code} widerrufen.`);
+                    await loadInvites();
+                  } catch (err) { setStatus(err.message, true); }
+                }
+              }) : null
+            ])
+          ])
+        ]);
+      })
+    );
+  };
+
+  const loadSettings = async () => {
+    const s = await chatFetch("/admin/settings");
+    if (setRegMode) setRegMode.value = s.registrationMode || "invite_only";
+    if (setRateLimit) setRateLimit.value = String(s.rateLimitMsgPerMin || 30);
+    if (setMaxUpload) setMaxUpload.value = String(s.maxUploadMb || 5);
+    if (escrowNote) {
+      escrowNote.textContent = s.escrowConfigured
+        ? `Notfall-Escrow aktiv (Fingerprint: ${String(s.escrowFingerprint || "").slice(0, 16)}…). Verwaltung über chat.terfens.me/admin.`
+        : "Kein Notfall-Escrow-Schlüssel hinterlegt.";
+    }
+  };
+
+  const loadAudit = async () => {
+    const data = await chatFetch("/admin/audit?limit=150");
+    const logs = Array.isArray(data.logs) ? data.logs : [];
+    lastAuditLogs = logs;
+    if (!logs.length) {
+      auditBody?.replaceChildren(el("tr", {}, [el("td", { colSpan: "5", text: "Keine Audit-Einträge vorhanden." })]));
+      return;
+    }
+    auditBody?.replaceChildren(
+      ...logs.map((l) =>
+        el("tr", {}, [
+          el("td", { "data-label": "Zeitpunkt", text: fmtTime(l.createdAt) }),
+          el("td", { "data-label": "Admin", text: l.adminUsername || "system" }),
+          el("td", { "data-label": "Aktion", text: l.action }),
+          el("td", { "data-label": "Ziel", text: l.targetUsername || l.targetRoomName || (l.targetMessageId ? `Msg #${l.targetMessageId}` : "–") }),
+          el("td", { "data-label": "Details", text: l.details && Object.keys(l.details).length ? JSON.stringify(l.details) : "–" })
+        ])
+      )
+    );
+  };
+
+  const refreshCurrent = async () => {
+    setStatus("");
+    try {
+      await loadStats();
+      if (activeTab === "users") await loadUsers();
+      else if (activeTab === "rooms") await loadRooms();
+      else if (activeTab === "invites") await loadInvites();
+      else if (activeTab === "settings") await loadSettings();
+      else if (activeTab === "audit") await loadAudit();
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  };
+
+  const checkSession = async () => {
+    sessionChecked = true;
+    try {
+      const data = await chatFetch("/auth/me");
+      setAuthenticated(data.user || null);
+      if (data.user?.role === "admin") await refreshCurrent();
+    } catch {
+      setAuthenticated(null);
+    }
+  };
+
+  loginForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const username = (loginUser?.value || "").trim();
+    const password = loginPass?.value || "";
+    if (!username || !password) {
+      authMsg.textContent = "Bitte Benutzername und Passwort eingeben.";
+      authMsg.classList.add("is-error");
+      return;
+    }
+    if (loginBtn) loginBtn.disabled = true;
+    try {
+      const data = await chatFetch("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ username, password })
+      });
+      if (loginPass) loginPass.value = "";
+      setAuthenticated(data.user || null);
+      if (data.user?.role === "admin") await refreshCurrent();
+    } catch (err) {
+      authMsg.textContent = err.message;
+      authMsg.classList.add("is-error");
+    } finally {
+      if (loginBtn) loginBtn.disabled = false;
+    }
+  });
+
+  logoutBtn?.addEventListener("click", async () => {
+    try { await chatFetch("/auth/logout", { method: "POST" }); } catch {}
+    setAuthenticated(null);
+  });
+
+  refreshBtn?.addEventListener("click", refreshCurrent);
+  userSearchBtn?.addEventListener("click", () => loadUsers().catch((e) => setStatus(e.message, true)));
+  userSearch?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); loadUsers().catch((err) => setStatus(err.message, true)); }
+  });
+
+  chatTabs?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-chat-tab]");
+    if (!btn) return;
+    activeTab = btn.dataset.chatTab;
+    chatTabs.querySelectorAll("[data-chat-tab]").forEach((b) => {
+      const cur = b === btn;
+      b.classList.toggle("is-active", cur);
+      b.classList.toggle("secondary", !cur);
+      b.setAttribute("aria-selected", String(cur));
+    });
+    chatBody.querySelectorAll("[data-chat-panel]").forEach((p) => {
+      p.classList.toggle("is-hidden", p.dataset.chatPanel !== activeTab);
+    });
+    refreshCurrent();
+  });
+
+  roomForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = (roomName?.value || "").trim();
+    const description = (roomDesc?.value || "").trim();
+    if (!name) return;
+    try {
+      await chatFetch("/admin/rooms", { method: "POST", body: JSON.stringify({ name, description }) });
+      if (roomName) roomName.value = "";
+      if (roomDesc) roomDesc.value = "";
+      setStatus(`Kanal "${name}" erstellt.`);
+      await refreshCurrent();
+    } catch (err) { setStatus(err.message, true); }
+  });
+
+  inviteForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const code = (inviteCode?.value || "").trim();
+    const maxUses = Number(inviteMaxUses?.value || 1);
+    const expiresInHours = inviteHours?.value ? Number(inviteHours.value) : null;
+    try {
+      const res = await chatFetch("/admin/invites", {
+        method: "POST",
+        body: JSON.stringify({ code: code || undefined, maxUses, expiresInHours })
+      });
+      if (inviteCode) inviteCode.value = "";
+      if (inviteHours) inviteHours.value = "";
+      setStatus(`Invite-Code erstellt: ${res.invite?.code || ""}`);
+      await loadInvites();
+    } catch (err) { setStatus(err.message, true); }
+  });
+
+  settingsForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await chatFetch("/admin/settings", {
+        method: "PATCH",
+        body: JSON.stringify({
+          registrationMode: setRegMode?.value || "invite_only",
+          rateLimitMsgPerMin: Number(setRateLimit?.value || 30),
+          maxUploadMb: Number(setMaxUpload?.value || 5)
+        })
+      });
+      setStatus("Chat-Einstellungen gespeichert.");
+      await loadSettings();
+    } catch (err) { setStatus(err.message, true); }
+  });
+
+  auditExportBtn?.addEventListener("click", () => {
+    const header = ["Zeitpunkt", "Admin", "Aktion", "Ziel", "Details"];
+    const lines = [header.map(csvCell).join(",")];
+    for (const l of lastAuditLogs) {
+      const target = l.targetUsername || l.targetRoomName || (l.targetMessageId ? `Msg #${l.targetMessageId}` : "");
+      lines.push([fmtTime(l.createdAt), l.adminUsername || "system", l.action, target, JSON.stringify(l.details || {})].map(csvCell).join(","));
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `chat-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus(`${lastAuditLogs.length} Chat-Audit-Einträge exportiert.`);
+  });
+
+  window.addEventListener("terfens:admin-project-change", (e) => {
+    if (e.detail?.project === "chat" && !sessionChecked) {
+      checkSession();
+    }
+  });
+
+  checkChatHealth();
+})();
+
+/* ==================== BESI Super Run Live Overview ==================== */
+(() => {
+  const BESI_BASE = "https://besirunner.terfens.me";
+  const topPill = document.getElementById("hub-besi-status");
+  const topPillText = document.getElementById("hub-besi-status-text");
+  const panelPill = document.getElementById("besi-panel-status");
+  const panelPillText = document.getElementById("besi-panel-status-text");
+  const refreshBtn = document.getElementById("besi-refresh-btn");
+  const statusMsg = document.getElementById("besi-status-msg");
+  const kpisEl = document.getElementById("besi-kpis");
+  const roomsBody = document.getElementById("besi-rooms-body");
+  const lbBody = document.getElementById("besi-leaderboard-body");
+
+  if (!kpisEl || !roomsBody || !lbBody) return;
+
+  let loadedOnce = false;
+
+  const el = (tag, attrs = {}, children = []) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "text") node.textContent = String(v ?? "");
+      else if (k === "className") node.className = v;
+      else if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+    }
+    for (const c of children) {
+      if (c === null || c === undefined) continue;
+      node.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
+    }
+    return node;
+  };
+
+  const setPill = (state, text) => {
+    const cls = state === "online" ? "server-pill is-online" : state === "offline" ? "server-pill is-offline" : "server-pill is-checking";
+    if (topPill && topPillText) { topPill.className = cls; topPillText.textContent = text; }
+    if (panelPill && panelPillText) { panelPill.className = cls; panelPillText.textContent = text; }
+  };
+
+  const fetchSafe = async (path) => {
+    try {
+      const res = await fetch(`${BESI_BASE}${path}`, { cache: "no-store" });
+      if (!res.ok) return null;
+      return await res.json().catch(() => null);
+    } catch {
+      return null;
+    }
+  };
+
+  const loadBesi = async () => {
+    loadedOnce = true;
+    if (statusMsg) { statusMsg.textContent = ""; statusMsg.classList.remove("is-error"); }
+    const [health, lb, daily, pubRooms] = await Promise.all([
+      fetchSafe("/healthz"),
+      fetchSafe("/api/leaderboard"),
+      fetchSafe("/api/daily-leaderboard"),
+      fetchSafe("/api/public-rooms")
+    ]);
+
+    const anyOnline = Boolean(health?.ok || lb || daily || pubRooms);
+    if (anyOnline) {
+      setPill("online", health ? `BESI online · ${health.players ?? 0} Sp.` : "BESI online");
+    } else {
+      setPill("offline", "BESI offline / Schlafmodus");
+      if (statusMsg) {
+        statusMsg.textContent = "BESI Super Run ist aktuell offline oder im Schlafmodus.";
+        statusMsg.classList.add("is-error");
+      }
+    }
+
+    const solo = Array.isArray(lb?.solo) ? lb.solo : [];
+    const dailyList = Array.isArray(daily?.entries) ? daily.entries : [];
+    const rooms = Array.isArray(pubRooms?.rooms) ? pubRooms.rooms : [];
+    const topSolo = solo[0];
+    const topDaily = dailyList[0];
+
+    const cards = [
+      ["Status", health?.ok ? "Online" : anyOnline ? "Teilweise" : "Offline", health ? `DB: ${health.dbOk ? "OK" : "Fehler"}` : "–"],
+      ["Live-Räume / Spieler", health ? `${health.rooms ?? 0} / ${health.players ?? 0}` : `${rooms.length} öffentlich`, "Multiplayer"],
+      ["Solo-Rekord", topSolo ? `${Math.round(Number(topSolo.score || 0)).toLocaleString("de-AT")} Pkt.` : "–", topSolo?.name || "–"],
+      ["Tages-Rekord", topDaily ? `${Math.round(Number(topDaily.score || 0)).toLocaleString("de-AT")} Pkt.` : "–", topDaily?.name || (daily?.dateKey || "–")]
+    ];
+    kpisEl.replaceChildren(
+      ...cards.map(([label, val, sub]) =>
+        el("div", { className: "admin-kpi" }, [
+          el("span", { className: "admin-kpi-label", text: label }),
+          el("span", { className: "admin-kpi-val", text: String(val) }),
+          el("span", { className: "admin-kpi-sub", text: String(sub) })
+        ])
+      )
+    );
+
+    if (!rooms.length) {
+      const msg = pubRooms ? "Keine öffentlichen Räume aktiv." : "Raum-Liste nach Server-Rebuild verfügbar.";
+      roomsBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "4", text: msg })]));
+    } else {
+      roomsBody.replaceChildren(
+        ...rooms.map((r) =>
+          el("tr", {}, [
+            el("td", { "data-label": "Code" }, [el("strong", { text: r.code || "–" })]),
+            el("td", { "data-label": "Host / Status", text: `${r.hostName || "–"} · ${r.phase || "lobby"}` }),
+            el("td", { "data-label": "Modus", text: r.mode === "points_race" ? "Punkte-Rennen" : "Last Standing" }),
+            el("td", { "data-label": "Spieler", text: `${r.playerCount ?? 0} / ${r.maxPlayers ?? 8}` })
+          ])
+        )
+      );
+    }
+
+    if (!solo.length) {
+      lbBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "4", text: "Keine Solo-Einträge geladen." })]));
+    } else {
+      lbBody.replaceChildren(
+        ...solo.slice(0, 15).map((entry, idx) =>
+          el("tr", {}, [
+            el("td", { "data-label": "Rang", text: `#${idx + 1}` }),
+            el("td", { "data-label": "Spieler" }, [el("strong", { text: entry.name || "–" })]),
+            el("td", { "data-label": "Punkte", text: Math.round(Number(entry.score || 0)).toLocaleString("de-AT") }),
+            el("td", { "data-label": "Datum", text: entry.createdAt ? new Date(entry.createdAt).toLocaleDateString("de-AT") : "–" })
+          ])
+        )
+      );
+    }
+  };
+
+  refreshBtn?.addEventListener("click", loadBesi);
+  window.addEventListener("terfens:admin-project-change", (e) => {
+    if (e.detail?.project === "besi" && !loadedOnce) {
+      loadBesi();
+    }
+  });
+
+  // Lightweight startup health check for top pill
+  fetchSafe("/healthz").then(async (h) => {
+    if (h?.ok) {
+      setPill("online", `BESI online · ${h.players ?? 0} Sp.`);
+      return;
+    }
+    const lb = await fetchSafe("/api/leaderboard");
+    if (lb) setPill("online", "BESI online");
+    else setPill("offline", "BESI offline / Schlafmodus");
+  });
+})();
+

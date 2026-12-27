@@ -1235,3 +1235,123 @@
   color: var(--danger-text);
 }
 
+/* ==================== Unified Multi-Project Admin Center ==================== */
+.admin-main-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding: 0.65rem;
+  margin-bottom: 1.25rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+.admin-main-tab {
+  flex: 1 1 160px;
+  gap: 0.45rem;
+}
+
+.chat-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.65rem;
+  align-items: end;
+}
+
+.chat-form-grid .admin-input,
+.chat-form-grid .admin-select {
+  max-width: none;
+  width: 100%;
+}
+
+.chat-field {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.chat-field label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.chat-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border: 1px solid var(--border-color);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+
+.chat-status-pill.is-ok {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: var(--accent-border);
+}
+
+.chat-status-pill.is-warn {
+  background: #fef3c7;
+  color: #78350f;
+  border-color: #d97706;
+}
+
+.chat-status-pill.is-danger {
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--danger-text);
+  border-color: var(--danger);
+}
+
+[data-theme="dark"] .chat-status-pill.is-warn {
+  background: rgba(235, 176, 97, 0.2);
+  color: #fde68a;
+  border-color: rgba(235, 176, 97, 0.55);
+}
+
+.chat-code-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.chat-online-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+  margin-right: 0.35rem;
+  vertical-align: middle;
+}
+
+.besi-subhead {
+  margin: 1.4rem 0 0.65rem;
+  font-size: 1.08rem;
+}
+
+.besi-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+}
+
+.chat-escrow-note {
+  margin-top: 0.35rem;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.chat-settings-form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+
