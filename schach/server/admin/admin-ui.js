@@ -10,10 +10,14 @@
   const tokenInput = document.getElementById('token-input');
   const loginBtn = document.getElementById('login-btn');
   const loginError = document.getElementById('login-error');
+  const autoRefreshBtn = document.getElementById('auto-refresh-btn');
   const refreshBtn = document.getElementById('refresh-btn');
   const logoutBtn = document.getElementById('logout-btn');
   const statusBanner = document.getElementById('status-banner');
   const livePill = document.getElementById('live-pill');
+
+  const badgeRooms = document.getElementById('badge-rooms');
+  const badgeFairplay = document.getElementById('badge-fairplay');
 
   const kpiGrid = document.getElementById('kpi-grid');
   const roomsCount = document.getElementById('rooms-count');
@@ -31,8 +35,35 @@
   const ipBanReason = document.getElementById('ip-ban-reason');
   const ipBanDuration = document.getElementById('ip-ban-duration');
   const ipBansBody = document.getElementById('ipbans-body');
+  const settingsForm = document.getElementById('settings-form');
+  const settingAnnouncement = document.getElementById('setting-announcement');
+  const settingRegPaused = document.getElementById('setting-reg-paused');
+  const settingMaxAcc = document.getElementById('setting-max-acc');
+  const clearAnnouncementBtn = document.getElementById('clear-announcement-btn');
+  const auditActionFilter = document.getElementById('audit-action-filter');
+  const auditSearch = document.getElementById('audit-search');
+  const auditFilterBtn = document.getElementById('audit-filter-btn');
+  const auditExportBtn = document.getElementById('audit-export-btn');
   const auditCount = document.getElementById('audit-count');
   const auditBody = document.getElementById('audit-body');
+
+  const actionModal = document.getElementById('action-modal');
+  const actionModalTitle = document.getElementById('action-modal-title');
+  const actionModalForm = document.getElementById('action-modal-form');
+  const actionModalClose = document.getElementById('action-modal-close');
+  const actionModalCancel = document.getElementById('action-modal-cancel');
+  const actionPresetWrap = document.getElementById('action-preset-wrap');
+  const actionReasonGroup = document.getElementById('action-reason-group');
+  const actionReasonInput = document.getElementById('action-reason-input');
+  const actionDurationSelect = document.getElementById('action-duration-select');
+  const actionBanIpWrap = document.getElementById('action-ban-ip-wrap');
+  const actionBanIpCheckbox = document.getElementById('action-ban-ip-checkbox');
+  const actionModalConfirm = document.getElementById('action-modal-confirm');
+
+  const detailModal = document.getElementById('user-detail-modal');
+  const detailModalTitle = document.getElementById('detail-modal-title');
+  const detailModalClose = document.getElementById('detail-modal-close');
+  const detailModalBody = document.getElementById('detail-modal-body');
 
   const tabButtons = Array.from(document.querySelectorAll('.tab-btn'));
   const tabPanels = {
@@ -40,12 +71,16 @@
     fairplay: document.getElementById('tab-fairplay'),
     users: document.getElementById('tab-users'),
     ipbans: document.getElementById('tab-ipbans'),
+    settings: document.getElementById('tab-settings'),
     audit: document.getElementById('tab-audit')
   };
 
   let activeTab = 'overview';
   let currentRole = null;
   let statusTimer = null;
+  let autoRefreshTimer = null;
+  let lastAuditItems = [];
+  let pendingAction = null;
 
   const el = (tag, attrs = {}, children = []) => {
     const node = document.createElement(tag);
@@ -66,6 +101,14 @@
     return node;
   };
 
+  const csvCell = (val) => {
+    const raw = String(val ?? '');
+    const isNegNum = /^-?\d+(?:\.\d+)?$/.test(raw);
+    const needsEsc = !isNegNum && /^(?:[=+\-@\t\r]|[\s\u0000-\u001F]+[=+\-@])/.test(raw);
+    const safe = needsEsc ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+
   const showBanner = (text, isError = false) => {
     statusBanner.textContent = text;
     statusBanner.classList.remove('is-hidden');
@@ -78,8 +121,8 @@
 
   const formatTime = (iso) => {
     if (!iso) return '–';
-    const d = new Date(iso.includes('T') ? iso : `${iso.replace(' ', 'T')}Z`);
-    if (Number.isNaN(d.getTime())) return iso;
+    const d = new Date(typeof iso === 'number' ? iso : (iso.includes('T') ? iso : `${iso.replace(' ', 'T')}Z`));
+    if (Number.isNaN(d.getTime())) return String(iso);
     return d.toLocaleString('de-AT', {
       day: '2-digit',
       month: '2-digit',
@@ -97,10 +140,36 @@
     return `${s}s`;
   };
 
+  const updateBadges = (stats, live) => {
+    const openReports = Number(stats?.openReports || 0);
+    const activeRooms = Number(live?.activeRooms || 0);
+    if (badgeRooms) {
+      badgeRooms.textContent = String(activeRooms);
+      badgeRooms.classList.toggle('is-hidden', activeRooms <= 0);
+    }
+    if (badgeFairplay) {
+      badgeFairplay.textContent = String(openReports);
+      badgeFairplay.classList.toggle('is-hidden', openReports <= 0);
+    }
+  };
+
+  const stopAutoRefresh = () => {
+    if (autoRefreshTimer) {
+      clearInterval(autoRefreshTimer);
+      autoRefreshTimer = null;
+    }
+    if (autoRefreshBtn) {
+      autoRefreshBtn.setAttribute('aria-pressed', 'false');
+      autoRefreshBtn.classList.remove('btn-active-toggle');
+      autoRefreshBtn.textContent = 'Auto-Refresh: Aus';
+    }
+  };
+
   const setAuthenticated = (isAuth) => {
     loginView.classList.toggle('is-hidden', isAuth);
     dashboardView.classList.toggle('is-hidden', !isAuth);
     if (!isAuth) {
+      stopAutoRefresh();
       tokenInput.value = '';
     }
   };
@@ -133,18 +202,121 @@
     );
   };
 
+  const closeActionModal = () => {
+    actionModal.classList.add('is-hidden');
+    pendingAction = null;
+  };
+
+  const openActionModal = ({ kind, userId, username, defaultBanIp = false }) => {
+    pendingAction = { kind, userId, username };
+    actionReasonInput.value = '';
+    actionDurationSelect.value = kind === 'mute' ? '24' : '';
+    actionBanIpCheckbox.checked = Boolean(defaultBanIp);
+    if (kind === 'mute') {
+      actionModalTitle.textContent = `Chat-Mute: ${username}`;
+      actionPresetWrap.classList.add('is-hidden');
+      actionReasonGroup.classList.add('is-hidden');
+      actionBanIpWrap.classList.add('is-hidden');
+      actionModalConfirm.textContent = 'Stummschalten';
+      actionModalConfirm.className = 'btn btn-warn';
+    } else {
+      actionModalTitle.textContent = `Konto sperren: ${username}`;
+      actionPresetWrap.classList.remove('is-hidden');
+      actionReasonGroup.classList.remove('is-hidden');
+      actionBanIpWrap.classList.remove('is-hidden');
+      actionModalConfirm.textContent = 'Sperren';
+      actionModalConfirm.className = 'btn btn-danger';
+    }
+    actionModal.classList.remove('is-hidden');
+  };
+
+  const openUserDetail = async (userId) => {
+    if (!userId) return;
+    detailModalTitle.textContent = 'Spieler-Details …';
+    detailModalBody.replaceChildren(el('p', { className: 'muted', text: 'Lädt…' }));
+    detailModal.classList.remove('is-hidden');
+    try {
+      const data = await fetchJson(`/users/${userId}/detail`);
+      const u = data.user;
+      detailModalTitle.textContent = `Spieler: ${u.username}`;
+      const sections = [];
+
+      const infoList = el('ul', { className: 'detail-list' }, [
+        el('li', { text: `Elo: Bullet ${u.eloBullet} · Blitz ${u.eloBlitz} · Rapid ${u.eloRapid}` }),
+        el('li', { text: `Bilanz: ${u.gamesPlayed} Partien (${u.wins}S / ${u.draws}U / ${u.losses}N)` }),
+        el('li', { text: `Registrierungs-IP: ${u.registeredIp || '–'} · Letzte IP: ${u.lastIp || '–'}` }),
+        el('li', {
+          text: `Status: ${u.isAdmin ? 'ADMIN (Geschützt)' : u.banned ? `Gesperrt${u.banExpiresAt ? ` bis ${formatTime(u.banExpiresAt)}` : ' (Permanent)'}${u.banReason ? ` — ${u.banReason}` : ''}` : u.fairplayRestricted ? 'Fair-Play eingeschränkt' : 'OK'}${u.isChatMuted ? ` · Chat-Mute${u.chatMutedUntil === -1 ? ' (Permanent)' : ` bis ${formatTime(u.chatMutedUntil)}`}` : ''}`
+        })
+      ]);
+      sections.push(el('div', { className: 'detail-section' }, [el('h4', { text: 'Konto & IPs' }), infoList]));
+
+      const shared = Array.isArray(data.sharedIpUsers) ? data.sharedIpUsers : [];
+      if (shared.length > 0) {
+        sections.push(
+          el('div', { className: 'detail-section detail-alert' }, [
+            el('h4', { text: `Multi-Account-Hinweis (${shared.length} weitere mit gleicher IP)` }),
+            el('ul', { className: 'detail-list' }, shared.map((su) =>
+              el('li', { text: `${su.username} (ID ${su.id})${su.banned ? ' [Gesperrt]' : ''}${su.isAdmin ? ' [ADMIN]' : ''} — IP: ${su.lastIp || su.registeredIp}` })
+            ))
+          ])
+        );
+      }
+
+      const flags = Array.isArray(data.flags) ? data.flags : [];
+      if (flags.length > 0) {
+        sections.push(
+          el('div', { className: 'detail-section' }, [
+            el('h4', { text: `Anti-Cheat-Flags (${flags.length})` }),
+            el('ul', { className: 'detail-list' }, flags.map((f) =>
+              el('li', { text: `${formatTime(f.createdAt)} · Partie ${f.gameId} · Score ${f.score} (${f.reasons.join(', ')})` })
+            ))
+          ])
+        );
+      }
+
+      const reports = Array.isArray(data.reports) ? data.reports : [];
+      if (reports.length > 0) {
+        sections.push(
+          el('div', { className: 'detail-section' }, [
+            el('h4', { text: `Meldungen (${reports.length})` }),
+            el('ul', { className: 'detail-list' }, reports.map((r) =>
+              el('li', { text: `${r.direction === 'received' ? 'Erhalten' : 'Gesendet'} · ${r.reason} (${r.status}) · Partie ${r.gameId}${r.details ? ` — ${r.details}` : ''}` })
+            ))
+          ])
+        );
+      }
+
+      const games = Array.isArray(data.recentGames) ? data.recentGames : [];
+      sections.push(
+        el('div', { className: 'detail-section' }, [
+          el('h4', { text: `Letzte Partien (${games.length})` }),
+          games.length === 0
+            ? el('p', { className: 'muted', text: 'Noch keine Partien.' })
+            : el('ul', { className: 'detail-list' }, games.map((g) =>
+                el('li', { text: `${formatTime(g.createdAt)} · ${g.whiteName} vs ${g.blackName} (${g.result}, ${g.timeControl})` })
+              ))
+        ])
+      );
+
+      detailModalBody.replaceChildren(...sections);
+    } catch (err) {
+      detailModalBody.replaceChildren(el('p', { className: 'form-error', text: err.message }));
+    }
+  };
+
   const renderOverview = (data) => {
     const stats = data.stats || {};
     const live = data.live || {};
+    updateBadges(stats, live);
     const cards = [
       ['Online-Sockets', live.onlineSockets ?? 0],
       ['Aktive Partien', live.activeRooms ?? 0],
       ['Warteschlange', live.queuedPlayers ?? 0],
-      ['Accounts', stats.totalUsers ?? 0],
-      ['Gesperrt / Eingeschränkt', `${stats.bannedUsers ?? 0} / ${stats.restrictedUsers ?? 0}`],
+      ['Accounts (Admins)', `${stats.totalUsers ?? 0} (${stats.adminUsers ?? 0})`],
+      ['Gesperrt / Eingeschr.', `${stats.bannedUsers ?? 0} / ${stats.restrictedUsers ?? 0}`],
       ['Aktive IP-Bans', stats.activeIpBans ?? 0],
       ['Offene Meldungen', stats.openReports ?? 0],
-      ['Anti-Cheat-Flags', stats.totalFlags ?? 0],
       ['Uptime', formatUptime(live.uptimeSec)]
     ];
     kpiGrid.replaceChildren(
@@ -215,41 +387,29 @@
           const pillCls = rep.status === 'open' ? 'pill-warn' : rep.status === 'reviewed' ? 'pill-ok' : 'pill-muted';
           const btns = [];
           if (rep.status !== 'reviewed') {
-            btns.push(
-              el('button', {
-                type: 'button',
-                className: 'btn btn-sm btn-ghost',
-                text: 'Geprüft',
-                onClick: () => updateReportStatus(rep.id, 'reviewed')
-              })
-            );
+            btns.push(el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Geprüft', onClick: () => updateReportStatus(rep.id, 'reviewed') }));
           }
           if (rep.status !== 'dismissed') {
-            btns.push(
-              el('button', {
-                type: 'button',
-                className: 'btn btn-sm btn-ghost',
-                text: 'Verwerfen',
-                onClick: () => updateReportStatus(rep.id, 'dismissed')
-              })
-            );
+            btns.push(el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Verwerfen', onClick: () => updateReportStatus(rep.id, 'dismissed') }));
           }
           if (rep.reportedUserId && !rep.reportedBanned) {
-            btns.push(
-              el('button', {
-                type: 'button',
-                className: 'btn btn-sm btn-danger',
-                text: 'Spieler sperren',
-                onClick: () => banUser(rep.reportedUserId, rep.reportedName || `ID ${rep.reportedUserId}`, true)
-              })
-            );
+            btns.push(el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-danger',
+              text: 'Sperren',
+              onClick: () => openActionModal({ kind: 'ban', userId: rep.reportedUserId, username: rep.reportedName || `ID ${rep.reportedUserId}` })
+            }));
           }
 
           return el('tr', {}, [
             el('td', { text: formatTime(rep.createdAt) }),
             el('td', { text: rep.gameId }),
             el('td', { text: rep.reporterName }),
-            el('td', { text: rep.reportedName || '–' }),
+            el('td', {}, [
+              rep.reportedUserId
+                ? el('button', { type: 'button', className: 'btn-link', text: rep.reportedName || `ID ${rep.reportedUserId}`, onClick: () => openUserDetail(rep.reportedUserId) })
+                : el('span', { text: '–' })
+            ]),
             el('td', {}, [
               el('strong', { text: rep.reason }),
               rep.details ? el('div', { className: 'muted', text: rep.details }) : null
@@ -271,28 +431,15 @@
           const statusText = f.userBanned ? 'Gesperrt' : f.userRestricted ? 'Eingeschränkt' : `${f.userWarnings} Warn.`;
           const statusCls = f.userBanned ? 'pill-danger' : f.userRestricted ? 'pill-warn' : 'pill-ok';
           const actions = [
-            el('button', {
-              type: 'button',
-              className: 'btn btn-sm btn-warn',
-              text: f.userRestricted ? 'Freigeben' : 'Einschränken',
-              onClick: () => restrictUser(f.userId, f.username, !f.userRestricted)
-            }),
-            el('button', {
-              type: 'button',
-              className: 'btn btn-sm btn-danger',
-              text: f.userBanned ? 'Entsperren' : 'Sperren',
-              onClick: () => banUser(f.userId, f.username, !f.userBanned)
-            }),
-            el('button', {
-              type: 'button',
-              className: 'btn btn-sm btn-ghost',
-              text: 'Flags löschen',
-              onClick: () => clearFlags(f.userId, f.username)
-            })
+            el('button', { type: 'button', className: 'btn btn-sm btn-warn', text: f.userRestricted ? 'Freigeben' : 'Einschränken', onClick: () => restrictUser(f.userId, f.username, !f.userRestricted) }),
+            f.userBanned
+              ? el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Entsperren', onClick: () => unbanUser(f.userId, f.username) })
+              : el('button', { type: 'button', className: 'btn btn-sm btn-danger', text: 'Sperren', onClick: () => openActionModal({ kind: 'ban', userId: f.userId, username: f.username }) }),
+            el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Flags löschen', onClick: () => clearFlags(f.userId, f.username) })
           ];
           return el('tr', {}, [
             el('td', { text: formatTime(f.createdAt) }),
-            el('td', { text: f.username }),
+            el('td', {}, [el('button', { type: 'button', className: 'btn-link', text: f.username, onClick: () => openUserDetail(f.userId) })]),
             el('td', { text: f.gameId }),
             el('td', {}, [el('span', { className: `pill ${scoreCls}`, text: String(f.score) })]),
             el('td', {}, [
@@ -319,7 +466,7 @@
       ...users.map((u) => {
         const statusCls = u.banned ? 'pill-danger' : u.fairplayRestricted ? 'pill-warn' : 'pill-ok';
         const statusText = u.banned
-          ? 'Gesperrt'
+          ? (u.banExpiresAt ? `Gesperrt bis ${formatTime(u.banExpiresAt)}` : 'Gesperrt')
           : u.fairplayRestricted
             ? 'Eingeschränkt'
             : 'OK';
@@ -349,47 +496,27 @@
               text: u.fairplayRestricted ? 'Freigeben' : 'Einschränken',
               onClick: () => restrictUser(u.id, u.username, !u.fairplayRestricted)
             }),
-            el('button', {
-              type: 'button',
-              className: 'btn btn-sm btn-danger',
-              text: u.banned ? 'Entsperren' : 'Sperren',
-              onClick: () => banUser(u.id, u.username, !u.banned)
-            }),
+            u.isChatMuted
+              ? el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Entmuten', onClick: () => unmuteUser(u.id, u.username) })
+              : el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Mute', onClick: () => openActionModal({ kind: 'mute', userId: u.id, username: u.username }) }),
+            u.banned
+              ? el('button', { type: 'button', className: 'btn btn-sm btn-primary', text: 'Entsperren', onClick: () => unbanUser(u.id, u.username) })
+              : el('button', { type: 'button', className: 'btn btn-sm btn-danger', text: 'Sperren', onClick: () => openActionModal({ kind: 'ban', userId: u.id, username: u.username }) }),
             !u.banned && (u.lastIp || u.registeredIp)
-              ? el('button', {
-                  type: 'button',
-                  className: 'btn btn-sm btn-danger-outline',
-                  text: 'IP bannen',
-                  onClick: () => banUser(u.id, u.username, true, true)
-                })
+              ? el('button', { type: 'button', className: 'btn btn-sm btn-danger-outline', text: 'IP bannen', onClick: () => openActionModal({ kind: 'ban', userId: u.id, username: u.username, defaultBanIp: true }) })
               : null,
-            el('button', {
-              type: 'button',
-              className: 'btn btn-sm btn-ghost',
-              text: 'Kick',
-              onClick: () => kickUser(u.id, u.username)
-            }),
+            el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Kick', onClick: () => kickUser(u.id, u.username) }),
             u.flagCount > 0 || u.fairplayWarnings > 0
-              ? el('button', {
-                  type: 'button',
-                  className: 'btn btn-sm btn-ghost',
-                  text: 'Flags löschen',
-                  onClick: () => clearFlags(u.id, u.username)
-                })
+              ? el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Flags löschen', onClick: () => clearFlags(u.id, u.username) })
               : null,
-            el('button', {
-              type: 'button',
-              className: 'btn btn-sm btn-danger-outline',
-              text: 'Löschen',
-              onClick: () => deleteUser(u.id, u.username)
-            })
+            el('button', { type: 'button', className: 'btn btn-sm btn-danger-outline', text: 'Löschen', onClick: () => deleteUser(u.id, u.username) })
           );
         }
 
         return el('tr', {}, [
           el('td', {}, [
             el('div', {}, [
-              el('strong', { text: u.username }),
+              el('button', { type: 'button', className: 'btn-link', text: u.username, onClick: () => openUserDetail(u.id) }),
               u.isAdmin ? el('span', { className: 'pill pill-admin', text: 'ADMIN' }) : null
             ]),
             el('div', { className: 'muted', text: `ID ${u.id} · seit ${formatTime(u.createdAt)}` })
@@ -403,6 +530,7 @@
           el('td', { text: `${u.fairplayWarnings} Warn. · ${u.flagCount} Flags` }),
           el('td', {}, [
             el('span', { className: `pill ${statusCls}`, text: statusText }),
+            u.isChatMuted ? el('div', {}, [el('span', { className: 'pill pill-mute', text: 'Muted' })]) : null,
             u.banned && u.banReason ? el('div', { className: 'muted', text: u.banReason }) : null
           ]),
           el('td', {}, [el('div', { className: 'actions-row' }, actions)])
@@ -429,15 +557,10 @@
         el('tr', {}, [
           el('td', {}, [el('strong', { text: item.ip })]),
           el('td', { text: item.reason || '–' }),
-          el('td', { text: item.expiresAt ? formatTime(new Date(item.expiresAt).toISOString()) : 'Permanent' }),
+          el('td', { text: item.expiresAt ? formatTime(item.expiresAt) : 'Permanent' }),
           el('td', { text: formatTime(item.createdAt) }),
           el('td', {}, [
-            el('button', {
-              type: 'button',
-              className: 'btn btn-sm btn-ghost',
-              text: 'Entbannen',
-              onClick: () => removeIpBan(item.id, item.ip)
-            })
+            el('button', { type: 'button', className: 'btn btn-sm btn-ghost', text: 'Entbannen', onClick: () => removeIpBan(item.id, item.ip) })
           ])
         ])
       )
@@ -446,9 +569,10 @@
 
   const renderAudit = (data) => {
     const items = Array.isArray(data.items) ? data.items : [];
+    lastAuditItems = items;
     auditCount.textContent = `${items.length} ${items.length === 1 ? 'Eintrag' : 'Einträge'}`;
     if (items.length === 0) {
-      setEmptyRow(auditBody, 5, 'Noch keine Audit-Einträge.');
+      setEmptyRow(auditBody, 5, 'Keine passenden Audit-Einträge.');
       return;
     }
     auditBody.replaceChildren(
@@ -485,8 +609,19 @@
     renderIpBans(data);
   };
 
+  const loadSettings = async () => {
+    const data = await fetchJson('/settings');
+    settingAnnouncement.value = data.announcement || '';
+    settingRegPaused.checked = Boolean(data.registrationsPaused);
+    settingMaxAcc.value = String(data.maxAccountsPerIp ?? 1);
+  };
+
   const loadAudit = async () => {
-    const data = await fetchJson('/audit');
+    const params = new URLSearchParams();
+    if (auditActionFilter.value) params.set('action', auditActionFilter.value);
+    if (auditSearch.value.trim()) params.set('q', auditSearch.value.trim());
+    const qs = params.toString();
+    const data = await fetchJson(`/audit${qs ? `?${qs}` : ''}`);
     renderAudit(data);
   };
 
@@ -495,10 +630,15 @@
       livePill.textContent = 'Lädt…';
       livePill.className = 'pill pill-warn';
       if (activeTab === 'overview') await loadOverview();
-      else if (activeTab === 'fairplay') await loadFairPlay();
-      else if (activeTab === 'users') await loadUsers();
-      else if (activeTab === 'ipbans') await loadIpBans();
-      else if (activeTab === 'audit') await loadAudit();
+      else {
+        const ov = await fetchJson('/overview');
+        updateBadges(ov.stats, ov.live);
+        if (activeTab === 'fairplay') await loadFairPlay();
+        else if (activeTab === 'users') await loadUsers();
+        else if (activeTab === 'ipbans') await loadIpBans();
+        else if (activeTab === 'settings') await loadSettings();
+        else if (activeTab === 'audit') await loadAudit();
+      }
       livePill.textContent = 'Verbunden';
       livePill.className = 'pill pill-ok';
     } catch (err) {
@@ -510,10 +650,7 @@
 
   const restrictUser = async (userId, username, restricted) => {
     try {
-      await fetchJson(`/users/${userId}/restrict`, {
-        method: 'POST',
-        body: JSON.stringify({ restricted })
-      });
+      await fetchJson(`/users/${userId}/restrict`, { method: 'POST', body: JSON.stringify({ restricted }) });
       showBanner(`${username}: ${restricted ? 'eingeschränkt' : 'wieder freigegeben'}.`);
       await refreshActiveTab();
     } catch (err) {
@@ -521,23 +658,20 @@
     }
   };
 
-  const banUser = async (userId, username, banned, banIp = false) => {
-    let reason = '';
-    if (banned) {
-      const promptText = banIp
-        ? `Konto "${username}" UND zugehörige IP sperren — Grund (optional):`
-        : `Sperrgrund für "${username}" (optional):`;
-      const input = window.prompt(promptText, 'Fair-Play-Verstoß');
-      if (input === null) return;
-      reason = input.trim();
-    }
+  const unbanUser = async (userId, username) => {
     try {
-      const res = await fetchJson(`/users/${userId}/ban`, {
-        method: 'POST',
-        body: JSON.stringify({ banned, reason, banIp })
-      });
-      const ipNote = res.bannedIp ? ` (+ IP ${res.bannedIp.ip} gesperrt)` : '';
-      showBanner(`${username}: ${banned ? 'gesperrt' : 'entsperrt'}${ipNote}.`);
+      await fetchJson(`/users/${userId}/ban`, { method: 'POST', body: JSON.stringify({ banned: false }) });
+      showBanner(`${username}: entsperrt.`);
+      await refreshActiveTab();
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  };
+
+  const unmuteUser = async (userId, username) => {
+    try {
+      await fetchJson(`/users/${userId}/mute`, { method: 'POST', body: JSON.stringify({ muted: false }) });
+      showBanner(`${username}: wieder entmutet.`);
       await refreshActiveTab();
     } catch (err) {
       showBanner(err.message, true);
@@ -589,10 +723,7 @@
 
   const updateReportStatus = async (reportId, status) => {
     try {
-      await fetchJson(`/reports/${reportId}/status`, {
-        method: 'POST',
-        body: JSON.stringify({ status })
-      });
+      await fetchJson(`/reports/${reportId}/status`, { method: 'POST', body: JSON.stringify({ status }) });
       showBanner(`Meldung #${reportId} auf "${status}" gesetzt.`);
       await refreshActiveTab();
     } catch (err) {
@@ -606,10 +737,7 @@
       : `"${username}" die Admin-Rechte wieder entziehen?`;
     if (!window.confirm(msg)) return;
     try {
-      await fetchJson(`/users/${userId}/admin`, {
-        method: 'POST',
-        body: JSON.stringify({ isAdmin })
-      });
+      await fetchJson(`/users/${userId}/admin`, { method: 'POST', body: JSON.stringify({ isAdmin }) });
       showBanner(`${username}: ${isAdmin ? 'Admin-Rechte erteilt' : 'Admin-Rechte entzogen'}.`);
       await refreshActiveTab();
     } catch (err) {
@@ -617,31 +745,130 @@
     }
   };
 
-  if (ipBanForm) {
-    ipBanForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const ip = ipBanAddress.value.trim();
-      const reason = ipBanReason.value.trim();
-      const durationHours = ipBanDuration.value ? Number(ipBanDuration.value) : null;
-      if (!ip) {
-        showBanner('Bitte eine IP-Adresse eingeben.', true);
-        return;
-      }
-      try {
-        const res = await fetchJson('/ip-bans', {
+  actionPresetWrap.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-preset]');
+    if (!chip) return;
+    actionReasonInput.value = chip.dataset.preset || '';
+  });
+  actionModalClose.addEventListener('click', closeActionModal);
+  actionModalCancel.addEventListener('click', closeActionModal);
+  actionModal.addEventListener('click', (e) => { if (e.target === actionModal) closeActionModal(); });
+
+  actionModalForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!pendingAction) return;
+    const { kind, userId, username } = pendingAction;
+    const durationHours = actionDurationSelect.value ? Number(actionDurationSelect.value) : null;
+    try {
+      if (kind === 'mute') {
+        await fetchJson(`/users/${userId}/mute`, { method: 'POST', body: JSON.stringify({ muted: true, durationHours }) });
+        showBanner(`${username}: im Chat stummgeschaltet.`);
+      } else {
+        const res = await fetchJson(`/users/${userId}/ban`, {
           method: 'POST',
-          body: JSON.stringify({ ip, reason, durationHours })
+          body: JSON.stringify({
+            banned: true,
+            banIp: actionBanIpCheckbox.checked,
+            reason: actionReasonInput.value.trim(),
+            durationHours
+          })
         });
-        ipBanAddress.value = '';
-        ipBanReason.value = '';
-        ipBanDuration.value = '';
-        showBanner(`IP ${res.ban.ip} gesperrt (${res.disconnected} Socket(s) getrennt).`);
-        await loadIpBans();
-      } catch (err) {
-        showBanner(err.message, true);
+        showBanner(`${username}: gesperrt${res.bannedIp ? ` (+ IP ${res.bannedIp.ip})` : ''}.`);
       }
-    });
-  }
+      closeActionModal();
+      await refreshActiveTab();
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  });
+
+  detailModalClose.addEventListener('click', () => detailModal.classList.add('is-hidden'));
+  detailModal.addEventListener('click', (e) => { if (e.target === detailModal) detailModal.classList.add('is-hidden'); });
+
+  ipBanForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const ip = ipBanAddress.value.trim();
+    const reason = ipBanReason.value.trim();
+    const durationHours = ipBanDuration.value ? Number(ipBanDuration.value) : null;
+    if (!ip) {
+      showBanner('Bitte eine IP-Adresse eingeben.', true);
+      return;
+    }
+    try {
+      const res = await fetchJson('/ip-bans', { method: 'POST', body: JSON.stringify({ ip, reason, durationHours }) });
+      ipBanAddress.value = '';
+      ipBanReason.value = '';
+      ipBanDuration.value = '';
+      showBanner(`IP ${res.ban.ip} gesperrt (${res.disconnected} Socket(s) getrennt).`);
+      await loadIpBans();
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  });
+
+  settingsForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      await fetchJson('/settings', {
+        method: 'POST',
+        body: JSON.stringify({
+          announcement: settingAnnouncement.value.trim(),
+          registrationsPaused: settingRegPaused.checked,
+          maxAccountsPerIp: Number(settingMaxAcc.value)
+        })
+      });
+      showBanner('Live-Einstellungen gespeichert & übertragen.');
+      await refreshActiveTab();
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  });
+
+  clearAnnouncementBtn.addEventListener('click', async () => {
+    settingAnnouncement.value = '';
+    try {
+      await fetchJson('/settings', { method: 'POST', body: JSON.stringify({ announcement: '' }) });
+      showBanner('Ankündigungs-Banner entfernt.');
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  });
+
+  auditFilterBtn.addEventListener('click', () => loadAudit().catch((e) => showBanner(e.message, true)));
+  auditActionFilter.addEventListener('change', () => loadAudit().catch((e) => showBanner(e.message, true)));
+  auditSearch.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      loadAudit().catch((err) => showBanner(err.message, true));
+    }
+  });
+
+  auditExportBtn.addEventListener('click', () => {
+    const header = ['Zeitpunkt', 'Aktion', 'Ziel', 'Details', 'IP'];
+    const lines = [header.map(csvCell).join(',')];
+    for (const row of lastAuditItems) {
+      lines.push([row.createdAt, row.action, row.target, row.details, row.adminIp].map(csvCell).join(','));
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `schach-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  autoRefreshBtn.addEventListener('click', () => {
+    if (autoRefreshTimer) {
+      stopAutoRefresh();
+    } else {
+      autoRefreshTimer = setInterval(refreshActiveTab, 10000);
+      autoRefreshBtn.setAttribute('aria-pressed', 'true');
+      autoRefreshBtn.classList.add('btn-active-toggle');
+      autoRefreshBtn.textContent = 'Auto-Refresh: 10s';
+      refreshActiveTab();
+    }
+  });
 
   tabButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -670,10 +897,7 @@
     }
     loginBtn.disabled = true;
     try {
-      const res = await fetchJson('/login', {
-        method: 'POST',
-        body: JSON.stringify({ token })
-      });
+      const res = await fetchJson('/login', { method: 'POST', body: JSON.stringify({ token }) });
       currentRole = res.role || 'owner';
       setAuthenticated(true);
       await refreshActiveTab();
@@ -685,9 +909,7 @@
   });
 
   logoutBtn.addEventListener('click', async () => {
-    try {
-      await fetchJson('/logout', { method: 'POST' });
-    } catch {}
+    try { await fetchJson('/logout', { method: 'POST' }); } catch {}
     currentRole = null;
     setAuthenticated(false);
   });

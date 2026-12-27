@@ -35,16 +35,18 @@
         <span id="live-pill" class="pill pill-ok">Verbunden</span>
       </div>
       <div class="topbar-right">
+        <button id="auto-refresh-btn" type="button" class="btn btn-ghost" aria-pressed="false">Auto-Refresh: Aus</button>
         <button id="refresh-btn" type="button" class="btn btn-ghost">Aktualisieren</button>
         <button id="logout-btn" type="button" class="btn btn-danger-outline">Abmelden</button>
       </div>
     </header>
 
     <nav class="tabs" role="tablist" aria-label="Admin-Bereiche">
-      <button type="button" class="tab-btn is-active" data-tab="overview" role="tab" aria-selected="true">Übersicht &amp; Räume</button>
-      <button type="button" class="tab-btn" data-tab="fairplay" role="tab" aria-selected="false">Fair-Play &amp; Meldungen</button>
+      <button type="button" class="tab-btn is-active" data-tab="overview" role="tab" aria-selected="true">Übersicht &amp; Räume <span id="badge-rooms" class="tab-badge is-hidden">0</span></button>
+      <button type="button" class="tab-btn" data-tab="fairplay" role="tab" aria-selected="false">Fair-Play &amp; Meldungen <span id="badge-fairplay" class="tab-badge is-hidden">0</span></button>
       <button type="button" class="tab-btn" data-tab="users" role="tab" aria-selected="false">Benutzer</button>
       <button type="button" class="tab-btn" data-tab="ipbans" role="tab" aria-selected="false">IP-Bans</button>
+      <button type="button" class="tab-btn" data-tab="settings" role="tab" aria-selected="false">Einstellungen</button>
       <button type="button" class="tab-btn" data-tab="audit" role="tab" aria-selected="false">Audit-Log</button>
     </nav>
 
@@ -188,11 +190,64 @@
         </div>
       </section>
 
+      <section id="tab-settings" class="tab-panel is-hidden" role="tabpanel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2>Live-Server-Einstellungen</h2>
+            <span class="muted">Ohne Neustart oder SSH sofort aktiv</span>
+          </div>
+          <form id="settings-form" class="settings-form" novalidate>
+            <div class="field-group">
+              <label for="setting-announcement">Live-Ankündigungs-Banner (erscheint sofort bei allen Spielern)</label>
+              <textarea id="setting-announcement" rows="2" maxlength="240" placeholder="z. B. Server geht um 23:00 in den Schlafmodus …"></textarea>
+            </div>
+            <div class="field-row">
+              <label class="checkbox-label">
+                <input id="setting-reg-paused" type="checkbox">
+                <span>Neue Registrierungen pausieren</span>
+              </label>
+              <div class="field-inline">
+                <label for="setting-max-acc">Max. Accounts pro IP</label>
+                <select id="setting-max-acc">
+                  <option value="1">1 Account</option>
+                  <option value="2">2 Accounts</option>
+                  <option value="3">3 Accounts</option>
+                  <option value="5">5 Accounts</option>
+                  <option value="0">Kein Limit</option>
+                </select>
+              </div>
+            </div>
+            <div class="actions-row">
+              <button type="submit" class="btn btn-primary">Einstellungen speichern</button>
+              <button id="clear-announcement-btn" type="button" class="btn btn-ghost">Banner löschen</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
       <section id="tab-audit" class="tab-panel is-hidden" role="tabpanel">
         <div class="panel-card">
           <div class="panel-head">
             <h2>Admin Audit-Log</h2>
             <span id="audit-count" class="muted">0 Einträge</span>
+          </div>
+          <div class="audit-toolbar">
+            <select id="audit-action-filter" aria-label="Aktion filtern">
+              <option value="">Alle Aktionen</option>
+              <option value="user_ban">Konto-Sperren</option>
+              <option value="user_unban">Konto-Entsperrungen</option>
+              <option value="user_mute">Chat-Mutes</option>
+              <option value="ip_ban">IP-Bans</option>
+              <option value="ip_unban">IP-Entsperrungen</option>
+              <option value="user_restrict">Fair-Play-Einschränkungen</option>
+              <option value="user_admin_grant">Admin erteilt</option>
+              <option value="user_admin_revoke">Admin entzogen</option>
+              <option value="admin_login_failed">Fehlgeschlagene Logins</option>
+              <option value="settings_update">Einstellungen</option>
+            </select>
+            <input id="audit-search" type="search" placeholder="Ziel oder Details suchen…">
+            <button id="audit-filter-btn" type="button" class="btn btn-ghost">Filtern</button>
+            <button id="audit-export-btn" type="button" class="btn btn-ghost">CSV exportieren</button>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -211,6 +266,56 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Moderation Action Modal (Ban / Ban+IP / Mute) -->
+  <div id="action-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="action-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="action-modal-title">Aktion</h3>
+        <button id="action-modal-close" type="button" class="btn btn-ghost btn-sm" aria-label="Schließen">&times;</button>
+      </div>
+      <form id="action-modal-form" class="modal-form" novalidate>
+        <div id="action-preset-wrap" class="chip-row">
+          <button type="button" class="chip-btn" data-preset="Engine-Nutzung">Engine-Nutzung</button>
+          <button type="button" class="chip-btn" data-preset="Stalling">Stalling</button>
+          <button type="button" class="chip-btn" data-preset="Beleidigung">Beleidigung</button>
+          <button type="button" class="chip-btn" data-preset="Multi-Account">Multi-Account</button>
+        </div>
+        <div id="action-reason-group" class="field-group">
+          <label for="action-reason-input">Grund (optional)</label>
+          <input id="action-reason-input" type="text" maxlength="160" placeholder="Grund eingeben…">
+        </div>
+        <div class="field-group">
+          <label for="action-duration-select">Dauer</label>
+          <select id="action-duration-select">
+            <option value="">Permanent</option>
+            <option value="24">24 Stunden</option>
+            <option value="168">7 Tage</option>
+            <option value="720">30 Tage</option>
+          </select>
+        </div>
+        <label id="action-ban-ip-wrap" class="checkbox-label">
+          <input id="action-ban-ip-checkbox" type="checkbox">
+          <span>Zugehörige IP-Adresse ebenfalls sperren</span>
+        </label>
+        <div class="modal-actions">
+          <button id="action-modal-cancel" type="button" class="btn btn-ghost">Abbrechen</button>
+          <button id="action-modal-confirm" type="submit" class="btn btn-danger">Ausführen</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Player Detail & Multi-Account Modal -->
+  <div id="user-detail-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h3 id="detail-modal-title">Spieler-Details</h3>
+        <button id="detail-modal-close" type="button" class="btn btn-ghost btn-sm" aria-label="Schließen">&times;</button>
+      </div>
+      <div id="detail-modal-body" class="detail-body"></div>
+    </div>
   </div>
 </body>
 </html>

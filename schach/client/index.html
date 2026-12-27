@@ -15,6 +15,9 @@
   </head>
   <body data-active-view="home">
     <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+    <div id="server-announcement-bar" class="server-announcement-bar" role="status" aria-live="polite" hidden>
+      <span id="server-announcement-text"></span>
+    </div>
 
     <div class="app-shell">
       <!-- Desktop fixed left sidebar / Mobile slide-in drawer -->
@@ -1306,8 +1309,9 @@
         <div class="mod-tabs" id="mod-tabs" role="tablist">
           <button type="button" class="tab-btn active" data-mod-tab="users" role="tab">Benutzer</button>
           <button type="button" class="tab-btn" data-mod-tab="ipbans" role="tab">IP-Bans</button>
-          <button type="button" class="tab-btn" data-mod-tab="fairplay" role="tab">Fair-Play</button>
-          <button type="button" class="tab-btn" data-mod-tab="rooms" role="tab">Live-Räume</button>
+          <button type="button" class="tab-btn" data-mod-tab="fairplay" role="tab">Fair-Play <span id="mod-badge-fp" class="mod-badge" hidden>0</span></button>
+          <button type="button" class="tab-btn" data-mod-tab="rooms" role="tab">Live-Räume <span id="mod-badge-rooms" class="mod-badge" hidden>0</span></button>
+          <button type="button" class="tab-btn" data-mod-tab="settings" role="tab">Einstellungen</button>
         </div>
         <p id="mod-status-msg" class="status-note" hidden></p>
         <div class="mod-body">
@@ -1337,6 +1341,28 @@
           </div>
           <div data-mod-panel="rooms" hidden>
             <div class="mod-list" id="mod-rooms-list"></div>
+          </div>
+          <div data-mod-panel="settings" hidden>
+            <form id="mod-settings-form" class="mod-settings-form">
+              <label for="mod-setting-announcement" class="mod-item-meta">Live-Ankündigungs-Banner</label>
+              <textarea id="mod-setting-announcement" rows="2" maxlength="240" placeholder="z. B. Server geht um 23:00 in den Schlafmodus…"></textarea>
+              <label class="mod-check-row">
+                <input id="mod-setting-reg-paused" type="checkbox">
+                <span>Neue Registrierungen pausieren</span>
+              </label>
+              <label for="mod-setting-max-acc" class="mod-item-meta">Max. Accounts pro IP</label>
+              <select id="mod-setting-max-acc">
+                <option value="1">1 Account</option>
+                <option value="2">2 Accounts</option>
+                <option value="3">3 Accounts</option>
+                <option value="5">5 Accounts</option>
+                <option value="0">Kein Limit</option>
+              </select>
+              <div class="mod-item-actions">
+                <button type="submit" class="btn btn-primary btn-sm">Speichern</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="mod-clear-announcement-btn">Banner löschen</button>
+              </div>
+            </form>
           </div>
         </div>
       </div>

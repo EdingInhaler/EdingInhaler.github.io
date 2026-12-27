@@ -38,6 +38,9 @@ const toPublicUser = (row) => {
     fairplayRestricted: Boolean(row.fairplay_restricted),
     banned: Boolean(row.banned),
     banReason: row.ban_reason ?? '',
+    banExpiresAt: row.ban_expires_at === null || row.ban_expires_at === undefined ? null : Number(row.ban_expires_at),
+    chatMutedUntil: row.chat_muted_until === null || row.chat_muted_until === undefined ? null : Number(row.chat_muted_until),
+    isChatMuted: row.chat_muted_until === -1 || (row.chat_muted_until !== null && row.chat_muted_until !== undefined && Number(row.chat_muted_until) > Date.now()),
     isAdmin: Boolean(row.is_admin),
     createdAt: row.created_at
   };
@@ -208,6 +211,12 @@ export class SchachDatabase {
       );
 
       CREATE INDEX IF NOT EXISTS idx_ip_bans_ip ON ip_bans(ip);
+
+      CREATE TABLE IF NOT EXISTS server_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
     `);
 
     // Idempotent column migrations for pre-existing databases
@@ -219,6 +228,8 @@ export class SchachDatabase {
     this.addColumnIfMissing('users', 'fairplay_restricted', 'INTEGER NOT NULL DEFAULT 0');
     this.addColumnIfMissing('users', 'banned', 'INTEGER NOT NULL DEFAULT 0');
     this.addColumnIfMissing('users', 'ban_reason', "TEXT NOT NULL DEFAULT ''");
+    this.addColumnIfMissing('users', 'ban_expires_at', 'INTEGER');
+    this.addColumnIfMissing('users', 'chat_muted_until', 'INTEGER');
     this.addColumnIfMissing('users', 'registered_ip', "TEXT NOT NULL DEFAULT ''");
     this.addColumnIfMissing('users', 'last_ip', "TEXT NOT NULL DEFAULT ''");
     this.addColumnIfMissing('users', 'is_admin', 'INTEGER NOT NULL DEFAULT 0');
@@ -304,6 +315,19 @@ export class SchachDatabase {
     return this.getUserPublicById(newId);
   }
 
+  _clearExpiredBanIfNeeded(row) {
+    if (!row || !row.banned) return false;
+    if (row.ban_expires_at === null || row.ban_expires_at === undefined) return false;
+    if (Number(row.ban_expires_at) <= Date.now()) {
+      this.db.prepare("UPDATE users SET banned = 0, ban_reason = '', ban_expires_at = NULL WHERE id = ?").run(row.id);
+      row.banned = 0;
+      row.ban_reason = '';
+      row.ban_expires_at = null;
+      return true;
+    }
+    return false;
+  }
+
   authenticateUser(username, password) {
     const cleanName = String(username || '').trim().toLowerCase();
     const rawPass = String(password || '');
@@ -316,6 +340,7 @@ export class SchachDatabase {
     const candidateBuf = Buffer.from(candidateHex, 'hex');
     if (!row || expectedBuf.length !== candidateBuf.length) return null;
     if (!timingSafeEqual(expectedBuf, candidateBuf)) return null;
+    this._clearExpiredBanIfNeeded(row);
     if (row.banned) {
       const reason = String(row.ban_reason || '').trim();
       throw Object.assign(
@@ -338,6 +363,7 @@ export class SchachDatabase {
     const candidateBuf = Buffer.from(candidateHex, 'hex');
     if (!row || expectedBuf.length !== candidateBuf.length) return null;
     if (!timingSafeEqual(expectedBuf, candidateBuf)) return null;
+    this._clearExpiredBanIfNeeded(row);
     if (row.banned) {
       const reason = String(row.ban_reason || '').trim();
       throw Object.assign(
@@ -372,8 +398,11 @@ export class SchachDatabase {
       SELECT u.*
       FROM sessions s
       JOIN users u ON u.id = s.user_id
-      WHERE s.token = ? AND s.expires_at > ? AND u.banned = 0
+      WHERE s.token = ? AND s.expires_at > ?
     `).get(token, now);
+    if (!row) return null;
+    this._clearExpiredBanIfNeeded(row);
+    if (row.banned) return null;
     return toPublicUser(row);
   }
 
@@ -883,7 +912,7 @@ export class SchachDatabase {
     if (!exists) return null;
     if (isAdmin) {
       this.db.prepare(
-        "UPDATE users SET is_admin = 1, banned = 0, ban_reason = '', fairplay_restricted = 0 WHERE id = ?"
+        "UPDATE users SET is_admin = 1, banned = 0, ban_reason = '', ban_expires_at = NULL, chat_muted_until = NULL, fairplay_restricted = 0 WHERE id = ?"
       ).run(id);
     } else {
       this.db.prepare('UPDATE users SET is_admin = 0 WHERE id = ?').run(id);
@@ -905,10 +934,16 @@ export class SchachDatabase {
     return this.getUserPublicById(id);
   }
 
-  setUserBanned(userId, banned, reason = '') {
+  setUserBanned(userId, banned, reason = '', durationHours = null) {
     const id = Number(userId);
     if (!Number.isInteger(id) || id <= 0) return null;
     const cleanReason = banned ? String(reason || '').trim().slice(0, 200) : '';
+    const hours = durationHours === null || durationHours === undefined || durationHours === ''
+      ? null
+      : Number(durationHours);
+    const banExpiresAt = banned && Number.isFinite(hours) && hours > 0
+      ? Date.now() + Math.min(8760, hours) * 3600 * 1000
+      : null;
     this.db.exec('BEGIN IMMEDIATE;');
     try {
       const target = this.db.prepare('SELECT id, is_admin FROM users WHERE id = ?').get(id);
@@ -919,7 +954,8 @@ export class SchachDatabase {
       if (banned && target.is_admin) {
         throw Object.assign(new Error('Admin-Accounts können nicht gesperrt werden.'), { status: 403 });
       }
-      this.db.prepare('UPDATE users SET banned = ?, ban_reason = ? WHERE id = ?').run(banned ? 1 : 0, cleanReason, id);
+      this.db.prepare('UPDATE users SET banned = ?, ban_reason = ?, ban_expires_at = ? WHERE id = ?')
+        .run(banned ? 1 : 0, cleanReason, banExpiresAt, id);
       if (banned) {
         this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
       }
@@ -929,6 +965,124 @@ export class SchachDatabase {
       try { this.db.exec('ROLLBACK;'); } catch {}
       throw err;
     }
+  }
+
+  setUserChatMuted(userId, muted, durationHours = null) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const target = this.db.prepare('SELECT id, is_admin FROM users WHERE id = ?').get(id);
+    if (!target) return null;
+    if (muted && target.is_admin) {
+      throw Object.assign(new Error('Admin-Accounts können nicht stummgeschaltet werden.'), { status: 403 });
+    }
+    let mutedUntil = null;
+    if (muted) {
+      const hours = durationHours === null || durationHours === undefined || durationHours === ''
+        ? null
+        : Number(durationHours);
+      mutedUntil = Number.isFinite(hours) && hours > 0
+        ? Date.now() + Math.min(8760, hours) * 3600 * 1000
+        : -1;
+    }
+    this.db.prepare('UPDATE users SET chat_muted_until = ? WHERE id = ?').run(mutedUntil, id);
+    return this.getUserPublicById(id);
+  }
+
+  getUserDetailForAdmin(userId) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const row = this.db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    if (!row) return null;
+    this._clearExpiredBanIfNeeded(row);
+    const user = {
+      ...toPublicUser(row),
+      registeredIp: row.registered_ip || '',
+      lastIp: row.last_ip || ''
+    };
+    const ips = Array.from(new Set([user.registeredIp, user.lastIp].filter((ip) => ip && ip !== 'unknown')));
+    let sharedIpUsers = [];
+    if (ips.length > 0) {
+      const placeholders = ips.map(() => '?').join(', ');
+      sharedIpUsers = this.db.prepare(`
+        SELECT id, username, banned, is_admin, registered_ip, last_ip, created_at
+        FROM users
+        WHERE id != ? AND (registered_ip IN (${placeholders}) OR last_ip IN (${placeholders}))
+        ORDER BY id DESC
+        LIMIT 25
+      `).all(id, ...ips, ...ips).map((u) => ({
+        id: u.id,
+        username: u.username,
+        banned: Boolean(u.banned),
+        isAdmin: Boolean(u.is_admin),
+        registeredIp: u.registered_ip || '',
+        lastIp: u.last_ip || '',
+        createdAt: u.created_at
+      }));
+    }
+    const flags = this.db.prepare(
+      'SELECT id, game_id, score, reasons, created_at FROM fairplay_flags WHERE user_id = ? ORDER BY id DESC LIMIT 20'
+    ).all(id).map((f) => ({
+      id: f.id,
+      gameId: f.game_id,
+      score: Number(f.score || 0),
+      reasons: f.reasons ? f.reasons.split(',').filter(Boolean) : [],
+      createdAt: f.created_at
+    }));
+    const reports = this.db.prepare(`
+      SELECT r.id, r.game_id, r.reason, r.details, r.status, r.created_at,
+             r.reporter_user_id, r.reported_user_id,
+             rep.username AS reporter_name, tgt.username AS reported_name
+      FROM fairplay_reports r
+      LEFT JOIN users rep ON rep.id = r.reporter_user_id
+      LEFT JOIN users tgt ON tgt.id = r.reported_user_id
+      WHERE r.reported_user_id = ? OR r.reporter_user_id = ?
+      ORDER BY r.id DESC
+      LIMIT 20
+    `).all(id, id).map((r) => ({
+      id: r.id,
+      gameId: r.game_id,
+      reason: r.reason,
+      details: r.details || '',
+      status: r.status || 'open',
+      reporterName: r.reporter_name || 'Gelöscht',
+      reportedName: r.reported_name || null,
+      direction: r.reported_user_id === id ? 'received' : 'sent',
+      createdAt: r.created_at
+    }));
+    const recentGames = this.getGamesForUser(id, 10);
+    return { user, sharedIpUsers, flags, reports, recentGames };
+  }
+
+  getServerSettings(defaults = { maxAccountsPerIp: 1 }) {
+    const rows = this.db.prepare('SELECT key, value FROM server_settings').all();
+    const map = new Map(rows.map((r) => [r.key, r.value]));
+    const rawMax = map.has('max_accounts_per_ip') ? Number.parseInt(map.get('max_accounts_per_ip'), 10) : defaults.maxAccountsPerIp;
+    const maxAccountsPerIp = Number.isInteger(rawMax) ? Math.min(20, Math.max(0, rawMax)) : 1;
+    return {
+      announcement: String(map.get('announcement') || '').trim().slice(0, 240),
+      registrationsPaused: map.get('registrations_paused') === '1',
+      maxAccountsPerIp
+    };
+  }
+
+  updateServerSettings(patch = {}, defaults = { maxAccountsPerIp: 1 }) {
+    const upsert = this.db.prepare(`
+      INSERT INTO server_settings (key, value, updated_at)
+      VALUES (?, ?, datetime('now'))
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
+    `);
+    if (Object.prototype.hasOwnProperty.call(patch, 'announcement')) {
+      upsert.run('announcement', String(patch.announcement || '').trim().slice(0, 240));
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, 'registrationsPaused')) {
+      upsert.run('registrations_paused', patch.registrationsPaused ? '1' : '0');
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, 'maxAccountsPerIp')) {
+      const parsed = Number.parseInt(String(patch.maxAccountsPerIp), 10);
+      const safe = Number.isInteger(parsed) ? Math.min(20, Math.max(0, parsed)) : 1;
+      upsert.run('max_accounts_per_ip', String(safe));
+    }
+    return this.getServerSettings(defaults);
   }
 
   clearUserFairPlayFlags(userId) {
@@ -1000,11 +1154,28 @@ export class SchachDatabase {
     );
   }
 
-  listAdminAuditLog(limit = 100) {
-    const safeLimit = Math.max(1, Math.min(250, Math.floor(Number(limit) || 100)));
+  listAdminAuditLog(limitOrOpts = 100) {
+    const opts = typeof limitOrOpts === 'object' && limitOrOpts !== null
+      ? limitOrOpts
+      : { limit: limitOrOpts };
+    const safeLimit = Math.max(1, Math.min(500, Math.floor(Number(opts.limit) || 100)));
+    const action = String(opts.action || '').trim().slice(0, 64);
+    const search = String(opts.search || '').trim().toLowerCase().slice(0, 80);
+    const clauses = [];
+    const params = [];
+    if (action) {
+      clauses.push('action = ?');
+      params.push(action);
+    }
+    if (search) {
+      clauses.push('(LOWER(target) LIKE ? OR LOWER(details) LIKE ? OR LOWER(action) LIKE ?)');
+      const like = `%${search}%`;
+      params.push(like, like, like);
+    }
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const rows = this.db.prepare(
-      'SELECT id, action, target, details, admin_ip, created_at FROM admin_audit_log ORDER BY id DESC LIMIT ?'
-    ).all(safeLimit);
+      `SELECT id, action, target, details, admin_ip, created_at FROM admin_audit_log ${where} ORDER BY id DESC LIMIT ?`
+    ).all(...params, safeLimit);
     return rows.map((row) => ({
       id: row.id,
       action: row.action,

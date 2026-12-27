@@ -587,13 +587,17 @@ document.addEventListener("DOMContentLoaded", () => {
 /* ==================== Unified Terfens SSO Moderation Hub ==================== */
 (() => {
   const MOD_API = "https://schach.terfens.me/api/mod";
+  const mainTabs = document.getElementById("admin-main-tabs");
   const authMsg = document.getElementById("mod-auth-msg");
   const openLoginBtn = document.getElementById("mod-open-login-btn");
+  const autoRefreshBtn = document.getElementById("mod-auto-refresh-btn");
   const refreshAllBtn = document.getElementById("mod-refresh-all-btn");
   const hubBody = document.getElementById("mod-hub-body");
   const hubKpis = document.getElementById("mod-hub-kpis");
   const hubTabs = document.getElementById("mod-hub-tabs");
   const hubStatus = document.getElementById("mod-hub-status");
+  const badgeFp = document.getElementById("hub-badge-fp");
+  const badgeRooms = document.getElementById("hub-badge-rooms");
 
   const usersBody = document.getElementById("mod-hub-users-body");
   const userSearch = document.getElementById("mod-hub-user-search");
@@ -605,11 +609,41 @@ document.addEventListener("DOMContentLoaded", () => {
   const ipBansBody = document.getElementById("mod-hub-ipbans-body");
   const fairplayBody = document.getElementById("mod-hub-fairplay-body");
   const roomsBody = document.getElementById("mod-hub-rooms-body");
+  const settingsForm = document.getElementById("hub-settings-form");
+  const setAnnouncement = document.getElementById("hub-setting-announcement");
+  const setRegPaused = document.getElementById("hub-setting-reg-paused");
+  const setMaxAcc = document.getElementById("hub-setting-max-acc");
+  const clearAnnBtn = document.getElementById("hub-clear-announcement-btn");
+  const auditAction = document.getElementById("hub-audit-action");
+  const auditSearch = document.getElementById("hub-audit-search");
+  const auditFilterBtn = document.getElementById("hub-audit-filter-btn");
+  const auditExportBtn = document.getElementById("hub-audit-export-btn");
   const auditBody = document.getElementById("mod-hub-audit-body");
+
+  const actionModal = document.getElementById("hub-action-modal");
+  const actionTitle = document.getElementById("hub-action-title");
+  const actionForm = document.getElementById("hub-action-form");
+  const actionClose = document.getElementById("hub-action-close");
+  const actionCancel = document.getElementById("hub-action-cancel");
+  const presetWrap = document.getElementById("hub-preset-wrap");
+  const reasonGroup = document.getElementById("hub-reason-group");
+  const reasonInput = document.getElementById("hub-action-reason");
+  const durationSelect = document.getElementById("hub-action-duration");
+  const banIpWrap = document.getElementById("hub-ban-ip-wrap");
+  const banIpCheck = document.getElementById("hub-ban-ip-checkbox");
+  const actionConfirm = document.getElementById("hub-action-confirm");
+
+  const detailModal = document.getElementById("hub-detail-modal");
+  const detailTitle = document.getElementById("hub-detail-title");
+  const detailClose = document.getElementById("hub-detail-close");
+  const detailBody = document.getElementById("hub-detail-body");
 
   if (!hubBody || !authMsg) return;
 
   let activeTab = "users";
+  let autoTimer = null;
+  let lastAuditItems = [];
+  let pendingAction = null;
 
   const el = (tag, attrs = {}, children = []) => {
     const node = document.createElement(tag);
@@ -648,14 +682,119 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const fmtTime = (iso) => {
     if (!iso) return "–";
-    const d = new Date(String(iso).includes("T") ? iso : `${String(iso).replace(" ", "T")}Z`);
+    const d = new Date(typeof iso === "number" ? iso : (String(iso).includes("T") ? iso : `${String(iso).replace(" ", "T")}Z`));
     return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString("de-AT");
+  };
+
+  const stopAutoRefresh = () => {
+    if (autoTimer) {
+      clearInterval(autoTimer);
+      autoTimer = null;
+    }
+    if (autoRefreshBtn) {
+      autoRefreshBtn.setAttribute("aria-pressed", "false");
+      autoRefreshBtn.textContent = "Auto-Refresh: Aus";
+    }
+  };
+
+  const updateBadges = (s, l) => {
+    const fp = Number(s?.openReports || 0);
+    const rm = Number(l?.activeRooms || 0);
+    if (badgeFp) { badgeFp.textContent = String(fp); badgeFp.classList.toggle("is-hidden", fp <= 0); }
+    if (badgeRooms) { badgeRooms.textContent = String(rm); badgeRooms.classList.toggle("is-hidden", rm <= 0); }
+  };
+
+  const closeActionModal = () => {
+    actionModal?.classList.add("is-hidden");
+    pendingAction = null;
+  };
+
+  const openActionModal = ({ kind, userId, username, defaultBanIp = false }) => {
+    pendingAction = { kind, userId, username };
+    if (reasonInput) reasonInput.value = "";
+    if (durationSelect) durationSelect.value = kind === "mute" ? "24" : "";
+    if (banIpCheck) banIpCheck.checked = Boolean(defaultBanIp);
+    if (kind === "mute") {
+      if (actionTitle) actionTitle.textContent = `Chat-Mute: ${username}`;
+      presetWrap?.classList.add("is-hidden");
+      reasonGroup?.classList.add("is-hidden");
+      banIpWrap?.classList.add("is-hidden");
+      if (actionConfirm) { actionConfirm.textContent = "Stummschalten"; actionConfirm.className = "admin-btn secondary"; }
+    } else {
+      if (actionTitle) actionTitle.textContent = `Konto sperren: ${username}`;
+      presetWrap?.classList.remove("is-hidden");
+      reasonGroup?.classList.remove("is-hidden");
+      banIpWrap?.classList.remove("is-hidden");
+      if (actionConfirm) { actionConfirm.textContent = "Sperren"; actionConfirm.className = "admin-btn danger"; }
+    }
+    actionModal?.classList.remove("is-hidden");
+  };
+
+  const openUserDetail = async (userId) => {
+    if (!detailModal || !detailBody || !userId) return;
+    detailTitle.textContent = "Spieler-Details …";
+    detailBody.replaceChildren(el("p", { className: "status-msg", text: "Lädt …" }));
+    detailModal.classList.remove("is-hidden");
+    try {
+      const data = await modFetch(`/users/${userId}/detail`);
+      const u = data.user;
+      detailTitle.textContent = `Spieler: ${u.username}`;
+      const sections = [];
+      sections.push(
+        el("div", { className: "hub-detail-section" }, [
+          el("h3", { text: "Konto & IPs" }),
+          el("ul", { className: "hub-detail-list" }, [
+            el("li", { text: `Elo: Bullet ${u.eloBullet} · Blitz ${u.eloBlitz} · Rapid ${u.eloRapid}` }),
+            el("li", { text: `Partien: ${u.gamesPlayed} (${u.wins}S / ${u.draws}U / ${u.losses}N)` }),
+            el("li", { text: `Reg-IP: ${u.registeredIp || "–"} · Letzte IP: ${u.lastIp || "–"}` }),
+            el("li", { text: `Status: ${u.isAdmin ? "ADMIN (Geschützt)" : u.banned ? `Gesperrt${u.banExpiresAt ? ` bis ${fmtTime(u.banExpiresAt)}` : " (Permanent)"}` : u.fairplayRestricted ? "Eingeschränkt" : "OK"}${u.isChatMuted ? " · Chat-Mute" : ""}` })
+          ])
+        ])
+      );
+      const shared = Array.isArray(data.sharedIpUsers) ? data.sharedIpUsers : [];
+      if (shared.length > 0) {
+        sections.push(
+          el("div", { className: "hub-detail-section hub-detail-alert" }, [
+            el("h3", { text: `Multi-Account-Hinweis (${shared.length} weitere mit gleicher IP)` }),
+            el("ul", { className: "hub-detail-list" }, shared.map((su) =>
+              el("li", { text: `${su.username} (ID ${su.id})${su.banned ? " [Gesperrt]" : ""} — IP: ${su.lastIp || su.registeredIp}` })
+            ))
+          ])
+        );
+      }
+      const flags = Array.isArray(data.flags) ? data.flags : [];
+      if (flags.length > 0) {
+        sections.push(
+          el("div", { className: "hub-detail-section" }, [
+            el("h3", { text: `Anti-Cheat-Flags (${flags.length})` }),
+            el("ul", { className: "hub-detail-list" }, flags.map((f) =>
+              el("li", { text: `${fmtTime(f.createdAt)} · ${f.gameId} · Score ${f.score} (${f.reasons.join(", ")})` })
+            ))
+          ])
+        );
+      }
+      const games = Array.isArray(data.recentGames) ? data.recentGames : [];
+      sections.push(
+        el("div", { className: "hub-detail-section" }, [
+          el("h3", { text: `Letzte Partien (${games.length})` }),
+          games.length === 0
+            ? el("p", { className: "status-msg", text: "Noch keine Partien." })
+            : el("ul", { className: "hub-detail-list" }, games.map((g) =>
+                el("li", { text: `${fmtTime(g.createdAt)} · ${g.whiteName} vs ${g.blackName} (${g.result})` })
+              ))
+        ])
+      );
+      detailBody.replaceChildren(...sections);
+    } catch (err) {
+      detailBody.replaceChildren(el("p", { className: "status-msg is-error", text: err.message }));
+    }
   };
 
   const loadKpis = async () => {
     const data = await modFetch("/overview");
     const s = data.stats || {};
     const l = data.live || {};
+    updateBadges(s, l);
     const cards = [
       ["Accounts", s.totalUsers ?? 0, `${s.adminUsers ?? 0} Admin(s)`],
       ["Gesperrt / Eingeschr.", `${s.bannedUsers ?? 0} / ${s.restrictedUsers ?? 0}`, `IP-Bans: ${s.activeIpBans ?? 0}`],
@@ -701,35 +840,62 @@ document.addEventListener("DOMContentLoaded", () => {
                 } catch (err) { setHubStatus(err.message, true); }
               }
             }),
-            el("button", {
-              type: "button",
-              className: "admin-btn danger",
-              text: u.banned ? "Entsperren" : "Sperren",
-              onClick: async () => {
-                let reason = "";
-                if (!u.banned) {
-                  const inp = window.prompt(`Sperrgrund für "${u.username}":`, "Fair-Play-Verstoß");
-                  if (inp === null) return;
-                  reason = inp.trim();
-                }
-                try {
-                  await modFetch(`/users/${u.id}/ban`, { method: "POST", body: JSON.stringify({ banned: !u.banned, reason }) });
-                  setHubStatus(`${u.username}: ${u.banned ? "entsperrt" : "gesperrt"}.`);
-                  await refreshCurrent();
-                } catch (err) { setHubStatus(err.message, true); }
-              }
-            }),
+            u.isChatMuted
+              ? el("button", {
+                  type: "button",
+                  className: "admin-btn secondary",
+                  text: "Entmuten",
+                  onClick: async () => {
+                    try {
+                      await modFetch(`/users/${u.id}/mute`, { method: "POST", body: JSON.stringify({ muted: false }) });
+                      setHubStatus(`${u.username}: entmutet.`);
+                      await refreshCurrent();
+                    } catch (err) { setHubStatus(err.message, true); }
+                  }
+                })
+              : el("button", {
+                  type: "button",
+                  className: "admin-btn secondary",
+                  text: "Mute",
+                  onClick: () => openActionModal({ kind: "mute", userId: u.id, username: u.username })
+                }),
+            u.banned
+              ? el("button", {
+                  type: "button",
+                  className: "admin-btn",
+                  text: "Entsperren",
+                  onClick: async () => {
+                    try {
+                      await modFetch(`/users/${u.id}/ban`, { method: "POST", body: JSON.stringify({ banned: false }) });
+                      setHubStatus(`${u.username}: entsperrt.`);
+                      await refreshCurrent();
+                    } catch (err) { setHubStatus(err.message, true); }
+                  }
+                })
+              : el("button", {
+                  type: "button",
+                  className: "admin-btn danger",
+                  text: "Sperren",
+                  onClick: () => openActionModal({ kind: "ban", userId: u.id, username: u.username })
+                }),
             !u.banned && (u.lastIp || u.registeredIp)
               ? el("button", {
                   type: "button",
                   className: "admin-btn danger",
                   text: "IP bannen",
+                  onClick: () => openActionModal({ kind: "ban", userId: u.id, username: u.username, defaultBanIp: true })
+                })
+              : null,
+            u.flagCount > 0 || u.fairplayWarnings > 0
+              ? el("button", {
+                  type: "button",
+                  className: "admin-btn secondary",
+                  text: "Flags löschen",
                   onClick: async () => {
-                    const inp = window.prompt(`Konto "${u.username}" + IP sperren — Grund:`, "Fair-Play-Verstoß");
-                    if (inp === null) return;
+                    if (!window.confirm(`Flags für "${u.username}" löschen?`)) return;
                     try {
-                      const r = await modFetch(`/users/${u.id}/ban`, { method: "POST", body: JSON.stringify({ banned: true, banIp: true, reason: inp.trim() }) });
-                      setHubStatus(`${u.username} gesperrt${r.bannedIp ? ` (+ IP ${r.bannedIp.ip})` : ""}.`);
+                      await modFetch(`/users/${u.id}/clear-flags`, { method: "POST" });
+                      setHubStatus(`${u.username}: Flags zurückgesetzt.`);
                       await refreshCurrent();
                     } catch (err) { setHubStatus(err.message, true); }
                   }
@@ -745,18 +911,31 @@ document.addEventListener("DOMContentLoaded", () => {
                   setHubStatus(`${u.username}: gekickt.`);
                 } catch (err) { setHubStatus(err.message, true); }
               }
+            }),
+            el("button", {
+              type: "button",
+              className: "admin-btn danger",
+              text: "Löschen",
+              onClick: async () => {
+                if (!window.confirm(`Benutzer "${u.username}" unwiderruflich löschen?`)) return;
+                try {
+                  await modFetch(`/users/${u.id}`, { method: "DELETE" });
+                  setHubStatus(`${u.username}: gelöscht.`);
+                  await refreshCurrent();
+                } catch (err) { setHubStatus(err.message, true); }
+              }
             })
           );
         }
         return el("tr", {}, [
           el("td", {}, [
-            el("strong", { text: u.username }),
+            el("button", { type: "button", className: "hub-link-btn", text: u.username, onClick: () => openUserDetail(u.id) }),
             u.isAdmin ? el("span", { className: "mod-admin-pill", text: "ADMIN" }) : null
           ]),
           el("td", { text: `${u.eloBullet} / ${u.eloBlitz} / ${u.eloRapid}` }),
           el("td", { text: u.lastIp || u.registeredIp || "–" }),
           el("td", { text: `${u.fairplayWarnings} Warn. · ${u.flagCount} Flags` }),
-          el("td", { text: u.banned ? "Gesperrt" : u.fairplayRestricted ? "Eingeschränkt" : "OK" }),
+          el("td", { text: `${u.banned ? (u.banExpiresAt ? `Gesperrt bis ${fmtTime(u.banExpiresAt)}` : "Gesperrt") : u.fairplayRestricted ? "Eingeschränkt" : "OK"}${u.isChatMuted ? " · Muted" : ""}` }),
           el("td", {}, [el("div", { className: "mod-hub-actions" }, actions)])
         ]);
       })
@@ -775,7 +954,7 @@ document.addEventListener("DOMContentLoaded", () => {
         el("tr", {}, [
           el("td", {}, [el("strong", { text: b.ip })]),
           el("td", { text: b.reason || "–" }),
-          el("td", { text: b.expiresAt ? fmtTime(new Date(b.expiresAt).toISOString()) : "Permanent" }),
+          el("td", { text: b.expiresAt ? fmtTime(b.expiresAt) : "Permanent" }),
           el("td", { text: fmtTime(b.createdAt) }),
           el("td", {}, [
             el("button", {
@@ -809,26 +988,13 @@ document.addEventListener("DOMContentLoaded", () => {
           el("td", {}, [
             el("div", { className: "mod-hub-actions" }, [
               r.status !== "reviewed"
-                ? el("button", {
-                    type: "button",
-                    className: "admin-btn secondary",
-                    text: "Geprüft",
-                    onClick: async () => {
-                      await modFetch(`/reports/${r.id}/status`, { method: "POST", body: JSON.stringify({ status: "reviewed" }) });
-                      await refreshCurrent();
-                    }
-                  })
+                ? el("button", { type: "button", className: "admin-btn secondary", text: "Geprüft", onClick: async () => { await modFetch(`/reports/${r.id}/status`, { method: "POST", body: JSON.stringify({ status: "reviewed" }) }); await refreshCurrent(); } })
                 : null,
               r.status !== "dismissed"
-                ? el("button", {
-                    type: "button",
-                    className: "admin-btn secondary",
-                    text: "Verwerfen",
-                    onClick: async () => {
-                      await modFetch(`/reports/${r.id}/status`, { method: "POST", body: JSON.stringify({ status: "dismissed" }) });
-                      await refreshCurrent();
-                    }
-                  })
+                ? el("button", { type: "button", className: "admin-btn secondary", text: "Verwerfen", onClick: async () => { await modFetch(`/reports/${r.id}/status`, { method: "POST", body: JSON.stringify({ status: "dismissed" }) }); await refreshCurrent(); } })
+                : null,
+              r.reportedUserId && !r.reportedBanned
+                ? el("button", { type: "button", className: "admin-btn danger", text: "Sperren", onClick: () => openActionModal({ kind: "ban", userId: r.reportedUserId, username: r.reportedName || `ID ${r.reportedUserId}` }) })
                 : null
             ])
           ])
@@ -840,9 +1006,28 @@ document.addEventListener("DOMContentLoaded", () => {
         el("tr", {}, [
           el("td", { text: "Anti-Cheat Flag" }),
           el("td", { text: f.gameId }),
-          el("td", { text: `${f.username}: ${(f.reasons || []).join(", ")}` }),
+          el("td", {}, [
+            el("button", { type: "button", className: "hub-link-btn", text: f.username, onClick: () => openUserDetail(f.userId) }),
+            document.createTextNode(`: ${(f.reasons || []).join(", ")}`)
+          ]),
           el("td", { text: `Score ${f.score}` }),
-          el("td", { text: fmtTime(f.createdAt) })
+          el("td", {}, [
+            el("div", { className: "mod-hub-actions" }, [
+              !f.userBanned
+                ? el("button", { type: "button", className: "admin-btn danger", text: "Sperren", onClick: () => openActionModal({ kind: "ban", userId: f.userId, username: f.username }) })
+                : null,
+              el("button", {
+                type: "button",
+                className: "admin-btn secondary",
+                text: "Flags löschen",
+                onClick: async () => {
+                  await modFetch(`/users/${f.userId}/clear-flags`, { method: "POST" });
+                  setHubStatus(`${f.username}: Flags gelöscht.`);
+                  await refreshCurrent();
+                }
+              })
+            ])
+          ])
         ])
       );
     }
@@ -887,11 +1072,23 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   };
 
+  const loadSettings = async () => {
+    const s = await modFetch("/settings");
+    if (setAnnouncement) setAnnouncement.value = s.announcement || "";
+    if (setRegPaused) setRegPaused.checked = Boolean(s.registrationsPaused);
+    if (setMaxAcc) setMaxAcc.value = String(s.maxAccountsPerIp ?? 1);
+  };
+
   const loadAudit = async () => {
-    const data = await modFetch("/audit");
+    const params = new URLSearchParams();
+    if (auditAction?.value) params.set("action", auditAction.value);
+    if (auditSearch?.value.trim()) params.set("q", auditSearch.value.trim());
+    const qs = params.toString();
+    const data = await modFetch(`/audit${qs ? `?${qs}` : ""}`);
     const items = data.items || [];
+    lastAuditItems = items;
     if (!items.length) {
-      auditBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "5", text: "Noch keine Audit-Einträge." })]));
+      auditBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "5", text: "Keine passenden Audit-Einträge." })]));
       return;
     }
     auditBody.replaceChildren(
@@ -915,6 +1112,7 @@ document.addEventListener("DOMContentLoaded", () => {
       else if (activeTab === "ipbans") await loadIpBans();
       else if (activeTab === "fairplay") await loadFairPlay();
       else if (activeTab === "rooms") await loadRooms(ov);
+      else if (activeTab === "settings") await loadSettings();
       else if (activeTab === "audit") await loadAudit();
     } catch (err) {
       setHubStatus(err.message, true);
@@ -926,23 +1124,43 @@ document.addEventListener("DOMContentLoaded", () => {
       authMsg.textContent = `Angemeldet als Admin: ${user.username}`;
       authMsg.classList.remove("is-error");
       openLoginBtn?.classList.add("is-hidden");
+      autoRefreshBtn?.classList.remove("is-hidden");
       refreshAllBtn?.classList.remove("is-hidden");
       hubBody.classList.remove("is-hidden");
       refreshCurrent();
     } else if (user) {
+      stopAutoRefresh();
       authMsg.textContent = `Angemeldet als "${user.username}" — dieses Konto hat keine Admin-Rechte.`;
       authMsg.classList.add("is-error");
       openLoginBtn?.classList.remove("is-hidden");
+      autoRefreshBtn?.classList.add("is-hidden");
       refreshAllBtn?.classList.add("is-hidden");
       hubBody.classList.add("is-hidden");
     } else {
+      stopAutoRefresh();
       authMsg.textContent = "Bitte melde dich mit deinem Terfens-Admin-Konto an.";
       authMsg.classList.remove("is-error");
       openLoginBtn?.classList.remove("is-hidden");
+      autoRefreshBtn?.classList.add("is-hidden");
       refreshAllBtn?.classList.add("is-hidden");
       hubBody.classList.add("is-hidden");
     }
   };
+
+  mainTabs?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-main-tab]");
+    if (!btn) return;
+    const target = btn.dataset.mainTab;
+    mainTabs.querySelectorAll("[data-main-tab]").forEach((b) => {
+      const cur = b === btn;
+      b.classList.toggle("is-active", cur);
+      b.classList.toggle("secondary", !cur);
+      b.setAttribute("aria-selected", String(cur));
+    });
+    document.querySelectorAll("[data-main-panel]").forEach((p) => {
+      p.classList.toggle("is-hidden", p.dataset.mainPanel !== target);
+    });
+  });
 
   openLoginBtn?.addEventListener("click", () => {
     if (window.TerfensAuth && typeof window.TerfensAuth.openModal === "function") {
@@ -950,6 +1168,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
   refreshAllBtn?.addEventListener("click", refreshCurrent);
+  autoRefreshBtn?.addEventListener("click", () => {
+    if (autoTimer) {
+      stopAutoRefresh();
+    } else {
+      autoTimer = setInterval(refreshCurrent, 10000);
+      autoRefreshBtn.setAttribute("aria-pressed", "true");
+      autoRefreshBtn.textContent = "Auto-Refresh: 10s";
+      refreshCurrent();
+    }
+  });
   userSearchBtn?.addEventListener("click", refreshCurrent);
   userSearch?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); refreshCurrent(); } });
 
@@ -968,6 +1196,44 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     refreshCurrent();
   });
+
+  presetWrap?.addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-hub-preset]");
+    if (chip && reasonInput) reasonInput.value = chip.dataset.hubPreset || "";
+  });
+  actionClose?.addEventListener("click", closeActionModal);
+  actionCancel?.addEventListener("click", closeActionModal);
+  actionModal?.addEventListener("click", (e) => { if (e.target === actionModal) closeActionModal(); });
+  actionForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!pendingAction) return;
+    const { kind, userId, username } = pendingAction;
+    const durationHours = durationSelect?.value ? Number(durationSelect.value) : null;
+    try {
+      if (kind === "mute") {
+        await modFetch(`/users/${userId}/mute`, { method: "POST", body: JSON.stringify({ muted: true, durationHours }) });
+        setHubStatus(`${username}: im Chat stummgeschaltet.`);
+      } else {
+        const res = await modFetch(`/users/${userId}/ban`, {
+          method: "POST",
+          body: JSON.stringify({
+            banned: true,
+            banIp: Boolean(banIpCheck?.checked),
+            reason: (reasonInput?.value || "").trim(),
+            durationHours
+          })
+        });
+        setHubStatus(`${username}: gesperrt${res.bannedIp ? ` (+ IP ${res.bannedIp.ip})` : ""}.`);
+      }
+      closeActionModal();
+      await refreshCurrent();
+    } catch (err) {
+      setHubStatus(err.message, true);
+    }
+  });
+
+  detailClose?.addEventListener("click", () => detailModal?.classList.add("is-hidden"));
+  detailModal?.addEventListener("click", (e) => { if (e.target === detailModal) detailModal.classList.add("is-hidden"); });
 
   ipForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -990,6 +1256,54 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (err) {
       setHubStatus(err.message, true);
     }
+  });
+
+  settingsForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await modFetch("/settings", {
+        method: "POST",
+        body: JSON.stringify({
+          announcement: (setAnnouncement?.value || "").trim(),
+          registrationsPaused: Boolean(setRegPaused?.checked),
+          maxAccountsPerIp: Number(setMaxAcc?.value || 1)
+        })
+      });
+      setHubStatus("Live-Einstellungen gespeichert & übertragen.");
+      await refreshCurrent();
+    } catch (err) {
+      setHubStatus(err.message, true);
+    }
+  });
+
+  clearAnnBtn?.addEventListener("click", async () => {
+    if (setAnnouncement) setAnnouncement.value = "";
+    try {
+      await modFetch("/settings", { method: "POST", body: JSON.stringify({ announcement: "" }) });
+      setHubStatus("Ankündigungs-Banner entfernt.");
+    } catch (err) {
+      setHubStatus(err.message, true);
+    }
+  });
+
+  auditFilterBtn?.addEventListener("click", () => loadAudit().catch((e) => setHubStatus(e.message, true)));
+  auditAction?.addEventListener("change", () => loadAudit().catch((e) => setHubStatus(e.message, true)));
+  auditSearch?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); loadAudit().catch((err) => setHubStatus(err.message, true)); }
+  });
+  auditExportBtn?.addEventListener("click", () => {
+    const header = ["Zeitpunkt", "Aktion", "Ziel", "Details", "IP"];
+    const lines = [header.map(csvCell).join(",")];
+    for (const row of lastAuditItems) {
+      lines.push([row.createdAt, row.action, row.target, row.details, row.adminIp].map(csvCell).join(","));
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `terfens-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
   window.addEventListener("terfens:auth-change", (e) => syncAuthState(e.detail?.user || null));

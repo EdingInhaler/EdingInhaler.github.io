@@ -114,6 +114,12 @@ export class GameManager {
     socket.on('disconnect', () => this.disconnect(socket));
     this.broadcastLobbyStats();
     this.sendChallenges(socket);
+    if (this.db && typeof this.db.getServerSettings === 'function') {
+      const settings = this.db.getServerSettings();
+      if (settings?.announcement) {
+        socket.emit('server:announcement', { announcement: settings.announcement });
+      }
+    }
   }
 
   handleFairPlayTelemetry(socket, payload) {
@@ -928,6 +934,10 @@ export class GameManager {
 
   sendChat(socket, payload) {
     payload = payload && typeof payload === 'object' ? payload : {};
+    const authUser = this.userForSocket(socket);
+    if (authUser?.isChatMuted) {
+      return this.emitError(socket, 'Du bist derzeit im Chat stummgeschaltet.');
+    }
     const limit = this.chatLimiter.check(this.rateKeyFor(socket));
     if (!limit.allowed) {
       return this.emitError(socket, `Chat-Limit erreicht. Bitte warte ${limit.retryAfterSec} s.`);
@@ -943,7 +953,6 @@ export class GameManager {
     const token = this.socketTokens.get(socket.id);
     const session = token ? this.sessions.get(token) : null;
     const isPlayer = session && session.gameId === game.id && Boolean(session.color);
-    const authUser = this.userForSocket(socket);
     const sender = isPlayer ? session.name : (authUser?.username || 'Zuschauer');
     const role = isPlayer ? session.color : 'spectator';
 

@@ -4430,6 +4430,33 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
             setModStatus(`${u.username}: gekickt.`);
           } catch (err) { setModStatus(err.message, true); }
         }));
+        actions.appendChild(mkBtn(u.isChatMuted ? 'Entmuten' : 'Mute (24h)', 'btn btn-secondary btn-sm', async () => {
+          try {
+            await modFetch(`/users/${u.id}/mute`, { method: 'POST', body: JSON.stringify({ muted: !u.isChatMuted, durationHours: u.isChatMuted ? null : 24 }) });
+            setModStatus(`${u.username}: ${u.isChatMuted ? 'entmutet' : 'für 24h stummgeschaltet'}.`);
+            await loadModUsers();
+          } catch (err) { setModStatus(err.message, true); }
+        }));
+        if (u.flagCount > 0 || u.fairplayWarnings > 0) {
+          actions.appendChild(mkBtn('Flags löschen', 'btn btn-secondary btn-sm', async () => {
+            try {
+              await modFetch(`/users/${u.id}/clear-flags`, { method: 'POST' });
+              setModStatus(`${u.username}: Flags zurückgesetzt.`);
+              await loadModUsers();
+            } catch (err) { setModStatus(err.message, true); }
+          }));
+        }
+        actions.appendChild(mkBtn('Details', 'btn btn-secondary btn-sm', async () => {
+          try {
+            const det = await modFetch(`/users/${u.id}/detail`);
+            const shared = (det.sharedIpUsers || []).map((s) => s.username).join(', ');
+            setModStatus(
+              shared
+                ? `Multi-Account-Hinweis für ${u.username}: Gleiche IP wie ${shared}`
+                : `${u.username}: Keine weiteren Accounts auf derselben IP. Letzte Partien: ${(det.recentGames || []).length}.`
+            );
+          } catch (err) { setModStatus(err.message, true); }
+        }));
       }
       card.appendChild(actions);
       usersList.appendChild(card);
@@ -4485,6 +4512,11 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
           try { await modFetch(`/reports/${r.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'dismissed' }) }); await loadModFairPlay(); } catch (err) { setModStatus(err.message, true); }
         }));
       }
+      if (r.reportedUserId && !r.reportedBanned) {
+        actions.appendChild(mkBtn('Sperren', 'btn btn-danger btn-sm', async () => {
+          try { await modFetch(`/users/${r.reportedUserId}/ban`, { method: 'POST', body: JSON.stringify({ banned: true, reason: r.reason || 'Fair-Play-Verstoß' }) }); setModStatus(`${r.reportedName || 'Spieler'} gesperrt.`); await loadModFairPlay(); } catch (err) { setModStatus(err.message, true); }
+        }));
+      }
       card.appendChild(actions);
       fairplayList.appendChild(card);
     }
@@ -4492,6 +4524,16 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
       const card = makeEl('div', 'mod-item');
       card.appendChild(makeEl('strong', '', `Flag: ${f.username} (Score ${f.score})`));
       card.appendChild(makeEl('div', 'mod-item-meta', `Partie ${f.gameId} · ${(f.reasons || []).join(', ')}`));
+      const actions = makeEl('div', 'mod-item-actions');
+      if (!f.userBanned) {
+        actions.appendChild(mkBtn('Sperren', 'btn btn-danger btn-sm', async () => {
+          try { await modFetch(`/users/${f.userId}/ban`, { method: 'POST', body: JSON.stringify({ banned: true, reason: 'Engine-Nutzung' }) }); setModStatus(`${f.username} gesperrt.`); await loadModFairPlay(); } catch (err) { setModStatus(err.message, true); }
+        }));
+      }
+      actions.appendChild(mkBtn('Flags löschen', 'btn btn-secondary btn-sm', async () => {
+        try { await modFetch(`/users/${f.userId}/clear-flags`, { method: 'POST' }); setModStatus(`${f.username}: Flags gelöscht.`); await loadModFairPlay(); } catch (err) { setModStatus(err.message, true); }
+      }));
+      card.appendChild(actions);
       fairplayList.appendChild(card);
     }
   };
@@ -4523,13 +4565,61 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
     }
   };
 
+  const settingsForm = $('#mod-settings-form');
+  const setAnnouncement = $('#mod-setting-announcement');
+  const setRegPaused = $('#mod-setting-reg-paused');
+  const setMaxAcc = $('#mod-setting-max-acc');
+  const clearAnnBtn = $('#mod-clear-announcement-btn');
+  const badgeFp = $('#mod-badge-fp');
+  const badgeRooms = $('#mod-badge-rooms');
+
+  const updateModBadges = (ov) => {
+    const fp = Number(ov?.stats?.openReports || 0);
+    const rm = Number(ov?.live?.activeRooms || 0);
+    if (badgeFp) { badgeFp.textContent = String(fp); badgeFp.hidden = fp <= 0; }
+    if (badgeRooms) { badgeRooms.textContent = String(rm); badgeRooms.hidden = rm <= 0; }
+  };
+
+  const loadModSettings = async () => {
+    const s = await modFetch('/settings');
+    if (setAnnouncement) setAnnouncement.value = s.announcement || '';
+    if (setRegPaused) setRegPaused.checked = Boolean(s.registrationsPaused);
+    if (setMaxAcc) setMaxAcc.value = String(s.maxAccountsPerIp ?? 1);
+  };
+
+  settingsForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await modFetch('/settings', {
+        method: 'POST',
+        body: JSON.stringify({
+          announcement: (setAnnouncement?.value || '').trim(),
+          registrationsPaused: Boolean(setRegPaused?.checked),
+          maxAccountsPerIp: Number(setMaxAcc?.value || 1)
+        })
+      });
+      setModStatus('Einstellungen gespeichert & live übertragen.');
+    } catch (err) { setModStatus(err.message, true); }
+  });
+
+  clearAnnBtn?.addEventListener('click', async () => {
+    if (setAnnouncement) setAnnouncement.value = '';
+    try {
+      await modFetch('/settings', { method: 'POST', body: JSON.stringify({ announcement: '' }) });
+      setModStatus('Ankündigungs-Banner entfernt.');
+    } catch (err) { setModStatus(err.message, true); }
+  });
+
   const refreshModTab = async () => {
     setModStatus('');
     try {
+      const ov = await modFetch('/overview');
+      updateModBadges(ov);
       if (activeTab === 'users') await loadModUsers();
       else if (activeTab === 'ipbans') await loadModIpBans();
       else if (activeTab === 'fairplay') await loadModFairPlay();
       else if (activeTab === 'rooms') await loadModRooms();
+      else if (activeTab === 'settings') await loadModSettings();
     } catch (err) {
       setModStatus(err.message, true);
     }
@@ -4574,4 +4664,35 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
       setModStatus(err.message, true);
     }
   });
+})();
+
+// -------------------- Live Server Announcement Bar --------------------
+(() => {
+  const bar = $('#server-announcement-bar');
+  const textEl = $('#server-announcement-text');
+  if (!bar || !textEl) return;
+
+  const renderAnnouncement = (msg) => {
+    const clean = String(msg || '').trim();
+    if (!clean) {
+      bar.hidden = true;
+      textEl.textContent = '';
+      return;
+    }
+    textEl.textContent = clean;
+    bar.hidden = false;
+  };
+
+  fetch('/api/announcement')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (data && typeof data.announcement === 'string') renderAnnouncement(data.announcement);
+    })
+    .catch(() => {});
+
+  if (typeof socket !== 'undefined' && socket && typeof socket.on === 'function') {
+    socket.on('server:announcement', (payload) => {
+      renderAnnouncement(payload?.announcement || '');
+    });
+  }
 })();

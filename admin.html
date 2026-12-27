@@ -41,7 +41,12 @@
   </header>
 
   <main id="main-content" tabindex="-1">
-    <section id="sso-mod-section" class="first-fold mod-hub-section" aria-label="Terfens Nutzer und Moderation">
+    <nav id="admin-main-tabs" class="admin-main-tabs" role="tablist" aria-label="Admin-Ansicht wechseln">
+      <button type="button" class="admin-btn admin-main-tab is-active" data-main-tab="moderation" role="tab" aria-selected="true">Nutzer &amp; Moderation</button>
+      <button type="button" class="admin-btn secondary admin-main-tab" data-main-tab="visitors" role="tab" aria-selected="false">Besucher-Log</button>
+    </nav>
+
+    <section id="sso-mod-section" class="first-fold mod-hub-section" data-main-panel="moderation" aria-label="Terfens Nutzer und Moderation">
       <span class="badge">SSO Admin-Zentrale</span>
       <h1>Terfens Nutzer &amp; Moderation</h1>
       <p class="section-subtitle">Gilt übergreifend für terfens.me und Terfens Schach (nur mit Admin-Konto zugänglich).</p>
@@ -50,6 +55,7 @@
         <p id="mod-auth-msg" class="status-msg">Bitte melde dich mit deinem Terfens-Admin-Konto an.</p>
         <div class="admin-controls">
           <button type="button" id="mod-open-login-btn" class="admin-btn">Mit Admin-Konto anmelden</button>
+          <button type="button" id="mod-auto-refresh-btn" class="admin-btn secondary is-hidden" aria-pressed="false">Auto-Refresh: Aus</button>
           <button type="button" id="mod-refresh-all-btn" class="admin-btn secondary is-hidden">Aktualisieren</button>
         </div>
       </div>
@@ -59,8 +65,9 @@
         <div class="mod-hub-tabs" id="mod-hub-tabs" role="tablist" aria-label="Moderations-Bereiche">
           <button type="button" class="admin-btn mod-hub-tab is-active" data-hub-tab="users" role="tab" aria-selected="true">Benutzer</button>
           <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="ipbans" role="tab" aria-selected="false">IP-Bans</button>
-          <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="fairplay" role="tab" aria-selected="false">Fair-Play</button>
-          <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="rooms" role="tab" aria-selected="false">Live-Räume</button>
+          <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="fairplay" role="tab" aria-selected="false">Fair-Play <span id="hub-badge-fp" class="hub-badge is-hidden">0</span></button>
+          <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="rooms" role="tab" aria-selected="false">Live-Räume <span id="hub-badge-rooms" class="hub-badge is-hidden">0</span></button>
+          <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="settings" role="tab" aria-selected="false">Einstellungen</button>
           <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="audit" role="tab" aria-selected="false">Audit-Log</button>
         </div>
         <p id="mod-hub-status" class="status-msg" role="status"></p>
@@ -149,7 +156,52 @@
           </div>
         </div>
 
+        <div data-hub-panel="settings" class="is-hidden">
+          <form id="hub-settings-form" class="admin-box hub-settings-form" novalidate>
+            <label for="hub-setting-announcement"><strong>Live-Ankündigungs-Banner</strong> (sofort sichtbar in Schach)</label>
+            <textarea id="hub-setting-announcement" class="admin-input" rows="2" maxlength="240" placeholder="z. B. Server geht um 23:00 in den Schlafmodus …"></textarea>
+            <div class="hub-settings-row">
+              <label class="hub-checkbox-label">
+                <input id="hub-setting-reg-paused" type="checkbox">
+                <span>Neue Registrierungen pausieren</span>
+              </label>
+              <label class="hub-inline-label" for="hub-setting-max-acc">
+                <span>Max. Accounts pro IP</span>
+                <select id="hub-setting-max-acc" class="admin-select">
+                  <option value="1">1 Account</option>
+                  <option value="2">2 Accounts</option>
+                  <option value="3">3 Accounts</option>
+                  <option value="5">5 Accounts</option>
+                  <option value="0">Kein Limit</option>
+                </select>
+              </label>
+            </div>
+            <div class="admin-controls">
+              <button type="submit" class="admin-btn">Einstellungen speichern</button>
+              <button type="button" id="hub-clear-announcement-btn" class="admin-btn secondary">Banner löschen</button>
+            </div>
+          </form>
+        </div>
+
         <div data-hub-panel="audit" class="is-hidden">
+          <div class="admin-controls hub-audit-toolbar">
+            <select id="hub-audit-action" class="admin-select" aria-label="Aktion filtern">
+              <option value="">Alle Aktionen</option>
+              <option value="user_ban">Konto-Sperren</option>
+              <option value="user_unban">Konto-Entsperrungen</option>
+              <option value="user_mute">Chat-Mutes</option>
+              <option value="ip_ban">IP-Bans</option>
+              <option value="ip_unban">IP-Entsperrungen</option>
+              <option value="user_restrict">Fair-Play-Einschränkungen</option>
+              <option value="user_admin_grant">Admin erteilt</option>
+              <option value="user_admin_revoke">Admin entzogen</option>
+              <option value="admin_login_failed">Fehlgeschlagene Logins</option>
+              <option value="settings_update">Einstellungen</option>
+            </select>
+            <input type="search" id="hub-audit-search" class="admin-input" placeholder="Ziel oder Details suchen …">
+            <button type="button" id="hub-audit-filter-btn" class="admin-btn secondary">Filtern</button>
+            <button type="button" id="hub-audit-export-btn" class="admin-btn secondary">CSV exportieren</button>
+          </div>
           <div class="table-wrap">
             <table>
               <thead>
@@ -166,9 +218,57 @@
           </div>
         </div>
       </div>
+
+      <div id="hub-action-modal" class="hub-modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="hub-action-title">
+        <div class="hub-modal-card">
+          <div class="hub-modal-head">
+            <h2 id="hub-action-title">Aktion</h2>
+            <button type="button" id="hub-action-close" class="admin-btn secondary" aria-label="Schließen">&times;</button>
+          </div>
+          <form id="hub-action-form" class="hub-modal-form" novalidate>
+            <div id="hub-preset-wrap" class="hub-chip-row">
+              <button type="button" class="hub-chip" data-hub-preset="Engine-Nutzung">Engine-Nutzung</button>
+              <button type="button" class="hub-chip" data-hub-preset="Stalling">Stalling</button>
+              <button type="button" class="hub-chip" data-hub-preset="Beleidigung">Beleidigung</button>
+              <button type="button" class="hub-chip" data-hub-preset="Multi-Account">Multi-Account</button>
+            </div>
+            <div id="hub-reason-group">
+              <label for="hub-action-reason">Grund (optional)</label>
+              <input id="hub-action-reason" class="admin-input" type="text" maxlength="160" placeholder="Grund eingeben …">
+            </div>
+            <div>
+              <label for="hub-action-duration">Dauer</label>
+              <select id="hub-action-duration" class="admin-select">
+                <option value="">Permanent</option>
+                <option value="24">24 Stunden</option>
+                <option value="168">7 Tage</option>
+                <option value="720">30 Tage</option>
+              </select>
+            </div>
+            <label id="hub-ban-ip-wrap" class="hub-checkbox-label">
+              <input id="hub-ban-ip-checkbox" type="checkbox">
+              <span>Zugehörige IP-Adresse ebenfalls sperren</span>
+            </label>
+            <div class="admin-controls">
+              <button type="button" id="hub-action-cancel" class="admin-btn secondary">Abbrechen</button>
+              <button type="submit" id="hub-action-confirm" class="admin-btn danger">Ausführen</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div id="hub-detail-modal" class="hub-modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="hub-detail-title">
+        <div class="hub-modal-card hub-modal-wide">
+          <div class="hub-modal-head">
+            <h2 id="hub-detail-title">Spieler-Details</h2>
+            <button type="button" id="hub-detail-close" class="admin-btn secondary" aria-label="Schließen">&times;</button>
+          </div>
+          <div id="hub-detail-body" class="hub-detail-body"></div>
+        </div>
+      </div>
     </section>
 
-    <section class="first-fold">
+    <section class="first-fold is-hidden" data-main-panel="visitors">
       <span class="badge">Privater Bereich</span>
       <h2>Besucher-Übersicht (IP &amp; GPS)</h2>
       <p class="section-subtitle">Nur mit deinem Supabase-Passwort abrufbar.</p>

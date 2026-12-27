@@ -559,3 +559,123 @@ test('cross-subdomain SSO sets Domain=.terfens.me and returns credentialed CORS 
     server.dispose();
   }
 });
+
+test('supports temporary account bans with auto-expiry, chat mute + immunity, shared-IP detail, live settings, and audit filter', async () => {
+  const secretPath = 'ctrl_upgrades_123456';
+  const secretToken = 'super-secret-upgrades-token-42';
+  const server = createServerApp({
+    dbPath: ':memory:',
+    adminPath: secretPath,
+    adminToken: secretToken,
+    maxAccountsPerIp: 2
+  });
+  await new Promise((res) => server.httpServer.listen(0, '127.0.0.1', res));
+  const { port } = server.httpServer.address();
+  const base = `http://127.0.0.1:${port}`;
+  const adminBase = `${base}/${secretPath}`;
+
+  try {
+    const ownerLogin = await fetch(`${adminBase}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: secretToken })
+    });
+    const ownerCookie = ownerLogin.headers.get('set-cookie').split(';')[0];
+
+    // Register two users from the same IP (maxAccountsPerIp: 2)
+    const r1 = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.50' },
+      body: JSON.stringify({ username: 'AltOne', password: 'password123' })
+    });
+    const { user: u1 } = await r1.json();
+    const r2 = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.50' },
+      body: JSON.stringify({ username: 'AltTwo', password: 'password123' })
+    });
+    const { user: u2 } = await r2.json();
+
+    // Shared-IP multi-account detection in /detail
+    const detailRes = await fetch(`${adminBase}/api/users/${u1.id}/detail`, { headers: { Cookie: ownerCookie } });
+    assert.equal(detailRes.status, 200);
+    const detail = await detailRes.json();
+    assert.ok(detail.sharedIpUsers.some((s) => s.username === 'AltTwo'));
+
+    // Temporary ban + auto-expiry
+    const banRes = await fetch(`${adminBase}/api/users/${u1.id}/ban`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ banned: true, reason: 'Timeout', durationHours: 24 })
+    });
+    assert.equal(banRes.status, 200);
+    const bannedUser = (await banRes.json()).user;
+    assert.equal(bannedUser.banned, true);
+    assert.ok(bannedUser.banExpiresAt > Date.now());
+
+    // Force ban_expires_at into the past and verify login auto-unbans
+    server.db.db.prepare('UPDATE users SET ban_expires_at = ? WHERE id = ?').run(Date.now() - 1000, u1.id);
+    const loginAfterExpiry = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.50' },
+      body: JSON.stringify({ username: 'AltOne', password: 'password123' })
+    });
+    assert.equal(loginAfterExpiry.status, 200);
+    assert.equal((await loginAfterExpiry.json()).user.banned, false);
+
+    // Chat mute works & admin is immune
+    const muteRes = await fetch(`${adminBase}/api/users/${u1.id}/mute`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ muted: true, durationHours: 12 })
+    });
+    assert.equal(muteRes.status, 200);
+    assert.equal((await muteRes.json()).user.isChatMuted, true);
+
+    await fetch(`${adminBase}/api/users/${u2.id}/admin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ isAdmin: true })
+    });
+    const muteAdmin = await fetch(`${adminBase}/api/users/${u2.id}/mute`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ muted: true, durationHours: 12 })
+    });
+    assert.equal(muteAdmin.status, 403);
+
+    // Live settings: announcement & pause registrations
+    const setRes = await fetch(`${adminBase}/api/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ announcement: 'Wartung um 23:00', registrationsPaused: true, maxAccountsPerIp: 1 })
+    });
+    assert.equal(setRes.status, 200);
+
+    const annRes = await fetch(`${base}/api/announcement`);
+    assert.equal(annRes.status, 200);
+    const ann = await annRes.json();
+    assert.equal(ann.announcement, 'Wartung um 23:00');
+    assert.equal(ann.registrationsPaused, true);
+
+    const regPaused = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.99' },
+      body: JSON.stringify({ username: 'BlockedReg', password: 'password123' })
+    });
+    assert.equal(regPaused.status, 403);
+    assert.equal((await regPaused.json()).code, 'REGISTRATIONS_PAUSED');
+
+    // Audit filter
+    const auditMute = await fetch(`${adminBase}/api/audit?action=user_mute&q=AltOne`, {
+      headers: { Cookie: ownerCookie }
+    });
+    assert.equal(auditMute.status, 200);
+    const muteItems = (await auditMute.json()).items;
+    assert.equal(muteItems.length, 1);
+    assert.equal(muteItems[0].action, 'user_mute');
+  } finally {
+    await new Promise((res) => server.io.close(() => server.httpServer.close(res)));
+    server.dispose();
+  }
+});

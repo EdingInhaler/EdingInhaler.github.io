@@ -115,7 +115,7 @@ export const createServerApp = ({
   });
 
   app.use('/api', (request, response, next) => {
-    if (request.path === '/health' || request.path === '/leaderboard') {
+    if (request.path === '/health' || request.path === '/leaderboard' || request.path === '/announcement') {
       next();
       return;
     }
@@ -225,16 +225,38 @@ export const createServerApp = ({
     response.json({ user: user || null });
   });
 
+  app.get('/api/announcement', requireRateLimit(apiLimiter), (request, response) => {
+    const origin = request.get('origin');
+    if (origin && isAllowedOrigin(origin, allowedOrigins, originOpts)) {
+      response.setHeader('Access-Control-Allow-Origin', origin);
+      response.setHeader('Vary', 'Origin');
+      response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    }
+    const settings = db.getServerSettings({ maxAccountsPerIp: safeMaxAccountsPerIp });
+    response.json({
+      announcement: settings.announcement,
+      registrationsPaused: settings.registrationsPaused
+    });
+  });
+
   app.post('/api/auth/register', requireRateLimit(authLimiter), async (request, response) => {
     try {
+      const settings = db.getServerSettings({ maxAccountsPerIp: safeMaxAccountsPerIp });
+      if (settings.registrationsPaused) {
+        response.status(403).json({
+          error: 'Registrierungen sind derzeit pausiert. Bitte versuche es später erneut.',
+          code: 'REGISTRATIONS_PAUSED'
+        });
+        return;
+      }
       const clientIp = getClientIp(request);
-      if (safeMaxAccountsPerIp > 0 && clientIp && clientIp !== 'unknown') {
+      if (settings.maxAccountsPerIp > 0 && clientIp && clientIp !== 'unknown') {
         const existingCount = db.countUsersByRegisteredIp(clientIp);
-        if (existingCount >= safeMaxAccountsPerIp) {
+        if (existingCount >= settings.maxAccountsPerIp) {
           response.status(403).json({
-            error: safeMaxAccountsPerIp === 1
+            error: settings.maxAccountsPerIp === 1
               ? 'Pro IP-Adresse ist nur 1 Account erlaubt. Bitte melde dich mit deinem bestehenden Konto an.'
-              : `Pro IP-Adresse sind maximal ${safeMaxAccountsPerIp} Accounts erlaubt.`,
+              : `Pro IP-Adresse sind maximal ${settings.maxAccountsPerIp} Accounts erlaubt.`,
             code: 'IP_ACCOUNT_LIMIT'
           });
           return;

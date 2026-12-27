@@ -68,11 +68,21 @@ const attachModerationRoutes = (router, {
 }) => {
   const p = (sub) => `${prefix}${sub}`;
 
+  const parseDurationHours = (raw) => {
+    if (raw === null || raw === undefined || raw === '') return null;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 1 || n > 8760) return undefined;
+    return n;
+  };
+
   router.get(p('/overview'), requireApiLimit, requireActor, (_request, response) => {
+    const settings = db.getServerSettings({ maxAccountsPerIp });
     response.json({
       stats: db.getAdminOverviewStats(),
       config: {
-        maxAccountsPerIp
+        maxAccountsPerIp: settings.maxAccountsPerIp,
+        registrationsPaused: settings.registrationsPaused,
+        announcement: settings.announcement
       },
       live: {
         onlineSockets: io?.engine?.clientsCount ?? io?.sockets?.sockets?.size ?? 0,
@@ -84,9 +94,52 @@ const attachModerationRoutes = (router, {
     });
   });
 
+  router.get(p('/settings'), requireApiLimit, requireActor, (_request, response) => {
+    response.json(db.getServerSettings({ maxAccountsPerIp }));
+  });
+
+  router.post(p('/settings'), requireApiLimit, requireActor, (request, response) => {
+    const body = request.body || {};
+    const patch = {};
+    if (Object.prototype.hasOwnProperty.call(body, 'announcement')) {
+      patch.announcement = sanitizeText(body.announcement || '', 240);
+    }
+    if (Object.prototype.hasOwnProperty.call(body, 'registrationsPaused')) {
+      patch.registrationsPaused = Boolean(body.registrationsPaused);
+    }
+    if (Object.prototype.hasOwnProperty.call(body, 'maxAccountsPerIp')) {
+      const parsed = Number.parseInt(String(body.maxAccountsPerIp), 10);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 20) {
+        response.status(400).json({ error: 'Max. Accounts pro IP muss zwischen 0 und 20 liegen.' });
+        return;
+      }
+      patch.maxAccountsPerIp = parsed;
+    }
+    const updated = db.updateServerSettings(patch, { maxAccountsPerIp });
+    if (Object.prototype.hasOwnProperty.call(patch, 'announcement')) {
+      io?.emit('server:announcement', { announcement: updated.announcement });
+    }
+    audit(
+      request,
+      'settings_update',
+      'server',
+      `paused=${updated.registrationsPaused}, maxAcc=${updated.maxAccountsPerIp}${updated.announcement ? `, msg="${updated.announcement.slice(0, 60)}"` : ''}`
+    );
+    response.json({ settings: updated });
+  });
+
   router.get(p('/users'), requireApiLimit, requireActor, (request, response) => {
     const search = sanitizeText(request.query?.q || '', 40);
     response.json({ items: db.listUsersForAdmin({ search, limit: 150 }) });
+  });
+
+  router.get(p('/users/:id/detail'), requireApiLimit, requireActor, (request, response) => {
+    const detail = db.getUserDetailForAdmin(Number(request.params.id));
+    if (!detail) {
+      response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+      return;
+    }
+    response.json(detail);
   });
 
   router.get(p('/fairplay'), requireApiLimit, requireActor, (_request, response) => {
@@ -96,12 +149,15 @@ const attachModerationRoutes = (router, {
     });
   });
 
-  router.get(p('/audit'), requireApiLimit, requireActor, (_request, response) => {
-    response.json({ items: db.listAdminAuditLog(100) });
+  router.get(p('/audit'), requireApiLimit, requireActor, (request, response) => {
+    const action = sanitizeText(request.query?.action || '', 64);
+    const search = sanitizeText(request.query?.q || '', 80);
+    response.json({ items: db.listAdminAuditLog({ limit: 200, action, search }) });
   });
 
   router.get(p('/ip-bans'), requireApiLimit, requireActor, (_request, response) => {
-    response.json({ items: db.listIpBans(200), maxAccountsPerIp });
+    const settings = db.getServerSettings({ maxAccountsPerIp });
+    response.json({ items: db.listIpBans(200), maxAccountsPerIp: settings.maxAccountsPerIp });
   });
 
   router.post(p('/ip-bans'), requireApiLimit, requireActor, (request, response) => {
@@ -111,11 +167,8 @@ const attachModerationRoutes = (router, {
       return;
     }
     const reason = sanitizeText(request.body?.reason || '', 160);
-    const rawHours = request.body?.durationHours;
-    const durationHours = rawHours === null || rawHours === undefined || rawHours === ''
-      ? null
-      : Number(rawHours);
-    if (durationHours !== null && (!Number.isFinite(durationHours) || durationHours < 1 || durationHours > 8760)) {
+    const durationHours = parseDurationHours(request.body?.durationHours);
+    if (durationHours === undefined) {
       response.status(400).json({ error: 'Ungültige Sperrdauer (1–8760 Stunden).' });
       return;
     }
@@ -158,14 +211,49 @@ const attachModerationRoutes = (router, {
     }
   });
 
+  router.post(p('/users/:id/mute'), requireApiLimit, requireActor, (request, response) => {
+    try {
+      const userId = Number(request.params.id);
+      const muted = Boolean(request.body?.muted);
+      const durationHours = parseDurationHours(request.body?.durationHours);
+      if (muted && durationHours === undefined) {
+        response.status(400).json({ error: 'Ungültige Dauer (1–8760 Stunden).' });
+        return;
+      }
+      const user = db.setUserChatMuted(userId, muted, durationHours);
+      if (!user) {
+        response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+        return;
+      }
+      audit(
+        request,
+        muted ? 'user_mute' : 'user_unmute',
+        user.username,
+        muted ? (durationHours ? `${durationHours}h` : 'permanent') : `id=${user.id}`
+      );
+      response.json({ user });
+    } catch (error) {
+      if (error?.status === 403) {
+        response.status(403).json({ error: error.message });
+        return;
+      }
+      response.status(500).json({ error: 'Aktion fehlgeschlagen.' });
+    }
+  });
+
   router.post(p('/users/:id/ban'), requireApiLimit, requireActor, (request, response) => {
     try {
       const userId = Number(request.params.id);
       const banned = Boolean(request.body?.banned);
       const banIp = Boolean(request.body?.banIp);
       const reason = sanitizeText(request.body?.reason || '', 160);
+      const durationHours = parseDurationHours(request.body?.durationHours);
+      if (banned && durationHours === undefined) {
+        response.status(400).json({ error: 'Ungültige Sperrdauer (1–8760 Stunden).' });
+        return;
+      }
       const ips = banned && banIp ? db.getUserAdminIps(userId) : null;
-      const user = db.setUserBanned(userId, banned, reason);
+      const user = db.setUserBanned(userId, banned, reason, durationHours);
       if (!user) {
         response.status(404).json({ error: 'Benutzer nicht gefunden.' });
         return;
@@ -177,15 +265,16 @@ const attachModerationRoutes = (router, {
       if (banned && banIp && ips) {
         const targetIp = normalizeIp(ips.lastIp || ips.registeredIp);
         if (targetIp && IP_INPUT_RE.test(targetIp)) {
-          bannedIp = db.addIpBan({ ip: targetIp, reason: reason || `Account-Ban (${user.username})`, durationHours: null });
+          bannedIp = db.addIpBan({ ip: targetIp, reason: reason || `Account-Ban (${user.username})`, durationHours });
           disconnected += games.disconnectIpSockets(
             targetIp,
             reason ? `Diese IP-Adresse wurde gesperrt: ${reason}` : 'Diese IP-Adresse wurde gesperrt.'
           );
-          audit(request, 'ip_ban', targetIp, `Mit Konto ${user.username} gesperrt`);
+          audit(request, 'ip_ban', targetIp, `Mit Konto ${user.username} gesperrt${durationHours ? ` (${durationHours}h)` : ''}`);
         }
       }
-      audit(request, banned ? 'user_ban' : 'user_unban', user.username, reason || `id=${user.id}`);
+      const durText = banned && durationHours ? ` (${durationHours}h)` : '';
+      audit(request, banned ? 'user_ban' : 'user_unban', user.username, `${reason || `id=${user.id}`}${durText}`);
       response.json({ user, disconnected, bannedIp });
     } catch (error) {
       if (error?.status === 403) {
