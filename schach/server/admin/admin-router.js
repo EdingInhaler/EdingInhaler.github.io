@@ -102,6 +102,7 @@ const attachModerationRoutes = (router, {
         dbSizeMb: Math.round((db.getDatabaseFileSizeBytes() / 1048576) * 100) / 100
       },
       activity7d: db.getSevenDayActivity(),
+      recentAudit: db.listAdminAuditLog({ limit: 5 }),
       rooms: games.listActiveRoomsForAdmin()
     });
   });
@@ -345,6 +346,12 @@ const attachModerationRoutes = (router, {
     }
   });
 
+  router.get(p('/games'), requireApiLimit, requireActor, (request, response) => {
+    const search = sanitizeText(request.query?.q || '', 64);
+    const mode = sanitizeText(request.query?.mode || 'all', 16);
+    response.json({ items: db.listGamesForAdmin({ search, mode, limit: 100 }) });
+  });
+
   router.get(p('/games/:id'), requireApiLimit, requireActor, (request, response) => {
     const game = db.getGameById(sanitizeText(request.params.id || '', 40));
     if (!game) {
@@ -352,6 +359,34 @@ const attachModerationRoutes = (router, {
       return;
     }
     response.json({ game });
+  });
+
+  router.delete(p('/games/:id'), requireApiLimit, requireActor, (request, response) => {
+    const gameId = sanitizeText(request.params.id || '', 40);
+    const removed = db.deleteGameById(gameId);
+    if (!removed) {
+      response.status(404).json({ error: 'Partie nicht gefunden.' });
+      return;
+    }
+    audit(request, 'game_delete', removed.id, `${removed.whiteName} vs ${removed.blackName}`);
+    response.json({ ok: true, removed });
+  });
+
+  router.post(p('/users/:id/refund-elo'), requireApiLimit, requireActor, (request, response) => {
+    const userId = Number(request.params.id);
+    const user = db.getUserPublicById(userId);
+    if (!user) {
+      response.status(404).json({ error: 'Benutzer nicht gefunden.' });
+      return;
+    }
+    const result = db.refundEloForCheater(userId, { days: request.body?.days ?? 30 });
+    audit(
+      request,
+      'user_elo_refund',
+      user.username,
+      `games=${result.gamesRefunded}, players=${result.playersRefunded}, pts=${result.totalPointsRefunded}`
+    );
+    response.json({ ok: true, ...result });
   });
 
   router.get(p('/fairplay'), requireApiLimit, requireActor, (_request, response) => {
@@ -488,6 +523,7 @@ const attachModerationRoutes = (router, {
       const userId = Number(request.params.id);
       const banned = Boolean(request.body?.banned);
       const banIp = Boolean(request.body?.banIp);
+      const refundElo = Boolean(request.body?.refundElo);
       const reason = sanitizeText(request.body?.reason || '', 160);
       const durationHours = parseDurationHours(request.body?.durationHours);
       if (banned && durationHours === undefined) {
@@ -515,9 +551,17 @@ const attachModerationRoutes = (router, {
           audit(request, 'ip_ban', targetIp, `Mit Konto ${user.username} gesperrt${durationHours ? ` (${durationHours}h)` : ''}`);
         }
       }
+      let eloRefund = null;
+      if (banned && refundElo) {
+        eloRefund = db.refundEloForCheater(user.id, { days: 30 });
+        if (eloRefund.gamesRefunded > 0) {
+          audit(request, 'user_elo_refund', user.username, `games=${eloRefund.gamesRefunded}, players=${eloRefund.playersRefunded}, pts=${eloRefund.totalPointsRefunded}`);
+        }
+      }
       const durText = banned && durationHours ? ` (${durationHours}h)` : '';
-      audit(request, banned ? 'user_ban' : 'user_unban', user.username, `${reason || `id=${user.id}`}${durText}`);
-      response.json({ user, disconnected, bannedIp });
+      const refundText = eloRefund && eloRefund.gamesRefunded > 0 ? `, eloRefund=${eloRefund.totalPointsRefunded}` : '';
+      audit(request, banned ? 'user_ban' : 'user_unban', user.username, `${reason || `id=${user.id}`}${durText}${refundText}`);
+      response.json({ user, disconnected, bannedIp, eloRefund });
     } catch (error) {
       if (error?.status === 403) {
         response.status(403).json({ error: error.message });

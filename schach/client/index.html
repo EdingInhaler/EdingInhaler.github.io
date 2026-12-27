@@ -1308,6 +1308,7 @@
         </div>
         <div class="mod-tabs" id="mod-tabs" role="tablist">
           <button type="button" class="tab-btn active" data-mod-tab="users" role="tab">Benutzer</button>
+          <button type="button" class="tab-btn" data-mod-tab="games" role="tab">Partien</button>
           <button type="button" class="tab-btn" data-mod-tab="ipbans" role="tab">IP-Bans</button>
           <button type="button" class="tab-btn" data-mod-tab="fairplay" role="tab">Fair-Play <span id="mod-badge-fp" class="mod-badge" hidden>0</span></button>
           <button type="button" class="tab-btn" data-mod-tab="rooms" role="tab">Live-Räume <span id="mod-badge-rooms" class="mod-badge" hidden>0</span></button>
@@ -1337,6 +1338,13 @@
               <button type="button" class="mod-chip" data-mod-filter="flagged">Flags</button>
             </div>
             <div class="mod-list" id="mod-users-list"></div>
+          </div>
+          <div data-mod-panel="games" hidden>
+            <div class="mod-search-row">
+              <input id="mod-games-search" type="search" placeholder="Partie-ID, Spieler oder Eröffnung…">
+              <button type="button" class="btn btn-secondary btn-sm" id="mod-games-search-btn">Suchen</button>
+            </div>
+            <div class="mod-list" id="mod-games-list"></div>
           </div>
           <div data-mod-panel="ipbans" hidden>
             <form id="mod-ip-ban-form" class="mod-ip-form">

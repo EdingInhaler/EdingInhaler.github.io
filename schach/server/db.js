@@ -66,6 +66,7 @@ const toPublicGame = (row) => {
     opening: row.opening,
     movesCount: row.moves_count,
     mode: row.mode,
+    eloRefunded: Boolean(row.elo_refunded),
     createdAt: row.created_at
   };
 };
@@ -254,6 +255,7 @@ export class SchachDatabase {
     this.addColumnIfMissing('users', 'is_admin', 'INTEGER NOT NULL DEFAULT 0');
     this.addColumnIfMissing('users', 'admin_notes', "TEXT NOT NULL DEFAULT ''");
     this.addColumnIfMissing('fairplay_reports', 'status', "TEXT NOT NULL DEFAULT 'open'");
+    this.addColumnIfMissing('games', 'elo_refunded', 'INTEGER NOT NULL DEFAULT 0');
     this.db.exec('CREATE INDEX IF NOT EXISTS idx_users_registered_ip ON users(registered_ip);');
   }
 
@@ -1610,6 +1612,94 @@ export class SchachDatabase {
     }
     const safePath = String(destPath || '').replace(/'/g, "''");
     this.db.exec(`VACUUM INTO '${safePath}';`);
+  }
+
+  listGamesForAdmin({ search = '', mode = 'all', limit = 100 } = {}) {
+    const safeLimit = Math.max(1, Math.min(250, Math.floor(Number(limit) || 100)));
+    const q = String(search || '').trim().toLowerCase();
+    const safeMode = String(mode || 'all').trim().toLowerCase();
+    const clauses = [];
+    const params = [];
+    if (safeMode === 'online' || safeMode === 'bot') {
+      clauses.push('mode = ?');
+      params.push(safeMode);
+    }
+    if (q) {
+      clauses.push('(LOWER(id) LIKE ? OR LOWER(white_name) LIKE ? OR LOWER(black_name) LIKE ? OR LOWER(opening) LIKE ?)');
+      const like = `%${q}%`;
+      params.push(like, like, like, like);
+    }
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const rows = this.db.prepare(
+      `SELECT * FROM games ${where} ORDER BY created_at DESC, rowid DESC LIMIT ?`
+    ).all(...params, safeLimit);
+    return rows.map(toPublicGame);
+  }
+
+  deleteGameById(gameId) {
+    const id = String(gameId || '').trim();
+    if (!id) return null;
+    const row = this.db.prepare('SELECT id, white_name, black_name FROM games WHERE id = ?').get(id);
+    if (!row) return null;
+    this.db.prepare('DELETE FROM games WHERE id = ?').run(id);
+    return { id: row.id, whiteName: row.white_name, blackName: row.black_name };
+  }
+
+  refundEloForCheater(userId, { days = 30 } = {}) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) {
+      return { gamesRefunded: 0, playersRefunded: 0, totalPointsRefunded: 0 };
+    }
+    const parsedDays = Number.parseInt(String(days), 10);
+    const safeDays = Number.isInteger(parsedDays) ? Math.min(365, Math.max(1, parsedDays)) : 30;
+    let gamesRefunded = 0;
+    let totalPointsRefunded = 0;
+    const refundedOpponents = new Set();
+
+    this.db.exec('BEGIN IMMEDIATE;');
+    try {
+      const games = this.db.prepare(`
+        SELECT id, category, white_user_id, black_user_id, white_elo_delta, black_elo_delta
+        FROM games
+        WHERE mode = 'online'
+          AND elo_refunded = 0
+          AND datetime(created_at) >= datetime('now', ?)
+          AND (
+            (white_user_id = ? AND black_user_id IS NOT NULL AND black_elo_delta < 0)
+            OR (black_user_id = ? AND white_user_id IS NOT NULL AND white_elo_delta < 0)
+          )
+      `).all(`-${safeDays} days`, id, id);
+
+      const insHist = this.db.prepare('INSERT INTO rating_history (user_id, category, elo) VALUES (?, ?, ?)');
+      for (const g of games) {
+        const oppId = g.white_user_id === id ? g.black_user_id : g.white_user_id;
+        const oppDelta = g.white_user_id === id ? g.black_elo_delta : g.white_elo_delta;
+        const refundPts = Math.abs(Number(oppDelta || 0));
+        if (!oppId || oppId === id || refundPts <= 0) continue;
+
+        const eloCol = this.eloFieldForCategory(g.category);
+        const oppRow = this.db.prepare(`SELECT id, ${eloCol} AS elo FROM users WHERE id = ?`).get(oppId);
+        if (oppRow) {
+          const nextElo = Math.min(3500, Number(oppRow.elo || 1200) + refundPts);
+          this.db.prepare(`UPDATE users SET ${eloCol} = ? WHERE id = ?`).run(nextElo, oppId);
+          insHist.run(oppId, g.category, nextElo);
+          refundedOpponents.add(oppId);
+          totalPointsRefunded += refundPts;
+        }
+        this.db.prepare('UPDATE games SET elo_refunded = 1 WHERE id = ?').run(g.id);
+        gamesRefunded += 1;
+      }
+      this.db.exec('COMMIT;');
+    } catch (err) {
+      try { this.db.exec('ROLLBACK;'); } catch {}
+      throw err;
+    }
+
+    return {
+      gamesRefunded,
+      playersRefunded: refundedOpponents.size,
+      totalPointsRefunded
+    };
   }
 
   close() {

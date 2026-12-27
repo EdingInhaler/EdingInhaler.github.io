@@ -57,7 +57,7 @@
           <span class="server-dot" aria-hidden="true"></span>
           <span>Besucher-Log bereit</span>
         </span>
-        <span class="server-pill">PWA v48</span>
+        <span class="server-pill">PWA v49</span>
         <a href="https://schach.terfens.me/" target="_blank" rel="noopener noreferrer" class="server-pill server-pill-link">Terfens Schach &rarr;</a>
       </div>
       <h1>Terfens Nutzer &amp; Moderation</h1>
@@ -67,6 +67,7 @@
         <p id="mod-auth-msg" class="status-msg">Bitte melde dich mit deinem Terfens-Admin-Konto an.</p>
         <div class="admin-controls">
           <button type="button" id="mod-open-login-btn" class="admin-btn">Mit Admin-Konto anmelden</button>
+          <button type="button" id="hub-cmd-open-btn" class="admin-btn secondary is-hidden">Schnellsuche (&#8984;K)</button>
           <button type="button" id="mod-auto-refresh-btn" class="admin-btn secondary is-hidden" aria-pressed="false">Auto-Refresh: Aus</button>
           <button type="button" id="mod-refresh-all-btn" class="admin-btn secondary is-hidden">Aktualisieren</button>
         </div>
@@ -74,15 +75,25 @@
 
       <div id="mod-hub-body" class="is-hidden">
         <div id="mod-hub-kpis" class="admin-kpis" role="region" aria-label="Moderation-Kennzahlen"></div>
-        <div id="hub-activity-card" class="admin-box hub-activity-card">
-          <div class="hub-activity-head">
-            <h2>7-Tage-Aktivität</h2>
-            <span class="admin-chart-meta">Neue Accounts (grün) &amp; Partien (gold)</span>
+        <div class="hub-overview-split">
+          <div id="hub-activity-card" class="admin-box hub-activity-card">
+            <div class="hub-activity-head">
+              <h2>7-Tage-Aktivität</h2>
+              <span id="hub-activity-totals" class="admin-chart-meta">Neue Accounts (grün) &amp; Partien (gold)</span>
+            </div>
+            <div id="hub-activity-chart" class="hub-activity-wrap"></div>
           </div>
-          <div id="hub-activity-chart" class="hub-activity-wrap"></div>
+          <div id="hub-recent-audit-card" class="admin-box hub-activity-card">
+            <div class="hub-activity-head">
+              <h2>Letzte Ereignisse</h2>
+              <span class="admin-chart-meta">Audit Live-Feed</span>
+            </div>
+            <ul id="hub-recent-audit-list" class="hub-recent-feed"></ul>
+          </div>
         </div>
         <div class="mod-hub-tabs" id="mod-hub-tabs" role="tablist" aria-label="Moderations-Bereiche">
           <button type="button" class="admin-btn mod-hub-tab is-active" data-hub-tab="users" role="tab" aria-selected="true">Benutzer</button>
+          <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="games" role="tab" aria-selected="false">Partien</button>
           <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="ipbans" role="tab" aria-selected="false">IP-Bans</button>
           <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="fairplay" role="tab" aria-selected="false">Fair-Play <span id="hub-badge-fp" class="hub-badge is-hidden">0</span></button>
           <button type="button" class="admin-btn secondary mod-hub-tab" data-hub-tab="rooms" role="tab" aria-selected="false">Live-Räume <span id="hub-badge-rooms" class="hub-badge is-hidden">0</span></button>
@@ -119,7 +130,10 @@
               <button type="button" id="hub-bulk-ban-btn" class="admin-btn danger">Sperren</button>
               <button type="button" id="hub-bulk-delete-btn" class="admin-btn danger">Löschen</button>
             </div>
-            <button type="button" id="hub-cleanup-btn" class="admin-btn secondary">Leere Accounts (&gt;30T) aufräumen</button>
+            <div class="hub-bulk-actions-right">
+              <button type="button" id="hub-users-export-btn" class="admin-btn secondary">CSV exportieren</button>
+              <button type="button" id="hub-cleanup-btn" class="admin-btn secondary">Leere Accounts (&gt;30T) aufräumen</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table class="responsive-cards">
@@ -135,6 +149,33 @@
                 </tr>
               </thead>
               <tbody id="mod-hub-users-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div data-hub-panel="games" class="is-hidden">
+          <div class="admin-controls mod-hub-search">
+            <input type="search" id="hub-games-search" class="admin-input" placeholder="Partie-ID, Spieler oder Eröffnung …">
+            <select id="hub-games-mode" class="admin-select" aria-label="Modus filtern">
+              <option value="all">Alle Modi</option>
+              <option value="online">Online</option>
+              <option value="bot">Bot</option>
+            </select>
+            <button type="button" id="hub-games-search-btn" class="admin-btn secondary">Suchen</button>
+          </div>
+          <div class="table-wrap">
+            <table class="responsive-cards">
+              <thead>
+                <tr>
+                  <th scope="col">Zeit</th>
+                  <th scope="col">Partie-ID</th>
+                  <th scope="col">Spieler (Elo &plusmn;)</th>
+                  <th scope="col">Modus / Züge</th>
+                  <th scope="col">Ergebnis</th>
+                  <th scope="col">Aktionen</th>
+                </tr>
+              </thead>
+              <tbody id="hub-games-body"></tbody>
             </table>
           </div>
         </div>
@@ -225,18 +266,21 @@
           <form id="hub-settings-form" class="admin-box hub-settings-form" novalidate>
             <label for="hub-setting-announcement"><strong>Live-Ankündigungs-Banner</strong> (sofort sichtbar in Schach)</label>
             <textarea id="hub-setting-announcement" class="admin-input" rows="2" maxlength="240" placeholder="z. B. Server geht um 23:00 in den Schlafmodus …"></textarea>
-            <div class="hub-settings-row">
-              <label class="hub-checkbox-label">
+            <div class="hub-switch-grid">
+              <label class="hub-switch-card">
                 <input id="hub-setting-reg-paused" type="checkbox">
-                <span>Neue Registrierungen pausieren</span>
+                <span class="hub-switch-ui" aria-hidden="true"></span>
+                <span class="hub-switch-text"><strong>Registrierungen pausieren</strong><small>Blockiert neue Konten vorübergehend</small></span>
               </label>
-              <label class="hub-checkbox-label">
+              <label class="hub-switch-card">
                 <input id="hub-setting-maintenance" type="checkbox">
-                <span>Wartungsmodus (nur Admins)</span>
+                <span class="hub-switch-ui" aria-hidden="true"></span>
+                <span class="hub-switch-text"><strong>Wartungsmodus</strong><small>Nur Admins können sich anmelden</small></span>
               </label>
-              <label class="hub-checkbox-label">
+              <label class="hub-switch-card">
                 <input id="hub-setting-chat-disabled" type="checkbox">
-                <span>Globalen Spiel-Chat deaktivieren</span>
+                <span class="hub-switch-ui" aria-hidden="true"></span>
+                <span class="hub-switch-text"><strong>Globalen Chat deaktivieren</strong><small>Schaltet den Spiel-Chat sofort stumm</small></span>
               </label>
             </div>
             <div class="hub-settings-row">
@@ -279,8 +323,10 @@
               <option value="user_notes">Admin-Notizen</option>
               <option value="user_password_reset">Passwort-Resets</option>
               <option value="user_elo_adjust">Elo-Anpassungen</option>
+              <option value="user_elo_refund">Elo-Erstattungen</option>
               <option value="users_bulk">Sammel-Aktionen</option>
               <option value="users_cleanup">Inaktive aufgeräumt</option>
+              <option value="game_delete">Partie gelöscht</option>
               <option value="ip_ban">IP-Bans</option>
               <option value="ip_unban">IP-Entsperrungen</option>
               <option value="ip_whitelist_add">IP-Whitelist (+)</option>
@@ -323,17 +369,12 @@
             <button type="button" id="hub-action-close" class="admin-btn secondary" aria-label="Schließen">&times;</button>
           </div>
           <form id="hub-action-form" class="hub-modal-form" novalidate>
-            <div id="hub-preset-wrap" class="hub-chip-row">
-              <button type="button" class="hub-chip" data-hub-preset="Engine-Nutzung">Engine-Nutzung</button>
-              <button type="button" class="hub-chip" data-hub-preset="Stalling">Stalling</button>
-              <button type="button" class="hub-chip" data-hub-preset="Beleidigung">Beleidigung</button>
-              <button type="button" class="hub-chip" data-hub-preset="Multi-Account">Multi-Account</button>
-            </div>
+            <div id="hub-preset-wrap" class="hub-chip-row"></div>
             <div id="hub-reason-group">
-              <label for="hub-action-reason">Grund (optional)</label>
-              <input id="hub-action-reason" class="admin-input" type="text" maxlength="160" placeholder="Grund eingeben …">
+              <label id="hub-action-reason-label" for="hub-action-reason">Grund (optional)</label>
+              <input id="hub-action-reason" class="admin-input" type="text" maxlength="200" placeholder="Grund eingeben …">
             </div>
-            <div>
+            <div id="hub-action-duration-group">
               <label for="hub-action-duration">Dauer</label>
               <select id="hub-action-duration" class="admin-select">
                 <option value="">Permanent</option>
@@ -345,6 +386,10 @@
             <label id="hub-ban-ip-wrap" class="hub-checkbox-label">
               <input id="hub-ban-ip-checkbox" type="checkbox">
               <span>Zugehörige IP-Adresse ebenfalls sperren</span>
+            </label>
+            <label id="hub-refund-elo-wrap" class="hub-checkbox-label">
+              <input id="hub-refund-elo-checkbox" type="checkbox">
+              <span>Verlorene Elo der letzten Gegner erstatten (30 Tage)</span>
             </label>
             <div class="admin-controls">
               <button type="button" id="hub-action-cancel" class="admin-btn secondary">Abbrechen</button>
@@ -363,6 +408,17 @@
           <div id="hub-detail-body" class="hub-detail-body"></div>
         </div>
       </div>
+
+      <div id="hub-cmd-modal" class="hub-modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Schnellsuche">
+        <div class="hub-modal-card hub-cmd-card">
+          <div class="hub-cmd-head">
+            <input id="hub-cmd-input" class="admin-input" type="search" placeholder="Tab, Aktion oder Spielername suchen … (Esc zum Schließen)" autocomplete="off">
+          </div>
+          <ul id="hub-cmd-results" class="hub-cmd-results"></ul>
+        </div>
+      </div>
+
+      <div id="hub-toast-stack" class="hub-toast-stack" aria-live="polite" aria-atomic="false"></div>
     </section>
 
     <section class="first-fold is-hidden" data-main-panel="visitors">

@@ -1091,3 +1091,154 @@ test('new admin options: warnings, rename, chat toggle, anti-cheat level, room m
     server.dispose();
   }
 });
+
+test('supports games archive search/delete, idempotent Elo refund, ban with refundElo, and overview recentAudit', async () => {
+  const secretPath = 'ctrl_pro_12345678';
+  const secretToken = 'super-secret-pro-token-99';
+  const server = createServerApp({
+    dbPath: ':memory:',
+    adminPath: secretPath,
+    adminToken: secretToken,
+    maxAccountsPerIp: 10
+  });
+  await new Promise((res) => server.httpServer.listen(0, '127.0.0.1', res));
+  const { port } = server.httpServer.address();
+  const base = `http://127.0.0.1:${port}`;
+  const adminBase = `${base}/${secretPath}`;
+
+  try {
+    const ownerLogin = await fetch(`${adminBase}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: secretToken })
+    });
+    const ownerCookie = ownerLogin.headers.get('set-cookie').split(';')[0];
+
+    const reg = async (username, ip) => {
+      const r = await fetch(`${base}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+        body: JSON.stringify({ username, password: 'password123' })
+      });
+      return (await r.json()).user;
+    };
+
+    const cheater = await reg('CheaterPro', '198.51.100.71');
+    const victim1 = await reg('HonestOne', '198.51.100.72');
+    const victim2 = await reg('HonestTwo', '198.51.100.73');
+
+    // Record online game 1: Cheater beats HonestOne
+    const g1 = server.db.recordGame({
+      id: 'PROGAME1',
+      whiteUserId: cheater.id,
+      blackUserId: victim1.id,
+      whiteName: cheater.username,
+      blackName: victim1.username,
+      timeControl: '3+0',
+      category: 'blitz',
+      result: '1-0',
+      reason: 'checkmate',
+      pgn: '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0',
+      opening: 'Scholar Mate',
+      movesCount: 7,
+      mode: 'online'
+    });
+    const lost1 = Math.abs(g1.blackEloDelta);
+    assert.ok(lost1 > 0);
+    const v1AfterLoss = server.db.getUserPublicById(victim1.id).eloBlitz;
+
+    // Record bot game (should be excluded by mode=online filter)
+    server.db.recordGame({
+      id: 'PROBOT01',
+      whiteUserId: cheater.id,
+      blackUserId: null,
+      whiteName: cheater.username,
+      blackName: 'Bot',
+      timeControl: '5+0',
+      category: 'blitz',
+      result: '1-0',
+      reason: 'resign',
+      pgn: '1. e4 e5 1-0',
+      movesCount: 2,
+      mode: 'bot'
+    });
+
+    // Search games archive
+    const searchOnline = await (await fetch(`${adminBase}/api/games?q=HonestOne&mode=online`, {
+      headers: { Cookie: ownerCookie }
+    })).json();
+    assert.equal(searchOnline.items.length, 1);
+    assert.equal(searchOnline.items[0].id, 'PROGAME1');
+    assert.equal(searchOnline.items[0].eloRefunded, false);
+
+    // Refund Elo via dedicated endpoint
+    const refRes1 = await fetch(`${adminBase}/api/users/${cheater.id}/refund-elo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ days: 30 })
+    });
+    assert.equal(refRes1.status, 200);
+    const refData1 = await refRes1.json();
+    assert.equal(refData1.gamesRefunded, 1);
+    assert.equal(refData1.playersRefunded, 1);
+    assert.equal(refData1.totalPointsRefunded, lost1);
+    assert.equal(server.db.getUserPublicById(victim1.id).eloBlitz, v1AfterLoss + lost1);
+    assert.equal(server.db.getGameById('PROGAME1').eloRefunded, true);
+
+    // Idempotent 2nd call refunds 0
+    const refRes2 = await (await fetch(`${adminBase}/api/users/${cheater.id}/refund-elo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ days: 30 })
+    })).json();
+    assert.equal(refRes2.gamesRefunded, 0);
+    assert.equal(refRes2.totalPointsRefunded, 0);
+
+    // Record online game 2: Cheater beats HonestTwo, then ban WITH refundElo: true
+    const g2 = server.db.recordGame({
+      id: 'PROGAME2',
+      whiteUserId: victim2.id,
+      blackUserId: cheater.id,
+      whiteName: victim2.username,
+      blackName: cheater.username,
+      timeControl: '10+0',
+      category: 'rapid',
+      result: '0-1',
+      reason: 'resign',
+      pgn: '1. d4 d5 0-1',
+      movesCount: 2,
+      mode: 'online'
+    });
+    const lost2 = Math.abs(g2.whiteEloDelta);
+    const v2AfterLoss = server.db.getUserPublicById(victim2.id).eloRapid;
+
+    const banRes = await fetch(`${adminBase}/api/users/${cheater.id}/ban`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+      body: JSON.stringify({ banned: true, refundElo: true, reason: 'Engine' })
+    });
+    assert.equal(banRes.status, 200);
+    const banData = await banRes.json();
+    assert.equal(banData.user.banned, true);
+    assert.equal(banData.eloRefund.gamesRefunded, 1);
+    assert.equal(banData.eloRefund.totalPointsRefunded, lost2);
+    assert.equal(server.db.getUserPublicById(victim2.id).eloRapid, v2AfterLoss + lost2);
+
+    // Delete game from archive
+    const delRes = await fetch(`${adminBase}/api/games/PROBOT01`, {
+      method: 'DELETE',
+      headers: { Cookie: ownerCookie }
+    });
+    assert.equal(delRes.status, 200);
+    assert.equal(server.db.getGameById('PROBOT01'), null);
+
+    // Overview includes recentAudit live feed
+    const ov = await (await fetch(`${adminBase}/api/overview`, { headers: { Cookie: ownerCookie } })).json();
+    assert.ok(Array.isArray(ov.recentAudit) && ov.recentAudit.length > 0 && ov.recentAudit.length <= 5);
+    assert.ok(ov.recentAudit.some((a) => a.action === 'game_delete' && a.target === 'PROBOT01'));
+  } finally {
+    await new Promise((res) => server.io.close(() => server.httpServer.close(res)));
+    server.dispose();
+  }
+});
+

@@ -35,6 +35,7 @@
         <span id="live-pill" class="pill pill-ok">Verbunden</span>
       </div>
       <div class="topbar-right">
+        <button id="cmd-open-btn" type="button" class="btn btn-ghost">Schnellsuche (⌘K)</button>
         <button id="auto-refresh-btn" type="button" class="btn btn-ghost" aria-pressed="false">Auto-Refresh: Aus</button>
         <button id="refresh-btn" type="button" class="btn btn-ghost">Aktualisieren</button>
         <button id="logout-btn" type="button" class="btn btn-danger-outline">Abmelden</button>
@@ -45,6 +46,7 @@
       <button type="button" class="tab-btn is-active" data-tab="overview" role="tab" aria-selected="true">Übersicht &amp; Räume <span id="badge-rooms" class="tab-badge is-hidden">0</span></button>
       <button type="button" class="tab-btn" data-tab="fairplay" role="tab" aria-selected="false">Fair-Play &amp; Meldungen <span id="badge-fairplay" class="tab-badge is-hidden">0</span></button>
       <button type="button" class="tab-btn" data-tab="users" role="tab" aria-selected="false">Benutzer</button>
+      <button type="button" class="tab-btn" data-tab="games" role="tab" aria-selected="false">Partien</button>
       <button type="button" class="tab-btn" data-tab="ipbans" role="tab" aria-selected="false">IP-Bans</button>
       <button type="button" class="tab-btn" data-tab="settings" role="tab" aria-selected="false">Einstellungen</button>
       <button type="button" class="tab-btn" data-tab="audit" role="tab" aria-selected="false">Audit-Log</button>
@@ -55,12 +57,21 @@
     <main class="content">
       <section id="tab-overview" class="tab-panel" role="tabpanel">
         <div id="kpi-grid" class="kpi-grid"></div>
-        <div id="activity-chart-card" class="panel-card">
-          <div class="panel-head">
-            <h2>7-Tage-Aktivität</h2>
-            <span class="muted">Neue Accounts (grün) &amp; Partien (gold)</span>
+        <div class="overview-split">
+          <div id="activity-chart-card" class="panel-card">
+            <div class="panel-head">
+              <h2>7-Tage-Aktivität</h2>
+              <span id="activity-totals" class="muted">Neue Accounts (grün) &amp; Partien (gold)</span>
+            </div>
+            <div id="activity-chart" class="activity-chart-wrap"></div>
           </div>
-          <div id="activity-chart" class="activity-chart-wrap"></div>
+          <div class="panel-card">
+            <div class="panel-head">
+              <h2>Letzte Ereignisse</h2>
+              <span class="muted">Audit-Live-Feed</span>
+            </div>
+            <ul id="recent-audit-list" class="recent-feed"></ul>
+          </div>
         </div>
         <div class="panel-card">
           <div class="panel-head">
@@ -167,7 +178,10 @@
               <button id="bulk-ban-btn" type="button" class="btn btn-sm btn-danger">Ausgewählte sperren</button>
               <button id="bulk-delete-btn" type="button" class="btn btn-sm btn-danger-outline">Ausgewählte löschen</button>
             </div>
-            <button id="cleanup-inactive-btn" type="button" class="btn btn-sm btn-ghost">Leere Accounts (&gt;30T) aufräumen</button>
+            <div class="bulk-actions-right">
+              <button id="users-export-btn" type="button" class="btn btn-sm btn-ghost">CSV exportieren</button>
+              <button id="cleanup-inactive-btn" type="button" class="btn btn-sm btn-ghost">Leere Accounts (&gt;30T) aufräumen</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table class="data-table responsive-cards">
@@ -184,6 +198,38 @@
                 </tr>
               </thead>
               <tbody id="users-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-games" class="tab-panel is-hidden" role="tabpanel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2>Partien-Archiv</h2>
+            <div class="search-row">
+              <input id="games-search" type="search" placeholder="Partie-ID, Spieler oder Eröffnung…">
+              <select id="games-mode-filter" aria-label="Modus filtern">
+                <option value="all">Alle Modi</option>
+                <option value="online">Online</option>
+                <option value="bot">Bot</option>
+              </select>
+              <button id="games-search-btn" type="button" class="btn btn-ghost">Suchen</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table responsive-cards">
+              <thead>
+                <tr>
+                  <th>Zeit</th>
+                  <th>Partie-ID</th>
+                  <th>Spieler (Elo ±)</th>
+                  <th>Modus / Züge</th>
+                  <th>Ergebnis</th>
+                  <th>Aktionen</th>
+                </tr>
+              </thead>
+              <tbody id="games-body"></tbody>
             </table>
           </div>
         </div>
@@ -259,18 +305,21 @@
               <label for="setting-announcement">Live-Ankündigungs-Banner (erscheint sofort bei allen Spielern)</label>
               <textarea id="setting-announcement" rows="2" maxlength="240" placeholder="z. B. Server geht um 23:00 in den Schlafmodus …"></textarea>
             </div>
-            <div class="field-row">
-              <label class="checkbox-label">
+            <div class="switch-grid">
+              <label class="switch-card">
                 <input id="setting-reg-paused" type="checkbox">
-                <span>Neue Registrierungen pausieren</span>
+                <span class="switch-ui" aria-hidden="true"></span>
+                <span class="switch-text"><strong>Registrierungen pausieren</strong><small>Blockiert neue Konten vorübergehend</small></span>
               </label>
-              <label class="checkbox-label">
+              <label class="switch-card">
                 <input id="setting-maintenance" type="checkbox">
-                <span>Wartungsmodus (nur Admins)</span>
+                <span class="switch-ui" aria-hidden="true"></span>
+                <span class="switch-text"><strong>Wartungsmodus</strong><small>Nur Admins können sich anmelden</small></span>
               </label>
-              <label class="checkbox-label">
+              <label class="switch-card">
                 <input id="setting-chat-disabled" type="checkbox">
-                <span>Globalen Spiel-Chat deaktivieren</span>
+                <span class="switch-ui" aria-hidden="true"></span>
+                <span class="switch-text"><strong>Globalen Chat deaktivieren</strong><small>Schaltet den Spiel-Chat sofort stumm</small></span>
               </label>
             </div>
             <div class="field-row">
@@ -320,8 +369,10 @@
               <option value="user_notes">Admin-Notizen</option>
               <option value="user_password_reset">Passwort-Resets</option>
               <option value="user_elo_adjust">Elo-Anpassungen</option>
+              <option value="user_elo_refund">Elo-Erstattungen</option>
               <option value="users_bulk">Sammel-Aktionen</option>
               <option value="users_cleanup">Inaktive aufgeräumt</option>
+              <option value="game_delete">Partie gelöscht</option>
               <option value="ip_ban">IP-Bans</option>
               <option value="ip_unban">IP-Entsperrungen</option>
               <option value="ip_whitelist_add">IP-Whitelist (+)</option>
@@ -359,7 +410,7 @@
     </main>
   </div>
 
-  <!-- Moderation Action Modal (Ban / Ban+IP / Mute) -->
+  <!-- Moderation Action Modal (Ban / Ban+IP / Mute / Warn / Room Message) -->
   <div id="action-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="action-modal-title">
     <div class="modal-card">
       <div class="modal-head">
@@ -367,17 +418,12 @@
         <button id="action-modal-close" type="button" class="btn btn-ghost btn-sm" aria-label="Schließen">&times;</button>
       </div>
       <form id="action-modal-form" class="modal-form" novalidate>
-        <div id="action-preset-wrap" class="chip-row">
-          <button type="button" class="chip-btn" data-preset="Engine-Nutzung">Engine-Nutzung</button>
-          <button type="button" class="chip-btn" data-preset="Stalling">Stalling</button>
-          <button type="button" class="chip-btn" data-preset="Beleidigung">Beleidigung</button>
-          <button type="button" class="chip-btn" data-preset="Multi-Account">Multi-Account</button>
-        </div>
+        <div id="action-preset-wrap" class="chip-row"></div>
         <div id="action-reason-group" class="field-group">
-          <label for="action-reason-input">Grund (optional)</label>
-          <input id="action-reason-input" type="text" maxlength="160" placeholder="Grund eingeben…">
+          <label id="action-reason-label" for="action-reason-input">Grund (optional)</label>
+          <input id="action-reason-input" type="text" maxlength="200" placeholder="Grund eingeben…">
         </div>
-        <div class="field-group">
+        <div id="action-duration-group" class="field-group">
           <label for="action-duration-select">Dauer</label>
           <select id="action-duration-select">
             <option value="">Permanent</option>
@@ -389,6 +435,10 @@
         <label id="action-ban-ip-wrap" class="checkbox-label">
           <input id="action-ban-ip-checkbox" type="checkbox">
           <span>Zugehörige IP-Adresse ebenfalls sperren</span>
+        </label>
+        <label id="action-refund-elo-wrap" class="checkbox-label">
+          <input id="action-refund-elo-checkbox" type="checkbox">
+          <span>Verlorene Elo der letzten Gegner erstatten (30 Tage)</span>
         </label>
         <div class="modal-actions">
           <button id="action-modal-cancel" type="button" class="btn btn-ghost">Abbrechen</button>
@@ -408,5 +458,18 @@
       <div id="detail-modal-body" class="detail-body"></div>
     </div>
   </div>
+
+  <!-- Command Palette (Ctrl+K / Cmd+K) -->
+  <div id="cmd-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Schnellsuche">
+    <div class="modal-card cmd-card">
+      <div class="cmd-head">
+        <input id="cmd-input" type="search" placeholder="Tab, Aktion oder Spielername suchen… (Esc zum Schließen)" autocomplete="off">
+      </div>
+      <ul id="cmd-results" class="cmd-results"></ul>
+    </div>
+  </div>
+
+  <!-- Floating Toast Stack -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
 </body>
 </html>

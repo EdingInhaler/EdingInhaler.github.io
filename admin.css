@@ -1015,3 +1015,223 @@
   max-width: none;
   flex: 1 1 180px;
 }
+
+/* ==================== Admin Pro UI ==================== */
+.admin-kpi {
+  border-top: 3px solid var(--accent);
+}
+
+.hub-overview-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.hub-overview-split .admin-box {
+  margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .hub-overview-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.hub-recent-feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.hub-recent-feed li {
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  padding: 0.5rem 0.65rem;
+  background: var(--bg-secondary);
+  font-size: 0.82rem;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.hub-recent-feed-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.hub-bulk-actions-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-left: auto;
+}
+
+.hub-switch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.65rem;
+}
+
+.hub-switch-card {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  cursor: pointer;
+}
+
+.hub-switch-card input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.hub-switch-ui {
+  position: relative;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--control-border);
+  transition: background-color 0.18s ease;
+}
+
+.hub-switch-ui::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.18s ease;
+}
+
+.hub-switch-card input:checked + .hub-switch-ui {
+  background: var(--accent);
+}
+
+.hub-switch-card input:checked + .hub-switch-ui::after {
+  transform: translateX(18px);
+}
+
+.hub-switch-card input:focus-visible + .hub-switch-ui {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.hub-switch-text {
+  display: grid;
+  gap: 0.1rem;
+  font-size: 0.86rem;
+}
+
+.hub-switch-text small {
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+}
+
+.hub-refund-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0.25rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border: 1px solid var(--accent-border);
+}
+
+.hub-cmd-card {
+  max-width: 560px;
+  padding: 0.85rem;
+}
+
+.hub-cmd-head .admin-input {
+  width: 100%;
+  max-width: none;
+}
+
+.hub-cmd-results {
+  list-style: none;
+  margin: 0.65rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.hub-cmd-item-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.hub-cmd-item-btn:hover,
+.hub-cmd-item-btn:focus-visible {
+  border-color: var(--accent);
+  background: var(--bg-elevated);
+}
+
+.hub-cmd-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.hub-toast-stack {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1500;
+  display: grid;
+  gap: 0.5rem;
+  max-width: min(360px, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.hub-toast-item {
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--accent-border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+
+.hub-toast-item.is-error {
+  border-color: var(--danger);
+  color: var(--danger-text);
+}
+

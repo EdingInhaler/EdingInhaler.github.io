@@ -4340,6 +4340,9 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
   const ipWlInput = $('#mod-ip-wl-input');
   const ipWlNote = $('#mod-ip-wl-note');
   const ipWlList = $('#mod-ipwl-list');
+  const gamesSearch = $('#mod-games-search');
+  const gamesSearchBtn = $('#mod-games-search-btn');
+  const gamesList = $('#mod-games-list');
   const fairplayList = $('#mod-fairplay-list');
   const roomsList = $('#mod-rooms-list');
   const tabsWrap = $('#mod-tabs');
@@ -4476,7 +4479,8 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
         drawer.appendChild(makeEl('div', 'mod-item-meta', `• ${w.issuedBy}: ${w.reason}`));
       }
       if (!u.isAdmin) {
-        drawer.appendChild(mkBtn('Verwarnen', 'btn btn-secondary btn-sm', async () => {
+        const warnRow = makeEl('div', 'mod-item-actions');
+        warnRow.appendChild(mkBtn('Verwarnen', 'btn btn-secondary btn-sm', async () => {
           const reason = window.prompt(`Verwarnungsgrund für "${u.username}":`, 'Bitte Fair-Play & Chat-Regeln beachten.');
           if (!reason || !reason.trim()) return;
           try {
@@ -4486,6 +4490,17 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
             await toggleUserDetailDrawer(drawer, u);
           } catch (err) { setModStatus(err.message, true); }
         }));
+        warnRow.appendChild(mkBtn('Elo erstatten (30T)', 'btn btn-secondary btn-sm', async () => {
+          if (!window.confirm(`Verlorene Elo von Gegnern gegen "${u.username}" (30 Tage) zurückerstatten?`)) return;
+          try {
+            const res = await modFetch(`/users/${u.id}/refund-elo`, { method: 'POST', body: JSON.stringify({ days: 30 }) });
+            setModStatus(res.gamesRefunded > 0
+              ? `${res.totalPointsRefunded} Elo an ${res.playersRefunded} Gegner erstattet.`
+              : 'Keine offenen Elo-Verluste.');
+            await loadModUsers();
+          } catch (err) { setModStatus(err.message, true); }
+        }));
+        drawer.appendChild(warnRow);
       }
 
       // Elo adjustment
@@ -4905,12 +4920,48 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
     } catch (err) { setModStatus(err.message, true); }
   });
 
+  const loadModGames = async () => {
+    if (!gamesList) return;
+    const q = (gamesSearch?.value || '').trim();
+    const qs = q ? `?q=${encodeURIComponent(q)}` : '';
+    const data = await modFetch(`/games${qs}`);
+    const items = Array.isArray(data.items) ? data.items : [];
+    gamesList.replaceChildren();
+    if (!items.length) {
+      gamesList.appendChild(makeEl('p', 'mod-item-meta', 'Keine passenden Partien gefunden.'));
+      return;
+    }
+    for (const g of items) {
+      const card = makeEl('div', 'mod-item');
+      const top = makeEl('div', 'mod-item-top');
+      top.appendChild(makeEl('strong', '', `${g.whiteName || 'Weiß'} vs ${g.blackName || 'Schwarz'}`));
+      top.appendChild(makeEl('span', 'mod-item-meta', `${g.result || '*'} · ${g.timeControl || g.category || '–'}`));
+      card.appendChild(top);
+      card.appendChild(makeEl('div', 'mod-item-meta', `${g.id} · ${g.mode === 'bot' ? 'Bot' : 'Online'} · ${g.movesCount ?? 0} Züge${g.eloRefunded ? ' · Elo erstattet' : ''}`));
+      const pgnHost = makeEl('div', '');
+      const actions = makeEl('div', 'mod-item-actions');
+      actions.appendChild(mkBtn('PGN', 'btn btn-secondary btn-sm', () => toggleGamePgn(pgnHost, g.id)));
+      actions.appendChild(mkBtn('Löschen', 'btn btn-danger btn-sm', async () => {
+        if (!window.confirm(`Partie "${g.id}" unwiderruflich löschen?`)) return;
+        try {
+          await modFetch(`/games/${encodeURIComponent(g.id)}`, { method: 'DELETE' });
+          setModStatus(`Partie ${g.id} gelöscht.`);
+          await loadModGames();
+        } catch (err) { setModStatus(err.message, true); }
+      }));
+      card.appendChild(actions);
+      card.appendChild(pgnHost);
+      gamesList.appendChild(card);
+    }
+  };
+
   const refreshModTab = async () => {
     setModStatus('');
     try {
       const ov = await modFetch('/overview');
       updateModBadges(ov);
       if (activeTab === 'users') await loadModUsers();
+      else if (activeTab === 'games') await loadModGames();
       else if (activeTab === 'ipbans') await loadModIpBans();
       else if (activeTab === 'fairplay') await loadModFairPlay();
       else if (activeTab === 'rooms') await loadModRooms();
@@ -4929,6 +4980,10 @@ openingsSearch?.addEventListener('input', () => renderOpeningsList(openingsSearc
   refreshBtn?.addEventListener('click', refreshModTab);
   userSearchBtn?.addEventListener('click', refreshModTab);
   userSearch?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); refreshModTab(); } });
+  gamesSearchBtn?.addEventListener('click', () => loadModGames().catch((err) => setModStatus(err.message, true)));
+  gamesSearch?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); loadModGames().catch((err) => setModStatus(err.message, true)); }
+  });
   userSort?.addEventListener('change', () => loadModUsers().catch((err) => setModStatus(err.message, true)));
   userFilterChips?.addEventListener('click', (e) => {
     const chip = e.target.closest('[data-mod-filter]');
