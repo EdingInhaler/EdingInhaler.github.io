@@ -2089,6 +2089,68 @@ function readDailyPassStatus() {
   return { today, items, doneCount, total: items.length, complete: doneCount === items.length };
 }
 
+function computeWeeklyLeague(lists) {
+  const rankPts = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+  const byPlayer = new Map();
+
+  const addEntry = (rawName, gameLabel, points) => {
+    const clean = String(rawName || "").trim();
+    if (!clean || clean === "–" || clean === "Noch offen" || clean === "Dein Rekord") return;
+    const key = clean.toLowerCase();
+    let rec = byPlayer.get(key);
+    if (!rec) {
+      rec = { name: clean, basePoints: 0, games: [], gameSet: new Set() };
+      byPlayer.set(key, rec);
+    }
+    if (points > 0) rec.basePoints += points;
+    if (!rec.gameSet.has(gameLabel)) {
+      rec.gameSet.add(gameLabel);
+      rec.games.push(gameLabel);
+    }
+  };
+
+  for (const src of lists || []) {
+    const arr = Array.isArray(src?.items) ? src.items : [];
+    const seenInGame = new Set();
+    let rankIdx = 0;
+    for (const item of arr) {
+      const name = String(src.getName(item) || "").trim();
+      if (!name || name === "–") continue;
+      const key = name.toLowerCase();
+      if (seenInGame.has(key)) continue;
+      seenInGame.add(key);
+      if (rankIdx >= rankPts.length) break;
+      addEntry(name, src.game, rankPts[rankIdx]);
+      rankIdx += 1;
+    }
+  }
+
+  try {
+    const authUser = typeof window !== "undefined" && window.TerfensAuth && typeof window.TerfensAuth.getUser === "function"
+      ? window.TerfensAuth.getUser()
+      : null;
+    if (authUser && authUser.username && typeof readDailyPassStatus === "function") {
+      const daily = readDailyPassStatus();
+      if (daily && daily.doneCount > 0) {
+        const bonus = daily.doneCount * 3 + (daily.complete ? 3 : 0);
+        addEntry(authUser.username, "Tages-Pass", bonus);
+      }
+    }
+  } catch {}
+
+  return [...byPlayer.values()]
+    .map((p) => {
+      const multiBonus = Math.max(0, p.games.length - 1) * 5;
+      return {
+        name: p.name,
+        points: p.basePoints + multiBonus,
+        games: p.games
+      };
+    })
+    .sort((a, b) => b.points - a.points || b.games.length - a.games.length || a.name.localeCompare(b.name, "de"))
+    .slice(0, 5);
+}
+
 async function fetchHallOfFame() {
   const [guessrData, schachData, besiData, odysseyData] = await Promise.all([
     fetchJsonWithTimeout("https://guessr-api.terfens.me/api/leaderboard"),
@@ -2097,12 +2159,17 @@ async function fetchHallOfFame() {
     fetchJsonWithTimeout("https://odyssey9.terfens.me/api/highscores")
   ]);
 
-  const guessrTop = Array.isArray(guessrData?.items) ? guessrData.items[0] : (Array.isArray(guessrData) ? guessrData[0] : null);
-  const schachTop = Array.isArray(schachData?.items) ? schachData.items[0] : null;
-  const besiTop = Array.isArray(besiData?.solo) ? besiData.solo[0] : null;
-  const odysseyTop = Array.isArray(odysseyData?.items) ? odysseyData.items[0] : null;
+  const guessrList = Array.isArray(guessrData?.items) ? guessrData.items : (Array.isArray(guessrData) ? guessrData : []);
+  const schachList = Array.isArray(schachData?.items) ? schachData.items : [];
+  const besiList = Array.isArray(besiData?.solo) ? besiData.solo : [];
+  const odysseyList = Array.isArray(odysseyData?.items) ? odysseyData.items : [];
 
-  return [
+  const guessrTop = guessrList[0] || null;
+  const schachTop = schachList[0] || null;
+  const besiTop = besiList[0] || null;
+  const odysseyTop = odysseyList[0] || null;
+
+  const entries = [
     {
       id: "guessr",
       game: "TerfensGuessr",
@@ -2134,6 +2201,14 @@ async function fetchHallOfFame() {
     readZeitreiseLocalRecord(),
     readQuizWortLocalRecord()
   ];
+
+  entries.league = computeWeeklyLeague([
+    { game: "Schach", items: schachList, getName: (x) => x?.username },
+    { game: "BESI", items: besiList, getName: (x) => x?.name },
+    { game: "Odyssey 9", items: odysseyList, getName: (x) => x?.name },
+    { game: "Guessr", items: guessrList, getName: (x) => x?.name || x?.username }
+  ]);
+  return entries;
 }
 
 function buildChampionSummary(entries) {
@@ -2175,6 +2250,32 @@ function renderHallOfFameHtml(entries) {
   const dailyPills = daily.items
     .map((item) => `<a class="daily-pass-pill${item.done ? " is-done" : ""}" href="${escapeHtml(item.url)}">${item.done ? "&#10003;" : "&#9675;"} ${escapeHtml(item.label)}</a>`)
     .join("");
+  const league = Array.isArray(entries.league) ? entries.league : [];
+  const leagueHtml = league.length
+    ? `
+      <div class="hof-league-card" role="region" aria-label="Terfens Wochen-Liga">
+        <div class="hof-league-head">
+          <span class="hof-league-title">🏅 Terfens Wochen-Liga (Top 5)</span>
+          <span class="live-services-note">Kombi-Wertung (+5 Bonus je Spiel)</span>
+        </div>
+        <ol class="hof-league-list">
+          ${league
+            .map(
+              (row, idx) => `
+            <li class="hof-league-row">
+              <span class="hof-league-rank">${idx === 0 ? "👑" : `#${idx + 1}`}</span>
+              <div class="hof-league-main">
+                <strong class="hof-league-name">${escapeHtml(row.name)}</strong>
+                <span class="hof-league-tags">${escapeHtml(row.games.join(" · "))}</span>
+              </div>
+              <span class="hof-league-pts">${Math.round(row.points)} Pkt.</span>
+            </li>`
+            )
+            .join("")}
+        </ol>
+      </div>
+    `
+    : "";
   const cards = entries
     .map((entry) => {
       const link = sanitizeLiveServiceUrl(entry.url);
@@ -2203,6 +2304,7 @@ function renderHallOfFameHtml(entries) {
         <strong class="hof-champion-name">${escapeHtml(champion.title)}</strong>
         <span class="hof-champion-sub">${escapeHtml(champion.sub)}</span>
       </div>
+      ${leagueHtml}
       <div class="hall-of-fame-grid">
         ${cards}
       </div>

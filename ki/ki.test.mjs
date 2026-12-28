@@ -215,3 +215,49 @@ test("routes activity, Gemeindeamt, rain-activity, server-projects, and first-me
   assert.ok(first.text.includes("1085") && first.text.includes("Teruanes"));
 });
 
+test("handles dailypass and briefing intents accurately", () => {
+  assert.equal(detectIntent("Wie steht mein Tages-Pass?"), "dailypass");
+  assert.equal(detectIntent("Was steht heute in Terfens an?"), "briefing");
+
+  const dpEmpty = ask("Wie steht mein Tages-Pass?");
+  assert.equal(dpEmpty.intent, "dailypass");
+  assert.ok(dpEmpty.text.includes("0/4"));
+
+  const dpDone = ask("Wie steht mein Tages-Pass?", {
+    dailyPassData: {
+      items: [
+        { id: "guessr", label: "TerfensGuessr", url: "guessr.html", done: true },
+        { id: "quiz", label: "Terfens Quiz", url: "quiz.html", done: true },
+        { id: "wort", label: "Terfens-Wort", url: "wort.html", done: true },
+        { id: "zeitreise", label: "Terfens Zeitreise", url: "zeitreise.html", done: true }
+      ]
+    }
+  });
+  assert.ok(dpDone.text.includes("4/4"));
+  assert.ok(dpDone.text.includes("Tages-Pass 4/4"));
+
+  const brOffline = ask("Was steht heute in Terfens an?");
+  assert.equal(brOffline.intent, "briefing");
+  assert.equal(brOffline.needsLiveFetch, "weather");
+
+  const brLive = ask("Was steht heute in Terfens an?", {
+    liveData: {
+      weather: {
+        current: { temperature: 3.0, weatherCode: 1, windSpeed: 10 }
+      }
+    },
+    dailyPassData: {
+      items: [
+        { id: "guessr", label: "TerfensGuessr", url: "guessr.html", done: true },
+        { id: "quiz", label: "Terfens Quiz", url: "quiz.html", done: false },
+        { id: "wort", label: "Terfens-Wort", url: "wort.html", done: false },
+        { id: "zeitreise", label: "Terfens Zeitreise", url: "zeitreise.html", done: false }
+      ]
+    }
+  });
+  assert.equal(brLive.needsLiveFetch, null);
+  assert.ok(brLive.text.includes("3,0 °C"));
+  assert.ok(brLive.text.includes("Silvester"));
+  assert.ok(brLive.text.includes("1/4"));
+});
+

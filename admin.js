@@ -2901,6 +2901,11 @@ document.addEventListener("DOMContentLoaded", () => {
       checkSession();
     }
   });
+  window.addEventListener("terfens:admin-refresh-active", (e) => {
+    if (e.detail?.project === "chat" && chatBody && !chatBody.classList.contains("is-hidden")) {
+      refreshCurrent();
+    }
+  });
 
   checkChatHealth();
 })();
@@ -3105,6 +3110,11 @@ document.addEventListener("DOMContentLoaded", () => {
   refreshBtn?.addEventListener("click", loadBesi);
   window.addEventListener("terfens:admin-project-change", (e) => {
     if (e.detail?.project === "besi" && !loadedOnce) {
+      loadBesi();
+    }
+  });
+  window.addEventListener("terfens:admin-refresh-active", (e) => {
+    if (e.detail?.project === "besi") {
       loadBesi();
     }
   });
@@ -3440,7 +3450,7 @@ document.addEventListener("DOMContentLoaded", () => {
   diagBtn?.addEventListener("click", async () => {
     const readText = (id) => (document.getElementById(id)?.textContent || "unbekannt").trim();
     const lines = [
-      `Terfens Admin-Zentrale Diagnose (PWA v53) — ${new Date().toLocaleString("de-AT")}`,
+      `Terfens Admin-Zentrale Diagnose (PWA v54) — ${new Date().toLocaleString("de-AT")}`,
       `- Schach: ${readText("hub-server-status-text")}`,
       `- Chat: ${readText("hub-chat-status-text")}`,
       `- BESI Super Run: ${readText("hub-besi-status-text")}`,

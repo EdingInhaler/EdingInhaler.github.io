@@ -140,6 +140,8 @@ const ACTIVITY_RE = /\b(unternehmen|machen|ausflug|ausfluege|tipps|aktivitaet|ak
 const STATUS_RE = /\b(server\s*(status|online|offline|an|aus|laeuft|lauft)|status\s*(der\s+)?((?:server[\s-]*)?projekte|server)|(?:sind|laeuft|laufen)\s+(?:die\s+)?server[\s-]*projekte?|server[\s-]*projekte?\s+(?:gerade\s+)?(?:online|offline|an|aus|erreichbar)|ist\s+(der\s+)?(server|chat|schach|besi|odyssey)|laeuft\s+(chat|schach|besi|odyssey|server)|online\s+status)\b/i;
 const TRANSIT_RE = /\b(abfahrt|abfahrten|abfahrtsmonitor|fahrplan|oebb|oebb\s*scotty|scotty|vvt|smartride|naechste[rn]?\s+(?:zug|s-?bahn|sbahn|bus)|wann\s+faehrt\s+(?:der|die)?\s*(?:naechste\s+)?(?:zug|s-?bahn|sbahn|bus))\b/i;
 const WEB_FORCE_RE = /^(?:suche\s+(?:bitte\s+)?(?:im\s+internet|im\s+web|online|auf\s+wikipedia|bei\s+google)\s+(?:nach\s+)?|schau\s+(?:bitte\s+)?(?:im\s+internet|im\s+web|online)\s+(?:nach\s+)?|google\s+|wikipedia\s+)(.+)$/i;
+const BRIEFING_RE = /\b(tagesueberblick|tagesuberblick|heute\s+in\s+terfens|was\s+steht\s+heute\s+an|was\s+ist\s+heute\s+los|briefing|guten\s+morgen\s+terfens|tages-?briefing)\b/i;
+const DAILYPASS_RE = /\b(tages[\s-]?pass|meine\s+(?:dailies|daily|rekorde|abzeichen|badges)|wie\s+steht\s+mein\s+tages|abzeichen[\s-]?status|daily[\s-]?check)\b/i;
 
 function extractForcedWebQuery(query) {
   const m = String(query || "").trim().match(WEB_FORCE_RE);
@@ -255,6 +257,8 @@ export function detectIntent(query) {
   if (GREETING_RE.test(norm)) return "greeting";
   if (HELP_RE.test(norm)) return "help";
   if (TIME_RE.test(norm)) return "time";
+  if (BRIEFING_RE.test(norm)) return "briefing";
+  if (DAILYPASS_RE.test(norm)) return "dailypass";
   if (WEATHER_RE.test(norm) && !ACTIVITY_RE.test(norm)) return "weather";
   if (STATUS_RE.test(norm)) return "status";
   if (TRANSIT_RE.test(norm)) return "transit";
@@ -533,11 +537,82 @@ function searchZeitreisePhotos(photosCatalog, tokens) {
   return bestScore >= 6 ? best : null;
 }
 
+function formatDailyPassAnswer(dailyPassData) {
+  const defaultItems = [
+    { id: "guessr", label: "TerfensGuessr", url: "guessr.html", done: false },
+    { id: "quiz", label: "Terfens Quiz", url: "quiz.html", done: false },
+    { id: "wort", label: "Terfens-Wort", url: "wort.html", done: false },
+    { id: "zeitreise", label: "Terfens Zeitreise", url: "zeitreise.html", done: false }
+  ];
+  const items = dailyPassData && Array.isArray(dailyPassData.items) && dailyPassData.items.length
+    ? dailyPassData.items
+    : defaultItems;
+  const doneCount = items.filter((i) => i.done).length;
+  const lines = items.map((i) => `${i.done ? "✓" : "○"} ${i.label} – ${i.done ? "heute erledigt" : "noch offen"}`);
+  const summary = doneCount === items.length
+    ? `Stark! Du hast heute alle ${items.length}/${items.length} Tages-Challenges geschafft (Abzeichen „Tages-Pass 4/4“ freigeschaltet).`
+    : `Dein Terfens Tages-Pass steht heute bei ${doneCount}/${items.length}.`;
+  const openLinks = items
+    .filter((i) => !i.done)
+    .slice(0, 4)
+    .map((i) => ({ label: i.label, url: i.url }));
+  openLinks.push({ label: "Hall of Fame & Wochen-Liga", url: "index.html#projekte" });
+  return {
+    text: `${summary}\n\n${lines.join("\n")}`,
+    links: openLinks.slice(0, 5),
+    followUps: ["Was steht heute in Terfens an?", "Welche Spiele gibt es hier?"],
+    intent: "dailypass",
+    needsLiveFetch: null,
+    sourceLabel: "Terfens Tages-Pass (lokal)"
+  };
+}
+
+function formatBriefingAnswer(liveData, eventsCatalog, dailyPassData, now) {
+  const vp = getViennaParts(now);
+  const dateFmt = new Intl.DateTimeFormat("de-AT", {
+    timeZone: VIENNA_TZ,
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric"
+  });
+  const timeStr = `${String(vp.hour).padStart(2, "0")}:${String(vp.minute).padStart(2, "0")} Uhr`;
+  const cur = liveData?.weather?.current;
+  const weatherLine = cur
+    ? `• Wetter: ${formatDeNum(cur.temperature, 1)} °C, ${WEATHER_CODES[cur.weatherCode] || "Aktuell"} (Wind ${Math.round(Number(cur.windSpeed) || 0)} km/h)`
+    : "• Wetter: Live-Daten werden abgerufen (oder offline).";
+
+  const upcoming = getUpcomingEvents(eventsCatalog, now);
+  const nextEv = upcoming[0];
+  const eventLine = nextEv
+    ? `• Nächstes Event: ${nextEv.icon ? nextEv.icon + " " : ""}${nextEv.title} – ${nextEv.displayDate} (${formatRelativeDays(nextEv.daysUntil, nextEv.isToday, nextEv.isLiveCelebration)})`
+    : "• Nächstes Event: siehe Event-Kalender";
+
+  const items = dailyPassData && Array.isArray(dailyPassData.items) ? dailyPassData.items : [];
+  const doneCount = items.filter((i) => i.done).length;
+  const totalCount = items.length || 4;
+  const dailyLine = `• Tages-Pass: ${doneCount}/${totalCount} erledigt`;
+
+  return {
+    text: `Dein Terfens-Briefing für ${dateFmt.format(now)} (${timeStr}):\n${weatherLine}\n${eventLine}\n${dailyLine}`,
+    links: [
+      { label: "Hall of Fame & Wochen-Liga", url: "index.html#projekte" },
+      { label: "Events & Countdown", url: "events.html" },
+      { label: "TerfensGuessr", url: "guessr.html" },
+      { label: "Terfens Quiz", url: "quiz.html" }
+    ],
+    followUps: ["Wie steht mein Tages-Pass?", "Wann fährt die nächste S-Bahn ab Terfens-Weer?", "Welche Ausflüge gibt es?"],
+    intent: "briefing",
+    needsLiveFetch: cur ? null : "weather",
+    sourceLabel: "Terfens Tages-Briefing"
+  };
+}
+
 /**
  * Answer a German user question about Terfens using verified local knowledge,
  * live event/countdown calculations, and optional live weather/status payloads.
  * @param {string} query
- * @param {{ knowledge?: object[], eventsCatalog?: object[], photosCatalog?: object[], now?: Date, liveData?: object | null, statusData?: object | null }} [context]
+ * @param {{ knowledge?: object[], eventsCatalog?: object[], photosCatalog?: object[], now?: Date, liveData?: object | null, statusData?: object | null, dailyPassData?: object | null }} [context]
  */
 export function answerQuestion(query, context = {}) {
   const knowledge = Array.isArray(context.knowledge) ? context.knowledge : [];
@@ -624,6 +699,14 @@ export function answerQuestion(query, context = {}) {
 
   if (intent === "transit") {
     return formatTransitAnswer(norm);
+  }
+
+  if (intent === "dailypass") {
+    return formatDailyPassAnswer(context.dailyPassData || null);
+  }
+
+  if (intent === "briefing") {
+    return formatBriefingAnswer(liveData, eventsCatalog, context.dailyPassData || null, now);
   }
 
   if (intent === "events") {

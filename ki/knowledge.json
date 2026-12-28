@@ -290,16 +290,32 @@
     "id": "terfens-spiele-projekte",
     "title": "Spiele & Projekte auf terfens.me",
     "category": "Projekte",
-    "keywords": ["spiele", "projekte", "game", "guessr", "terfensguessr", "zeitreise", "quiz", "wort", "wordle", "terfens-wort", "chat", "schach", "besi", "odyssey", "odyssey9", "app", "vergleichspaare", "fotos"],
-    "answer": "Auf terfens.me warten mehrere interaktive Projekte: TerfensGuessr (Street-View-Ortsquiz mit Tages-Challenge & Duell), Terfens Zeitreise (46 historische/aktuelle Fotos inkl. 12 Damals-vs.-Heute-Vergleichen), Terfens Quiz (20 Fragen, Klassik & Schnellrunde, 100 % offline), Terfens-Wort (tägliches 5-Buchstaben-Wortspiel rund um Terfens & Tirol, 100 % offline) und der Event-Kalender mit Silvester-Countdown (.ics). Zusätzlich laufen auf dem Homelab-Server Terfens Chat (E2EE-PWA), Terfens Schach (Bots & Stockfish), BESI Super Run (Multiplayer) und Odyssey 9.",
+    "keywords": ["spiele", "projekte", "game", "guessr", "terfensguessr", "zeitreise", "quiz", "wort", "wordle", "terfens-wort", "chat", "schach", "blitz-arena", "besi", "karwendel-nacht", "tages-mutator", "odyssey", "odyssey9", "app", "vergleichspaare", "fotos"],
+    "answer": "Auf terfens.me warten mehrere interaktive Projekte: TerfensGuessr (Street-View-Ortsquiz mit Tages-Challenge & Duell), Terfens Zeitreise (46 historische/aktuelle Fotos inkl. 12 Damals-vs.-Heute-Vergleichen), Terfens Quiz (20 Fragen, Klassik & Schnellrunde, 100 % offline), Terfens-Wort (tägliches 5-Buchstaben-Wortspiel rund um Terfens & Tirol, 100 % offline), der Event-Kalender (.ics) sowie der Terfens Tages-Pass (4/4) & die Wochen-Liga. Auf dem Homelab-Server laufen außerdem Terfens Chat (E2EE-PWA), Terfens Schach (Bots, Stockfish, Direkt-Herausforderungen & persistente Blitz-Arena 3+2), BESI Super Run (Multiplayer, Karwendel-Nacht & Tages-Mutator) und Odyssey 9 (Top-10-Highscores).",
     "links": [
       { "label": "TerfensGuessr", "url": "guessr.html" },
       { "label": "Terfens Zeitreise", "url": "zeitreise.html" },
       { "label": "Terfens Quiz", "url": "quiz.html" },
       { "label": "Terfens-Wort", "url": "wort.html" },
+      { "label": "Hall of Fame & Wochen-Liga", "url": "index.html#projekte" },
       { "label": "Events & Countdown", "url": "events.html" }
     ],
-    "followUps": ["Sind die Server-Projekte gerade online?", "Wann sind die nächsten Events?"]
+    "followUps": ["Wie steht mein Tages-Pass?", "Was steht heute in Terfens an?", "Sind die Server-Projekte gerade online?"]
+  },
+  {
+    "id": "terfens-tagespass-liga",
+    "title": "Tages-Pass, Wochen-Liga, Abzeichen & Profil-Karte",
+    "category": "Projekte",
+    "keywords": ["tages-pass", "tagespass", "wochen-liga", "wochenliga", "liga", "abzeichen", "badges", "profil-karte", "profilkarte", "sso", "account", "konto", "terfens-champion", "champion"],
+    "answer": "Der Terfens Tages-Pass bündelt die vier täglichen Challenges (Guessr, Quiz, Wort und Zeitreise) nach Wiener Ortszeit. In der Terfens Wochen-Liga werden Top-10-Platzierungen aus Schach, BESI Super Run, Odyssey 9 und TerfensGuessr zu einer gemeinsamen Kombi-Wertung (+5 Bonus je weiterem Spiel) zusammengefasst. Mit deinem SSO-Konto (für terfens.me & Terfens Schach) kannst du außerdem deine Schach-Elo, alle lokalen Rekorde, freigeschaltete Abzeichen und deine persönliche Profil-Karte als PNG teilen.",
+    "links": [
+      { "label": "Hall of Fame & Wochen-Liga", "url": "index.html#projekte" },
+      { "label": "TerfensGuessr", "url": "guessr.html" },
+      { "label": "Terfens Quiz", "url": "quiz.html" },
+      { "label": "Terfens-Wort", "url": "wort.html" },
+      { "label": "Terfens Zeitreise", "url": "zeitreise.html" }
+    ],
+    "followUps": ["Wie steht mein Tages-Pass?", "Welche Spiele gibt es hier?"]
   },
   {
     "id": "website-offline-datenschutz",

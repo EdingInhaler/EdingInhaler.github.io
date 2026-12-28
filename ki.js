@@ -419,13 +419,48 @@ async function boot() {
     await catalogsReady;
     if (myEpoch !== sessionEpoch) return;
 
+    const readLocalDailyPass = () => {
+      let today = new Date().toISOString().slice(0, 10);
+      try {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Europe/Vienna",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).formatToParts(new Date());
+        const map = {};
+        for (const p of parts) map[p.type] = p.value;
+        if (map.year && map.month && map.day) today = `${map.year}-${map.month}-${map.day}`;
+      } catch (_) {}
+      const readKey = (k) => {
+        try {
+          const raw = localStorage.getItem(k);
+          return raw ? JSON.parse(raw) : null;
+        } catch (_) {
+          return null;
+        }
+      };
+      const guessr = readKey("terfens-guessr-daily-v1");
+      const quiz = readKey("terfens_quiz_daily_v1");
+      const wort = readKey("terfens_wort_daily_v1");
+      const zeit = readKey("terfens_zeitreise_daily_v1");
+      const items = [
+        { id: "guessr", label: "TerfensGuessr", url: "guessr.html", done: Boolean(guessr && guessr.dateKey === today) },
+        { id: "quiz", label: "Terfens Quiz", url: "quiz.html", done: Boolean(quiz && quiz.dateKey === today) },
+        { id: "wort", label: "Terfens-Wort", url: "wort.html", done: Boolean(wort && wort.dateKey === today && (wort.status === "won" || wort.status === "lost")) },
+        { id: "zeitreise", label: "Terfens Zeitreise", url: "zeitreise.html", done: Boolean(zeit && zeit.dateKey === today) }
+      ];
+      return { today, items, doneCount: items.filter((i) => i.done).length, total: items.length };
+    };
+
     const ctx = {
       knowledge,
       eventsCatalog,
       photosCatalog,
       now: new Date(),
       liveData: liveCache.data,
-      statusData: statusCache.data
+      statusData: statusCache.data,
+      dailyPassData: readLocalDailyPass()
     };
 
     let result = answerQuestion(q, ctx);
@@ -446,7 +481,8 @@ async function boot() {
         ...ctx,
         now: new Date(),
         liveData: liveCache.data,
-        statusData: statusCache.data
+        statusData: statusCache.data,
+        dailyPassData: readLocalDailyPass()
       });
     } else if ((result.isFallback || result.forceWebSearch) && webSearchEnabled) {
       const lookupQuery = result.webQuery || q;
