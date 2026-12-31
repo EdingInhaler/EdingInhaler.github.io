@@ -345,7 +345,7 @@ export function applySecurityHeaders(response, pathname = "/") {
     headers.delete("Access-Control-Allow-Origin");
     headers.set("Content-Security-Policy", buildHttpCsp(normPath));
   }
-  if (normPath === "/admin" || normPath === "/admin.html") {
+  if (normPath === "/admin" || normPath === "/admin.html" || normPath === "/admin.js" || normPath === "/admin.css") {
     headers.set("Cache-Control", "private, no-store");
     headers.set("X-Robots-Tag", "noindex, nofollow");
   }

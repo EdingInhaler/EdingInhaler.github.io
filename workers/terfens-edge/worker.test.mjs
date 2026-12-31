@@ -65,6 +65,14 @@ test("applies route-aware CSP and strict /admin.html cache/robots headers", asyn
   assert.equal(admin.headers.get("Cache-Control"), "private, no-store");
   assert.equal(admin.headers.get("X-Robots-Tag"), "noindex, nofollow");
   assert.ok(!admin.headers.get("Content-Security-Policy")?.includes("tile.openstreetmap.org"));
+
+  const adminJs = await handler(new Request("https://terfens.me/admin.js"));
+  assert.equal(adminJs.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(adminJs.headers.get("X-Robots-Tag"), "noindex, nofollow");
+
+  const adminCss = await handler(new Request("https://terfens.me/admin.css"));
+  assert.equal(adminCss.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(adminCss.headers.get("X-Robots-Tag"), "noindex, nofollow");
 });
 
 test("/api/geo returns Cloudflare cf metadata without external requests", async () => {
