@@ -45,21 +45,32 @@ test("applies route-aware CSP and strict /admin.html cache/robots headers", asyn
   const guessr = await handler(new Request("https://terfens.me/guessr.html"));
   assert.ok(guessr.headers.get("Content-Security-Policy")?.includes("https://tile.openstreetmap.org"));
   assert.ok(guessr.headers.get("Content-Security-Policy")?.includes("https://maps.google.com"));
+  assert.ok(guessr.headers.get("Content-Security-Policy")?.includes("https://schach.terfens.me"));
 
   const zeitreise = await handler(new Request("https://terfens.me/zeitreise.html"));
   assert.ok(zeitreise.headers.get("Content-Security-Policy")?.includes("https://tile.openstreetmap.org"));
-  assert.ok(zeitreise.headers.get("Content-Security-Policy")?.includes("connect-src 'self'"));
+  assert.ok(zeitreise.headers.get("Content-Security-Policy")?.includes("connect-src 'self' https://schach.terfens.me"));
 
   const quiz = await handler(new Request("https://terfens.me/quiz.html"));
-  assert.ok(quiz.headers.get("Content-Security-Policy")?.includes("connect-src 'self'"));
+  assert.ok(quiz.headers.get("Content-Security-Policy")?.includes("connect-src 'self' https://schach.terfens.me"));
   assert.ok(quiz.headers.get("Content-Security-Policy")?.includes("frame-src 'none'"));
 
   const wort = await handler(new Request("https://terfens.me/wort.html"));
-  assert.ok(wort.headers.get("Content-Security-Policy")?.includes("connect-src 'self'"));
+  assert.ok(wort.headers.get("Content-Security-Policy")?.includes("connect-src 'self' https://schach.terfens.me"));
   assert.ok(wort.headers.get("Content-Security-Policy")?.includes("frame-src 'none'"));
+
+  const events = await handler(new Request("https://terfens.me/events.html"));
+  assert.ok(events.headers.get("Content-Security-Policy")?.includes("connect-src 'self' https://schach.terfens.me"));
+
+  const ki = await handler(new Request("https://terfens.me/ki.html"));
+  assert.ok(ki.headers.get("Content-Security-Policy")?.includes("https://schach.terfens.me"));
 
   const ausfluege = await handler(new Request("https://terfens.me/ausfluege.html"));
   assert.ok(ausfluege.headers.get("Content-Security-Policy")?.includes("https://tile.openstreetmap.org"));
+  assert.ok(ausfluege.headers.get("Content-Security-Policy")?.includes("https://schach.terfens.me"));
+
+  const ortsteile = await handler(new Request("https://terfens.me/ortsteile.html"));
+  assert.ok(ortsteile.headers.get("Content-Security-Policy")?.includes("https://schach.terfens.me"));
 
   const admin = await handler(new Request("https://terfens.me/admin.html"));
   assert.equal(admin.headers.get("Cache-Control"), "private, no-store");
