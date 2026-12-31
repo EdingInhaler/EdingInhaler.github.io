@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEdgeHandler, detectWikiAspect, extractWikiSection } from "./worker.js";
+import { cleanSearchQuery, createEdgeHandler, detectWikiAspect, extractWikiSection, filterRelevantWikiHits } from "./worker.js";
 
 test("applies strict HTTP security headers and strips wildcard CORS on HTML", async () => {
   const handler = createEdgeHandler({
@@ -384,4 +384,94 @@ test("strips German umlaut aspects, returns 405 for non-GET /api/*, and protects
   assert.equal(adminSlash.headers.get("X-Robots-Tag"), "noindex, nofollow");
 });
 
+test("cleanSearchQuery strips German question wrappers and /api/web-search filters unrelated Wikipedia hits", async () => {
+  assert.equal(cleanSearchQuery("Ist das BongCloudGambit gut?"), "BongCloudGambit");
+  assert.equal(cleanSearchQuery("Wie gut ist das BongCloudGambit?"), "BongCloudGambit");
+  assert.equal(cleanSearchQuery("Kannst du mir was über Schwaz sagen?"), "Schwaz");
 
+  const handlerBong = createEdgeHandler({
+    fetchFn: async (url) => {
+      const s = String(url);
+      if (s.includes("w/api.php")) {
+        return new Response(
+          JSON.stringify({
+            query: {
+              search: [
+                {
+                  title: "Bongcloud-Angriff",
+                  snippet: "Der <span class=\"searchmatch\">Bongcloud</span>-Angriff ist eine unkonventionelle Schacheröffnung. Bongcloud <span class=\"searchmatch\">Gambit</span>"
+                },
+                {
+                  title: "League of Legends World Championship",
+                  snippet: "Vereinigte Staaten <span class=\"searchmatch\">Cloud</span> 9"
+                },
+                {
+                  title: "Liste der Peel Sessions",
+                  snippet: "Lance <span class=\"searchmatch\">Gambit</span> Trio"
+                }
+              ]
+            }
+          }),
+          { status: 200 }
+        );
+      }
+      if (s.includes("rest_v1/page/summary/Bongcloud-Angriff")) {
+        return new Response(
+          JSON.stringify({
+            title: "Bongcloud-Angriff",
+            extract: "Der Bongcloud-Angriff ist eine unkonventionelle Schacheröffnung.",
+            content_urls: { desktop: { page: "https://de.wikipedia.org/wiki/Bongcloud-Angriff" } }
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response("not found", { status: 404 });
+    }
+  });
+
+  const bongRes = await handlerBong(new Request("https://terfens.me/api/web-search?q=Ist+das+BongCloudGambit+gut%3F"));
+  assert.equal(bongRes.status, 200);
+  const bongData = await bongRes.json();
+  assert.equal(bongData.ok, true);
+  assert.equal(bongData.found, true);
+  assert.equal(bongData.title, "Bongcloud-Angriff");
+  assert.deepEqual(bongData.related, []);
+
+  const filtered = filterRelevantWikiHits(
+    [{ title: "Liste der Peel Sessions", snippet: "Lance Gambit Trio" }],
+    "QuatschWort123",
+    "Ist das QuatschWort123 gut"
+  );
+  assert.deepEqual(filtered, []);
+
+  const handlerMiss = createEdgeHandler({
+    fetchFn: async (url) => {
+      const s = String(url);
+      if (s.includes("w/api.php")) {
+        return new Response(
+          JSON.stringify({
+            query: {
+              search: [
+                {
+                  title: "Liste der Peel Sessions",
+                  snippet: "Lance Gambit Trio"
+                }
+              ]
+            }
+          }),
+          { status: 200 }
+        );
+      }
+      if (s.includes("api.duckduckgo.com")) {
+        return new Response(JSON.stringify({ AbstractText: "", RelatedTopics: [] }), { status: 200 });
+      }
+      return new Response("unexpected summary call", { status: 500 });
+    }
+  });
+
+  const missRes = await handlerMiss(new Request("https://terfens.me/api/web-search?q=Ist+das+QuatschWort123+gut%3F"));
+  assert.equal(missRes.status, 200);
+  const missData = await missRes.json();
+  assert.equal(missData.ok, true);
+  assert.equal(missData.found, false);
+});

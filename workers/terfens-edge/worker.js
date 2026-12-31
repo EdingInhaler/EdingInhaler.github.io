@@ -102,19 +102,131 @@ const OPEN_METEO_URL =
   "https://api.open-meteo.com/v1/forecast?latitude=47.3222&longitude=11.6423&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FVienna&forecast_days=3&forecast_hours=24";
 const WIKI_USER_AGENT = "terfens-me-bot/1.0 (https://terfens.me)";
 
-function cleanSearchQuery(raw) {
+export function cleanSearchQuery(raw) {
   const trimmed = String(raw || "")
     .trim()
     .replace(/[?!.,;:„“"'()[\]{}]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  const stripped = trimmed
+  let stripped = trimmed
     .replace(
-      /^(?:suche\s+(?:bitte\s+)?(?:im\s+internet|web|online|auf\s+wikipedia|bei\s+google)\s+(?:nach\s+)?|schau\s+(?:bitte\s+)?(?:im\s+internet|web|online)\s+(?:nach\s+)?|google\s+|wikipedia\s+|wer\s+ist\s+(?:der|die|das)?\s*|was\s+ist\s+(?:ein|eine|der|die|das)?\s*|wo\s+liegt\s+(?:der|die|das)?\s*|wie\s+hoch\s+ist\s+(?:der|die|das)?\s*|wie\s+gro(?:ß|ss)\s+ist\s+(?:der|die|das)?\s*|wie\s+viele\s+einwohner\s+hat\s+(?:der|die|das)?\s*|erzaehl\s+(?:mir\s+)?(?:etwas\s+)?(?:ueber|über|von)\s+|erzähl\s+(?:mir\s+)?(?:etwas\s+)?(?:über|von)\s+|wann\s+(?:wurde|ist|war)\s+)/i,
+      /^(?:suche\s+(?:bitte\s+)?(?:im\s+internet|web|online|auf\s+wikipedia|bei\s+google)\s+(?:nach\s+)?|schau\s+(?:bitte\s+)?(?:im\s+internet|web|online)\s+(?:nach\s+)?|google\s+|wikipedia\s+|wer\s+(?:ist|war|sind|waren)\s+(?:der|die|das|ein|eine)?\s*|was\s+(?:ist|sind|war|waren|bedeutet|hei(?:ß|ss)t)\s+(?:ein|eine|der|die|das)?\s*|was\s+(?:hältst|haeltst|meinst|denkst)\s+du\s+(?:von|zu|über|ueber)\s+(?:dem|der|den|das|einem|einer)?\s*|wo\s+(?:liegt|ist|sind)\s+(?:der|die|das|ein|eine)?\s*|wie\s+(?:hoch|gro(?:ß|ss)|alt|lang|weit|schnell|gut|schlecht|stark|schwach|sinnvoll|bekannt|teuer)\s+(?:ist|sind|war)\s+(?:der|die|das|ein|eine)?\s*|wie\s+viele\s+einwohner\s+hat\s+(?:der|die|das)?\s*|wie\s+(?:funktioniert|geht|spielt\s+man)\s+(?:der|die|das|ein|eine)?\s*|(?:kannst|könntest|koenntest)\s+du\s+(?:mir\s+)?(?:bitte\s+)?(?:etwas\s+|was\s+)?(?:über|ueber|zu|von)\s+(?:dem|der|den|das)?\s*|(?:erzähl|erzaehl|erklär|erklaer|erkläre|erklaere)\s+(?:mir\s+)?(?:bitte\s+)?(?:etwas\s+|was\s+)?(?:über|ueber|zu|von)?\s*(?:dem|der|den|das)?\s*|kennst\s+du\s+(?:den|die|das|ein|eine)?\s*|(?:ist|sind|war|waren)\s+(?:der|die|das|ein|eine|es)?\s*|wann\s+(?:wurde|ist|war)\s+|warum\s+(?:ist|sind|war|hei(?:ß|ss)t)\s+(?:der|die|das)?\s*)/i,
       ""
     )
     .trim();
+  const withoutTail = stripped
+    .replace(
+      /(?:\s+(?:eigentlich|wirklich|überhaupt|ueberhaupt|sehr|echt|so|noch|heute|denn|bitte|mal|oder\s+nicht|oder\s+schlecht|gut|schlecht|stark|schwach|sinnvoll|nützlich|nuetzlich|spielbar|empfehlenswert|wahr|richtig|falsch|beliebt|bekannt|teuer|gesund|gefährlich|gefaehrlich|erlaubt|verboten|legal|illegal|wichtig|sagen|erklären|erklaeren|erzählen|erzaehlen|beschreiben|wert))+$/i,
+      ""
+    )
+    .trim();
+  if (withoutTail.length >= 2) stripped = withoutTail;
   return stripped.length >= 2 ? stripped : trimmed;
+}
+
+const WIKI_STOPWORDS = new Set([
+  "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer",
+  "ist", "sind", "war", "waren", "wird", "werden", "hat", "haben",
+  "wie", "was", "wer", "wo", "wann", "warum",
+  "gut", "schlecht", "stark", "schwach", "sehr", "echt",
+  "oder", "und", "mit", "von", "für", "fuer", "über", "ueber", "aus", "bei", "auf", "zum", "zur",
+  "nicht", "noch", "schon", "wirklich", "eigentlich", "überhaupt", "ueberhaupt",
+  "bitte", "mir", "dich", "mich", "kann", "kannst", "du", "ich", "wir", "ihr", "sie",
+  "the", "and", "for", "with", "is", "are"
+]);
+
+function extractWikiTokens(text) {
+  const baseSet = new Set();
+  const compoundSet = new Set();
+  const rawWords = String(text || "").split(/[\s\-_\/.,;:!?„“"'()[\]{}]+/).filter(Boolean);
+
+  for (const word of rawWords) {
+    const parts = word
+      .replace(/([a-zäöüß])([A-ZÄÖÜ])/g, "$1 $2")
+      .split(/\s+/)
+      .map((p) => p.toLowerCase())
+      .filter((p) => p.length >= 3 && !WIKI_STOPWORDS.has(p));
+
+    if (parts.length > 1) {
+      const fullLower = word.toLowerCase();
+      if (fullLower.length >= 4 && !WIKI_STOPWORDS.has(fullLower)) {
+        compoundSet.add(fullLower);
+      }
+      for (let i = 0; i < parts.length - 1; i += 1) {
+        const pair = parts[i] + parts[i + 1];
+        if (pair.length >= 4) compoundSet.add(pair);
+      }
+      for (const p of parts) baseSet.add(p);
+    } else {
+      const wLower = word.toLowerCase();
+      if (wLower.length >= 3 && !WIKI_STOPWORDS.has(wLower)) {
+        baseSet.add(wLower);
+      }
+    }
+  }
+
+  return {
+    baseWords: Array.from(baseSet),
+    compoundTokens: Array.from(compoundSet)
+  };
+}
+
+export function filterRelevantWikiHits(rawHits, searchTerm, originalQuery = "") {
+  if (!Array.isArray(rawHits) || rawHits.length === 0) return [];
+
+  const checkText = String(originalQuery || searchTerm || "").toLowerCase();
+  const candidates = checkText.includes("terfens")
+    ? rawHits.filter((h) => {
+        const title = String(h?.title || "").toLowerCase();
+        const snippet = String(h?.snippet || "").toLowerCase();
+        return title.includes("terfens") || snippet.includes("terfens");
+      })
+    : rawHits;
+
+  if (candidates.length === 0) return [];
+
+  const { baseWords, compoundTokens } = extractWikiTokens(searchTerm);
+  if (baseWords.length === 0 && compoundTokens.length === 0) return candidates;
+
+  const asksForList = /\bliste\b/i.test(`${searchTerm} ${originalQuery}`);
+  const tokenMatches = (haystack, tok) =>
+    haystack.includes(tok) || (tok.length >= 7 && haystack.includes(tok.slice(0, 5)));
+
+  const scored = [];
+  for (let idx = 0; idx < candidates.length; idx += 1) {
+    const h = candidates[idx];
+    const titleLower = String(h?.title || "").toLowerCase();
+    const hasSnippet = typeof h?.snippet === "string";
+    const snippetClean = hasSnippet ? h.snippet.replace(/<[^>]+>/g, " ").toLowerCase() : "";
+    const combined = `${titleLower} ${snippetClean}`;
+
+    const titleBaseMatches = baseWords.filter((tok) => tokenMatches(titleLower, tok)).length;
+    const titleCompoundMatches = compoundTokens.filter((tok) => titleLower.includes(tok)).length;
+    const combinedBaseMatches = baseWords.filter((tok) => tokenMatches(combined, tok)).length;
+    const combinedCompoundMatches = compoundTokens.filter((tok) => combined.includes(tok)).length;
+
+    const isGenericList = /^liste\s+(?:der|von)\s+/i.test(titleLower);
+    if (isGenericList && !asksForList && titleBaseMatches === 0 && titleCompoundMatches === 0) {
+      continue;
+    }
+
+    let score = -1;
+    if (titleBaseMatches >= 1 || titleCompoundMatches >= 1) {
+      score = 100 + titleCompoundMatches * 30 + titleBaseMatches * 20 + combinedBaseMatches * 5;
+    } else if (
+      hasSnippet &&
+      (combinedCompoundMatches >= 1 || (baseWords.length >= 2 ? combinedBaseMatches >= 2 : combinedBaseMatches >= 1))
+    ) {
+      score = combinedCompoundMatches * 25 + combinedBaseMatches * 10;
+    }
+
+    if (score >= 0) {
+      scored.push({ hit: h, score, idx });
+    }
+  }
+
+  scored.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+  return scored.map((entry) => entry.hit);
 }
 
 const WIKI_ASPECTS = [
@@ -413,18 +525,34 @@ export function createEdgeHandler({ nowFn = () => Date.now(), fetchFn = (...args
       const wikiSearchUrl =
         `https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(searchTerm)}&srlimit=3&utf8=1&format=json`;
       const wikiSearch = await fetchJsonWithAbort(fetchFn, wikiSearchUrl, { "User-Agent": WIKI_USER_AGENT });
-      const rawHits = Array.isArray(wikiSearch?.query?.search) ? wikiSearch.query.search : [];
-      const qLower = cleaned.toLowerCase();
-      const hits = qLower.includes("terfens")
-        ? rawHits.filter((h) => {
-            const title = String(h?.title || "").toLowerCase();
-            const snippet = String(h?.snippet || "").toLowerCase();
-            return title.includes("terfens") || snippet.includes("terfens");
-          })
-        : rawHits;
+      let rawHits = Array.isArray(wikiSearch?.query?.search) ? wikiSearch.query.search : [];
+      let hits = filterRelevantWikiHits(rawHits, searchTerm, cleaned);
+
+      if (hits.length === 0 && !/\s/.test(searchTerm) && searchTerm.length >= 10) {
+        const splitMatch = searchTerm.match(/^(.{3,})(gambit|angriff|eröffnung|eroeffnung|verteidigung|variante|effekt|syndrom|theorie)$/i);
+        if (splitMatch) {
+          const splitTerm = `${splitMatch[1]} ${splitMatch[2]}`;
+          const retryUrl =
+            `https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(splitTerm)}&srlimit=3&utf8=1&format=json`;
+          const retrySearch = await fetchJsonWithAbort(fetchFn, retryUrl, { "User-Agent": WIKI_USER_AGENT });
+          const retryRaw = Array.isArray(retrySearch?.query?.search) ? retrySearch.query.search : [];
+          const retryHits = filterRelevantWikiHits(retryRaw, splitTerm, cleaned);
+          if (retryHits.length > 0) {
+            rawHits = retryRaw;
+            hits = retryHits;
+          }
+        }
+      }
+
       if (hits.length > 0 && hits[0]?.title) {
         const topTitle = String(hits[0].title);
-        const related = hits.slice(1, 3).map((h) => String(h.title || "")).filter(Boolean);
+        let related = hits.slice(1, 3).map((h) => String(h.title || "")).filter(Boolean);
+        if (related.length === 0 && hits.length === 1) {
+          related = rawHits
+            .filter((h) => h?.title && String(h.title) !== topTitle && typeof h?.snippet !== "string" && !/^liste\s+(?:der|von)\s+/i.test(String(h.title)))
+            .slice(0, 2)
+            .map((h) => String(h.title));
+        }
         const fallbackWikiUrl = `https://de.wikipedia.org/wiki/${encodeURIComponent(topTitle.replace(/\s+/g, "_"))}`;
 
         if (aspect) {
