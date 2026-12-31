@@ -424,7 +424,34 @@ function formatGuessrRoomCode(code) {
   return `${normalized.slice(0, 3)}-${normalized.slice(3, 6)}`;
 }
 
-function sanitizeGuessrNickname(input, fallback = "Terfener") {
+const GUESSR_DEFAULT_NICKS = [
+  "Terfner",
+  "Vomperbachler",
+  "Weißlahner",
+  "Umlberger",
+  "Neu-Terfner",
+  "Maria-Larch",
+  "Schluchter",
+  "Eggener",
+  "Inntaler",
+  "Karwendler",
+  "Badesee-Fan",
+  "Larch-Späher",
+  "Eichat-Kenner",
+  "Planeten-Läufer",
+  "Dorf-Späher",
+  "Vomper-Blick"
+];
+
+function pickRandomGuessrNickname(exclude = "", rng = Math.random) {
+  const excludeKey = String(exclude || "").trim().toLowerCase();
+  const pool = GUESSR_DEFAULT_NICKS.filter((name) => name.toLowerCase() !== excludeKey);
+  const list = pool.length > 0 ? pool : GUESSR_DEFAULT_NICKS;
+  const idx = Math.floor(rng() * list.length);
+  return list[Math.max(0, Math.min(list.length - 1, idx))] || "Terfner";
+}
+
+function sanitizeGuessrNickname(input, fallback = "Terfner") {
   if (typeof input !== "string") return fallback;
   const cleaned = input
     .replace(/[\u0000-\u001F\u007F]/g, "")
@@ -467,6 +494,7 @@ function initTerfensGuessr() {
   const dailyBoardStatusEl = document.getElementById("daily-board-status");
   const dailyBoardListEl = document.getElementById("daily-board-list");
   const nickInputEl = document.getElementById("guessr-nick-input");
+  const nickShuffleBtn = document.getElementById("guessr-nick-shuffle-btn");
   const duelInviteBannerEl = document.getElementById("duel-invite-banner");
   const duelCreateBtn = document.getElementById("duel-create-btn");
   const duelJoinCodeEl = document.getElementById("duel-join-code");
@@ -523,6 +551,7 @@ function initTerfensGuessr() {
   const summaryRoundListEl = document.getElementById("summary-round-list");
   const dailySubmitBoxEl = document.getElementById("daily-submit-box");
   const dailySubmitNickEl = document.getElementById("daily-submit-nick");
+  const dailyNickShuffleBtn = document.getElementById("daily-nick-shuffle-btn");
   const dailySubmitBtn = document.getElementById("daily-submit-btn");
   const dailySubmitStatusEl = document.getElementById("daily-submit-status");
   const summaryDailyBoardEl = document.getElementById("summary-daily-board");
@@ -1162,17 +1191,32 @@ function initTerfensGuessr() {
   function readSavedNick() {
     try {
       const raw = localStorage.getItem(GUESSR_CONFIG.NICK_KEY);
-      if (raw) return sanitizeGuessrNickname(raw, "Terfener");
+      if (raw) {
+        const cleaned = sanitizeGuessrNickname(raw, "");
+        if (cleaned && cleaned.toLowerCase() !== "terfener") return cleaned;
+      }
     } catch (_) {}
-    return "Terfener";
+    return saveNick(pickRandomGuessrNickname());
   }
 
   function saveNick(val) {
-    const clean = sanitizeGuessrNickname(val, "Terfener");
+    const clean = sanitizeGuessrNickname(val, "Terfner");
     try {
       localStorage.setItem(GUESSR_CONFIG.NICK_KEY, clean);
     } catch (_) {}
     return clean;
+  }
+
+  function syncNickInputs(nick) {
+    if (nickInputEl) nickInputEl.value = nick;
+    if (dailySubmitNickEl) dailySubmitNickEl.value = nick;
+  }
+
+  function shuffleNickname(sourceInputEl) {
+    const current = sourceInputEl && sourceInputEl.value ? sourceInputEl.value : readSavedNick();
+    const nextNick = saveNick(pickRandomGuessrNickname(current));
+    syncNickInputs(nextNick);
+    return nextNick;
   }
 
   function renderDailyRankList(listEl, entries) {
@@ -1840,12 +1884,24 @@ function initTerfensGuessr() {
   dailyBoardLoadBtn?.addEventListener("click", fetchDailyLeaderboard);
   dailySubmitBtn?.addEventListener("click", submitDailyScoreToServer);
 
+  const initialNick = readSavedNick();
+  syncNickInputs(initialNick);
   if (nickInputEl) {
-    nickInputEl.value = readSavedNick();
     nickInputEl.addEventListener("change", () => {
-      nickInputEl.value = saveNick(nickInputEl.value);
+      syncNickInputs(saveNick(nickInputEl.value));
     });
   }
+  if (dailySubmitNickEl) {
+    dailySubmitNickEl.addEventListener("change", () => {
+      syncNickInputs(saveNick(dailySubmitNickEl.value));
+    });
+  }
+  nickShuffleBtn?.addEventListener("click", () => {
+    shuffleNickname(nickInputEl);
+  });
+  dailyNickShuffleBtn?.addEventListener("click", () => {
+    shuffleNickname(dailySubmitNickEl);
+  });
 
   if (duelJoinCodeEl) {
     duelJoinCodeEl.addEventListener("input", () => {

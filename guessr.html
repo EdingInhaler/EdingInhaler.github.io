@@ -249,7 +249,10 @@
           <div class="guessr-duel-form">
             <div class="guessr-input-row">
               <label for="guessr-nick-input" class="guessr-field-label">Dein Spitzname (max. 16 Zeichen)</label>
-              <input type="text" id="guessr-nick-input" class="guessr-text-input" maxlength="16" autocomplete="username" placeholder="Terfener">
+              <div class="guessr-nick-inline">
+                <input type="text" id="guessr-nick-input" class="guessr-text-input" maxlength="16" autocomplete="username" placeholder="Terfner">
+                <button type="button" id="guessr-nick-shuffle-btn" class="btn btn-secondary guessr-nick-shuffle-btn" title="Anderen Terfens-Namen würfeln" aria-label="Spitzname tauschen">🎲 Tauschen</button>
+              </div>
             </div>
             <div class="guessr-duel-actions-split">
               <button type="button" id="duel-create-btn" class="btn btn-primary">Duell-Raum erstellen</button>
@@ -464,7 +467,8 @@
             <h3>In heutige Terfens-Tagesrangliste eintragen</h3>
             <div class="guessr-daily-submit-row">
               <label for="daily-submit-nick" class="sr-only">Spitzname für Tagesrangliste</label>
-              <input type="text" id="daily-submit-nick" class="guessr-text-input" maxlength="16" placeholder="Dein Spitzname">
+              <input type="text" id="daily-submit-nick" class="guessr-text-input" maxlength="16" placeholder="Terfner">
+              <button type="button" id="daily-nick-shuffle-btn" class="btn btn-secondary guessr-nick-shuffle-btn" title="Anderen Terfens-Namen würfeln" aria-label="Spitzname tauschen">🎲 Tauschen</button>
               <button type="button" id="daily-submit-btn" class="btn btn-primary">Score eintragen</button>
             </div>
             <p id="daily-submit-status" class="guessr-online-status"></p>

@@ -868,6 +868,20 @@ const unitOk = vm.runInContext(`(() => {
   if (cleanNick.includes("<") || cleanNick.includes(">") || Array.from(cleanNick).length > 16) {
     throw new Error("sanitizeGuessrNickname fehlerhaft: " + cleanNick);
   }
+  if (sanitizeGuessrNickname("") !== "Terfner") {
+    throw new Error("sanitizeGuessrNickname Fallback muss Terfner sein");
+  }
+  if (!Array.isArray(GUESSR_DEFAULT_NICKS) || GUESSR_DEFAULT_NICKS.length < 10 || !GUESSR_DEFAULT_NICKS.includes("Terfner")) {
+    throw new Error("GUESSR_DEFAULT_NICKS fehlerhaft");
+  }
+  for (const nick of GUESSR_DEFAULT_NICKS) {
+    if (Array.from(nick).length > 16) {
+      throw new Error("GUESSR_DEFAULT_NICKS Eintrag zu lang (>16 Zeichen): " + nick);
+    }
+  }
+  if (pickRandomGuessrNickname("Terfner") === "Terfner") {
+    throw new Error("pickRandomGuessrNickname sollte ausgeschlossenen Namen überspringen");
+  }
   if (buildGuessrDuelInviteUrl("k7p-4m9", "https://terfens.me/") !== "https://terfens.me/guessr.html?room=K7P4M9") {
     throw new Error("buildGuessrDuelInviteUrl fehlerhaft");
   }

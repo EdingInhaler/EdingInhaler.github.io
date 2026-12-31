@@ -1029,6 +1029,23 @@
   gap: 0.35rem;
 }
 
+.guessr-nick-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.55rem;
+}
+
+.guessr-nick-inline .guessr-text-input {
+  flex: 1 1 180px;
+}
+
+.guessr-nick-shuffle-btn {
+  min-height: 44px;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
 .guessr-field-label {
   font-size: 0.8rem;
   font-weight: 600;
