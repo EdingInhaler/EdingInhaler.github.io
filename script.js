@@ -2152,14 +2152,17 @@ function computeWeeklyLeague(lists) {
 }
 
 async function fetchHallOfFame() {
+  const today = getViennaTodayKey();
   const [guessrData, schachData, besiData, odysseyData] = await Promise.all([
-    fetchJsonWithTimeout("https://guessr-api.terfens.me/api/leaderboard"),
+    fetchJsonWithTimeout(`https://guessr-api.terfens.me/api/daily-leaderboard?date=${encodeURIComponent(today)}`),
     fetchJsonWithTimeout("https://schach.terfens.me/api/leaderboard?category=blitz"),
     fetchJsonWithTimeout("https://besirunner.terfens.me/api/leaderboard"),
     fetchJsonWithTimeout("https://odyssey9.terfens.me/api/highscores")
   ]);
 
-  const guessrList = Array.isArray(guessrData?.items) ? guessrData.items : (Array.isArray(guessrData) ? guessrData : []);
+  const guessrList = Array.isArray(guessrData?.entries)
+    ? guessrData.entries
+    : (Array.isArray(guessrData?.items) ? guessrData.items : (Array.isArray(guessrData) ? guessrData : []));
   const schachList = Array.isArray(schachData?.items) ? schachData.items : [];
   const besiList = Array.isArray(besiData?.solo) ? besiData.solo : [];
   const odysseyList = Array.isArray(odysseyData?.items) ? odysseyData.items : [];
@@ -2173,7 +2176,7 @@ async function fetchHallOfFame() {
     {
       id: "guessr",
       game: "TerfensGuessr",
-      leader: guessrTop?.name || guessrTop?.username || "–",
+      leader: guessrTop?.nickname || guessrTop?.name || guessrTop?.username || "–",
       score: Number.isFinite(Number(guessrTop?.score)) ? `${Math.round(Number(guessrTop.score)).toLocaleString("de-AT")} Pkt.` : "Kein Abruf",
       url: "guessr.html"
     },
@@ -2206,7 +2209,7 @@ async function fetchHallOfFame() {
     { game: "Schach", items: schachList, getName: (x) => x?.username },
     { game: "BESI", items: besiList, getName: (x) => x?.name },
     { game: "Odyssey 9", items: odysseyList, getName: (x) => x?.name },
-    { game: "Guessr", items: guessrList, getName: (x) => x?.name || x?.username }
+    { game: "Guessr", items: guessrList, getName: (x) => x?.nickname || x?.name || x?.username }
   ]);
   return entries;
 }

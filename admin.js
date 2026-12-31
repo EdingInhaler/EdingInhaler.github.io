@@ -3378,18 +3378,48 @@ document.addEventListener("DOMContentLoaded", () => {
   if (kpisEl && lbBody) {
     let loadedOnce = false;
 
+    const getViennaTodayKey = () => {
+      try {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Europe/Vienna",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).formatToParts(new Date());
+        const map = {};
+        for (const p of parts) map[p.type] = p.value;
+        if (map.year && map.month && map.day) return `${map.year}-${map.month}-${map.day}`;
+      } catch {}
+      return new Date().toISOString().slice(0, 10);
+    };
+
+    const fmtDist = (meters) => {
+      const n = Number(meters);
+      if (!Number.isFinite(n) || n < 0) return "";
+      return n >= 1000 ? `${(n / 1000).toFixed(2).replace(".", ",")} km` : `${Math.round(n)} m`;
+    };
+
     const loadGuessr = async () => {
       loadedOnce = true;
       if (statusMsg) { statusMsg.textContent = ""; statusMsg.classList.remove("is-error"); }
+      const today = getViennaTodayKey();
       const t0 = Date.now();
-      let data = null;
-      try {
-        const res = await fetch(`${GUESSR_BASE}/api/leaderboard`, { cache: "no-store" });
-        if (res.ok) data = await res.json().catch(() => null);
-      } catch {}
+      let dailyData = null;
+      let liveData = null;
+      await Promise.all([
+        fetch(`${GUESSR_BASE}/api/daily-leaderboard?date=${encodeURIComponent(today)}`, { cache: "no-store" })
+          .then(async (res) => { if (res.ok) dailyData = await res.json().catch(() => null); })
+          .catch(() => {}),
+        fetch(`${GUESSR_BASE}/api/terfens-live`, { cache: "no-store" })
+          .then(async (res) => { if (res.ok) liveData = await res.json().catch(() => null); })
+          .catch(() => {})
+      ]);
       const latMs = Date.now() - t0;
-      const items = Array.isArray(data?.items) ? data.items : (Array.isArray(data) ? data : []);
-      if (data) {
+      const isOnline = Boolean(dailyData || liveData?.ok);
+      const items = Array.isArray(dailyData?.entries)
+        ? dailyData.entries
+        : (Array.isArray(dailyData?.items) ? dailyData.items : []);
+      if (isOnline) {
         setPill("online", `Guessr online (${latMs} ms)`);
       } else {
         setPill("offline", "Guessr offline / Schlafmodus");
@@ -3399,11 +3429,12 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
       const top = items[0];
+      const topName = top?.nickname || top?.name || top?.username || "–";
       const cards = [
-        ["Status", data ? "Online" : "Offline", data ? `Latenz: ${latMs} ms` : "–"],
-        ["Einträge", String(items.length), "Bestenliste"],
-        ["#1 Rekord", top && Number.isFinite(Number(top.score)) ? `${Math.round(Number(top.score)).toLocaleString("de-AT")} Pkt.` : "–", top?.name || top?.username || "–"],
-        ["API", "guessr-api", "Read-Only"]
+        ["Status", isOnline ? "Online" : "Offline", isOnline ? `Latenz: ${latMs} ms` : "–"],
+        ["Einträge heute", String(items.length), today],
+        ["#1 Tagesrekord", top && Number.isFinite(Number(top.score)) ? `${Math.round(Number(top.score)).toLocaleString("de-AT")} Pkt.` : "–", topName],
+        ["API", "guessr-api", liveData?.ok ? "Live + Daily" : "Daily-Rangliste"]
       ];
       kpisEl.replaceChildren(
         ...cards.map(([label, val, sub]) =>
@@ -3415,17 +3446,20 @@ document.addEventListener("DOMContentLoaded", () => {
         )
       );
       if (!items.length) {
-        lbBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "4", text: data ? "Keine Einträge vorhanden." : "Nicht erreichbar." })]));
+        lbBody.replaceChildren(el("tr", {}, [el("td", { colSpan: "4", text: isOnline ? "Heute noch keine Einträge vorhanden." : "Nicht erreichbar." })]));
       } else {
         lbBody.replaceChildren(
-          ...items.slice(0, 15).map((entry, idx) =>
-            el("tr", {}, [
-              el("td", { "data-label": "Rang", text: `#${idx + 1}` }),
-              el("td", { "data-label": "Spieler" }, [el("strong", { text: entry.name || entry.username || "–" })]),
+          ...items.slice(0, 15).map((entry, idx) => {
+            const dist = fmtDist(entry.totalDistanceM);
+            const diff = entry.difficulty || entry.mode || "Classic";
+            const meta = [diff, dist].filter(Boolean).join(" · ");
+            return el("tr", {}, [
+              el("td", { "data-label": "Rang", text: `#${entry.rank || idx + 1}` }),
+              el("td", { "data-label": "Spieler" }, [el("strong", { text: entry.nickname || entry.name || entry.username || "–" })]),
               el("td", { "data-label": "Punkte", text: Number.isFinite(Number(entry.score)) ? Math.round(Number(entry.score)).toLocaleString("de-AT") : "–" }),
-              el("td", { "data-label": "Modus / Datum", text: `${entry.mode || "Classic"}${entry.createdAt ? ` · ${new Date(entry.createdAt).toLocaleDateString("de-AT")}` : ""}` })
-            ])
-          )
+              el("td", { "data-label": "Modus / Datum", text: meta })
+            ]);
+          })
         );
       }
     };
@@ -3438,19 +3472,33 @@ document.addEventListener("DOMContentLoaded", () => {
       if (e.detail?.project === "guessr") loadGuessr();
     });
 
-    fetch(`${GUESSR_BASE}/api/leaderboard`, { cache: "no-store" })
+    fetch(`${GUESSR_BASE}/api/terfens-live`, { cache: "no-store" })
       .then((res) => {
-        if (res.ok) setPill("online", "Guessr online");
-        else setPill("offline", "Guessr offline / Schlafmodus");
+        if (res.ok) {
+          setPill("online", "Guessr online");
+          return null;
+        }
+        return fetch(`${GUESSR_BASE}/api/daily-leaderboard?date=${encodeURIComponent(getViennaTodayKey())}`, { cache: "no-store" })
+          .then((r2) => {
+            if (r2.ok) setPill("online", "Guessr online");
+            else setPill("offline", "Guessr offline / Schlafmodus");
+          });
       })
-      .catch(() => setPill("offline", "Guessr offline / Schlafmodus"));
+      .catch(() => {
+        fetch(`${GUESSR_BASE}/api/daily-leaderboard?date=${encodeURIComponent(getViennaTodayKey())}`, { cache: "no-store" })
+          .then((r2) => {
+            if (r2.ok) setPill("online", "Guessr online");
+            else setPill("offline", "Guessr offline / Schlafmodus");
+          })
+          .catch(() => setPill("offline", "Guessr offline / Schlafmodus"));
+      });
   }
 
   // Diagnostic report copy button
   diagBtn?.addEventListener("click", async () => {
     const readText = (id) => (document.getElementById(id)?.textContent || "unbekannt").trim();
     const lines = [
-      `Terfens Admin-Zentrale Diagnose (PWA v54) — ${new Date().toLocaleString("de-AT")}`,
+      `Terfens Admin-Zentrale Diagnose (PWA v55) — ${new Date().toLocaleString("de-AT")}`,
       `- Schach: ${readText("hub-server-status-text")}`,
       `- Chat: ${readText("hub-chat-status-text")}`,
       `- BESI Super Run: ${readText("hub-besi-status-text")}`,
