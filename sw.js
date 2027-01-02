@@ -1,4 +1,4 @@
-const CACHE_NAME = "terfens-static-v60";
+const CACHE_NAME = "terfens-static-v61";
 const PRECACHE_URLS = [
   "/index.html",
   "/ortsteile.html",
@@ -39,6 +39,7 @@ const PRECACHE_URLS = [
   "/ki/engine.mjs",
   "/ki/knowledge.json",
   "/gta/engine.mjs",
+  "/gta/renderer3d.mjs",
   "/zeitreise/engine.mjs",
   "/zeitreise/data/photos.json",
   "/wort/engine.mjs",

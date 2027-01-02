@@ -23,6 +23,12 @@ import {
   stepVehiclePhysics,
   worldToLatLng
 } from "./gta/engine.mjs";
+import {
+  CAMERA_LABELS,
+  CAMERA_MODES,
+  createWebGLRenderer,
+  projectWorldToScreen
+} from "./gta/renderer3d.mjs";
 
 const BOUNDARY_URL = "./assets/data/terfens-boundary.json";
 const SPOTS_URL = "./assets/data/terfens-spots.json";
@@ -310,10 +316,13 @@ function initGrandTheftTerfens() {
   const introEl = document.getElementById("gta-intro");
   const stageEl = document.getElementById("gta-stage");
   const canvas = document.getElementById("gta-canvas");
+  const overlayCanvas = document.getElementById("gta-overlay-canvas");
   const radarCanvas = document.getElementById("gta-radar");
   if (!introEl || !stageEl || !canvas || !radarCanvas) return;
 
-  const ctx = canvas.getContext("2d");
+  const renderer3d = createWebGLRenderer(canvas);
+  const ctx = renderer3d ? null : canvas.getContext("2d");
+  const overlayCtx = overlayCanvas ? overlayCanvas.getContext("2d") : null;
   const radarCtx = radarCanvas.getContext("2d");
 
   const startBtn = document.getElementById("gta-start-btn");
@@ -332,6 +341,7 @@ function initGrandTheftTerfens() {
   const hudNitroBarEl = document.getElementById("gta-hud-nitro-bar");
 
   const phoneBtn = document.getElementById("gta-phone-btn");
+  const camBtn = document.getElementById("gta-cam-btn");
   const roadBtn = document.getElementById("gta-road-btn");
   const timeBtn = document.getElementById("gta-time-btn");
   const soundBtn = document.getElementById("gta-sound-btn");
@@ -353,8 +363,10 @@ function initGrandTheftTerfens() {
   const phoneBodyEl = document.getElementById("gta-phone-body");
   const phoneTabs = Array.from(document.querySelectorAll("[data-phone-tab]"));
 
-  const joystickEl = document.getElementById("gta-joystick");
-  const joystickKnobEl = document.getElementById("gta-joystick-knob");
+  const steerPadEl = document.getElementById("gta-steer-pad");
+  const steerLeftEl = document.getElementById("gta-btn-left");
+  const steerRightEl = document.getElementById("gta-btn-right");
+  const steerThumbEl = document.getElementById("gta-steer-thumb");
   const touchGasBtn = document.getElementById("gta-btn-gas");
   const touchBrakeBtn = document.getElementById("gta-btn-brake");
   const touchDriftBtn = document.getElementById("gta-btn-drift");
@@ -380,6 +392,7 @@ function initGrandTheftTerfens() {
   // World data (real Terfens coordinates)
   let boundaryWorld = [];
   let roadPointsWorld = [];
+  const treesWorld = [];
   const landmarksWorld = GTA_LANDMARKS.map((lm) => {
     const pos = latLngToWorld(lm.lat, lm.lng);
     return { ...lm, x: pos.x, y: pos.y };
@@ -425,6 +438,8 @@ function initGrandTheftTerfens() {
   const cam = {
     x: player.x,
     y: player.y,
+    yaw: 0,
+    modeIdx: 0,
     pxPerMeter: 3.8
   };
 
@@ -438,10 +453,9 @@ function initGrandTheftTerfens() {
 
   const keys = new Set();
   const touchState = {
-    joyActive: false,
-    joyId: null,
-    joyX: 0,
-    joyY: 0,
+    steerActive: false,
+    steerId: null,
+    steer: 0,
     gas: false,
     brake: false,
     drift: false,
@@ -481,6 +495,7 @@ function initGrandTheftTerfens() {
       lateralSlip: 0,
       isDrifting: false,
       isBoosting: false,
+      steerAngle: 0,
       nitro: 100,
       hp: def.hp,
       maxHp: def.hp,
@@ -569,6 +584,7 @@ function initGrandTheftTerfens() {
       player.vehicle.vx = 0;
       player.vehicle.vy = 0;
       player.vehicle.speed = 0;
+      player.vehicle.steerAngle = 0;
       player.vehicle.z = 0;
       player.vehicle.vz = 0;
       player.vehicle.jumpStart = null;
@@ -581,8 +597,38 @@ function initGrandTheftTerfens() {
     showToast("Zurück auf der Straße", 1.8);
   };
 
+  const seedTrees = () => {
+    treesWorld.length = 0;
+    const hubs = ["marialarch", "weisslahn", "umlberg", "dorfplatz", "hausamkopf", "vomperbach", "garage"];
+    let seed = 61231337;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < 95; i += 1) {
+      const lm = landmarksWorld.find((l) => l.id === hubs[i % hubs.length]) || landmarksWorld[0];
+      const ang = rand() * Math.PI * 2;
+      const dist = 28 + rand() * 195;
+      const tx = lm.x + Math.cos(ang) * dist;
+      const ty = lm.y + Math.sin(ang) * dist;
+      if (isPointInWater(tx, ty)) continue;
+      // Avoid spawning trees right on top of landmarks or known road points
+      let tooClose = false;
+      for (let j = 0; j < landmarksWorld.length; j += 1) {
+        if (Math.hypot(tx - landmarksWorld[j].x, ty - landmarksWorld[j].y) < 18) { tooClose = true; break; }
+      }
+      if (tooClose) continue;
+      for (let j = 0; j < roadPointsWorld.length; j += 4) {
+        if (Math.hypot(tx - roadPointsWorld[j].x, ty - roadPointsWorld[j].y) < 14) { tooClose = true; break; }
+      }
+      if (tooClose) continue;
+      treesWorld.push({ x: tx, y: ty, h: 7.5 + rand() * 5.5, a: rand() * Math.PI * 2 });
+    }
+  };
+
   const seedWorldVehicles = () => {
     vehicles.length = 0;
+    seedTrees();
 
     for (const def of GTA_VEHICLES) {
       if (!def.spawnLandmarkId) continue;
@@ -716,6 +762,7 @@ function initGrandTheftTerfens() {
         player.vehicle.vx = 0;
         player.vehicle.vy = 0;
         player.vehicle.speed = 0;
+        player.vehicle.steerAngle = 0;
         player.vehicle.z = 0;
         player.vehicle.vz = 0;
         player.vehicle.jumpStart = null;
@@ -797,6 +844,7 @@ function initGrandTheftTerfens() {
       player.vehicle.vx = 0;
       player.vehicle.vy = 0;
       player.vehicle.speed = 0;
+      player.vehicle.steerAngle = 0;
       player.vehicle.z = 0;
       player.vehicle.vz = 0;
       player.vehicle.jumpStart = null;
@@ -1076,9 +1124,16 @@ function initGrandTheftTerfens() {
     const rect = stageEl.getBoundingClientRect();
     const w = Math.max(320, Math.round(rect.width));
     const h = Math.max(320, Math.round(rect.height));
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (ctx) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    if (overlayCanvas && overlayCtx) {
+      overlayCanvas.width = Math.round(w * dpr);
+      overlayCanvas.height = Math.round(h * dpr);
+      overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
   };
 
   const getControlsInput = () => {
@@ -1089,11 +1144,8 @@ function initGrandTheftTerfens() {
     if (keys.has("KeyA") || keys.has("ArrowLeft")) steer -= 1;
     if (keys.has("KeyD") || keys.has("ArrowRight")) steer += 1;
 
-    if (touchState.joyActive) {
-      steer += touchState.joyX;
-      if (!touchState.gas && !touchState.brake && Math.abs(touchState.joyY) > 0.2) {
-        throttle -= touchState.joyY;
-      }
+    if (touchState.steerActive) {
+      steer += touchState.steer;
     }
 
     return {
@@ -1182,25 +1234,51 @@ function initGrandTheftTerfens() {
         if (surf !== "road" && surf !== "unknown") {
           const oldSurf = sampleWorldSurface(oldX, oldY);
           if (oldSurf === "road") {
+            const dxMove = v.x - oldX;
+            const dyMove = v.y - oldY;
+            const moveLen = Math.hypot(dxMove, dyMove);
             if (sampleWorldSurface(v.x, oldY) === "road") {
               v.y = oldY;
               v.vy *= -0.15;
             } else if (sampleWorldSurface(oldX, v.y) === "road") {
               v.x = oldX;
               v.vx *= -0.15;
+            } else if (moveLen > 0.02) {
+              // Try two smooth angled slides (±0.45 rad) along curved/diagonal roads
+              const baseAng = Math.atan2(dyMove, dxMove);
+              const alt1X = oldX + Math.cos(baseAng + 0.45) * moveLen * 0.9;
+              const alt1Y = oldY + Math.sin(baseAng + 0.45) * moveLen * 0.9;
+              const alt2X = oldX + Math.cos(baseAng - 0.45) * moveLen * 0.9;
+              const alt2Y = oldY + Math.sin(baseAng - 0.45) * moveLen * 0.9;
+              if (sampleWorldSurface(alt1X, alt1Y) === "road") {
+                v.x = alt1X;
+                v.y = alt1Y;
+                v.vx *= 0.88;
+                v.vy *= 0.88;
+              } else if (sampleWorldSurface(alt2X, alt2Y) === "road") {
+                v.x = alt2X;
+                v.y = alt2Y;
+                v.vx *= 0.88;
+                v.vy *= 0.88;
+              } else {
+                const impact = v.speed;
+                v.x = oldX;
+                v.y = oldY;
+                v.vx *= -0.25;
+                v.vy *= -0.25;
+                if (surf === "building" && impact > 8) {
+                  sound.playCrash();
+                  spawnParticles(v.x, v.y, "#f6c453", 6, 5);
+                  v.hp = Math.max(0, v.hp - Math.round(impact * 0.55));
+                } else if (surf === "water") {
+                  spawnParticles(v.x, v.y, "#38bdf8", 3, 4);
+                }
+              }
             } else {
-              const impact = v.speed;
               v.x = oldX;
               v.y = oldY;
-              v.vx *= -0.25;
-              v.vy *= -0.25;
-              if (surf === "building" && impact > 8) {
-                sound.playCrash();
-                spawnParticles(v.x, v.y, "#f6c453", 6, 5);
-                v.hp = Math.max(0, v.hp - Math.round(impact * 0.55));
-              } else if (surf === "water") {
-                spawnParticles(v.x, v.y, "#38bdf8", 3, 4);
-              }
+              v.vx *= -0.2;
+              v.vy *= -0.2;
             }
             v.speed = Math.hypot(v.vx, v.vy);
           } else if (surf === "building") {
@@ -1309,22 +1387,34 @@ function initGrandTheftTerfens() {
 
       sound.updateEngine(true, v.speed / v.def.maxSpeed, v.isBoosting);
     } else {
-      let mx = 0;
-      let my = 0;
-      if (keys.has("KeyW") || keys.has("ArrowUp")) my -= 1;
-      if (keys.has("KeyS") || keys.has("ArrowDown")) my += 1;
-      if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
-      if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
-      if (touchState.joyActive) {
-        mx += touchState.joyX;
-        my += touchState.joyY;
-      }
       const footOldX = player.x;
       const footOldY = player.y;
-      const len = Math.hypot(mx, my);
+      let moveX = 0;
+      let moveY = 0;
+      if (renderer3d && CAMERA_MODES[cam.modeIdx] !== "bird") {
+        let turn = 0;
+        let walk = 0;
+        if (keys.has("KeyW") || keys.has("ArrowUp") || touchState.gas) walk += 1;
+        if (keys.has("KeyS") || keys.has("ArrowDown") || touchState.brake) walk -= 1;
+        if (keys.has("KeyA") || keys.has("ArrowLeft")) turn -= 1;
+        if (keys.has("KeyD") || keys.has("ArrowRight")) turn += 1;
+        if (touchState.steerActive) turn += touchState.steer;
+        player.angle += Math.max(-1, Math.min(1, turn)) * 2.8 * dt;
+        const clampedWalk = Math.max(-1, Math.min(1, walk));
+        moveX = Math.cos(player.angle) * clampedWalk;
+        moveY = Math.sin(player.angle) * clampedWalk;
+      } else {
+        if (keys.has("KeyW") || keys.has("ArrowUp") || touchState.gas) moveY -= 1;
+        if (keys.has("KeyS") || keys.has("ArrowDown") || touchState.brake) moveY += 1;
+        if (keys.has("KeyA") || keys.has("ArrowLeft")) moveX -= 1;
+        if (keys.has("KeyD") || keys.has("ArrowRight")) moveX += 1;
+        if (touchState.steerActive) moveX += touchState.steer;
+        if (Math.hypot(moveX, moveY) > 0.1) player.angle = Math.atan2(moveY, moveX);
+      }
+      const len = Math.hypot(moveX, moveY);
       if (len > 0.1) {
-        const nx = mx / Math.max(1, len);
-        const ny = my / Math.max(1, len);
+        const nx = moveX / Math.max(1, len);
+        const ny = moveY / Math.max(1, len);
         const spd = input.boost ? player.onFootSpeed * 1.45 : player.onFootSpeed;
         player.x += nx * spd * dt;
         player.y += ny * spd * dt;
@@ -1341,7 +1431,6 @@ function initGrandTheftTerfens() {
             player.y = footOldY;
           }
         }
-        player.angle = Math.atan2(ny, nx);
         player.speed = Math.hypot(player.x - footOldX, player.y - footOldY) / Math.max(0.001, dt);
       } else {
         player.speed = 0;
@@ -1619,7 +1708,7 @@ function initGrandTheftTerfens() {
       if (tireMarks[i].life <= 0) tireMarks.splice(i, 1);
     }
 
-    // Smooth camera follow
+    // Smooth camera follow (3D chase yaw + 2D look-ahead fallback)
     const targetZoom = player.vehicle ? Math.max(2.35, 3.85 - (player.speed / 38) * 1.35) : 4.2;
     cam.pxPerMeter += (targetZoom - cam.pxPerMeter) * Math.min(1, dt * 4.5);
     const lookAhead = player.vehicle ? Math.min(28, player.speed * 0.9) : 0;
@@ -1627,6 +1716,13 @@ function initGrandTheftTerfens() {
     const ty = player.y + Math.sin(player.angle) * lookAhead;
     cam.x += (tx - cam.x) * Math.min(1, dt * 7);
     cam.y += (ty - cam.y) * Math.min(1, dt * 7);
+
+    let yawDiff = player.angle - cam.yaw;
+    while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+    while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    const reversing = player.vehicle && player.vehicle.forwardSpeed < -1.0;
+    const yawRate = player.vehicle ? (reversing ? 1.4 : 6.5) : 9.0;
+    cam.yaw += yawDiff * Math.min(1, dt * yawRate);
   };
 
   /* ==================== Drawing ==================== */
@@ -2050,18 +2146,100 @@ function initGrandTheftTerfens() {
     }
   };
 
+  const renderOverlay = (proj) => {
+    if (!overlayCtx || !overlayCanvas) return;
+    const viewW = stageEl.clientWidth || 800;
+    const viewH = stageEl.clientHeight || 600;
+    overlayCtx.clearRect(0, 0, viewW, viewH);
+    if (!proj || !proj.viewProj) return;
+
+    // 1. Projected 3D landmark badges within 420m
+    overlayCtx.font = "700 11px Plus Jakarta Sans, sans-serif";
+    overlayCtx.textBaseline = "middle";
+    for (const lm of landmarksWorld) {
+      const dist = Math.hypot(lm.x - player.x, lm.y - player.y);
+      if (dist > 420) continue;
+      const heightY = lm.id === "kirche" || lm.id === "marialarch" || lm.id === "vomperbach" ? 21 : lm.id === "feuerwehr" || lm.id === "ff_vomperbach" ? 15 : 10.5;
+      const p = projectWorldToScreen(lm.x, heightY, lm.y, proj.viewProj, viewW, viewH);
+      if (!p.visible || p.x < -40 || p.x > viewW + 40 || p.y < 16 || p.y > viewH - 20) continue;
+      const label = `${lm.icon} ${lm.shortName} · ${Math.round(dist)} m`;
+      const tw = overlayCtx.measureText(label).width;
+      const bx = p.x - tw / 2 - 8;
+      const by = p.y - 11;
+      overlayCtx.fillStyle = "rgba(12, 18, 15, 0.82)";
+      overlayCtx.strokeStyle = lm.isGarage ? "#f6c453" : "rgba(255, 255, 255, 0.25)";
+      overlayCtx.lineWidth = 1.2;
+      overlayCtx.beginPath();
+      overlayCtx.roundRect(bx, by, tw + 16, 22, 11);
+      overlayCtx.fill();
+      overlayCtx.stroke();
+      overlayCtx.fillStyle = "#f4f7f5";
+      overlayCtx.fillText(label, p.x - tw / 2, p.y);
+    }
+
+    // 2. Active mission checkpoint badge + top-center compass arrow
+    if (activeMission) {
+      const step = activeMission.def.steps[activeMission.stepIndex];
+      const targetW = latLngToWorld(step.lat, step.lng);
+      const dist = Math.hypot(targetW.x - player.x, targetW.y - player.y);
+      const pt = projectWorldToScreen(targetW.x, 12, targetW.y, proj.viewProj, viewW, viewH);
+      if (pt.visible && pt.x > 0 && pt.x < viewW && pt.y > 0 && pt.y < viewH) {
+        const badge = `🎯 ${Math.round(dist)} m`;
+        const bw = overlayCtx.measureText(badge).width;
+        overlayCtx.fillStyle = "rgba(246, 196, 83, 0.94)";
+        overlayCtx.beginPath();
+        overlayCtx.roundRect(pt.x - bw / 2 - 9, pt.y - 12, bw + 18, 24, 12);
+        overlayCtx.fill();
+        overlayCtx.fillStyle = "#111827";
+        overlayCtx.fillText(badge, pt.x - bw / 2, pt.y);
+      }
+
+      // Top-center 3D compass arrow relative to camera forward direction
+      const targetAng = Math.atan2(targetW.y - player.y, targetW.x - player.x);
+      const relAng = targetAng - cam.yaw;
+      overlayCtx.save();
+      overlayCtx.translate(viewW / 2, 74);
+      overlayCtx.fillStyle = "rgba(12, 18, 15, 0.78)";
+      overlayCtx.strokeStyle = "#f6c453";
+      overlayCtx.lineWidth = 2;
+      overlayCtx.beginPath();
+      overlayCtx.arc(0, 0, 22, 0, Math.PI * 2);
+      overlayCtx.fill();
+      overlayCtx.stroke();
+      overlayCtx.rotate(relAng - Math.PI / 2);
+      overlayCtx.fillStyle = "#f6c453";
+      overlayCtx.beginPath();
+      overlayCtx.moveTo(0, -14);
+      overlayCtx.lineTo(8, 8);
+      overlayCtx.lineTo(0, 3);
+      overlayCtx.lineTo(-8, 8);
+      overlayCtx.closePath();
+      overlayCtx.fill();
+      overlayCtx.restore();
+    }
+  };
+
   const renderRadar = () => {
     const rw = radarCanvas.width;
     const rh = radarCanvas.height;
     const scale = 0.085;
+    const headingUp = Boolean(renderer3d);
+    // Rotate map so camera forward direction points UP (-Y on radar canvas)
+    const rot = headingUp ? -cam.yaw - Math.PI / 2 : 0;
+    const rc = Math.cos(rot);
+    const rs = Math.sin(rot);
 
     radarCtx.fillStyle = "#121d17";
     radarCtx.fillRect(0, 0, rw, rh);
 
-    const toRadar = (wx, wy) => ({
-      x: rw / 2 + (wx - player.x) * scale,
-      y: rh / 2 + (wy - player.y) * scale
-    });
+    const toRadar = (wx, wy) => {
+      const dx = (wx - player.x) * scale;
+      const dy = (wy - player.y) * scale;
+      return {
+        x: rw / 2 + dx * rc - dy * rs,
+        y: rh / 2 + dx * rs + dy * rc
+      };
+    };
 
     if (boundaryWorld.length > 2) {
       radarCtx.strokeStyle = "rgba(108, 217, 173, 0.55)";
@@ -2110,7 +2288,8 @@ function initGrandTheftTerfens() {
 
     if (activeMission) {
       const step = activeMission.def.steps[activeMission.stepIndex];
-      const rp = toRadar(...Object.values(latLngToWorld(step.lat, step.lng)));
+      const tw = latLngToWorld(step.lat, step.lng);
+      const rp = toRadar(tw.x, tw.y);
       const clampedX = Math.max(8, Math.min(rw - 8, rp.x));
       const clampedY = Math.max(8, Math.min(rh - 8, rp.y));
       radarCtx.fillStyle = "#f6c453";
@@ -2122,9 +2301,19 @@ function initGrandTheftTerfens() {
       radarCtx.stroke();
     }
 
+    // North marker on rim
+    const nAng = headingUp ? -Math.PI / 2 + rot : -Math.PI / 2;
+    const nx = rw / 2 + Math.cos(nAng) * (rw * 0.43);
+    const ny = rh / 2 + Math.sin(nAng) * (rh * 0.43);
+    radarCtx.fillStyle = "#ef4444";
+    radarCtx.font = "800 10px sans-serif";
+    radarCtx.textAlign = "center";
+    radarCtx.textBaseline = "middle";
+    radarCtx.fillText("N", nx, ny);
+
     radarCtx.save();
     radarCtx.translate(rw / 2, rh / 2);
-    radarCtx.rotate(player.angle);
+    radarCtx.rotate(headingUp ? player.angle + rot : player.angle);
     radarCtx.fillStyle = "#4ade80";
     radarCtx.beginPath();
     radarCtx.moveTo(6, 0);
@@ -2177,6 +2366,12 @@ function initGrandTheftTerfens() {
     }
   };
 
+  const cycleCameraMode = () => {
+    cam.modeIdx = (cam.modeIdx + 1) % CAMERA_MODES.length;
+    const mode = CAMERA_MODES[cam.modeIdx];
+    showToast(`🎥 ${CAMERA_LABELS[mode]}`, 1.8);
+  };
+
   const loop = (ts) => {
     if (!running) return;
     if (!lastTs) lastTs = ts;
@@ -2184,7 +2379,40 @@ function initGrandTheftTerfens() {
     lastTs = ts;
 
     stepSimulation(dt);
-    renderWorld();
+    if (renderer3d) {
+      const viewW = stageEl.clientWidth || 800;
+      const viewH = stageEl.clientHeight || 600;
+      let activeMissionTarget = null;
+      if (activeMission) {
+        const step = activeMission.def.steps[activeMission.stepIndex];
+        activeMissionTarget = latLngToWorld(step.lat, step.lng);
+      }
+      const proj = renderer3d.render({
+        viewW,
+        viewH,
+        cam,
+        timeMode: TIME_MODES[timeModeIdx],
+        simTime,
+        tiles,
+        landmarksWorld,
+        vehicles,
+        player,
+        pedestrians,
+        acornsWorld,
+        collectedAcorns: save.collectedAcorns,
+        trapsWorld,
+        rampsWorld,
+        waterZonesWorld,
+        missionBeacons: getMissionBeacons(),
+        activeMissionTarget,
+        particles,
+        tireMarks,
+        treesWorld
+      });
+      renderOverlay(proj);
+    } else if (ctx) {
+      renderWorld();
+    }
     renderRadar();
     updateHud();
 
@@ -2199,13 +2427,14 @@ function initGrandTheftTerfens() {
     const isMobile = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse), (max-width: 900px)").matches;
     if (isMobile) stageEl.classList.add("is-immersive");
     await loadWorldData();
+    cam.yaw = player.angle;
     resizeCanvas();
     if (requestFs && stageEl.requestFullscreen) {
       stageEl.requestFullscreen().catch(() => {});
     }
     running = true;
     lastTs = 0;
-    showToast("Willkommen in Terfens! (M = Handy)", 2.8);
+    showToast(renderer3d ? "Terfens 3D bereit! (C = Kamera · M = Handy)" : "Willkommen in Terfens! (M = Handy)", 3.0);
     rafId = requestAnimationFrame(loop);
   };
 
@@ -2230,6 +2459,7 @@ function initGrandTheftTerfens() {
   fsStartBtn?.addEventListener("click", () => startGame(true));
   exitBtn?.addEventListener("click", stopGame);
   phoneBtn?.addEventListener("click", () => openPhone());
+  camBtn?.addEventListener("click", cycleCameraMode);
   roadBtn?.addEventListener("click", snapToNearestRoad);
   phoneCloseBtn?.addEventListener("click", closePhone);
   missionAbortBtn?.addEventListener("click", () => failMission("Abgebrochen"));
@@ -2270,6 +2500,7 @@ function initGrandTheftTerfens() {
     if (ev.repeat) return;
     if (ev.code === "KeyE") handleInteract();
     if (ev.code === "KeyH") triggerHorn();
+    if (ev.code === "KeyC") cycleCameraMode();
     if (ev.code === "KeyR") snapToNearestRoad();
     if (ev.code === "KeyM" || ev.code === "Tab") {
       ev.preventDefault();
@@ -2289,44 +2520,49 @@ function initGrandTheftTerfens() {
     keys.delete(ev.code);
   });
 
-  if (joystickEl && joystickKnobEl) {
-    const updateJoy = (clientX, clientY) => {
-      const rect = joystickEl.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const maxR = rect.width * 0.36;
-      const dx = clientX - cx;
-      const dy = clientY - cy;
-      const dist = Math.hypot(dx, dy);
-      const ratio = dist > maxR ? maxR / dist : 1;
-      const ox = dx * ratio;
-      const oy = dy * ratio;
-      touchState.joyX = ox / maxR;
-      touchState.joyY = oy / maxR;
-      joystickKnobEl.style.transform = `translate(calc(-50% + ${ox}px), calc(-50% + ${oy}px))`;
+  if (steerPadEl) {
+    const updateSteer = (clientX) => {
+      const rect = steerPadEl.getBoundingClientRect();
+      const norm = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+      const clamped = Math.max(-1, Math.min(1, norm));
+      // Small deadzone in center, progressive analog steering toward edges
+      const dz = 0.08;
+      let val = 0;
+      if (Math.abs(clamped) > dz) {
+        const s = (Math.abs(clamped) - dz) / (1 - dz);
+        val = Math.sign(clamped) * Math.min(1, s * 1.18);
+      }
+      touchState.steer = val;
+      steerLeftEl?.classList.toggle("is-active", val < -0.1);
+      steerRightEl?.classList.toggle("is-active", val > 0.1);
+      if (steerThumbEl) {
+        const pxOffset = clamped * (rect.width * 0.36);
+        steerThumbEl.style.transform = `translate(calc(-50% + ${pxOffset.toFixed(1)}px), -50%)`;
+      }
     };
-    joystickEl.addEventListener("pointerdown", (ev) => {
+    steerPadEl.addEventListener("pointerdown", (ev) => {
       ev.preventDefault();
       sound.unlock();
-      touchState.joyActive = true;
-      touchState.joyId = ev.pointerId;
-      joystickEl.setPointerCapture?.(ev.pointerId);
-      updateJoy(ev.clientX, ev.clientY);
+      touchState.steerActive = true;
+      touchState.steerId = ev.pointerId;
+      steerPadEl.setPointerCapture?.(ev.pointerId);
+      updateSteer(ev.clientX);
     });
-    joystickEl.addEventListener("pointermove", (ev) => {
-      if (!touchState.joyActive || ev.pointerId !== touchState.joyId) return;
-      updateJoy(ev.clientX, ev.clientY);
+    steerPadEl.addEventListener("pointermove", (ev) => {
+      if (!touchState.steerActive || ev.pointerId !== touchState.steerId) return;
+      updateSteer(ev.clientX);
     });
-    const endJoy = (ev) => {
-      if (ev.pointerId !== touchState.joyId) return;
-      touchState.joyActive = false;
-      touchState.joyId = null;
-      touchState.joyX = 0;
-      touchState.joyY = 0;
-      joystickKnobEl.style.transform = "translate(-50%, -50%)";
+    const endSteer = (ev) => {
+      if (ev.pointerId !== touchState.steerId) return;
+      touchState.steerActive = false;
+      touchState.steerId = null;
+      touchState.steer = 0;
+      steerLeftEl?.classList.remove("is-active");
+      steerRightEl?.classList.remove("is-active");
+      if (steerThumbEl) steerThumbEl.style.transform = "translate(-50%, -50%)";
     };
-    joystickEl.addEventListener("pointerup", endJoy);
-    joystickEl.addEventListener("pointercancel", endJoy);
+    steerPadEl.addEventListener("pointerup", endSteer);
+    steerPadEl.addEventListener("pointercancel", endSteer);
   }
 
   const bindHold = (btn, key) => {

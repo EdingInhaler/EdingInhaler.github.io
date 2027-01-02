@@ -15,6 +15,7 @@ import {
   findNearestRoadPoint,
   getNearestDistrict,
   getTileBoundsForViewport,
+  getTileCoordsForWorldRadius,
   getVehicleDef,
   isPointInWater,
   latLngToWorld,
@@ -23,6 +24,14 @@ import {
   stepVehiclePhysics,
   worldToLatLng
 } from "./engine.mjs";
+import {
+  CAMERA_MODES,
+  mat4FromHeading,
+  mat4LookAt,
+  mat4Multiply,
+  mat4Perspective,
+  projectWorldToScreen
+} from "./renderer3d.mjs";
 
 test("latLngToWorld and worldToLatLng round-trip accurately for all 13 verified Terfens landmarks", () => {
   assert.equal(GTA_LANDMARKS.length, 13);
@@ -186,4 +195,73 @@ test("sanitizeSave handles invalid inputs and preserves valid progress", () => {
   assert.equal(sanitized.stats.carsStolen, 4);
   assert.equal(sanitized.stats.bestTrapKmh, 142.8);
   assert.equal(sanitized.stats.bestJumpM, 38.5);
+});
+
+test("3D math projection, right-handed heading convention, and tile radius helper work", () => {
+  assert.deepEqual(CAMERA_MODES, ["chase", "hood", "bird"]);
+
+  const tiles = getTileCoordsForWorldRadius(0, 0, 340, 17);
+  assert.ok(tiles.length >= 4, `expected >= 4 tiles for 340m radius, got ${tiles.length}`);
+  for (const t of tiles) {
+    assert.equal(t.z, 17);
+    assert.ok(t.sizeWorld > 150 && t.sizeWorld < 260, `unexpected tile sizeWorld=${t.sizeWorld}`);
+  }
+
+  // Camera at (-15, 8, 0) looking East toward (+15, 1, 0), +Y up
+  // In +X East / +Y Up / +Z South: right hand points South (+Z)!
+  const proj = mat4Perspective((60 * Math.PI) / 180, 16 / 9, 0.5, 1000);
+  const view = mat4LookAt([-15, 8, 0], [15, 1, 0], [0, 1, 0]);
+  const vp = mat4Multiply(proj, view);
+
+  const centerPt = projectWorldToScreen(15, 1, 0, vp, 1280, 720);
+  assert.equal(centerPt.visible, true);
+  assert.ok(Math.abs(centerPt.x - 640) < 1, `expected center X ~640, got ${centerPt.x}`);
+  assert.ok(Math.abs(centerPt.y - 360) < 1, `expected center Y ~360, got ${centerPt.y}`);
+
+  const rightPt = projectWorldToScreen(15, 1, 10, vp, 1280, 720);
+  const leftPt = projectWorldToScreen(15, 1, -10, vp, 1280, 720);
+  assert.ok(rightPt.x > centerPt.x, `+Z South should project RIGHT when looking East (${rightPt.x} vs ${centerPt.x})`);
+  assert.ok(leftPt.x < centerPt.x, `-Z North should project LEFT when looking East (${leftPt.x} vs ${centerPt.x})`);
+
+  const behindPt = projectWorldToScreen(-40, 1, 0, vp, 1280, 720);
+  assert.equal(behindPt.visible, false);
+
+  // Heading basis check: yaw=0 -> forward (+1,0,0), right (0,0,+1)
+  const m = mat4FromHeading(10, 2, 20, 0, 1, 1, 1);
+  assert.ok(Math.abs(m[0] - 1) < 1e-6 && Math.abs(m[2]) < 1e-6);
+  assert.ok(Math.abs(m[8]) < 1e-6 && Math.abs(m[10] - 1) < 1e-6);
+  assert.equal(m[12], 10);
+  assert.equal(m[13], 2);
+  assert.equal(m[14], 20);
+});
+
+test("stepVehiclePhysics smoothly interpolates steerAngle and dampens turning at high speed", () => {
+  const car = {
+    x: 0,
+    y: 0,
+    vx: 10,
+    vy: 0,
+    angle: 0,
+    steerAngle: 0,
+    speed: 10,
+    forwardSpeed: 10,
+    lateralSlip: 0,
+    isDrifting: false,
+    isBoosting: false,
+    typeId: "sport",
+    def: getVehicleDef("sport")
+  };
+
+  stepVehiclePhysics(car, { throttle: 1, steer: 1, drift: false, boost: false }, 0.02);
+  assert.ok(car.steerAngle > 0.1 && car.steerAngle < 0.5, `expected smooth partial steerAngle, got ${car.steerAngle}`);
+  for (let i = 0; i < 20; i += 1) {
+    stepVehiclePhysics(car, { throttle: 0.2, steer: 0, drift: false, boost: false }, 0.05);
+  }
+  assert.equal(car.steerAngle, 0, "steerAngle should smoothly recenter to 0 when released");
+
+  const slowCar = { ...car, vx: 8, vy: 0, angle: 0, steerAngle: 1, speed: 8, forwardSpeed: 8 };
+  const fastCar = { ...car, vx: 34, vy: 0, angle: 0, steerAngle: 1, speed: 34, forwardSpeed: 34 };
+  stepVehiclePhysics(slowCar, { throttle: 0.5, steer: 1, drift: false, boost: false }, 0.05);
+  stepVehiclePhysics(fastCar, { throttle: 0.5, steer: 1, drift: false, boost: false }, 0.05);
+  assert.ok(slowCar.angle > fastCar.angle, `expected high-speed turn damping (${slowCar.angle} vs ${fastCar.angle})`);
 });

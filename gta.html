@@ -7,7 +7,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://schach.terfens.me; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Grand Theft Terfens (Terfens GTA) | terfens.me</title>
-  <meta name="description" content="Open-World 2.5D-Actionspiel auf der echten OpenStreetMap-Karte von Terfens in Tirol: 8 Terfens-Missionen, 8 Fahrzeuge, Polizei-Verfolgungsjagden, Pay 'n' Spray und 15 Goldene Eicheln.">
+  <meta name="description" content="Open-World 3D-Actionspiel auf der echten OpenStreetMap-Karte von Terfens in Tirol: 8 Terfens-Missionen, 8 3D-Fahrzeuge, echte 3D-Wahrzeichen, Polizei-Verfolgungsjagden, Pay 'n' Spray und 15 Goldene Eicheln.">
   <link rel="canonical" href="https://terfens.me/gta.html">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
@@ -32,7 +32,7 @@
         "name": "Grand Theft Terfens",
         "url": "https://terfens.me/gta.html",
         "inLanguage": "de-AT",
-        "description": "Open-World 2.5D-Actionspiel auf der echten OpenStreetMap-Karte von Terfens in Tirol."
+        "description": "Open-World 3D-Actionspiel auf der echten OpenStreetMap-Karte von Terfens in Tirol."
       },
       {
         "@type": "VideoGame",
@@ -107,12 +107,13 @@
         <span class="badge">6123 Terfens &middot; Open-World Sandbox</span>
         <h1>Grand Theft Terfens</h1>
         <p class="gta-lead">
-          Rase auf der <strong>echten OpenStreetMap-Karte von Terfens</strong> &ndash; <strong>nur auf echten Straßen fahrbar</strong>,
-          Häuser &amp; Badesee sind echte Hindernisse und jede Feuerwehr, Kirche &amp; Sehenswürdigkeit steht exakt wie auf Google Maps / OSM.
+          Rase in <strong>echtem 3D</strong> über die <strong>echte OpenStreetMap-Karte von Terfens</strong> &ndash;
+          mit 3D-Verfolgungskamera, <strong>nur auf echten Straßen fahrbar</strong>,
+          echten 3D-Gebäuden (FF Terfens, St.&nbsp;Juliana, Haus steht Kopf u.&nbsp;v.&nbsp;m.) und Karwendel-Panorama.
         </p>
 
         <ul class="gta-stats-strip" aria-label="Spiel-Überblick">
-          <li><span class="stat-label">Karte</span><span class="stat-value">Echte OSM-Map</span></li>
+          <li><span class="stat-label">Karte</span><span class="stat-value">Echtes 3D · OSM</span></li>
           <li><span class="stat-label">Missionen</span><span class="stat-value" id="gta-intro-missions">0 / 8</span></li>
           <li><span class="stat-label">Eicheln</span><span class="stat-value" id="gta-intro-acorns">0 / 15</span></li>
           <li><span class="stat-label">Geld</span><span class="stat-value" id="gta-intro-cash">&euro;&nbsp;500</span></li>
@@ -127,7 +128,7 @@
         <div class="gta-feature-grid">
           <article class="gta-feature-item">
             <h2>8 Terfens-Missionen</h2>
-            <p>Pommes-Express zur Weißlahn, Maibaum-Eskorte, Umlberg Drift-Challenge, Geheim-Drop bei Maria Larch, Gewerbe-Express &amp; Großer Grand Prix &ndash; direkt an den grünen Markern auf der Karte oder im Handy.</p>
+            <p>Pommes-Express zur Weißlahn, Maibaum-Eskorte, Umlberg Drift-Challenge, Geheim-Drop bei Maria Larch, Gewerbe-Express &amp; Großer Grand Prix &ndash; direkt an den grünen 3D-Strahlen oder im Handy.</p>
           </article>
           <article class="gta-feature-item">
             <h2>Echte Orte &amp; Straßen-Physik</h2>
@@ -135,7 +136,7 @@
           </article>
           <article class="gta-feature-item">
             <h2>Steuerung (PC &amp; Handy)</h2>
-            <p><strong>PC:</strong> WASD/Pfeile, <kbd>Leertaste</kbd> Drift, <kbd>Shift</kbd> Nitro, <kbd>E</kbd> Ein-/Aussteigen, <kbd>R</kbd> Zur Straße, <kbd>H</kbd> Hupe, <kbd>M</kbd> Handy.<br><strong>Handy:</strong> Joystick &amp; Touch-Pedale direkt im Vollbild-Spiel.</p>
+            <p><strong>PC:</strong> WASD/Pfeile (kamera-relativ), <kbd>C</kbd> Kamera, <kbd>Leertaste</kbd> Drift, <kbd>Shift</kbd> Nitro, <kbd>E</kbd> Ein-/Aussteigen, <kbd>R</kbd> Zur Straße, <kbd>H</kbd> Hupe, <kbd>M</kbd> Handy.<br><strong>Handy:</strong> Breites ◀/▶ Lenkpad &amp; große Touch-Pedale.</p>
           </article>
         </div>
 
@@ -147,6 +148,7 @@
 
     <section id="gta-stage" class="gta-stage" hidden aria-label="Grand Theft Terfens Spielfeld">
       <canvas id="gta-canvas" class="gta-canvas"></canvas>
+      <canvas id="gta-overlay-canvas" class="gta-overlay-canvas" aria-hidden="true"></canvas>
       <div id="gta-flash-overlay" class="gta-flash-overlay" aria-hidden="true"></div>
 
       <div class="gta-hud-top">
@@ -173,6 +175,7 @@
           </div>
           <div class="gta-toolbar">
             <button type="button" id="gta-phone-btn" class="gta-icon-btn" title="Terfens-Handy öffnen (M)" aria-label="Terfens-Handy öffnen">📱</button>
+            <button type="button" id="gta-cam-btn" class="gta-icon-btn" title="3D-Kamera wechseln (C)" aria-label="3D-Kamera wechseln">🎥</button>
             <button type="button" id="gta-road-btn" class="gta-icon-btn" title="Zurück auf die Straße (R)" aria-label="Zurück auf die Straße">🛣️</button>
             <button type="button" id="gta-time-btn" class="gta-icon-btn" title="Tag / Dämmerung / Nacht wechseln (N)" aria-label="Tageszeit wechseln">☀️</button>
             <button type="button" id="gta-sound-btn" class="gta-icon-btn" title="Ton ein/aus" aria-label="Ton umschalten">🔊</button>
@@ -204,8 +207,10 @@
       </div>
 
       <div class="gta-touch-controls" aria-label="Touch-Steuerung">
-        <div id="gta-joystick" class="gta-joystick" aria-label="Steuer-Joystick">
-          <div id="gta-joystick-knob" class="gta-joystick-knob"></div>
+        <div id="gta-steer-pad" class="gta-steer-pad" role="group" aria-label="Lenkpad links und rechts">
+          <div id="gta-btn-left" class="gta-steer-half" aria-hidden="true">◀</div>
+          <div id="gta-steer-thumb" class="gta-steer-thumb" aria-hidden="true"></div>
+          <div id="gta-btn-right" class="gta-steer-half" aria-hidden="true">▶</div>
         </div>
         <div class="gta-action-pad">
           <div class="gta-action-row">

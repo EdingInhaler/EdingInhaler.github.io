@@ -1,0 +1,1054 @@
+/**
+ * Grand Theft Terfens — Self-contained pure WebGL 3D Renderer & Math helpers.
+ * Zero external dependencies so strict CSP (`script-src 'self'`) is fully preserved.
+ *
+ * Coordinate convention (right-handed, 1:1 with engine.mjs):
+ *   +X = East, +Y = Up, +Z = South (2D world y).
+ *   For heading `angle`: forward = (cos(angle), 0, sin(angle)), right = (-sin(angle), 0, cos(angle)).
+ */
+
+import { getTileCoordsForWorldRadius } from "./engine.mjs";
+
+export const CAMERA_MODES = ["chase", "hood", "bird"];
+export const CAMERA_LABELS = {
+  chase: "3D Verfolgung",
+  hood: "3D Motorhaube",
+  bird: "3D Vogelperspektive"
+};
+
+const MAX_GPU_TEXTURES = 160;
+
+/* ==================== Pure 3D Matrix & Projection Math ==================== */
+
+export function mat4Identity(out = new Float32Array(16)) {
+  out.fill(0);
+  out[0] = 1;
+  out[5] = 1;
+  out[10] = 1;
+  out[15] = 1;
+  return out;
+}
+
+export function mat4Perspective(fovRad, aspect, near, far, out = new Float32Array(16)) {
+  const f = 1.0 / Math.tan(fovRad * 0.5);
+  const nf = 1.0 / (near - far);
+  out.fill(0);
+  out[0] = f / Math.max(0.01, aspect);
+  out[5] = f;
+  out[10] = (far + near) * nf;
+  out[11] = -1;
+  out[14] = 2 * far * near * nf;
+  return out;
+}
+
+export function mat4LookAt(eye, target, up = [0, 1, 0], out = new Float32Array(16)) {
+  let fx = eye[0] - target[0];
+  let fy = eye[1] - target[1];
+  let fz = eye[2] - target[2];
+  let fl = Math.hypot(fx, fy, fz) || 1;
+  fx /= fl; fy /= fl; fz /= fl;
+
+  let sx = up[1] * fz - up[2] * fy;
+  let sy = up[2] * fx - up[0] * fz;
+  let sz = up[0] * fy - up[1] * fx;
+  let sl = Math.hypot(sx, sy, sz);
+  if (sl < 1e-6) {
+    sx = 1; sy = 0; sz = 0;
+  } else {
+    sx /= sl; sy /= sl; sz /= sl;
+  }
+
+  const ux = fy * sz - fz * sy;
+  const uy = fz * sx - fx * sz;
+  const uz = fx * sy - fy * sx;
+
+  out[0] = sx; out[4] = sy; out[8] = sz; out[12] = -(sx * eye[0] + sy * eye[1] + sz * eye[2]);
+  out[1] = ux; out[5] = uy; out[9] = uz; out[13] = -(ux * eye[0] + uy * eye[1] + uz * eye[2]);
+  out[2] = fx; out[6] = fy; out[10] = fz; out[14] = -(fx * eye[0] + fy * eye[1] + fz * eye[2]);
+  out[3] = 0;  out[7] = 0;  out[11] = 0;  out[15] = 1;
+  return out;
+}
+
+export function mat4Multiply(a, b, out = new Float32Array(16)) {
+  const res = out === a || out === b ? new Float32Array(16) : out;
+  for (let col = 0; col < 4; col += 1) {
+    const c = col * 4;
+    const b0 = b[c];
+    const b1 = b[c + 1];
+    const b2 = b[c + 2];
+    const b3 = b[c + 3];
+    res[c]     = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+    res[c + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+    res[c + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+    res[c + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+  }
+  if (res !== out) out.set(res);
+  return out;
+}
+
+/**
+ * Build a column-major TRS model matrix aligned to heading `yaw` where:
+ *   local +X = (cos(yaw), 0, sin(yaw)) (forward)
+ *   local +Y = (0, 1, 0) (up)
+ *   local +Z = (-sin(yaw), 0, cos(yaw)) (right)
+ */
+export function mat4FromHeading(tx, ty, tz, yaw, sx = 1, sy = 1, sz = 1, out = new Float32Array(16)) {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  out[0] = c * sx;  out[4] = 0;   out[8]  = -s * sz; out[12] = tx;
+  out[1] = 0;       out[5] = sy;  out[9]  = 0;       out[13] = ty;
+  out[2] = s * sx;  out[6] = 0;   out[10] = c * sz;  out[14] = tz;
+  out[3] = 0;       out[7] = 0;   out[11] = 0;       out[15] = 1;
+  return out;
+}
+
+export function mat4RotateZ(angle, out = new Float32Array(16)) {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  mat4Identity(out);
+  out[0] = c;  out[4] = -s;
+  out[1] = s;  out[5] = c;
+  return out;
+}
+
+export function mat4RotateX(angle, out = new Float32Array(16)) {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  mat4Identity(out);
+  out[5] = c;  out[9] = -s;
+  out[6] = s;  out[10] = c;
+  return out;
+}
+
+export function projectWorldToScreen(wx, wyUp, wz, viewProj, viewW, viewH) {
+  const cx = viewProj[0] * wx + viewProj[4] * wyUp + viewProj[8] * wz + viewProj[12];
+  const cy = viewProj[1] * wx + viewProj[5] * wyUp + viewProj[9] * wz + viewProj[13];
+  const cz = viewProj[2] * wx + viewProj[6] * wyUp + viewProj[10] * wz + viewProj[14];
+  const cw = viewProj[3] * wx + viewProj[7] * wyUp + viewProj[11] * wz + viewProj[15];
+  if (cw <= 0.05) {
+    return { x: -9999, y: -9999, visible: false, depth: cw };
+  }
+  const ndcX = cx / cw;
+  const ndcY = cy / cw;
+  const ndcZ = cz / cw;
+  return {
+    x: (ndcX * 0.5 + 0.5) * viewW,
+    y: (0.5 - ndcY * 0.5) * viewH,
+    visible: ndcZ >= -1 && ndcZ <= 1 && ndcX >= -1.2 && ndcX <= 1.2 && ndcY >= -1.2 && ndcY <= 1.2,
+    depth: cw
+  };
+}
+
+/* ==================== Color Helper ==================== */
+
+function hexToRgb(hex, fallback = [0.7, 0.7, 0.7]) {
+  if (typeof hex !== "string") return fallback;
+  const h = hex.replace("#", "").trim();
+  if (h.length === 3) {
+    return [
+      parseInt(h[0] + h[0], 16) / 255,
+      parseInt(h[1] + h[1], 16) / 255,
+      parseInt(h[2] + h[2], 16) / 255
+    ];
+  }
+  if (h.length === 6) {
+    return [
+      parseInt(h.slice(0, 2), 16) / 255,
+      parseInt(h.slice(2, 4), 16) / 255,
+      parseInt(h.slice(4, 6), 16) / 255
+    ];
+  }
+  return fallback;
+}
+
+/* ==================== Procedural Static Unit Meshes ==================== */
+
+function buildBoxGeometry() {
+  const p = [];
+  const n = [];
+  const pushFace = (a, b, c, d, norm) => {
+    p.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (let i = 0; i < 6; i += 1) n.push(...norm);
+  };
+  // +Y top
+  pushFace([-0.5, 0.5, -0.5], [-0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, -0.5], [0, 1, 0]);
+  // -Y bottom
+  pushFace([-0.5, -0.5, 0.5], [-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5], [0, -1, 0]);
+  // +X front
+  pushFace([0.5, -0.5, 0.5], [0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [0.5, 0.5, 0.5], [1, 0, 0]);
+  // -X back
+  pushFace([-0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [-0.5, 0.5, -0.5], [-1, 0, 0]);
+  // +Z right
+  pushFace([-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5], [-0.5, 0.5, 0.5], [0, 0, 1]);
+  // -Z left
+  pushFace([0.5, -0.5, -0.5], [-0.5, -0.5, -0.5], [-0.5, 0.5, -0.5], [0.5, 0.5, -0.5], [0, 0, -1]);
+  return { positions: new Float32Array(p), normals: new Float32Array(n), count: p.length / 3 };
+}
+
+function buildRoofPrismGeometry() {
+  // Triangular gable roof centered in [-0.5..0.5] X, [0..1] Y, [-0.5..0.5] Z, ridge along X
+  const p = [];
+  const n = [];
+  const addTri = (a, b, c) => {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    nx /= len; ny /= len; nz /= len;
+    p.push(...a, ...b, ...c);
+    for (let i = 0; i < 3; i += 1) n.push(nx, ny, nz);
+  };
+  const addQuad = (a, b, c, d) => { addTri(a, b, c); addTri(a, c, d); };
+  // Ridge from (-0.5, 1, 0) to (0.5, 1, 0)
+  // +Z slope
+  addQuad([-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, 0], [-0.5, 1, 0]);
+  // -Z slope
+  addQuad([0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.5, 1, 0], [0.5, 1, 0]);
+  // +X gable
+  addTri([0.5, 0, 0.5], [0.5, 0, -0.5], [0.5, 1, 0]);
+  // -X gable
+  addTri([-0.5, 0, -0.5], [-0.5, 0, 0.5], [-0.5, 1, 0]);
+  // Bottom
+  addQuad([-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5]);
+  return { positions: new Float32Array(p), normals: new Float32Array(n), count: p.length / 3 };
+}
+
+function buildPyramidGeometry() {
+  // 4-sided pyramid base [-0.5..0.5] at Y=0, apex at (0, 1, 0)
+  const p = [];
+  const n = [];
+  const addTri = (a, b, c) => {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    nx /= len; ny /= len; nz /= len;
+    p.push(...a, ...b, ...c);
+    for (let i = 0; i < 3; i += 1) n.push(nx, ny, nz);
+  };
+  const top = [0, 1, 0];
+  const fl = [-0.5, 0, 0.5];
+  const fr = [0.5, 0, 0.5];
+  const br = [0.5, 0, -0.5];
+  const bl = [-0.5, 0, -0.5];
+  addTri(fl, fr, top);
+  addTri(fr, br, top);
+  addTri(br, bl, top);
+  addTri(bl, fl, top);
+  addTri(bl, br, fr);
+  addTri(bl, fr, fl);
+  return { positions: new Float32Array(p), normals: new Float32Array(n), count: p.length / 3 };
+}
+
+function buildCylinderGeometry(sides = 12) {
+  // Radius 0.5, height 1 (Y from 0 to 1)
+  const p = [];
+  const n = [];
+  const r = 0.5;
+  for (let i = 0; i < sides; i += 1) {
+    const a0 = (i / sides) * Math.PI * 2;
+    const a1 = ((i + 1) / sides) * Math.PI * 2;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0);
+    const c1 = Math.cos(a1), s1 = Math.sin(a1);
+    const x0 = c0 * r, z0 = s0 * r;
+    const x1 = c1 * r, z1 = s1 * r;
+    // Side quad
+    p.push(x0, 0, z0, x0, 1, z0, x1, 1, z1, x0, 0, z0, x1, 1, z1, x1, 0, z1);
+    n.push(c0, 0, s0, c0, 0, s0, c1, 0, s1, c0, 0, s0, c1, 0, s1, c1, 0, s1);
+    // Top cap
+    p.push(0, 1, 0, x0, 1, z0, x1, 1, z1);
+    n.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+  }
+  return { positions: new Float32Array(p), normals: new Float32Array(n), count: p.length / 3 };
+}
+
+function buildWedgeGeometry() {
+  // Ramp wedge: low end at -X (Y=0), high end at +X (Y=1), width [-0.5..0.5] Z
+  const p = [];
+  const n = [];
+  const addTri = (a, b, c) => {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    nx /= len; ny /= len; nz /= len;
+    p.push(...a, ...b, ...c);
+    for (let i = 0; i < 3; i += 1) n.push(nx, ny, nz);
+  };
+  const addQuad = (a, b, c, d) => { addTri(a, b, c); addTri(a, c, d); };
+  // Sloped top
+  addQuad([-0.5, 0, 0.5], [0.5, 1, 0.5], [0.5, 1, -0.5], [-0.5, 0, -0.5]);
+  // Back wall (+X)
+  addQuad([0.5, 0, 0.5], [0.5, 0, -0.5], [0.5, 1, -0.5], [0.5, 1, 0.5]);
+  // +Z side
+  addTri([-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, 0.5]);
+  // -Z side
+  addTri([0.5, 0, -0.5], [-0.5, 0, -0.5], [0.5, 1, -0.5]);
+  return { positions: new Float32Array(p), normals: new Float32Array(n), count: p.length / 3 };
+}
+
+/* ==================== WebGL Shader Sources ==================== */
+
+const GROUND_VS = `
+  attribute vec3 aPos;
+  attribute vec2 aUv;
+  uniform mat4 uMVP;
+  uniform mat4 uModel;
+  varying vec2 vUv;
+  varying vec3 vWorldPos;
+  void main() {
+    vec4 wp = uModel * vec4(aPos, 1.0);
+    vWorldPos = wp.xyz;
+    vUv = aUv;
+    gl_Position = uMVP * wp;
+  }
+`;
+
+const GROUND_FS = `
+  precision mediump float;
+  uniform sampler2D uTex;
+  uniform vec3 uTint;
+  uniform vec3 uFogColor;
+  uniform float uFogStart;
+  uniform float uFogEnd;
+  uniform vec3 uCamPos;
+  varying vec2 vUv;
+  varying vec3 vWorldPos;
+  void main() {
+    vec4 tex = texture2D(uTex, vUv);
+    vec3 col = tex.rgb * uTint;
+    float d = length(vWorldPos.xz - uCamPos.xz);
+    float fog = clamp((d - uFogStart) / max(1.0, uFogEnd - uFogStart), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFogColor, fog), 1.0);
+  }
+`;
+
+const SOLID_VS = `
+  attribute vec3 aPos;
+  attribute vec3 aNorm;
+  uniform mat4 uViewProj;
+  uniform mat4 uModel;
+  varying vec3 vNorm;
+  varying vec3 vWorldPos;
+  void main() {
+    vec4 wp = uModel * vec4(aPos, 1.0);
+    vWorldPos = wp.xyz;
+    vNorm = normalize(mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * aNorm);
+    gl_Position = uViewProj * wp;
+  }
+`;
+
+const SOLID_FS = `
+  precision mediump float;
+  uniform vec4 uColor;
+  uniform vec3 uSunDir;
+  uniform vec3 uSunColor;
+  uniform vec3 uAmbient;
+  uniform float uEmissive;
+  uniform vec3 uFogColor;
+  uniform float uFogStart;
+  uniform float uFogEnd;
+  uniform vec3 uCamPos;
+  varying vec3 vNorm;
+  varying vec3 vWorldPos;
+  void main() {
+    float ndl = max(0.0, dot(normalize(vNorm), normalize(uSunDir)));
+    float hemi = 0.5 + 0.5 * normalize(vNorm).y;
+    vec3 lit = uColor.rgb * (uAmbient * mix(0.65, 1.15, hemi) + uSunColor * ndl);
+    vec3 col = mix(lit, uColor.rgb, uEmissive);
+    float d = length(vWorldPos.xz - uCamPos.xz);
+    float fog = clamp((d - uFogStart) / max(1.0, uFogEnd - uFogStart), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFogColor, fog), uColor.a);
+  }
+`;
+
+function compileShader(gl, type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    const info = gl.getShaderInfoLog(s);
+    gl.deleteShader(s);
+    throw new Error(`WebGL shader error: ${info}`);
+  }
+  return s;
+}
+
+function createProgram(gl, vsSrc, fsSrc) {
+  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc);
+  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    const info = gl.getProgramInfoLog(prog);
+    gl.deleteProgram(prog);
+    throw new Error(`WebGL program link error: ${info}`);
+  }
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  return prog;
+}
+
+/* ==================== WebGL 3D Renderer ==================== */
+
+export function createWebGLRenderer(canvas) {
+  if (!canvas || typeof canvas.getContext !== "function") return null;
+  let gl = null;
+  try {
+    gl = canvas.getContext("webgl", { antialias: true, alpha: false, powerPreference: "high-performance" })
+      || canvas.getContext("experimental-webgl", { antialias: true, alpha: false });
+  } catch {
+    return null;
+  }
+  if (!gl) return null;
+
+  let groundProg;
+  let solidProg;
+  try {
+    groundProg = createProgram(gl, GROUND_VS, GROUND_FS);
+    solidProg = createProgram(gl, SOLID_VS, SOLID_FS);
+  } catch {
+    return null;
+  }
+
+  const gLoc = {
+    aPos: gl.getAttribLocation(groundProg, "aPos"),
+    aUv: gl.getAttribLocation(groundProg, "aUv"),
+    uMVP: gl.getUniformLocation(groundProg, "uMVP"),
+    uModel: gl.getUniformLocation(groundProg, "uModel"),
+    uTex: gl.getUniformLocation(groundProg, "uTex"),
+    uTint: gl.getUniformLocation(groundProg, "uTint"),
+    uFogColor: gl.getUniformLocation(groundProg, "uFogColor"),
+    uFogStart: gl.getUniformLocation(groundProg, "uFogStart"),
+    uFogEnd: gl.getUniformLocation(groundProg, "uFogEnd"),
+    uCamPos: gl.getUniformLocation(groundProg, "uCamPos")
+  };
+
+  const sLoc = {
+    aPos: gl.getAttribLocation(solidProg, "aPos"),
+    aNorm: gl.getAttribLocation(solidProg, "aNorm"),
+    uViewProj: gl.getUniformLocation(solidProg, "uViewProj"),
+    uModel: gl.getUniformLocation(solidProg, "uModel"),
+    uColor: gl.getUniformLocation(solidProg, "uColor"),
+    uSunDir: gl.getUniformLocation(solidProg, "uSunDir"),
+    uSunColor: gl.getUniformLocation(solidProg, "uSunColor"),
+    uAmbient: gl.getUniformLocation(solidProg, "uAmbient"),
+    uEmissive: gl.getUniformLocation(solidProg, "uEmissive"),
+    uFogColor: gl.getUniformLocation(solidProg, "uFogColor"),
+    uFogStart: gl.getUniformLocation(solidProg, "uFogStart"),
+    uFogEnd: gl.getUniformLocation(solidProg, "uFogEnd"),
+    uCamPos: gl.getUniformLocation(solidProg, "uCamPos")
+  };
+
+  const uploadMesh = (geo) => {
+    const posBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, geo.positions, gl.STATIC_DRAW);
+    const normBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, geo.normals, gl.STATIC_DRAW);
+    return { posBuf, normBuf, count: geo.count };
+  };
+
+  const meshes = {
+    box: uploadMesh(buildBoxGeometry()),
+    roof: uploadMesh(buildRoofPrismGeometry()),
+    pyramid: uploadMesh(buildPyramidGeometry()),
+    cylinder: uploadMesh(buildCylinderGeometry(12)),
+    wedge: uploadMesh(buildWedgeGeometry())
+  };
+
+  // Unit XZ ground quad from (0,0,0) to (1,0,1)
+  const gPosBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, gPosBuf);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0]),
+    gl.STATIC_DRAW
+  );
+  const gUvBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, gUvBuf);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0]),
+    gl.STATIC_DRAW
+  );
+
+  // GPU texture cache keyed by Image element
+  const texCache = new Map();
+  const getTileTexture = (entry) => {
+    if (!entry || !entry.loaded || !entry.img) return null;
+    const key = entry.img.src;
+    const existing = texCache.get(key);
+    if (existing) {
+      texCache.delete(key);
+      texCache.set(key, existing);
+      return existing;
+    }
+    if (texCache.size >= MAX_GPU_TEXTURES) {
+      const oldestKey = texCache.keys().next().value;
+      const oldestTex = texCache.get(oldestKey);
+      if (oldestTex) gl.deleteTexture(oldestTex);
+      texCache.delete(oldestKey);
+    }
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    try {
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, entry.img);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    } catch {
+      gl.deleteTexture(tex);
+      return null;
+    }
+    texCache.set(key, tex);
+    return tex;
+  };
+
+  // Reusable scratch matrices
+  const projMat = new Float32Array(16);
+  const viewMat = new Float32Array(16);
+  const viewProj = new Float32Array(16);
+  const modelMat = new Float32Array(16);
+  const tmpA = new Float32Array(16);
+  const tmpB = new Float32Array(16);
+
+  let activeMesh = null;
+  const bindSolidMesh = (mesh) => {
+    if (activeMesh === mesh) return;
+    activeMesh = mesh;
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.posBuf);
+    gl.vertexAttribPointer(sLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(sLoc.aPos);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normBuf);
+    gl.vertexAttribPointer(sLoc.aNorm, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(sLoc.aNorm);
+  };
+
+  const drawSolid = (mesh, mat, rgb, alpha = 1, emissive = 0) => {
+    bindSolidMesh(mesh);
+    gl.uniformMatrix4fv(sLoc.uModel, false, mat);
+    gl.uniform4f(sLoc.uColor, rgb[0], rgb[1], rgb[2], alpha);
+    gl.uniform1f(sLoc.uEmissive, emissive);
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  };
+
+  const drawBox = (tx, ty, tz, yaw, sx, sy, sz, rgb, alpha = 1, emissive = 0) => {
+    mat4FromHeading(tx, ty, tz, yaw, sx, sy, sz, modelMat);
+    drawSolid(meshes.box, modelMat, rgb, alpha, emissive);
+  };
+
+  const drawLocalPart = (parentMat, mesh, lx, ly, lz, sx, sy, sz, rgb, alpha = 1, emissive = 0, steerYaw = 0, tiltZ = 0) => {
+    mat4FromHeading(lx, ly, lz, steerYaw, sx, sy, sz, tmpA);
+    if (tiltZ !== 0) {
+      mat4RotateZ(tiltZ, tmpB);
+      mat4Multiply(tmpA, tmpB, tmpA);
+    }
+    mat4Multiply(parentMat, tmpA, modelMat);
+    drawSolid(mesh, modelMat, rgb, alpha, emissive);
+  };
+
+  const drawLandmark3D = (lm, isNight, isDusk, simTime) => {
+    const winEmit = isNight ? 0.85 : isDusk ? 0.45 : 0;
+    const winCol = isNight || isDusk ? [1.0, 0.86, 0.52] : [0.22, 0.34, 0.46];
+    const baseWall = [0.91, 0.89, 0.84];
+    const redRoof = [0.72, 0.25, 0.20];
+    const x = lm.x;
+    const z = lm.y;
+
+    if (lm.id === "kirche" || lm.id === "marialarch" || lm.id === "vomperbach") {
+      const roofCol = lm.id === "marialarch" ? [0.24, 0.46, 0.39] : redRoof;
+      // Nave
+      drawBox(x, 3.2, z, 0, 12, 6.4, 7.5, baseWall);
+      mat4FromHeading(x, 6.4, z, 0, 12.8, 3.2, 8.3, modelMat);
+      drawSolid(meshes.roof, modelMat, roofCol);
+      // Tall church tower & pointed spire
+      drawBox(x - 5.2, 7.5, z, 0, 3.6, 15, 3.6, baseWall);
+      mat4FromHeading(x - 5.2, 15, z, 0, 4.1, 8.5, 4.1, modelMat);
+      drawSolid(meshes.pyramid, modelMat, lm.id === "vomperbach" ? [0.22, 0.36, 0.48] : [0.28, 0.52, 0.42]);
+      // Warm arched window glow
+      drawBox(x + 2, 3.4, z + 3.82, 0, 1.8, 2.6, 0.2, winCol, 1, winEmit);
+      drawBox(x - 1.5, 3.4, z + 3.82, 0, 1.8, 2.6, 0.2, winCol, 1, winEmit);
+      return;
+    }
+
+    if (lm.id === "feuerwehr" || lm.id === "ff_vomperbach") {
+      // Red/white firehouse with 3 dark bay doors + hose tower + flashing beacon
+      drawBox(x, 2.8, z, 0, 13.5, 5.6, 8.5, [0.93, 0.93, 0.92]);
+      drawBox(x, 5.3, z, 0, 14, 0.9, 9.0, [0.80, 0.16, 0.14]);
+      drawBox(x, 0.65, z, 0, 13.8, 1.3, 8.8, [0.80, 0.16, 0.14]);
+      // 3 dark garage bays on south side
+      for (let i = -1; i <= 1; i += 1) {
+        drawBox(x + i * 3.8, 1.9, z + 4.32, 0, 2.8, 3.5, 0.22, [0.16, 0.20, 0.24]);
+      }
+      // Hose tower
+      drawBox(x + 5.6, 6.2, z - 2.4, 0, 2.8, 12.4, 2.8, [0.82, 0.18, 0.16]);
+      const flash = Math.floor(simTime * 4) % 2 === 0;
+      mat4FromHeading(x + 5.6, 12.5, z - 2.4, 0, 1.2, 0.9, 1.2, modelMat);
+      drawSolid(meshes.cylinder, modelMat, flash ? [1.0, 0.18, 0.15] : [0.18, 0.45, 1.0], 1, 0.95);
+      return;
+    }
+
+    if (lm.id === "hausamkopf") {
+      // Literally an upside-down 3D house (inverted red roof touching ground + tilted cream walls above)
+      const parent = mat4FromHeading(x, 0, z, 0.25, 1, 1, 1, tmpA);
+      // Inverted roof resting on ground (rotated 180 deg around Z)
+      mat4FromHeading(0, 3.2, 0, 0, 9.8, 3.2, 7.6, tmpB);
+      const rot = mat4RotateZ(Math.PI, new Float32Array(16));
+      mat4Multiply(tmpB, rot, modelMat);
+      mat4Multiply(parent, modelMat, modelMat);
+      drawSolid(meshes.roof, modelMat, [0.78, 0.22, 0.18]);
+      // Upside-down tilted walls rising above roof
+      drawLocalPart(parent, meshes.box, 0, 5.7, 0, 9.0, 5.0, 6.8, [0.95, 0.91, 0.78], 1, 0, 0, 0.09);
+      // Bright purple/yellow accent stripe & glowing windows
+      drawLocalPart(parent, meshes.box, 0, 5.8, 3.45, 1.6, 1.5, 0.22, winCol, 1, Math.max(0.25, winEmit), 0, 0.09);
+      drawLocalPart(parent, meshes.box, -2.6, 5.5, 3.45, 1.4, 1.4, 0.22, winCol, 1, Math.max(0.25, winEmit), 0, 0.09);
+      return;
+    }
+
+    if (lm.id === "garage") {
+      // Kfz-Werkstatt & Pay 'n' Spray
+      drawBox(x, 2.7, z, 0, 12.5, 5.4, 8.2, [0.35, 0.40, 0.46]);
+      drawBox(x, 5.55, z, 0, 13.0, 0.55, 8.8, [0.92, 0.68, 0.22]);
+      drawBox(x - 2.6, 1.85, z + 4.18, 0, 3.6, 3.6, 0.2, [0.12, 0.15, 0.18]);
+      drawBox(x + 2.6, 1.85, z + 4.18, 0, 3.6, 3.6, 0.2, [0.12, 0.15, 0.18]);
+      // Pulsing golden ground ring
+      const pulse = 0.88 + 0.12 * Math.sin(simTime * 4);
+      mat4FromHeading(x, 0.12, z, simTime * 0.5, 22 * pulse, 0.28, 22 * pulse, modelMat);
+      drawSolid(meshes.cylinder, modelMat, [0.96, 0.77, 0.32], 0.28, 0.75);
+      return;
+    }
+
+    if (lm.id === "bhf_terfens" || lm.id === "bhf_pill") {
+      // ÖBB S4 platform canopy
+      drawBox(x, 0.45, z, 0, 18, 0.9, 5.2, [0.62, 0.65, 0.68]);
+      drawBox(x, 3.9, z, 0, 17, 0.4, 4.6, [0.16, 0.34, 0.56]);
+      drawBox(x - 6, 2.1, z, 0, 0.45, 3.4, 0.45, [0.22, 0.26, 0.32]);
+      drawBox(x, 2.1, z, 0, 0.45, 3.4, 0.45, [0.22, 0.26, 0.32]);
+      drawBox(x + 6, 2.1, z, 0, 0.45, 3.4, 0.45, [0.22, 0.26, 0.32]);
+      drawBox(x, 4.2, z, 0, 5.2, 0.65, 0.5, [0.92, 0.95, 0.98], 1, winEmit * 0.7);
+      return;
+    }
+
+    if (lm.id === "umlberg") {
+      // Wooden alpine chalet
+      drawBox(x, 2.4, z, 0, 10, 4.8, 7.2, [0.54, 0.36, 0.22]);
+      mat4FromHeading(x, 4.8, z, 0, 11.4, 2.6, 8.6, modelMat);
+      drawSolid(meshes.roof, modelMat, [0.28, 0.22, 0.18]);
+      drawBox(x, 2.6, z + 3.68, 0, 1.8, 1.3, 0.18, winCol, 1, winEmit);
+      return;
+    }
+
+    if (lm.id === "weisslahn") {
+      // Wooden lakeside kiosk & pier
+      drawBox(x, 1.8, z, 0, 8.4, 3.6, 5.4, [0.68, 0.52, 0.32]);
+      mat4FromHeading(x, 3.6, z, 0, 9.4, 1.8, 6.4, modelMat);
+      drawSolid(meshes.roof, modelMat, [0.14, 0.52, 0.65]);
+      drawBox(x, 0.28, z + 6.5, 0, 4.2, 0.32, 9.0, [0.56, 0.42, 0.26]);
+      return;
+    }
+
+    // Gemeindeamt & Volksschule (Tyrolean municipal/school hall)
+    const wallCol = lm.id === "volksschule" ? [0.93, 0.86, 0.72] : baseWall;
+    const roofCol = lm.id === "volksschule" ? [0.48, 0.26, 0.14] : [0.22, 0.48, 0.36];
+    drawBox(x, 3.3, z, 0, 13.0, 6.6, 8.4, wallCol);
+    mat4FromHeading(x, 6.6, z, 0, 14.0, 3.1, 9.4, modelMat);
+    drawSolid(meshes.roof, modelMat, roofCol);
+    for (let i = -2; i <= 2; i += 1) {
+      drawBox(x + i * 2.2, 4.2, z + 4.28, 0, 1.1, 1.3, 0.18, winCol, 1, winEmit);
+      drawBox(x + i * 2.2, 1.9, z + 4.28, 0, 1.1, 1.3, 0.18, winCol, 1, winEmit);
+    }
+  };
+
+  const drawVehicle3D = (v, isNight, isDusk, simTime) => {
+    const def = v.def;
+    const L = def.lengthM;
+    const W = def.widthM;
+    const bodyCol = v.burning ? [0.25, 0.12, 0.12] : hexToRgb(v.color, [0.15, 0.65, 0.48]);
+    const accentCol = hexToRgb(def.accent, [0.92, 0.94, 0.95]);
+    const darkCol = [0.09, 0.11, 0.13];
+    const glassCol = [0.12, 0.20, 0.28];
+    const liftY = v.z || 0;
+
+    // Ground shadow (stays on road while jumping)
+    const shScale = Math.max(0.5, 1 - liftY * 0.04);
+    mat4FromHeading(v.x, 0.07, v.y, v.angle, L * 1.12 * shScale, 0.04, W * 1.16 * shScale, modelMat);
+    drawSolid(meshes.box, modelMat, [0, 0, 0], 0.36, 0);
+
+    const parent = mat4FromHeading(v.x, liftY, v.y, v.angle, 1, 1, 1, tmpA);
+    const steerYaw = (v.steerAngle || 0) * 0.45;
+    const wheelR = v.typeId === "traktor" ? 0.56 : v.typeId === "moped" ? 0.34 : 0.40;
+    const wheelW = v.typeId === "moped" ? 0.20 : 0.32;
+
+    // 4 wheels (front pair visually steered)
+    if (v.typeId === "moped") {
+      drawLocalPart(parent, meshes.box, L * 0.32, wheelR, 0, wheelR * 1.9, wheelR * 1.9, wheelW, darkCol, 1, 0, steerYaw);
+      drawLocalPart(parent, meshes.box, -L * 0.32, wheelR, 0, wheelR * 1.9, wheelR * 1.9, wheelW, darkCol);
+      drawLocalPart(parent, meshes.box, 0, 0.72, 0, L * 0.78, 0.38, W * 0.55, bodyCol);
+      drawLocalPart(parent, meshes.box, L * 0.25, 1.12, 0, 0.18, 0.48, W * 0.95, darkCol, 1, 0, steerYaw);
+      drawLocalPart(parent, meshes.box, -L * 0.12, 1.05, 0, L * 0.42, 0.18, W * 0.48, darkCol);
+      return;
+    }
+
+    const rearScale = v.typeId === "traktor" ? 1.38 : 1.0;
+    drawLocalPart(parent, meshes.box, L * 0.30, wheelR, W * 0.46, wheelR * 1.8, wheelR * 1.8, wheelW, darkCol, 1, 0, steerYaw);
+    drawLocalPart(parent, meshes.box, L * 0.30, wheelR, -W * 0.46, wheelR * 1.8, wheelR * 1.8, wheelW, darkCol, 1, 0, steerYaw);
+    drawLocalPart(parent, meshes.box, -L * 0.30, wheelR * rearScale, W * 0.48, wheelR * 1.8 * rearScale, wheelR * 1.8 * rearScale, wheelW * 1.15, darkCol);
+    drawLocalPart(parent, meshes.box, -L * 0.30, wheelR * rearScale, -W * 0.48, wheelR * 1.8 * rearScale, wheelR * 1.8 * rearScale, wheelW * 1.15, darkCol);
+
+    if (v.typeId === "feuerwehr") {
+      // FF Terfens RLF fire truck
+      drawLocalPart(parent, meshes.box, 0, 1.15, 0, L, 1.55, W, bodyCol);
+      drawLocalPart(parent, meshes.box, L * 0.28, 2.25, 0, L * 0.38, 1.05, W * 0.95, bodyCol);
+      drawLocalPart(parent, meshes.box, L * 0.47, 2.28, 0, 0.16, 0.65, W * 0.82, glassCol);
+      drawLocalPart(parent, meshes.box, -L * 0.15, 2.02, 0, L * 0.56, 0.22, W * 0.34, [0.88, 0.90, 0.92]);
+      drawLocalPart(parent, meshes.box, 0, 1.05, W * 0.505, L * 0.92, 0.22, 0.06, accentCol);
+      drawLocalPart(parent, meshes.box, 0, 1.05, -W * 0.505, L * 0.92, 0.22, 0.06, accentCol);
+    } else if (v.typeId === "vvtbus") {
+      drawLocalPart(parent, meshes.box, 0, 1.48, 0, L, 2.35, W, bodyCol);
+      drawLocalPart(parent, meshes.box, 0, 1.85, W * 0.505, L * 0.88, 0.82, 0.08, glassCol);
+      drawLocalPart(parent, meshes.box, 0, 1.85, -W * 0.505, L * 0.88, 0.82, 0.08, glassCol);
+      drawLocalPart(parent, meshes.box, L * 0.505, 1.75, 0, 0.08, 1.1, W * 0.88, glassCol);
+      drawLocalPart(parent, meshes.box, 0, 2.72, 0, L * 0.9, 0.18, W * 0.72, accentCol);
+    } else if (v.typeId === "besilkw") {
+      // Truck cab + white cargo box
+      drawLocalPart(parent, meshes.box, L * 0.34, 1.38, 0, L * 0.26, 2.0, W * 0.94, bodyCol);
+      drawLocalPart(parent, meshes.box, L * 0.48, 1.75, 0, 0.08, 0.68, W * 0.82, glassCol);
+      drawLocalPart(parent, meshes.box, -L * 0.12, 1.82, 0, L * 0.70, 2.65, W, accentCol);
+      drawLocalPart(parent, meshes.box, -L * 0.12, 1.82, W * 0.505, L * 0.56, 0.55, 0.06, bodyCol);
+      drawLocalPart(parent, meshes.box, -L * 0.12, 1.82, -W * 0.505, L * 0.56, 0.55, 0.06, bodyCol);
+    } else if (v.typeId === "traktor") {
+      drawLocalPart(parent, meshes.box, L * 0.16, 1.05, 0, L * 0.56, 0.88, W * 0.56, bodyCol);
+      drawLocalPart(parent, meshes.box, -L * 0.18, 1.75, 0, L * 0.44, 1.48, W * 0.68, [0.92, 0.92, 0.90]);
+      drawLocalPart(parent, meshes.box, -L * 0.18, 1.82, 0, L * 0.38, 0.95, W * 0.72, glassCol);
+      drawLocalPart(parent, meshes.box, L * 0.26, 1.85, W * 0.28, 0.14, 1.15, 0.14, darkCol);
+    } else if (v.typeId === "buggy") {
+      drawLocalPart(parent, meshes.box, 0, 0.68, 0, L, 0.58, W, bodyCol);
+      drawLocalPart(parent, meshes.box, -0.1, 1.25, 0, L * 0.52, 0.62, W * 0.78, darkCol);
+      drawLocalPart(parent, meshes.box, -L * 0.44, 1.15, 0, 0.28, 0.22, W * 0.88, accentCol);
+    } else {
+      // Sport car / Polizei sedan
+      drawLocalPart(parent, meshes.box, 0, 0.72, 0, L, 0.68, W, bodyCol);
+      drawLocalPart(parent, meshes.box, -L * 0.06, 1.26, 0, L * 0.54, 0.54, W * 0.84, bodyCol);
+      drawLocalPart(parent, meshes.box, -L * 0.06, 1.27, 0, L * 0.46, 0.42, W * 0.87, glassCol);
+      if (v.typeId === "sport") {
+        drawLocalPart(parent, meshes.box, 0, 1.07, 0, L * 0.94, 0.04, W * 0.2, accentCol);
+        drawLocalPart(parent, meshes.box, -L * 0.44, 1.22, 0, 0.36, 0.12, W * 0.92, darkCol);
+      }
+      if (v.typeId === "polizei") {
+        drawLocalPart(parent, meshes.box, L * 0.24, 1.07, 0, L * 0.25, 0.06, W * 0.85, accentCol);
+      }
+    }
+
+    // Headlights & Taillights
+    const headEmit = isNight ? 1.0 : isDusk ? 0.75 : 0.45;
+    drawLocalPart(parent, meshes.box, L * 0.50, 0.72, W * 0.32, 0.12, 0.20, 0.34, [1.0, 0.96, 0.72], 1, headEmit);
+    drawLocalPart(parent, meshes.box, L * 0.50, 0.72, -W * 0.32, 0.12, 0.20, 0.34, [1.0, 0.96, 0.72], 1, headEmit);
+    drawLocalPart(parent, meshes.box, -L * 0.50, 0.72, W * 0.32, 0.12, 0.18, 0.34, [0.95, 0.16, 0.16], 1, 0.85);
+    drawLocalPart(parent, meshes.box, -L * 0.50, 0.72, -W * 0.32, 0.12, 0.18, 0.34, [0.95, 0.16, 0.16], 1, 0.85);
+
+    // Siren lightbar
+    if (def.hasSiren && (v.sirenOn || v.isPlayer)) {
+      const flash = Math.floor(simTime * 8) % 2 === 0;
+      const barY = v.typeId === "feuerwehr" ? 2.86 : 1.62;
+      const barX = v.typeId === "feuerwehr" ? L * 0.28 : -L * 0.04;
+      drawLocalPart(parent, meshes.box, barX, barY, -0.32, 0.34, 0.22, 0.48, flash ? [0.22, 0.52, 1.0] : [0.98, 0.2, 0.2], 1, 1.0);
+      drawLocalPart(parent, meshes.box, barX, barY, 0.32, 0.34, 0.22, 0.48, flash ? [0.98, 0.2, 0.2] : [0.22, 0.52, 1.0], 1, 1.0);
+    }
+
+    // Night/Dusk headlight beam on ground
+    if (isNight || isDusk) {
+      const beamLen = isNight ? 20 : 11;
+      drawLocalPart(parent, meshes.box, L * 0.5 + beamLen * 0.5, 0.14 - liftY, 0, beamLen, 0.02, W * 2.2, [1.0, 0.94, 0.68], isNight ? 0.18 : 0.09, 1.0);
+    }
+  };
+
+  const drawPerson3D = (x, z, yaw, shirtRgb, walkPhase, isPlayer = false) => {
+    const bob = Math.abs(Math.sin(walkPhase)) * 0.08;
+    const parent = mat4FromHeading(x, 0, z, yaw, 1, 1, 1, tmpA);
+    drawLocalPart(parent, meshes.box, 0, 0.45 + bob, 0.14, 0.22, 0.85, 0.22, [0.16, 0.22, 0.30]);
+    drawLocalPart(parent, meshes.box, 0, 0.45 + bob, -0.14, 0.22, 0.85, 0.22, [0.16, 0.22, 0.30]);
+    drawLocalPart(parent, meshes.box, 0, 1.2 + bob, 0, 0.32, 0.72, 0.54, shirtRgb);
+    drawLocalPart(parent, meshes.box, 0, 1.78 + bob, 0, 0.34, 0.36, 0.34, [0.95, 0.80, 0.66]);
+    if (isPlayer) {
+      drawLocalPart(parent, meshes.cylinder, 0, 0.08, 0, 1.2, 0.06, 1.2, [0.06, 0.72, 0.50], 0.65, 0.8);
+    }
+  };
+
+  const render = (scene) => {
+    const {
+      viewW,
+      viewH,
+      cam,
+      timeMode,
+      simTime,
+      tiles,
+      landmarksWorld,
+      vehicles,
+      player,
+      pedestrians,
+      acornsWorld,
+      collectedAcorns,
+      trapsWorld,
+      rampsWorld,
+      waterZonesWorld,
+      missionBeacons,
+      activeMissionTarget,
+      particles,
+      tireMarks,
+      treesWorld
+    } = scene;
+
+    const dpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2);
+    const needW = Math.round(Math.max(320, viewW) * dpr);
+    const needH = Math.round(Math.max(320, viewH) * dpr);
+    if (canvas.width !== needW || canvas.height !== needH) {
+      canvas.width = needW;
+      canvas.height = needH;
+    }
+    gl.viewport(0, 0, canvas.width, canvas.height);
+
+    const isNight = timeMode === "night";
+    const isDusk = timeMode === "dusk";
+
+    // Atmosphere & lighting palette
+    const sky = isNight ? [0.04, 0.07, 0.14] : isDusk ? [0.76, 0.42, 0.30] : [0.47, 0.71, 0.91];
+    const fog = isNight ? [0.05, 0.08, 0.16] : isDusk ? [0.68, 0.42, 0.34] : [0.62, 0.78, 0.92];
+    const sunDir = isNight ? [-0.3, 0.7, -0.4] : isDusk ? [0.8, 0.25, 0.4] : [0.45, 0.82, 0.35];
+    const sunCol = isNight ? [0.35, 0.45, 0.72] : isDusk ? [1.0, 0.62, 0.42] : [1.0, 0.96, 0.88];
+    const ambient = isNight ? [0.22, 0.27, 0.40] : isDusk ? [0.48, 0.38, 0.42] : [0.58, 0.64, 0.68];
+    const groundTint = isNight ? [0.34, 0.39, 0.56] : isDusk ? [0.88, 0.72, 0.62] : [1.0, 1.0, 1.0];
+    const fogStart = 210;
+    const fogEnd = 820;
+
+    // Camera eye/target based on active 3D mode
+    const mode = CAMERA_MODES[cam.modeIdx || 0] || "chase";
+    const yaw = cam.yaw;
+    const fwdX = Math.cos(yaw);
+    const fwdZ = Math.sin(yaw);
+    const lift = player.vehicle ? player.vehicle.z || 0 : 0;
+    const spd = player.speed || 0;
+
+    let eye;
+    let target;
+    let fovDeg = 58;
+    if (mode === "hood") {
+      const noseDist = player.vehicle ? player.vehicle.def.lengthM * 0.28 : 0.4;
+      const eyeH = player.vehicle ? 1.85 + lift : 1.72;
+      eye = [player.x + fwdX * noseDist, eyeH, player.y + fwdZ * noseDist];
+      target = [player.x + fwdX * 45, eyeH - 0.6, player.y + fwdZ * 45];
+      fovDeg = 68;
+    } else if (mode === "bird") {
+      eye = [player.x - fwdX * 26, 52 + lift * 0.5, player.y - fwdZ * 26];
+      target = [player.x + fwdX * 14, 0, player.y + fwdZ * 14];
+      fovDeg = 52;
+    } else {
+      const dist = player.vehicle ? 15 + Math.min(9, spd * 0.24) : 9.5;
+      const height = player.vehicle ? 7.8 + Math.min(3.5, spd * 0.08) + lift * 0.5 : 5.4;
+      eye = [player.x - fwdX * dist, height, player.y - fwdZ * dist];
+      target = [player.x + fwdX * (player.vehicle ? 12 : 6), 1.4 + lift * 0.4, player.y + fwdZ * (player.vehicle ? 12 : 6)];
+      fovDeg = 58 + Math.min(10, spd * 0.25);
+    }
+
+    mat4Perspective((fovDeg * Math.PI) / 180, viewW / Math.max(1, viewH), 0.6, 1300, projMat);
+    mat4LookAt(eye, target, [0, 1, 0], viewMat);
+    mat4Multiply(projMat, viewMat, viewProj);
+
+    gl.clearColor(sky[0], sky[1], sky[2], 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+
+    // 1. 3D Textured OSM Ground (Zoom 16 base + Zoom 17 crisp nearby layer)
+    gl.useProgram(groundProg);
+    gl.uniformMatrix4fv(gLoc.uMVP, false, viewProj);
+    gl.uniform3f(gLoc.uTint, groundTint[0], groundTint[1], groundTint[2]);
+    gl.uniform3f(gLoc.uFogColor, fog[0], fog[1], fog[2]);
+    gl.uniform1f(gLoc.uFogStart, fogStart);
+    gl.uniform1f(gLoc.uFogEnd, fogEnd);
+    gl.uniform3f(gLoc.uCamPos, eye[0], eye[1], eye[2]);
+    gl.uniform1i(gLoc.uTex, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, gPosBuf);
+    gl.vertexAttribPointer(gLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(gLoc.aPos);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gUvBuf);
+    gl.vertexAttribPointer(gLoc.aUv, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(gLoc.aUv);
+
+    gl.activeTexture(gl.TEXTURE0);
+    const drawGroundTiles = (radiusM, zoom, yOff) => {
+      const list = getTileCoordsForWorldRadius(player.x, player.y, radiusM, zoom);
+      for (const t of list) {
+        const entry = tiles.get(t.z, t.tx, t.ty);
+        const tex = getTileTexture(entry);
+        if (!tex) continue;
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        mat4FromHeading(t.minX, yOff, t.minY, 0, t.sizeWorld + 0.4, 1, t.sizeWorld + 0.4, modelMat);
+        gl.uniformMatrix4fv(gLoc.uModel, false, modelMat);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+    };
+
+    drawGroundTiles(820, 16, -0.06);
+    drawGroundTiles(340, 17, 0.0);
+
+    // 2. Lit 3D Geometry Pass
+    activeMesh = null;
+    gl.useProgram(solidProg);
+    gl.uniformMatrix4fv(sLoc.uViewProj, false, viewProj);
+    gl.uniform3f(sLoc.uSunDir, sunDir[0], sunDir[1], sunDir[2]);
+    gl.uniform3f(sLoc.uSunColor, sunCol[0], sunCol[1], sunCol[2]);
+    gl.uniform3f(sLoc.uAmbient, ambient[0], ambient[1], ambient[2]);
+    gl.uniform3f(sLoc.uFogColor, fog[0], fog[1], fog[2]);
+    gl.uniform1f(sLoc.uFogStart, fogStart);
+    gl.uniform1f(sLoc.uFogEnd, fogEnd);
+    gl.uniform3f(sLoc.uCamPos, eye[0], eye[1], eye[2]);
+
+    // 2a. Stylized Tyrolean / Karwendel mountain ring on the horizon
+    const mtnBaseCol = isNight ? [0.08, 0.12, 0.20] : isDusk ? [0.36, 0.28, 0.34] : [0.30, 0.42, 0.44];
+    const snowCol = isNight ? [0.35, 0.42, 0.56] : [0.92, 0.94, 0.97];
+    for (let i = 0; i < 18; i += 1) {
+      const a = (i / 18) * Math.PI * 2;
+      const dist = 760;
+      const mx = player.x + Math.cos(a) * dist;
+      const mz = player.y + Math.sin(a) * dist;
+      const mh = 115 + (i % 4) * 38;
+      const mw = 210 + (i % 3) * 45;
+      mat4FromHeading(mx, -2, mz, a, mw, mh, mw, modelMat);
+      drawSolid(meshes.pyramid, modelMat, mtnBaseCol);
+      mat4FromHeading(mx, mh * 0.62, mz, a, mw * 0.38, mh * 0.38, mw * 0.38, modelMat);
+      drawSolid(meshes.pyramid, modelMat, snowCol, 1, 0.08);
+    }
+
+    // 2b. Tire skid marks
+    for (const tm of tireMarks) {
+      if (Math.hypot(tm.x - player.x, tm.y - player.y) > 220) continue;
+      drawBox(tm.x, 0.05, tm.y, 0, 0.9, 0.03, 0.9, [0.08, 0.08, 0.09], 1, 0);
+    }
+
+    // 2c. 3D Stunt Ramps
+    for (const ramp of rampsWorld) {
+      if (Math.hypot(ramp.x - player.x, ramp.y - player.y) > 420) continue;
+      mat4FromHeading(ramp.x, 0.02, ramp.y, ramp.angle, ramp.lengthM, 2.7, ramp.widthM, modelMat);
+      drawSolid(meshes.wedge, modelMat, [0.96, 0.62, 0.06], 1, 0.15);
+    }
+
+    // 2d. 3D Speed Traps (Blitzer)
+    for (const trap of trapsWorld) {
+      if (Math.hypot(trap.x - player.x, trap.y - player.y) > 420) continue;
+      drawBox(trap.x, 1.9, trap.y, 0, 0.32, 3.8, 0.32, [0.32, 0.36, 0.40]);
+      drawBox(trap.x, 3.7, trap.y, 0, 0.72, 0.72, 0.72, trap.cooldown > 10 ? [1.0, 0.2, 0.2] : [0.92, 0.24, 0.22], 1, 0.55);
+    }
+
+    // 2e. 3D Landmarks
+    for (const lm of landmarksWorld) {
+      if (Math.hypot(lm.x - player.x, lm.y - player.y) > 520) continue;
+      drawLandmark3D(lm, isNight, isDusk, simTime);
+    }
+
+    // 2f. 3D Alpine Pine Trees (offroad only)
+    if (Array.isArray(treesWorld)) {
+      for (const tree of treesWorld) {
+        if (Math.hypot(tree.x - player.x, tree.y - player.y) > 360) continue;
+        const h = tree.h || 9;
+        drawBox(tree.x, h * 0.18, tree.y, 0, 0.55, h * 0.36, 0.55, [0.36, 0.24, 0.15]);
+        mat4FromHeading(tree.x, h * 0.28, tree.y, tree.a, 3.8, h * 0.48, 3.8, modelMat);
+        drawSolid(meshes.pyramid, modelMat, [0.10, 0.34, 0.18]);
+        mat4FromHeading(tree.x, h * 0.56, tree.y, tree.a + 0.7, 2.7, h * 0.46, 2.7, modelMat);
+        drawSolid(meshes.pyramid, modelMat, [0.13, 0.42, 0.22]);
+      }
+    }
+
+    // 2g. Spinning Golden Acorns
+    for (const a of acornsWorld) {
+      if (collectedAcorns.includes(a.id)) continue;
+      if (Math.hypot(a.x - player.x, a.y - player.y) > 380) continue;
+      const hover = 1.6 + Math.sin(simTime * 4 + a.x) * 0.35;
+      mat4FromHeading(a.x, hover, a.y, simTime * 2.4, 1.5, 1.9, 1.5, modelMat);
+      drawSolid(meshes.cylinder, modelMat, [0.98, 0.78, 0.24], 1, 0.65);
+    }
+
+    // 2h. Pedestrians & On-Foot Player
+    for (const ped of pedestrians) {
+      if (Math.hypot(ped.x - player.x, ped.y - player.y) > 220) continue;
+      drawPerson3D(ped.x, ped.y, ped.angle, hexToRgb(ped.color, [0.85, 0.35, 0.35]), simTime * 5 + ped.homeX);
+    }
+    if (!player.vehicle) {
+      drawPerson3D(player.x, player.y, player.angle, [0.06, 0.74, 0.48], player.speed > 0.3 ? simTime * 11 : 0, true);
+    }
+
+    // 2i. All 3D Vehicles
+    for (const v of vehicles) {
+      if (Math.hypot(v.x - player.x, v.y - player.y) > 360) continue;
+      v.isPlayer = v === player.vehicle;
+      drawVehicle3D(v, isNight, isDusk, simTime);
+    }
+
+    // 2j. Transparent pass: Water, Beacons, Mission Beam, Particles
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+
+    // Badesee Weißlahn shimmering water
+    for (const wz of waterZonesWorld) {
+      if (Math.hypot(wz.x - player.x, wz.y - player.y) > 580) continue;
+      mat4FromHeading(wz.x, 0.08, wz.y, 0, wz.radiusX * 2, 0.06, wz.radiusY * 2, modelMat);
+      drawSolid(meshes.cylinder, modelMat, [0.06, 0.56, 0.80], 0.45, 0.18);
+    }
+
+    // Mission start beacons (green cylinders)
+    for (const b of missionBeacons) {
+      if (Math.hypot(b.x - player.x, b.y - player.y) > 460) continue;
+      const pulse = 0.88 + 0.12 * Math.sin(simTime * 5);
+      mat4FromHeading(b.x, 0.1, b.y, 0, 12 * pulse, 28, 12 * pulse, modelMat);
+      drawSolid(meshes.cylinder, modelMat, [0.16, 0.86, 0.54], 0.24, 0.85);
+    }
+
+    // Active mission target beacon (tall gold beam visible across Terfens)
+    if (activeMissionTarget) {
+      const pulse = 0.9 + 0.1 * Math.sin(simTime * 6);
+      mat4FromHeading(activeMissionTarget.x, 0.1, activeMissionTarget.y, 0, 14 * pulse, 95, 14 * pulse, modelMat);
+      drawSolid(meshes.cylinder, modelMat, [0.98, 0.78, 0.25], 0.28, 0.92);
+    }
+
+    // 3D Particles
+    for (const pt of particles) {
+      const alpha = Math.max(0, Math.min(1, pt.life / pt.maxLife));
+      const sz = Math.max(0.25, pt.size * 0.22);
+      drawBox(pt.x, 0.8 + (1 - alpha) * 2.2, pt.y, 0, sz, sz, sz, hexToRgb(pt.color, [1, 0.7, 0.2]), alpha, 0.75);
+    }
+
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+
+    return {
+      viewProj: new Float32Array(viewProj),
+      eye,
+      target,
+      mode
+    };
+  };
+
+  return {
+    render,
+    dispose() {
+      for (const tex of texCache.values()) gl.deleteTexture(tex);
+      texCache.clear();
+    }
+  };
+}

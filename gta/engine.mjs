@@ -117,6 +117,46 @@ export function getTileBoundsForViewport(camX, camY, viewW, viewH, pxPerMeter, z
 }
 
 /**
+ * Return exact OSM tile coordinates and world-meter origins covering a square radius around (centerX, centerY).
+ */
+export function getTileCoordsForWorldRadius(centerX, centerY, radiusM = 360, zoom = 17) {
+  const z = Math.max(12, Math.min(19, Math.round(zoom)));
+  const maxIdx = Math.pow(2, z) - 1;
+  const r = Math.max(50, Number(radiusM) || 360);
+
+  const tlLL = worldToLatLng(centerX - r, centerY - r);
+  const brLL = worldToLatLng(centerX + r, centerY + r);
+
+  const tlPx = latLngToMercatorPx(tlLL.lat, tlLL.lng, z);
+  const brPx = latLngToMercatorPx(brLL.lat, brLL.lng, z);
+
+  const minTx = Math.max(0, Math.floor(tlPx.px / 256));
+  const maxTx = Math.min(maxIdx, Math.floor(brPx.px / 256));
+  const minTy = Math.max(0, Math.floor(tlPx.py / 256));
+  const maxTy = Math.min(maxIdx, Math.floor(brPx.py / 256));
+
+  const metersPerTilePx = ((2 * Math.PI * EARTH_RADIUS_M) / (256 * Math.pow(2, z))) * ORIGIN_COS;
+  const sizeWorld = 256 * metersPerTilePx;
+
+  const tiles = [];
+  for (let ty = minTy; ty <= maxTy; ty += 1) {
+    for (let tx = minTx; tx <= maxTx; tx += 1) {
+      const originLL = mercatorPxToLatLng(tx * 256, ty * 256, z);
+      const originW = latLngToWorld(originLL.lat, originLL.lng);
+      tiles.push({
+        z,
+        tx,
+        ty,
+        minX: originW.x,
+        minY: originW.y,
+        sizeWorld
+      });
+    }
+  }
+  return tiles;
+}
+
+/**
  * Great-circle / planar distance between two { x, y } points or { lat, lng } points (in meters).
  */
 export function distanceMeters(a, b) {
@@ -732,17 +772,27 @@ export function stepVehiclePhysics(veh, input, rawDt) {
 
   forward = Math.max(maxRev, Math.min(maxFwd, forward));
 
+  const rawSteer = Math.max(-1, Math.min(1, Number(input?.steer) || 0));
+  const prevSteer = Number.isFinite(veh.steerAngle) ? veh.steerAngle : 0;
+  const steerLerp = Math.min(1, dt * (Math.abs(rawSteer) > 0.05 ? 11 : 14));
+  veh.steerAngle = prevSteer + (rawSteer - prevSteer) * steerLerp;
+  if (Math.abs(rawSteer) <= 0.01 && Math.abs(veh.steerAngle) < 0.01) {
+    veh.steerAngle = 0;
+  }
+
   const speedAbs = Math.abs(forward);
-  const steerFactor = Math.min(1, speedAbs / 4.2);
+  const speedRatio = Math.min(1, speedAbs / Math.max(10, def.maxSpeed));
+  const speedDamp = 1 - speedRatio * 0.42;
+  const steerFactor = speedAbs > 0.15 ? Math.min(1, (speedAbs + 0.8) / 3.4) : 0;
   const dirSign = forward >= -0.2 ? 1 : -1;
   const driftTurnBoost = drift ? 1.45 : 1;
-  veh.angle += steer * def.turnRate * steerFactor * dirSign * driftTurnBoost * dt;
+  veh.angle += veh.steerAngle * def.turnRate * steerFactor * speedDamp * dirSign * driftTurnBoost * dt;
 
   // Lateral grip: lower when drifting so the tail swings out smoothly
   const grip = drift ? Math.max(0.25, def.driftGrip * 0.36) : def.driftGrip;
   lateral *= Math.pow(1 - grip, dt * 7.5);
-  if (drift && Math.abs(steer) > 0.15 && speedAbs > 6) {
-    lateral -= steer * speedAbs * 0.55 * dt;
+  if (drift && Math.abs(veh.steerAngle) > 0.15 && speedAbs > 6) {
+    lateral -= veh.steerAngle * speedAbs * 0.55 * dt;
   }
   const maxLat = drift ? 22 : 12;
   lateral = Math.max(-maxLat, Math.min(maxLat, lateral));
