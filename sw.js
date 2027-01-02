@@ -1,4 +1,4 @@
-const CACHE_NAME = "terfens-static-v57";
+const CACHE_NAME = "terfens-static-v58";
 const PRECACHE_URLS = [
   "/index.html",
   "/ortsteile.html",
@@ -7,6 +7,7 @@ const PRECACHE_URLS = [
   "/galerie.html",
   "/events.html",
   "/ki.html",
+  "/gta.html",
   "/guessr.html",
   "/zeitreise.html",
   "/quiz.html",
@@ -18,6 +19,7 @@ const PRECACHE_URLS = [
   "/style.css",
   "/events.css",
   "/ki.css",
+  "/gta.css",
   "/guessr.css",
   "/zeitreise.css",
   "/quiz.css",
@@ -27,6 +29,7 @@ const PRECACHE_URLS = [
   "/share-card.js",
   "/events.js",
   "/ki.js",
+  "/gta.js",
   "/guessr.js",
   "/zeitreise.js",
   "/quiz.js",
@@ -35,6 +38,7 @@ const PRECACHE_URLS = [
   "/events/data/events.json",
   "/ki/engine.mjs",
   "/ki/knowledge.json",
+  "/gta/engine.mjs",
   "/zeitreise/engine.mjs",
   "/zeitreise/data/photos.json",
   "/wort/engine.mjs",
@@ -63,6 +67,7 @@ const EXTENSIONLESS_PAGES = new Set([
   "/galerie",
   "/events",
   "/ki",
+  "/gta",
   "/guessr",
   "/zeitreise",
   "/quiz",

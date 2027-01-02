@@ -27,6 +27,22 @@ export function buildHttpCsp(pathname = "/") {
       "form-action 'self'"
     ].join("; ");
   }
+  if (p === "/gta" || p === "/gta.html") {
+    return [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self'",
+      "img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
+      "connect-src 'self' https://schach.terfens.me",
+      "frame-src 'none'",
+      "worker-src 'self'",
+      "manifest-src 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'"
+    ].join("; ");
+  }
   if (p === "/zeitreise" || p === "/zeitreise.html" || p === "/quiz" || p === "/quiz.html" || p === "/wort" || p === "/wort.html" || p === "/events" || p === "/events.html") {
     return [
       "default-src 'self'",

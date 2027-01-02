@@ -47,6 +47,10 @@ test("applies route-aware CSP and strict /admin.html cache/robots headers", asyn
   assert.ok(guessr.headers.get("Content-Security-Policy")?.includes("https://maps.google.com"));
   assert.ok(guessr.headers.get("Content-Security-Policy")?.includes("https://schach.terfens.me"));
 
+  const gta = await handler(new Request("https://terfens.me/gta.html"));
+  assert.ok(gta.headers.get("Content-Security-Policy")?.includes("https://tile.openstreetmap.org"));
+  assert.ok(gta.headers.get("Content-Security-Policy")?.includes("connect-src 'self' https://schach.terfens.me"));
+
   const zeitreise = await handler(new Request("https://terfens.me/zeitreise.html"));
   assert.ok(zeitreise.headers.get("Content-Security-Policy")?.includes("https://tile.openstreetmap.org"));
   assert.ok(zeitreise.headers.get("Content-Security-Policy")?.includes("connect-src 'self' https://schach.terfens.me"));

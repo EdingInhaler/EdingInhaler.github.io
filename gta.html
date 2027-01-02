@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="de-AT" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#101311">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://schach.terfens.me; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>Grand Theft Terfens (Terfens GTA) | terfens.me</title>
+  <meta name="description" content="Open-World 2.5D-Actionspiel auf der echten OpenStreetMap-Karte von Terfens in Tirol: 8 Terfens-Missionen, 8 Fahrzeuge, Polizei-Verfolgungsjagden, Pay 'n' Spray und 15 Goldene Eicheln.">
+  <link rel="canonical" href="https://terfens.me/gta.html">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
+  <meta property="og:site_name" content="terfens.me">
+  <meta property="og:title" content="Grand Theft Terfens – Open-World auf der echten Terfens-Karte">
+  <meta property="og:description" content="Fahre mit Steyr Traktor, Puch Moped, FF Terfens RLF, VVT-Bus oder Tirol GT durch Terfens, erledige 8 Missionen und sammle alle 15 Goldenen Eicheln!">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://terfens.me/gta.html">
+  <meta property="og:locale" content="de_AT">
+  <meta property="og:image" content="https://terfens.me/assets/img/og-terfens.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Grand Theft Terfens – Open-World-Spiel auf der Karte von Terfens in Tirol">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111613'/%3E%3Cpolygon points='8,45 26,16 42,45' fill='%231d5a43'/%3E%3Cpolygon points='26,45 42,22 56,45' fill='%236cd9ad'/%3E%3Crect x='14' y='50' width='36' height='3' rx='1.5' fill='%23ebb061'/%3E%3C/svg%3E">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "name": "Grand Theft Terfens",
+        "url": "https://terfens.me/gta.html",
+        "inLanguage": "de-AT",
+        "description": "Open-World 2.5D-Actionspiel auf der echten OpenStreetMap-Karte von Terfens in Tirol."
+      },
+      {
+        "@type": "VideoGame",
+        "name": "Grand Theft Terfens",
+        "genre": "Open World Action",
+        "playMode": "SinglePlayer",
+        "applicationCategory": "Game",
+        "operatingSystem": "Web Browser",
+        "url": "https://terfens.me/gta.html",
+        "inLanguage": "de-AT"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Startseite", "item": "https://terfens.me/" },
+          { "@type": "ListItem", "position": 2, "name": "Grand Theft Terfens", "item": "https://terfens.me/gta.html" }
+        ]
+      }
+    ]
+  }
+  </script>
+  <script src="theme-init.js"></script>
+  <link rel="preload" href="assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="gta.css">
+  <script src="script.js" defer></script>
+  <script type="module" src="gta.js"></script>
+</head>
+<body id="top" class="gta-body" data-no-tracker="true">
+  <a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
+
+  <header class="site-header">
+    <div class="nav-container">
+      <a href="index.html" class="logo">
+        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+        </svg>
+        <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
+      </a>
+      <div class="nav-controls">
+        <div class="header-utilities">
+          <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Farbschema wechseln"></button>
+          <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Menü öffnen">
+            <svg class="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"/>
+            </svg>
+            <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6l-12 12"/>
+            </svg>
+          </button>
+        </div>
+        <nav id="primary-nav" class="primary-nav" aria-label="Hauptnavigation">
+          <ul>
+            <li><a href="index.html">Startseite</a></li>
+            <li><a href="ortsteile.html">Ortsteile</a></li>
+            <li><a href="ausfluege.html">Ausflüge</a></li>
+            <li><a href="geschichte.html">Geschichte</a></li>
+            <li><a href="galerie.html">Galerie</a></li>
+            <li><a href="events.html">Events</a></li>
+            <li><a href="ki.html">KI-Chat</a></li>
+            <li><a href="guessr.html">TerfensGuessr</a></li>
+            <li><a href="zeitreise.html">Zeitreise</a></li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="gta-main" tabindex="-1">
+    <section id="gta-intro" class="gta-intro">
+      <div class="gta-intro-card">
+        <span class="badge">6123 Terfens &middot; Open-World Sandbox</span>
+        <h1>Grand Theft Terfens</h1>
+        <p class="gta-lead">
+          Rase auf der <strong>echten OpenStreetMap-Karte von Terfens</strong> durch alle 6 Ortsteile &ndash;
+          vom Dorfplatz bis zum Badesee Weißlahn, rauf zum Umlberg und vorbei an Maria Larch, Haus am Kopf &amp; BESI Werk.
+        </p>
+
+        <ul class="gta-stats-strip" aria-label="Spiel-Überblick">
+          <li><span class="stat-label">Karte</span><span class="stat-value">Echte OSM-Map</span></li>
+          <li><span class="stat-label">Missionen</span><span class="stat-value" id="gta-intro-missions">0 / 8</span></li>
+          <li><span class="stat-label">Eicheln</span><span class="stat-value" id="gta-intro-acorns">0 / 15</span></li>
+          <li><span class="stat-label">Geld</span><span class="stat-value" id="gta-intro-cash">&euro;&nbsp;500</span></li>
+        </ul>
+
+        <div class="gta-intro-actions">
+          <button type="button" id="gta-start-btn" class="btn btn-primary gta-start-btn">Spiel starten &rarr;</button>
+          <button type="button" id="gta-fullscreen-start-btn" class="btn btn-secondary">Vollbild starten</button>
+          <a href="index.html#projekte" class="btn btn-secondary">&larr; Projekte</a>
+        </div>
+
+        <div class="gta-feature-grid">
+          <article class="gta-feature-item">
+            <h2>8 Terfens-Missionen</h2>
+            <p>Pommes-Express zur Weißlahn, Maibaum-Eskorte, Umlberg Drift-Challenge, Geheim-Drop bei Maria Larch, BESI Chip-Run &amp; Großer Grand Prix.</p>
+          </article>
+          <article class="gta-feature-item">
+            <h2>8 Fahrzeuge &amp; Pay &apos;n&apos; Spray</h2>
+            <p>Steyr Traktor, Puch Moped, Tirol GT Sport, FF Terfens RLF, VVT Regiobus 4125, BESI Chip-LKW, Weißlahn Buggy &amp; Polizei Tirol Streife.</p>
+          </article>
+          <article class="gta-feature-item">
+            <h2>Steuerung (PC &amp; Handy)</h2>
+            <p><strong>PC:</strong> WASD/Pfeile, <kbd>Leertaste</kbd> Drift, <kbd>Shift</kbd> Nitro, <kbd>E</kbd> Ein-/Aussteigen, <kbd>H</kbd> Hupe/Sirene, <kbd>M</kbd> Handy.<br><strong>Handy:</strong> Joystick &amp; Touch-Pedale direkt im Spiel.</p>
+          </article>
+        </div>
+
+        <p class="gta-osm-note">
+          Kartenkacheln: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap-Mitwirkende</a> (werden erst beim Klick auf „Spiel starten“ geladen). Fortschritt wird lokal in deinem Browser gespeichert.
+        </p>
+      </div>
+    </section>
+
+    <section id="gta-stage" class="gta-stage" hidden aria-label="Grand Theft Terfens Spielfeld">
+      <canvas id="gta-canvas" class="gta-canvas"></canvas>
+
+      <div class="gta-hud-top">
+        <div class="gta-hud-left">
+          <div class="gta-pill gta-cash-pill" aria-label="Geld">
+            <span id="gta-hud-cash">&euro;&nbsp;500</span>
+          </div>
+          <div id="gta-hud-stars" class="gta-pill gta-stars-pill" aria-label="Fahndungssterne">☆☆☆☆☆</div>
+          <div class="gta-pill gta-district-pill">
+            <span id="gta-hud-district">Terfens Dorf</span>
+          </div>
+        </div>
+
+        <div class="gta-hud-right">
+          <div class="gta-speed-card" aria-label="Fahrzeugstatus">
+            <span id="gta-hud-vehicle" class="gta-speed-veh">Zu Fuß</span>
+            <span id="gta-hud-speed" class="gta-speed-val">0 km/h</span>
+            <div class="gta-hp-track" aria-hidden="true">
+              <div id="gta-hud-hp-bar" class="gta-hp-bar"></div>
+            </div>
+          </div>
+          <div class="gta-toolbar">
+            <button type="button" id="gta-phone-btn" class="gta-icon-btn" title="Terfens-Handy öffnen (M)" aria-label="Terfens-Handy öffnen">📱</button>
+            <button type="button" id="gta-time-btn" class="gta-icon-btn" title="Tag / Dämmerung / Nacht wechseln (N)" aria-label="Tageszeit wechseln">☀️</button>
+            <button type="button" id="gta-sound-btn" class="gta-icon-btn" title="Ton ein/aus" aria-label="Ton umschalten">🔊</button>
+            <button type="button" id="gta-fs-btn" class="gta-icon-btn" title="Vollbild" aria-label="Vollbild umschalten">⛶</button>
+            <button type="button" id="gta-exit-btn" class="gta-icon-btn" title="Zurück zum Menü" aria-label="Zurück zum Menü">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="gta-mission-hud" class="gta-mission-hud" hidden role="status" aria-live="polite">
+        <div class="gta-mission-hud-main">
+          <strong id="gta-mission-title">Mission</strong>
+          <span id="gta-mission-prompt">Ziel anfahren</span>
+        </div>
+        <div class="gta-mission-hud-meta">
+          <span id="gta-mission-dist">0 m</span>
+          <span id="gta-mission-timer">00:00</span>
+          <button type="button" id="gta-mission-abort-btn" class="gta-abort-btn" aria-label="Mission abbrechen">Abbruch</button>
+        </div>
+      </div>
+
+      <div id="gta-toast" class="gta-toast" hidden role="status" aria-live="polite"></div>
+
+      <div id="gta-prompt" class="gta-prompt" hidden></div>
+
+      <div class="gta-radar-wrap" aria-label="Minimap">
+        <canvas id="gta-radar" class="gta-radar" width="144" height="144"></canvas>
+        <span class="gta-radar-label">&copy; OSM</span>
+      </div>
+
+      <div class="gta-touch-controls" aria-label="Touch-Steuerung">
+        <div id="gta-joystick" class="gta-joystick" aria-label="Steuer-Joystick">
+          <div id="gta-joystick-knob" class="gta-joystick-knob"></div>
+        </div>
+        <div class="gta-action-pad">
+          <div class="gta-action-row">
+            <button type="button" id="gta-btn-horn" class="gta-touch-btn gta-btn-sm">Hupe</button>
+            <button type="button" id="gta-btn-enter" class="gta-touch-btn gta-btn-accent">E</button>
+          </div>
+          <div class="gta-action-row">
+            <button type="button" id="gta-btn-boost" class="gta-touch-btn gta-btn-warm">Nitro</button>
+            <button type="button" id="gta-btn-drift" class="gta-touch-btn gta-btn-sm">Drift</button>
+          </div>
+          <div class="gta-action-row">
+            <button type="button" id="gta-btn-brake" class="gta-touch-btn gta-btn-brake">Bremse</button>
+            <button type="button" id="gta-btn-gas" class="gta-touch-btn gta-btn-gas">Gas</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="gta-phone-modal" class="gta-phone-modal" hidden role="dialog" aria-modal="true" aria-labelledby="gta-phone-heading">
+        <div class="gta-phone-shell">
+          <div class="gta-phone-head">
+            <h2 id="gta-phone-heading">Terfens-Handy</h2>
+            <button type="button" id="gta-phone-close-btn" class="gta-icon-btn" aria-label="Handy schließen">✕</button>
+          </div>
+
+          <div class="gta-phone-tabs" role="tablist" aria-label="Handy-Apps">
+            <button type="button" class="gta-phone-tab is-active" data-phone-tab="missions" role="tab" aria-selected="true">Missionen</button>
+            <button type="button" class="gta-phone-tab" data-phone-tab="garage" role="tab" aria-selected="false">Garage</button>
+            <button type="button" class="gta-phone-tab" data-phone-tab="map" role="tab" aria-selected="false">Schnellreise</button>
+            <button type="button" class="gta-phone-tab" data-phone-tab="stats" role="tab" aria-selected="false">Eicheln</button>
+          </div>
+
+          <div id="gta-phone-body" class="gta-phone-body"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-container footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="footer-logo">
+          <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M3 19L10 6l5 9 3-4 3 8H3z"/>
+          </svg>
+          <span class="logo-wordmark">terfens<span class="logo-tld">.me</span></span>
+        </a>
+        <p class="footer-tagline">Unabhängige Informationsseite über die Gemeinde Terfens auf der Sonnenterrasse des Tiroler Inntals.</p>
+        <a href="https://github.com/EdingInhaler" target="_blank" rel="noopener noreferrer" class="footer-github-link">
+          <svg class="github-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
+          </svg>
+          <span>GitHub: <strong>@EdingInhaler</strong></span>
+        </a>
+      </div>
+      <nav class="footer-nav" aria-label="Bereiche im Überblick">
+        <p class="footer-heading">Entdecken</p>
+        <ul class="footer-nav-list">
+          <li><a href="index.html">Startseite</a></li>
+          <li><a href="ortsteile.html">Ortsteile</a></li>
+          <li><a href="ausfluege.html">Ausflüge</a></li>
+          <li><a href="geschichte.html">Geschichte</a></li>
+          <li><a href="galerie.html">Galerie</a></li>
+          <li><a href="events.html">Events &amp; Countdown</a></li>
+          <li><a href="ki.html">Terfens KI-Chat</a></li>
+          <li><a href="gta.html" aria-current="page">Grand Theft Terfens</a></li>
+          <li><a href="guessr.html">TerfensGuessr</a></li>
+          <li><a href="zeitreise.html">Terfens Zeitreise</a></li>
+          <li><a href="quiz.html">Terfens Quiz</a></li>
+          <li><a href="wort.html">Terfens-Wort</a></li>
+        </ul>
+      </nav>
+      <div class="footer-meta-col">
+        <p class="footer-heading">Rechtliches</p>
+        <nav class="footer-legal" aria-label="Rechtliche Hinweise">
+          <a href="impressum.html">Impressum</a>
+          <a href="datenschutz.html">Datenschutz</a>
+        </nav>
+        <button type="button" id="back-to-top" class="back-to-top" aria-label="Nach oben scrollen">&uarr; Nach oben</button>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; 2027 terfens.me &middot; Terfens im Tiroler Inntal (6123)</p>
+      <p>Open-World auf OpenStreetMap-Kacheln &middot; Ohne Tracking oder Server-Abhängigkeit</p>
+    </div>
+  </footer>
+</body>
+</html>
