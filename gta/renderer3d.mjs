@@ -810,6 +810,7 @@ export function createWebGLRenderer(canvas) {
       simTime,
       tiles,
       landmarksWorld,
+      autoBuildings,
       vehicles,
       player,
       pedestrians,
@@ -908,8 +909,11 @@ export function createWebGLRenderer(canvas) {
     const drawGroundTiles = (radiusM, zoom, yOff) => {
       const list = getTileCoordsForWorldRadius(player.x, player.y, radiusM, zoom);
       for (const t of list) {
-        const entry = tiles.get(t.z, t.tx, t.ty);
-        const tex = getTileTexture(entry);
+        const satEntry = tiles.getSat ? tiles.getSat(t.z, t.tx, t.ty) : null;
+        let tex = getTileTexture(satEntry);
+        if (!tex) {
+          tex = getTileTexture(tiles.get(t.z, t.tx, t.ty));
+        }
         if (!tex) continue;
         gl.bindTexture(gl.TEXTURE_2D, tex);
         mat4FromHeading(t.minX, yOff, t.minY, 0, t.sizeWorld + 0.4, 1, t.sizeWorld + 0.4, modelMat);
@@ -973,6 +977,38 @@ export function createWebGLRenderer(canvas) {
     for (const lm of landmarksWorld) {
       if (Math.hypot(lm.x - player.x, lm.y - player.y) > 520) continue;
       drawLandmark3D(lm, isNight, isDusk, simTime);
+    }
+
+    // 2e2. Automatically reconstructed 3D houses across Terfens (with real satellite roof colors)
+    if (Array.isArray(autoBuildings)) {
+      const autoWinEmit = isNight ? 0.85 : isDusk ? 0.45 : 0;
+      const autoWinCol = [1.0, 0.86, 0.52];
+      for (let i = 0; i < autoBuildings.length; i += 1) {
+        const b = autoBuildings[i];
+        if (Math.hypot(b.x - player.x, b.y - player.y) > 260) continue;
+        // Skip buildings overlapping the 13 custom landmarks
+        let nearLm = false;
+        for (let j = 0; j < landmarksWorld.length; j += 1) {
+          if (Math.hypot(b.x - landmarksWorld[j].x, b.y - landmarksWorld[j].y) < 15) {
+            nearLm = true;
+            break;
+          }
+        }
+        if (nearLm) continue;
+
+        const len = Math.max(b.w, b.d);
+        const wid = Math.min(b.w, b.d);
+        const roofH = Math.min(3.2, wid * 0.34);
+        drawBox(b.x, b.h * 0.5, b.y, b.yaw, len, b.h, wid, b.wallRgb);
+        mat4FromHeading(b.x, b.h, b.y, b.yaw, len + 0.7, roofH, wid + 0.7, modelMat);
+        drawSolid(meshes.roof, modelMat, b.roofRgb);
+
+        if (isNight || isDusk) {
+          const parent = mat4FromHeading(b.x, 0, b.y, b.yaw, 1, 1, 1, parentMat);
+          drawLocalPart(parent, meshes.box, 0, b.h * 0.56, wid * 0.51, len * 0.62, 0.9, 0.14, autoWinCol, 1, autoWinEmit);
+          drawLocalPart(parent, meshes.box, 0, b.h * 0.56, -wid * 0.51, len * 0.62, 0.9, 0.14, autoWinCol, 1, autoWinEmit);
+        }
+      }
     }
 
     // 2f. 3D Alpine Pine Trees (offroad only)

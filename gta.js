@@ -11,24 +11,27 @@ import {
   classifyOsmPixel,
   createDefaultSave,
   distanceMeters,
+  extractBuildingsFromOsmPixels,
   findNearestRoadPoint,
   getLandmarkDef,
   getNearestDistrict,
   getTileBoundsForViewport,
+  getTileCoordsForWorldRadius,
   getVehicleDef,
   isPointInWater,
   latLngToMercatorPx,
   latLngToWorld,
+  mercatorPxToLatLng,
   sanitizeSave,
   stepVehiclePhysics,
   worldToLatLng
-} from "./gta/engine.mjs?v=63";
+} from "./gta/engine.mjs?v=64";
 import {
   CAMERA_LABELS,
   CAMERA_MODES,
   createWebGLRenderer,
   projectWorldToScreen
-} from "./gta/renderer3d.mjs?v=63";
+} from "./gta/renderer3d.mjs?v=64";
 
 const BOUNDARY_URL = "./assets/data/terfens-boundary.json";
 const SPOTS_URL = "./assets/data/terfens-spots.json";
@@ -203,6 +206,7 @@ const SAMPLE_OFFSETS = [
 
 function createTileCache() {
   const map = new Map();
+  const satMap = new Map();
   let offCanvas = null;
   let offCtx = null;
   if (typeof document !== "undefined") {
@@ -212,16 +216,16 @@ function createTileCache() {
     offCtx = offCanvas.getContext("2d", { willReadFrequently: true });
   }
 
-  const touch = (key, entry) => {
-    map.delete(key);
-    map.set(key, entry);
+  const touchIn = (cache, key, entry) => {
+    cache.delete(key);
+    cache.set(key, entry);
   };
 
   const get = (z, tx, ty) => {
     const key = `${z}/${tx}/${ty}`;
     const existing = map.get(key);
     if (existing) {
-      touch(key, existing);
+      touchIn(map, key, existing);
       return existing;
     }
     if (map.size >= MAX_TILES_CACHE) {
@@ -231,7 +235,47 @@ function createTileCache() {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.referrerPolicy = "strict-origin-when-cross-origin";
-    const entry = { img, loaded: false, failed: false, pixels: null };
+    const entry = { img, loaded: false, failed: false, pixels: null, buildings: null };
+    img.onload = () => {
+      entry.loaded = true;
+      if (z === 17 && offCtx) {
+        try {
+          offCtx.clearRect(0, 0, 256, 256);
+          offCtx.drawImage(img, 0, 0);
+          entry.pixels = offCtx.getImageData(0, 0, 256, 256).data;
+          const tlW = latLngToWorld(...Object.values(mercatorPxToLatLng(tx * 256, ty * 256, 17)));
+          const trW = latLngToWorld(...Object.values(mercatorPxToLatLng((tx + 1) * 256, ty * 256, 17)));
+          const sizeWorld = Math.max(100, trW.x - tlW.x);
+          entry.buildings = extractBuildingsFromOsmPixels(entry.pixels, tlW.x, tlW.y, sizeWorld);
+        } catch {
+          entry.pixels = null;
+          entry.buildings = null;
+        }
+      }
+    };
+    img.onerror = () => {
+      entry.failed = true;
+    };
+    img.src = `https://tile.openstreetmap.org/${z}/${tx}/${ty}.png`;
+    map.set(key, entry);
+    return entry;
+  };
+
+  const getSat = (z, tx, ty) => {
+    const key = `${z}/${tx}/${ty}`;
+    const existing = satMap.get(key);
+    if (existing) {
+      touchIn(satMap, key, existing);
+      return existing;
+    }
+    if (satMap.size >= MAX_TILES_CACHE) {
+      const oldestKey = satMap.keys().next().value;
+      if (oldestKey !== undefined) satMap.delete(oldestKey);
+    }
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.referrerPolicy = "strict-origin-when-cross-origin";
+    const entry = { img, loaded: false, failed: false, usedFallback: false, pixels: null };
     img.onload = () => {
       entry.loaded = true;
       if (z === 17 && offCtx) {
@@ -245,10 +289,16 @@ function createTileCache() {
       }
     };
     img.onerror = () => {
-      entry.failed = true;
+      if (!entry.usedFallback) {
+        entry.usedFallback = true;
+        img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`;
+      } else {
+        entry.failed = true;
+      }
     };
-    img.src = `https://tile.openstreetmap.org/${z}/${tx}/${ty}.png`;
-    map.set(key, entry);
+    // Austrian high-res 30cm orthofoto (note: ty before tx!)
+    img.src = `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/${z}/${ty}/${tx}.jpeg`;
+    satMap.set(key, entry);
     return entry;
   };
 
@@ -281,7 +331,40 @@ function createTileCache() {
     return "offroad";
   };
 
-  return { get, sampleSurface };
+  const getBuildingsNear = (wx, wy, radiusM = 280) => {
+    const coords = getTileCoordsForWorldRadius(wx, wy, radiusM, 17);
+    const out = [];
+    for (let i = 0; i < coords.length; i += 1) {
+      const c = coords[i];
+      const osmEntry = get(17, c.tx, c.ty);
+      const satEntry = getSat(17, c.tx, c.ty);
+      if (!osmEntry || !osmEntry.buildings || osmEntry.buildings.length === 0) continue;
+      const satPixels = satEntry && satEntry.pixels ? satEntry.pixels : null;
+      for (let j = 0; j < osmEntry.buildings.length; j += 1) {
+        const b = osmEntry.buildings[j];
+        if (satPixels && !b.satSampled) {
+          const sx = Math.max(0, Math.min(255, Math.floor(b.u * 255)));
+          const sy = Math.max(0, Math.min(255, Math.floor(b.v * 255)));
+          const idx = (sy * 256 + sx) * 4;
+          let r = satPixels[idx] / 255;
+          let g = satPixels[idx + 1] / 255;
+          let bl = satPixels[idx + 2] / 255;
+          // Gentle brightness balance so shadowed roofs aren't pitch black
+          const lum = 0.299 * r + 0.587 * g + 0.114 * bl;
+          const lift = lum < 0.28 ? 0.28 / Math.max(0.08, lum) : lum > 0.85 ? 0.85 / lum : 1.0;
+          r = Math.max(0.14, Math.min(0.92, r * lift));
+          g = Math.max(0.14, Math.min(0.92, g * lift));
+          bl = Math.max(0.14, Math.min(0.92, bl * lift));
+          b.roofRgb = [r, g, bl];
+          b.satSampled = true;
+        }
+        out.push(b);
+      }
+    }
+    return out;
+  };
+
+  return { get, getSat, sampleSurface, getBuildingsNear };
 }
 
 /* ==================== Save Storage ==================== */
@@ -2385,6 +2468,7 @@ function initGrandTheftTerfens() {
         simTime,
         tiles,
         landmarksWorld,
+        autoBuildings: tiles.getBuildingsNear(player.x, player.y, 260),
         vehicles,
         player,
         pedestrians,

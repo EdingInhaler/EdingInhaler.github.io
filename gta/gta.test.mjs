@@ -12,6 +12,7 @@ import {
   classifyOsmPixel,
   createDefaultSave,
   distanceMeters,
+  extractBuildingsFromOsmPixels,
   findNearestRoadPoint,
   getNearestDistrict,
   getTileBoundsForViewport,
@@ -273,4 +274,35 @@ test("separate parentMat is preserved when multiplying local part transforms (v6
   const out = mat4Multiply(parentMat, localScratch);
   assert.deepEqual(Array.from(parentMat), Array.from(snapshot));
   assert.ok(Math.hypot(out[12] - 50, out[14] + 25) > 1.5, "local offset should translate relative to parent");
+});
+
+test("extractBuildingsFromOsmPixels extracts discrete 3D houses with valid bounds and heights", () => {
+  const rgba = new Uint8Array(256 * 256 * 4);
+  const paintBlock = (x0, y0, x1, y1, r, g, b) => {
+    for (let y = y0; y < y1; y += 1) {
+      for (let x = x0; x < x1; x += 1) {
+        const idx = (y * 256 + x) * 4;
+        rgba[idx] = r;
+        rgba[idx + 1] = g;
+        rgba[idx + 2] = b;
+        rgba[idx + 3] = 255;
+      }
+    }
+  };
+  // Meadow background (#cdebb0)
+  paintBlock(0, 0, 256, 256, 205, 235, 176);
+  // Two separate real OSM buildings (#d9d0c9)
+  paintBlock(20, 20, 44, 36, 217, 208, 201);
+  paintBlock(160, 140, 180, 172, 217, 208, 201);
+
+  const buildings = extractBuildingsFromOsmPixels(rgba, 0, 0, 200);
+  assert.equal(buildings.length, 2);
+  for (const b of buildings) {
+    assert.ok(b.x > 0 && b.x < 200 && b.y > 0 && b.y < 200);
+    assert.ok(b.w >= 4.5 && b.d >= 4.5);
+    assert.ok(b.h >= 4.6 && b.h <= 9.8);
+    assert.ok(b.u >= 0 && b.u <= 1 && b.v >= 0 && b.v <= 1);
+  }
+  assert.equal(buildings[0].yaw, 0, "wider building should orient along X");
+  assert.equal(buildings[1].yaw, Math.PI / 2, "taller building should rotate 90 deg");
 });

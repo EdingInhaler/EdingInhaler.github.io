@@ -32,7 +32,7 @@ export function buildHttpCsp(pathname = "/") {
       "default-src 'self'",
       "script-src 'self'",
       "style-src 'self'",
-      "img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
+      "img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://mapsneu.wien.gv.at https://server.arcgisonline.com",
       "connect-src 'self' https://schach.terfens.me",
       "frame-src 'none'",
       "worker-src 'self'",

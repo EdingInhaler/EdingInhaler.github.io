@@ -894,6 +894,116 @@ export function findNearestRoadPoint(x, y, roadPointsWorld) {
   return best;
 }
 
+const WALL_PALETTE_RGB = [
+  [0.93, 0.91, 0.86],
+  [0.91, 0.87, 0.80],
+  [0.89, 0.88, 0.85],
+  [0.94, 0.89, 0.79]
+];
+
+const ROOF_FALLBACK_RGB = [
+  [0.64, 0.27, 0.21],
+  [0.45, 0.30, 0.24],
+  [0.36, 0.38, 0.41],
+  [0.54, 0.24, 0.19]
+];
+
+/**
+ * Extract discrete real building footprints from a 256×256 Zoom-17 OSM RGBA pixel array.
+ * Zero DOM dependencies so it runs in both browser and Node unit tests.
+ */
+export function extractBuildingsFromOsmPixels(rgbaData, tileMinX, tileMinY, sizeWorld) {
+  if (!rgbaData || rgbaData.length < 256 * 256 * 4) return [];
+  const STEP = 4;
+  const G = 256 / STEP; // 64
+  const isBld = new Uint8Array(G * G);
+  const visited = new Uint8Array(G * G);
+
+  for (let gy = 0; gy < G; gy += 1) {
+    const py = gy * STEP + 2;
+    for (let gx = 0; gx < G; gx += 1) {
+      const px = gx * STEP + 2;
+      const idx = (py * 256 + px) * 4;
+      if (classifyOsmPixel(rgbaData[idx], rgbaData[idx + 1], rgbaData[idx + 2]) === "building") {
+        isBld[gy * G + gx] = 1;
+      }
+    }
+  }
+
+  const buildings = [];
+  const queue = [];
+  const cellWorld = sizeWorld / G;
+
+  for (let gy = 0; gy < G; gy += 1) {
+    for (let gx = 0; gx < G; gx += 1) {
+      const start = gy * G + gx;
+      if (!isBld[start] || visited[start]) continue;
+
+      visited[start] = 1;
+      queue.length = 0;
+      queue.push(start);
+      let head = 0;
+      let minGx = gx, maxGx = gx, minGy = gy, maxGy = gy;
+
+      while (head < queue.length) {
+        const cur = queue[head++];
+        const cx = cur % G;
+        const cy = (cur - cx) / G;
+        if (cx < minGx) minGx = cx;
+        if (cx > maxGx) maxGx = cx;
+        if (cy < minGy) minGy = cy;
+        if (cy > maxGy) maxGy = cy;
+
+        if (cx > 0) {
+          const n = cur - 1;
+          if (isBld[n] && !visited[n]) { visited[n] = 1; queue.push(n); }
+        }
+        if (cx < G - 1) {
+          const n = cur + 1;
+          if (isBld[n] && !visited[n]) { visited[n] = 1; queue.push(n); }
+        }
+        if (cy > 0) {
+          const n = cur - G;
+          if (isBld[n] && !visited[n]) { visited[n] = 1; queue.push(n); }
+        }
+        if (cy < G - 1) {
+          const n = cur + G;
+          if (isBld[n] && !visited[n]) { visited[n] = 1; queue.push(n); }
+        }
+      }
+
+      const cellCount = queue.length;
+      if (cellCount < 2 || cellCount > 140) continue;
+
+      const u = (minGx + maxGx + 1) / (2 * G);
+      const v = (minGy + maxGy + 1) / (2 * G);
+      const w = Math.max(4.5, (maxGx - minGx + 1) * cellWorld);
+      const d = Math.max(4.5, (maxGy - minGy + 1) * cellWorld);
+      const area = cellCount * cellWorld * cellWorld;
+      const h = Math.max(4.6, Math.min(9.8, 4.4 + Math.sqrt(area) * 0.24));
+      const hash = (minGx * 31 + minGy * 17 + cellCount * 7) & 3;
+
+      buildings.push({
+        x: tileMinX + u * sizeWorld,
+        y: tileMinY + v * sizeWorld,
+        w,
+        d,
+        h,
+        u,
+        v,
+        yaw: w >= d ? 0 : Math.PI / 2,
+        wallRgb: WALL_PALETTE_RGB[hash],
+        roofRgb: ROOF_FALLBACK_RGB[(hash + 1) & 3],
+        satSampled: false
+      });
+
+      if (buildings.length >= 120) return buildings;
+    }
+  }
+
+  return buildings;
+}
+
 const WATER_ZONES_WORLD = GTA_WATER_ZONES.map((z) => {
   const pos = latLngToWorld(z.lat, z.lng);
   return { ...z, x: pos.x, y: pos.y };
