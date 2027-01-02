@@ -127,15 +127,15 @@
         <div class="gta-feature-grid">
           <article class="gta-feature-item">
             <h2>8 Terfens-Missionen</h2>
-            <p>Pommes-Express zur Weißlahn, Maibaum-Eskorte, Umlberg Drift-Challenge, Geheim-Drop bei Maria Larch, BESI Chip-Run &amp; Großer Grand Prix.</p>
+            <p>Pommes-Express zur Weißlahn, Maibaum-Eskorte, Umlberg Drift-Challenge, Geheim-Drop bei Maria Larch, BESI Chip-Run &amp; Großer Grand Prix &ndash; direkt an den grünen Markern auf der Karte oder im Handy.</p>
           </article>
           <article class="gta-feature-item">
-            <h2>8 Fahrzeuge &amp; Pay &apos;n&apos; Spray</h2>
-            <p>Steyr Traktor, Puch Moped, Tirol GT Sport, FF Terfens RLF, VVT Regiobus 4125, BESI Chip-LKW, Weißlahn Buggy &amp; Polizei Tirol Streife.</p>
+            <h2>8 Fahrzeuge, Blitzer &amp; Stunts</h2>
+            <p>Steyr Traktor, Puch Moped, Tirol GT, FF Terfens RLF, VVT-Bus, BESI-LKW, Buggy &amp; Polizei Tirol. Mit 3 Radar-Blitzern, 5 Stunt-Schanzen, Drift-Nitro, Pay &apos;n&apos; Spray &amp; Totalschaden!</p>
           </article>
           <article class="gta-feature-item">
             <h2>Steuerung (PC &amp; Handy)</h2>
-            <p><strong>PC:</strong> WASD/Pfeile, <kbd>Leertaste</kbd> Drift, <kbd>Shift</kbd> Nitro, <kbd>E</kbd> Ein-/Aussteigen, <kbd>H</kbd> Hupe/Sirene, <kbd>M</kbd> Handy.<br><strong>Handy:</strong> Joystick &amp; Touch-Pedale direkt im Spiel.</p>
+            <p><strong>PC:</strong> WASD/Pfeile, <kbd>Leertaste</kbd> Drift, <kbd>Shift</kbd> Nitro, <kbd>E</kbd> Ein-/Aussteigen, <kbd>H</kbd> Hupe/Sirene, <kbd>M</kbd> Handy.<br><strong>Handy:</strong> Joystick &amp; Touch-Pedale direkt im Vollbild-Spiel.</p>
           </article>
         </div>
 
@@ -147,6 +147,7 @@
 
     <section id="gta-stage" class="gta-stage" hidden aria-label="Grand Theft Terfens Spielfeld">
       <canvas id="gta-canvas" class="gta-canvas"></canvas>
+      <div id="gta-flash-overlay" class="gta-flash-overlay" aria-hidden="true"></div>
 
       <div class="gta-hud-top">
         <div class="gta-hud-left">
@@ -165,6 +166,9 @@
             <span id="gta-hud-speed" class="gta-speed-val">0 km/h</span>
             <div class="gta-hp-track" aria-hidden="true">
               <div id="gta-hud-hp-bar" class="gta-hp-bar"></div>
+            </div>
+            <div class="gta-nitro-track" aria-hidden="true">
+              <div id="gta-hud-nitro-bar" class="gta-nitro-bar"></div>
             </div>
           </div>
           <div class="gta-toolbar">

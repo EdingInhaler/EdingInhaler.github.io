@@ -540,26 +540,82 @@
   min-width: 54px;
 }
 
+.gta-nitro-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  margin-top: 0.12rem;
+}
+
+.gta-nitro-bar {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #38bdf8, #f6c453);
+  transition: width 80ms linear;
+}
+
+.gta-flash-overlay {
+  position: absolute;
+  inset: 0;
+  background-color: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 30;
+  transition: opacity 180ms ease-out;
+}
+
 @media (pointer: coarse), (max-width: 900px) {
+  .gta-hud-top {
+    top: 0.45rem;
+    left: 0.45rem;
+    right: 0.45rem;
+    gap: 0.35rem;
+  }
+
+  .gta-pill {
+    padding: 0.25rem 0.55rem;
+    font-size: 0.76rem;
+  }
+
+  .gta-speed-card {
+    min-width: 118px;
+    padding: 0.3rem 0.55rem;
+  }
+
+  .gta-speed-val {
+    font-size: 0.92rem;
+  }
+
+  .gta-icon-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 0.92rem;
+  }
+
   .gta-joystick,
   .gta-action-pad {
     display: flex;
   }
 
   .gta-radar-wrap {
-    top: 4.1rem;
+    top: 4.9rem;
     bottom: auto;
-    left: 0.75rem;
-    width: 108px;
-    height: 108px;
+    left: 0.45rem;
+    width: 94px;
+    height: 94px;
   }
 
   .gta-mission-hud {
-    top: 11.4rem;
+    top: 11.2rem;
+    width: calc(100vw - 0.9rem);
+    padding: 0.4rem 0.65rem;
   }
 
   .gta-prompt {
-    bottom: 12.2rem;
+    bottom: 11.8rem;
+    font-size: 0.78rem;
   }
 }
 

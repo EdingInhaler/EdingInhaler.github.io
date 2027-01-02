@@ -749,6 +749,109 @@ export function stepVehiclePhysics(veh, input, rawDt) {
   return veh;
 }
 
+export const GTA_WATER_ZONES = [
+  {
+    id: "weisslahn-see",
+    name: "Badesee Weißlahn",
+    lat: 47.3216,
+    lng: 11.6562,
+    radiusX: 95,
+    radiusY: 55
+  }
+];
+
+export const GTA_SPEED_TRAPS = [
+  { id: "trap-dorf", name: "Blitzer Dorfstraße", lat: 47.3223, lng: 11.6462, limitKmh: 85 },
+  { id: "trap-weisslahn", name: "Blitzer Weißlahn-Gerade", lat: 47.3219, lng: 11.6535, limitKmh: 85 },
+  { id: "trap-vomperbach", name: "Blitzer Alte Landstraße", lat: 47.3268, lng: 11.6675, limitKmh: 85 }
+];
+
+export const GTA_RAMPS = [
+  { id: "ramp-weisslahn", name: "Weißlahn Sprung", lat: 47.3224, lng: 11.6552, angle: 0, lengthM: 12, widthM: 6 },
+  { id: "ramp-umlberg", name: "Umlberg Kicker", lat: 47.3338, lng: 11.6398, angle: -Math.PI / 2, lengthM: 12, widthM: 6 },
+  { id: "ramp-vomperbach", name: "Vomperbach Brücke", lat: 47.3252, lng: 11.6728, angle: 0.4, lengthM: 12, widthM: 6 },
+  { id: "ramp-besi", name: "BESI Rampe", lat: 47.3195, lng: 11.6445, angle: -0.3, lengthM: 12, widthM: 6 },
+  { id: "ramp-larch", name: "Maria-Larch Schanze", lat: 47.3264, lng: 11.6335, angle: 2.6, lengthM: 12, widthM: 6 }
+];
+
+const WATER_ZONES_WORLD = GTA_WATER_ZONES.map((z) => {
+  const pos = latLngToWorld(z.lat, z.lng);
+  return { ...z, x: pos.x, y: pos.y };
+});
+
+export function isPointInWater(x, y) {
+  for (const z of WATER_ZONES_WORLD) {
+    const dx = (x - z.x) / z.radiusX;
+    const dy = (y - z.y) / z.radiusY;
+    if (dx * dx + dy * dy <= 1) return true;
+  }
+  return false;
+}
+
+/**
+ * Push a circular entity out of solid (non-garage) landmark building AABBs.
+ * Returns { hit, impactSpeed }.
+ */
+export function resolveLandmarkCollisions(entity, landmarksWorld, radiusM = 2.4) {
+  let hit = false;
+  let impactSpeed = 0;
+  for (const lm of landmarksWorld) {
+    if (lm.isGarage) continue;
+    const halfW = (lm.widthM || 18) / 2;
+    const halfH = (lm.heightM || 14) / 2;
+    const minX = lm.x - halfW;
+    const maxX = lm.x + halfW;
+    const minY = lm.y - halfH;
+    const maxY = lm.y + halfH;
+
+    const closestX = Math.max(minX, Math.min(maxX, entity.x));
+    const closestY = Math.max(minY, Math.min(maxY, entity.y));
+    const dx = entity.x - closestX;
+    const dy = entity.y - closestY;
+    const distSq = dx * dx + dy * dy;
+
+    if (distSq < radiusM * radiusM) {
+      hit = true;
+      let nx = 0;
+      let ny = -1;
+      let push = radiusM;
+
+      if (distSq > 0.0001) {
+        const dist = Math.sqrt(distSq);
+        nx = dx / dist;
+        ny = dy / dist;
+        push = radiusM - dist;
+      } else {
+        // Inside AABB center: push out along nearest edge
+        const toLeft = entity.x - minX;
+        const toRight = maxX - entity.x;
+        const toTop = entity.y - minY;
+        const toBottom = maxY - entity.y;
+        const m = Math.min(toLeft, toRight, toTop, toBottom);
+        if (m === toLeft) { nx = -1; ny = 0; push = toLeft + radiusM; }
+        else if (m === toRight) { nx = 1; ny = 0; push = toRight + radiusM; }
+        else if (m === toTop) { nx = 0; ny = -1; push = toTop + radiusM; }
+        else { nx = 0; ny = 1; push = toBottom + radiusM; }
+      }
+
+      entity.x += nx * push;
+      entity.y += ny * push;
+
+      if (typeof entity.vx === "number" && typeof entity.vy === "number") {
+        const vn = entity.vx * nx + entity.vy * ny;
+        if (vn < 0) {
+          impactSpeed = Math.max(impactSpeed, Math.abs(vn));
+          entity.vx -= nx * vn * 1.35;
+          entity.vy -= ny * vn * 1.35;
+          entity.vx *= 0.85;
+          entity.vy *= 0.85;
+        }
+      }
+    }
+  }
+  return { hit, impactSpeed };
+}
+
 export function createDefaultSave() {
   return {
     cash: 500,
@@ -760,7 +863,9 @@ export function createDefaultSave() {
       topSpeedKmh: 0,
       distanceKm: 0,
       carsStolen: 0,
-      starsEvaded: 0
+      starsEvaded: 0,
+      bestTrapKmh: 0,
+      bestJumpM: 0
     }
   };
 }
@@ -798,6 +903,8 @@ export function sanitizeSave(raw) {
     base.stats.distanceKm = Math.max(0, Math.min(99999, Number(raw.stats.distanceKm) || 0));
     base.stats.carsStolen = Math.max(0, Math.min(99999, Math.round(Number(raw.stats.carsStolen) || 0)));
     base.stats.starsEvaded = Math.max(0, Math.min(99999, Math.round(Number(raw.stats.starsEvaded) || 0)));
+    base.stats.bestTrapKmh = Math.max(0, Math.min(400, Number(raw.stats.bestTrapKmh) || 0));
+    base.stats.bestJumpM = Math.max(0, Math.min(500, Number(raw.stats.bestJumpM) || 0));
   }
 
   return base;

@@ -3498,7 +3498,7 @@ document.addEventListener("DOMContentLoaded", () => {
   diagBtn?.addEventListener("click", async () => {
     const readText = (id) => (document.getElementById(id)?.textContent || "unbekannt").trim();
     const lines = [
-      `Terfens Admin-Zentrale Diagnose (PWA v58) — ${new Date().toLocaleString("de-AT")}`,
+      `Terfens Admin-Zentrale Diagnose (PWA v59) — ${new Date().toLocaleString("de-AT")}`,
       `- Schach: ${readText("hub-server-status-text")}`,
       `- Chat: ${readText("hub-chat-status-text")}`,
       `- BESI Super Run: ${readText("hub-besi-status-text")}`,

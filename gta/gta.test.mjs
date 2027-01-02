@@ -4,14 +4,19 @@ import {
   GTA_ACORNS,
   GTA_LANDMARKS,
   GTA_MISSIONS,
+  GTA_RAMPS,
+  GTA_SPEED_TRAPS,
   GTA_VEHICLES,
+  GTA_WATER_ZONES,
   TERFENS_BOUNDS,
   createDefaultSave,
   distanceMeters,
   getNearestDistrict,
   getTileBoundsForViewport,
   getVehicleDef,
+  isPointInWater,
   latLngToWorld,
+  resolveLandmarkCollisions,
   sanitizeSave,
   stepVehiclePhysics,
   worldToLatLng
@@ -103,6 +108,32 @@ test("stepVehiclePhysics accelerates, turns, drifts, and boosts accurately", () 
   assert.equal(driftCar.isDrifting, true);
 });
 
+test("water zone, speed traps, ramps, landmark collisions, and v59 save stats work", () => {
+  assert.equal(GTA_WATER_ZONES.length, 1);
+  assert.equal(GTA_SPEED_TRAPS.length, 3);
+  assert.equal(GTA_RAMPS.length, 5);
+
+  for (const item of [...GTA_WATER_ZONES, ...GTA_SPEED_TRAPS, ...GTA_RAMPS]) {
+    assert.ok(item.lat >= TERFENS_BOUNDS.minLat && item.lat <= TERFENS_BOUNDS.maxLat, `${item.id} lat`);
+    assert.ok(item.lng >= TERFENS_BOUNDS.minLng && item.lng <= TERFENS_BOUNDS.maxLng, `${item.id} lng`);
+  }
+
+  const lakeCenter = latLngToWorld(GTA_WATER_ZONES[0].lat, GTA_WATER_ZONES[0].lng);
+  assert.equal(isPointInWater(lakeCenter.x, lakeCenter.y), true);
+  assert.equal(isPointInWater(0, 0), false);
+
+  const lms = [
+    { id: "solid", x: 0, y: 0, widthM: 20, heightM: 14, isGarage: false },
+    { id: "garage", x: 100, y: 0, widthM: 20, heightM: 14, isGarage: true }
+  ];
+  const veh = { x: 8, y: 0, vx: -12, vy: 0 };
+  const col = resolveLandmarkCollisions(veh, lms, 2);
+  assert.equal(col.hit, true);
+  assert.ok(veh.x >= 11.9, `expected pushed outside x >= 12, got ${veh.x}`);
+  const gVeh = { x: 100, y: 0, vx: 10, vy: 0 };
+  assert.equal(resolveLandmarkCollisions(gVeh, lms, 2).hit, false);
+});
+
 test("sanitizeSave handles invalid inputs and preserves valid progress", () => {
   const def = createDefaultSave();
   assert.deepEqual(sanitizeSave(null), def);
@@ -114,7 +145,7 @@ test("sanitizeSave handles invalid inputs and preserves valid progress", () => {
     completedMissions: ["pommes-express", "fake-mission", "pommes-express"],
     collectedAcorns: ["acorn-01", "acorn-99"],
     ownedVehicles: ["vvtbus", "ufo"],
-    stats: { topSpeedKmh: 168.4, distanceKm: 12.3, carsStolen: 4, starsEvaded: 2 }
+    stats: { topSpeedKmh: 168.4, distanceKm: 12.3, carsStolen: 4, starsEvaded: 2, bestTrapKmh: 142.8, bestJumpM: 38.5 }
   });
   assert.equal(sanitized.cash, 2451);
   assert.equal(sanitized.respect, 55);
@@ -124,4 +155,6 @@ test("sanitizeSave handles invalid inputs and preserves valid progress", () => {
   assert.ok(sanitized.ownedVehicles.includes("traktor"));
   assert.ok(!sanitized.ownedVehicles.includes("ufo"));
   assert.equal(sanitized.stats.carsStolen, 4);
+  assert.equal(sanitized.stats.bestTrapKmh, 142.8);
+  assert.equal(sanitized.stats.bestJumpM, 38.5);
 });

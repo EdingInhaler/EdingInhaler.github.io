@@ -2,8 +2,11 @@ import {
   GTA_ACORNS,
   GTA_LANDMARKS,
   GTA_MISSIONS,
+  GTA_RAMPS,
   GTA_SAVE_KEY,
+  GTA_SPEED_TRAPS,
   GTA_VEHICLES,
+  GTA_WATER_ZONES,
   TERFENS_BOUNDS,
   createDefaultSave,
   distanceMeters,
@@ -11,7 +14,9 @@ import {
   getNearestDistrict,
   getTileBoundsForViewport,
   getVehicleDef,
+  isPointInWater,
   latLngToWorld,
+  resolveLandmarkCollisions,
   sanitizeSave,
   stepVehiclePhysics,
   worldToLatLng
@@ -19,10 +24,11 @@ import {
 
 const BOUNDARY_URL = "./assets/data/terfens-boundary.json";
 const SPOTS_URL = "./assets/data/terfens-spots.json";
-const MAX_TILES_CACHE = 140;
+const MAX_TILES_CACHE = 180;
 const TIME_MODES = ["day", "dusk", "night"];
 const TIME_ICONS = { day: "☀️", dusk: "🌇", night: "🌙" };
 const PAY_N_SPRAY_COST = 200;
+const BAIL_COST = 250;
 
 /* ==================== Web Audio Synthesizer ==================== */
 function createSoundEngine() {
@@ -136,6 +142,17 @@ function createSoundEngine() {
     playCrash() {
       playTone(135, 0.18, "sawtooth", 0.09, 45);
     },
+    playExplosion() {
+      playTone(110, 0.55, "sawtooth", 0.14, 28);
+      setTimeout(() => playTone(75, 0.45, "square", 0.08, 22), 60);
+    },
+    playCamera() {
+      playTone(1450, 0.07, "square", 0.06, 900);
+      setTimeout(() => playTone(1100, 0.09, "triangle", 0.05, 500), 50);
+    },
+    playJump() {
+      playTone(260, 0.28, "triangle", 0.08, 620);
+    },
     playAcorn() {
       playTone(587.33, 0.12, "triangle", 0.09);
       setTimeout(() => playTone(880, 0.24, "triangle", 0.09), 90);
@@ -242,12 +259,14 @@ function initGrandTheftTerfens() {
   const introAcornsEl = document.getElementById("gta-intro-acorns");
   const introCashEl = document.getElementById("gta-intro-cash");
 
+  const flashOverlayEl = document.getElementById("gta-flash-overlay");
   const hudCashEl = document.getElementById("gta-hud-cash");
   const hudStarsEl = document.getElementById("gta-hud-stars");
   const hudDistrictEl = document.getElementById("gta-hud-district");
   const hudVehicleEl = document.getElementById("gta-hud-vehicle");
   const hudSpeedEl = document.getElementById("gta-hud-speed");
   const hudHpBarEl = document.getElementById("gta-hud-hp-bar");
+  const hudNitroBarEl = document.getElementById("gta-hud-nitro-bar");
 
   const phoneBtn = document.getElementById("gta-phone-btn");
   const timeBtn = document.getElementById("gta-time-btn");
@@ -290,6 +309,7 @@ function initGrandTheftTerfens() {
   let timeModeIdx = 0;
   let activePhoneTab = "missions";
   let toastTimer = 0;
+  let cameraFlash = 0;
   let nextVehUid = 1;
   let dataLoaded = false;
 
@@ -304,13 +324,25 @@ function initGrandTheftTerfens() {
     const pos = latLngToWorld(a.lat, a.lng);
     return { ...a, x: pos.x, y: pos.y };
   });
+  const trapsWorld = GTA_SPEED_TRAPS.map((t) => {
+    const pos = latLngToWorld(t.lat, t.lng);
+    return { ...t, x: pos.x, y: pos.y, cooldown: 0 };
+  });
+  const rampsWorld = GTA_RAMPS.map((r) => {
+    const pos = latLngToWorld(r.lat, r.lng);
+    return { ...r, x: pos.x, y: pos.y };
+  });
+  const waterZonesWorld = GTA_WATER_ZONES.map((z) => {
+    const pos = latLngToWorld(z.lat, z.lng);
+    return { ...z, x: pos.x, y: pos.y };
+  });
 
-  // Bounds in world meters
   const worldMin = latLngToWorld(TERFENS_BOUNDS.maxLat, TERFENS_BOUNDS.minLng);
   const worldMax = latLngToWorld(TERFENS_BOUNDS.minLat, TERFENS_BOUNDS.maxLng);
 
   // Entities
   const vehicles = [];
+  const pedestrians = [];
   const particles = [];
   const tireMarks = [];
 
@@ -319,11 +351,11 @@ function initGrandTheftTerfens() {
 
   const player = {
     x: startPos.x + 14,
-    y: startPos.y + 10,
+    y: startPos.y + 16,
     angle: 0,
     speed: 0,
     vehicle: null,
-    onFootSpeed: 6.4
+    onFootSpeed: 6.6
   };
 
   const cam = {
@@ -334,10 +366,12 @@ function initGrandTheftTerfens() {
 
   let wantedStars = 0;
   let evadeTimer = 0;
-  let activeMission = null; // { def, stepIndex, timeLeft }
-  let interactTarget = null; // { type: "vehicle" | "garage" | "mission", ... }
+  let arrestTimer = 0;
+  let driftDistance = 0;
+  let wasDrifting = false;
+  let activeMission = null;
+  let interactTarget = null;
 
-  // Input state
   const keys = new Set();
   const touchState = {
     joyActive: false,
@@ -374,14 +408,20 @@ function initGrandTheftTerfens() {
       y,
       vx: 0,
       vy: 0,
+      z: 0,
+      vz: 0,
+      jumpStart: null,
       angle,
       speed: 0,
       forwardSpeed: 0,
       lateralSlip: 0,
       isDrifting: false,
       isBoosting: false,
+      nitro: 100,
       hp: def.hp,
       maxHp: def.hp,
+      burning: false,
+      burnTimer: 0,
       color: options.color || def.color,
       isAI: Boolean(options.isAI),
       isPolice: Boolean(options.isPolice || def.id === "polizei"),
@@ -396,7 +436,7 @@ function initGrandTheftTerfens() {
 
   const spawnParticles = (x, y, color, count = 6, spread = 4) => {
     for (let i = 0; i < count; i += 1) {
-      if (particles.length > 260) particles.shift();
+      if (particles.length > 300) particles.shift();
       const ang = Math.random() * Math.PI * 2;
       const spd = Math.random() * spread;
       particles.push({
@@ -404,16 +444,18 @@ function initGrandTheftTerfens() {
         y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        life: 0.35 + Math.random() * 0.35,
-        maxLife: 0.7,
-        size: 1.8 + Math.random() * 2.5,
+        life: 0.35 + Math.random() * 0.4,
+        maxLife: 0.75,
+        size: 1.8 + Math.random() * 2.8,
         color
       });
     }
   };
 
   const pickNearbyRoadPoint = (x, y, minD = 60, maxD = 260) => {
-    if (!roadPointsWorld.length) return { x: startPos.x + (Math.random() - 0.5) * 400, y: startPos.y + (Math.random() - 0.5) * 400 };
+    if (!roadPointsWorld.length) {
+      return { x: startPos.x + (Math.random() - 0.5) * 400, y: startPos.y + (Math.random() - 0.5) * 400 };
+    }
     const candidates = [];
     for (let i = 0; i < roadPointsWorld.length; i += 1) {
       const p = roadPointsWorld[i];
@@ -426,22 +468,43 @@ function initGrandTheftTerfens() {
     return roadPointsWorld[Math.floor(Math.random() * roadPointsWorld.length)];
   };
 
+  const seedPedestrians = () => {
+    pedestrians.length = 0;
+    const hubs = ["dorfplatz", "kirche", "weisslahn", "hausamkopf", "vomperbach", "bhf_terfens"];
+    const shirtPalette = ["#f87171", "#60a5fa", "#fbbf24", "#34d399", "#a78bfa", "#f472b6", "#e2e8f0"];
+    for (let i = 0; i < 18; i += 1) {
+      const lm = landmarksWorld.find((l) => l.id === hubs[i % hubs.length]) || landmarksWorld[0];
+      const ang = (i * 2.1) % (Math.PI * 2);
+      const dist = 20 + (i % 4) * 9;
+      pedestrians.push({
+        x: lm.x + Math.cos(ang) * dist,
+        y: lm.y + Math.sin(ang) * dist,
+        homeX: lm.x,
+        homeY: lm.y,
+        angle: Math.random() * Math.PI * 2,
+        speed: 1.3 + Math.random() * 0.8,
+        wanderTimer: 1 + Math.random() * 3,
+        scaredTimer: 0,
+        color: shirtPalette[i % shirtPalette.length]
+      });
+    }
+  };
+
   const seedWorldVehicles = () => {
     vehicles.length = 0;
 
-    // Signature parked vehicles at authentic Terfens landmarks
     for (const def of GTA_VEHICLES) {
       if (!def.spawnLandmarkId) continue;
       const lm = landmarksWorld.find((l) => l.id === def.spawnLandmarkId);
       if (!lm) continue;
-      const offset = def.id === "sport" ? { x: 18, y: 12 } : { x: 16, y: 10 };
-      makeVehicle(def.id, lm.x + offset.x, lm.y + offset.y, Math.PI * 0.1, {
+      const offsetX = lm.widthM / 2 + 12;
+      const offsetY = lm.heightM / 2 + 8;
+      makeVehicle(def.id, lm.x + offsetX, lm.y + offsetY, 0, {
         isParkedSignature: true
       });
     }
 
-    // Put player right beside the starter Tirol GT Sport at Dorfplatz too
-    const starter = makeVehicle("sport", startPos.x + 12, startPos.y + 18, 0, {
+    const starter = makeVehicle("sport", startPos.x + 22, startPos.y + 18, 0, {
       color: "#1ea87a",
       isParkedSignature: true
     });
@@ -450,7 +513,6 @@ function initGrandTheftTerfens() {
     player.y = starter.y;
     player.angle = starter.angle;
 
-    // Ambient AI traffic on real Terfens road points
     const aiTypes = ["traktor", "moped", "sport", "vvtbus", "besilkw", "buggy"];
     for (let i = 0; i < 16; i += 1) {
       const pt = roadPointsWorld.length
@@ -465,6 +527,7 @@ function initGrandTheftTerfens() {
         aiSpeed: 8 + (i % 5) * 1.8
       });
     }
+    seedPedestrians();
   };
 
   const ensurePoliceCount = () => {
@@ -481,7 +544,7 @@ function initGrandTheftTerfens() {
     }
 
     while (policeAlive.length < targetCount) {
-      const spawnPt = pickNearbyRoadPoint(player.x, player.y, 170, 320);
+      const spawnPt = pickNearbyRoadPoint(player.x, player.y, 160, 300);
       const ang = Math.atan2(player.y - spawnPt.y, player.x - spawnPt.x);
       const p = makeVehicle("polizei", spawnPt.x, spawnPt.y, ang, {
         isAI: true,
@@ -514,6 +577,25 @@ function initGrandTheftTerfens() {
     seedWorldVehicles();
   };
 
+  const respawnAtDorfplatz = (spawnCar = false) => {
+    const rx = startPos.x + 22;
+    const ry = startPos.y + 18;
+    player.vehicle = null;
+    player.x = rx;
+    player.y = ry;
+    player.speed = 0;
+    cam.x = rx;
+    cam.y = ry;
+    wantedStars = 0;
+    evadeTimer = 0;
+    arrestTimer = 0;
+    ensurePoliceCount();
+    if (spawnCar) {
+      const v = makeVehicle("sport", rx, ry, 0, { color: "#1ea87a", isParkedSignature: true });
+      player.vehicle = v;
+    }
+  };
+
   /* ==================== Mission & Economy Logic ==================== */
   const startMission = (missionId) => {
     const def = GTA_MISSIONS.find((m) => m.id === missionId);
@@ -530,19 +612,17 @@ function initGrandTheftTerfens() {
     }
     const first = def.steps[0];
     if (first && distanceMeters({ x: player.x, y: player.y }, latLngToWorld(first.lat, first.lng)) > 550) {
-      // Offer quick start near the mission giver if very far away
       const w = latLngToWorld(first.lat, first.lng);
+      const tx = w.x + 20;
+      const ty = w.y + 16;
       if (player.vehicle) {
-        player.vehicle.x = w.x + 14;
-        player.vehicle.y = w.y + 12;
+        player.vehicle.x = tx;
+        player.vehicle.y = ty;
         player.vehicle.vx = 0;
         player.vehicle.vy = 0;
-        player.x = player.vehicle.x;
-        player.y = player.vehicle.y;
-      } else {
-        player.x = w.x + 14;
-        player.y = w.y + 12;
       }
+      player.x = tx;
+      player.y = ty;
     }
     sound.playMissionStart();
     showToast(`MISSION: ${def.title}`, 2.8);
@@ -568,7 +648,7 @@ function initGrandTheftTerfens() {
     updateIntroStats();
     sound.playMissionComplete();
     showToast(`MISSION ERFÜLLT! +${formatEuro(def.rewardCash)}`, 3.6);
-    spawnParticles(player.x, player.y, "#f6c453", 26, 9);
+    spawnParticles(player.x, player.y, "#f6c453", 28, 9);
     activeMission = null;
   };
 
@@ -577,13 +657,16 @@ function initGrandTheftTerfens() {
       showToast("Fahrzeug zum Reparieren nötig!", 2);
       return;
     }
-    if (save.cash < PAY_N_SPRAY_COST && wantedStars === 0 && player.vehicle.hp >= player.vehicle.maxHp) {
+    if (save.cash < PAY_N_SPRAY_COST && wantedStars === 0 && player.vehicle.hp >= player.vehicle.maxHp && !player.vehicle.burning) {
       showToast("Fahrzeug ist schon top!", 1.8);
       return;
     }
     const cost = save.cash >= PAY_N_SPRAY_COST ? PAY_N_SPRAY_COST : 0;
     save.cash -= cost;
     player.vehicle.hp = player.vehicle.maxHp;
+    player.vehicle.burning = false;
+    player.vehicle.burnTimer = 0;
+    player.vehicle.nitro = 100;
     const palette = ["#1ea87a", "#e8b438", "#2563eb", "#d63b2f", "#f97316", "#8b5cf6", "#f8fafc"];
     player.vehicle.color = palette[Math.floor(Math.random() * palette.length)];
     const cleared = wantedStars > 0;
@@ -591,26 +674,29 @@ function initGrandTheftTerfens() {
       save.stats.starsEvaded += wantedStars;
       wantedStars = 0;
       evadeTimer = 0;
+      arrestTimer = 0;
       ensurePoliceCount();
     }
     persistSave(save);
     updateIntroStats();
     sound.playRepair();
     spawnParticles(player.vehicle.x, player.vehicle.y, "#6cd9ad", 18, 7);
-    showToast(cleared ? "FAHNDUNG GELÖSCHT & LACKIERT!" : "REPARIERT & NEU LACKIERT!", 2.8);
+    showToast(cleared ? "FAHNDUNG GELÖSCHT & LACKIERT!" : "REPARIERT, NITRO VOLL & LACKIERT!", 2.8);
   };
 
   const fastTravelTo = (landmarkId) => {
     const lm = landmarksWorld.find((l) => l.id === landmarkId);
     if (!lm) return;
-    const tx = lm.x + 16;
-    const ty = lm.y + 14;
+    const tx = lm.x + lm.widthM / 2 + 12;
+    const ty = lm.y + lm.heightM / 2 + 8;
     if (player.vehicle) {
       player.vehicle.x = tx;
       player.vehicle.y = ty;
       player.vehicle.vx = 0;
       player.vehicle.vy = 0;
       player.vehicle.speed = 0;
+      player.vehicle.z = 0;
+      player.vehicle.vz = 0;
     }
     player.x = tx;
     player.y = ty;
@@ -644,8 +730,23 @@ function initGrandTheftTerfens() {
     showToast(`${def.name} bereit!`, 2);
   };
 
+  const triggerHorn = () => {
+    sound.playHorn(player.vehicle?.def.hornHz || 360, Boolean(player.vehicle?.def.hasSiren));
+    for (const ped of pedestrians) {
+      if (Math.hypot(ped.x - player.x, ped.y - player.y) < 35) {
+        ped.scaredTimer = 2.4;
+        ped.angle = Math.atan2(ped.y - player.y, ped.x - player.x);
+      }
+    }
+  };
+
   const handleInteract = () => {
     if (!running || (phoneModalEl && !phoneModalEl.hidden)) return;
+
+    if (interactTarget?.type === "mission" && interactTarget.mission) {
+      startMission(interactTarget.mission.id);
+      return;
+    }
 
     if (interactTarget?.type === "garage" && player.vehicle) {
       usePayNSpray();
@@ -653,17 +754,17 @@ function initGrandTheftTerfens() {
     }
 
     if (player.vehicle) {
-      // Exit vehicle
       const v = player.vehicle;
-      player.x = v.x - Math.sin(v.angle) * (v.def.widthM + 1.4);
-      player.y = v.y + Math.cos(v.angle) * (v.def.widthM + 1.4);
+      player.x = v.x - Math.sin(v.angle) * (v.def.widthM + 1.8);
+      player.y = v.y + Math.cos(v.angle) * (v.def.widthM + 1.8);
       player.angle = v.angle;
       player.vehicle = null;
       player.speed = 0;
+      driftDistance = 0;
+      wasDrifting = false;
       return;
     }
 
-    // Enter nearest vehicle
     let nearest = null;
     let bestD = 9;
     for (const v of vehicles) {
@@ -804,7 +905,6 @@ function initGrandTheftTerfens() {
       return;
     }
 
-    // Eicheln & Stats
     phoneBodyEl.appendChild(
       el("div", { className: "gta-phone-card" }, [
         el("div", { className: "gta-phone-card-head" }, [
@@ -813,11 +913,15 @@ function initGrandTheftTerfens() {
         ]),
         el("p", {
           className: "gta-phone-meta",
-          text: `Geld: ${formatEuro(save.cash)} · Missionen: ${save.completedMissions.length}/${GTA_MISSIONS.length} · Goldene Eicheln: ${save.collectedAcorns.length}/${GTA_ACORNS.length}`
+          text: `Geld: ${formatEuro(save.cash)} · Missionen: ${save.completedMissions.length}/${GTA_MISSIONS.length} · Eicheln: ${save.collectedAcorns.length}/${GTA_ACORNS.length}`
         }),
         el("p", {
           className: "gta-phone-meta",
-          text: `Rekord-Tempo: ${Math.round(save.stats.topSpeedKmh)} km/h · Strecke: ${save.stats.distanceKm.toFixed(1)} km · Gekapert: ${save.stats.carsStolen}`
+          text: `Top-Speed: ${Math.round(save.stats.topSpeedKmh)} km/h · Blitzer-Rekord: ${Math.round(save.stats.bestTrapKmh)} km/h · Weitester Sprung: ${Math.round(save.stats.bestJumpM)} m`
+        }),
+        el("p", {
+          className: "gta-phone-meta",
+          text: `Strecke: ${save.stats.distanceKm.toFixed(1)} km · Gekapert: ${save.stats.carsStolen} · Entkommen: ${save.stats.starsEvaded}★`
         }),
         el("div", { className: "gta-phone-actions" }, [
           el("button", {
@@ -828,9 +932,8 @@ function initGrandTheftTerfens() {
               save = createDefaultSave();
               persistSave(save);
               updateIntroStats();
-              wantedStars = 0;
               activeMission = null;
-              ensurePoliceCount();
+              respawnAtDorfplatz(true);
               renderPhone();
               showToast("Spielstand zurückgesetzt", 2);
             }
@@ -874,7 +977,6 @@ function initGrandTheftTerfens() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
 
-  /* ==================== Update Step ==================== */
   const getControlsInput = () => {
     let throttle = 0;
     let steer = 0;
@@ -898,25 +1000,109 @@ function initGrandTheftTerfens() {
     };
   };
 
+  const getMissionBeacons = () => {
+    if (activeMission) return [];
+    const seen = new Set();
+    const beacons = [];
+    for (const m of GTA_MISSIONS) {
+      if (save.completedMissions.includes(m.id)) continue;
+      const first = m.steps[0];
+      if (!first) continue;
+      const key = first.landmarkId || m.id;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const pos = latLngToWorld(first.lat, first.lng);
+      beacons.push({ mission: m, x: pos.x + 20, y: pos.y + 18, radiusM: 22 });
+    }
+    return beacons;
+  };
+
   const stepSimulation = (dt) => {
     simTime += dt;
     if (toastTimer > 0) {
       toastTimer -= dt;
       if (toastTimer <= 0 && toastEl) toastEl.hidden = true;
     }
+    if (cameraFlash > 0) {
+      cameraFlash = Math.max(0, cameraFlash - dt * 1.4);
+      if (flashOverlayEl) flashOverlayEl.style.opacity = String(cameraFlash.toFixed(2));
+    }
 
     const phoneOpen = Boolean(phoneModalEl && !phoneModalEl.hidden);
     const input = phoneOpen ? { throttle: 0, steer: 0, drift: false, boost: false } : getControlsInput();
-
-    // Player movement
     const prevX = player.x;
     const prevY = player.y;
 
+    // Player movement
     if (player.vehicle) {
       const v = player.vehicle;
-      stepVehiclePhysics(v, input, dt);
+      const canBoost = input.boost && v.nitro > 2 && input.throttle > 0.05;
+      stepVehiclePhysics(v, { ...input, boost: canBoost }, dt);
 
-      // Keep inside Terfens bounds
+      // Nitro drain / recharge
+      if (v.isBoosting) {
+        v.nitro = Math.max(0, v.nitro - 32 * dt);
+      } else {
+        const rate = v.isDrifting ? 28 : 8;
+        v.nitro = Math.min(100, v.nitro + rate * dt);
+      }
+
+      // Stunt jump arc
+      if (v.z > 0 || v.vz > 0) {
+        v.z += v.vz * dt;
+        v.vz -= 22 * dt;
+        if (v.z <= 0) {
+          v.z = 0;
+          v.vz = 0;
+          if (v.jumpStart) {
+            const distM = Math.hypot(v.x - v.jumpStart.x, v.y - v.jumpStart.y);
+            if (distM >= 15) {
+              const bonus = Math.min(600, Math.round(distM * 5));
+              save.cash += bonus;
+              if (distM > save.stats.bestJumpM) save.stats.bestJumpM = distM;
+              persistSave(save);
+              updateIntroStats();
+              sound.playAcorn();
+              spawnParticles(v.x, v.y, "#f6c453", 14, 6);
+              showToast(`STUNT-SPRUNG ${Math.round(distM)} m! +${formatEuro(bonus)}`, 2.6);
+            }
+            v.jumpStart = null;
+          }
+        }
+      } else {
+        // Landmark solid collision when on ground
+        const col = resolveLandmarkCollisions(v, landmarksWorld, v.def.widthM * 0.65);
+        if (col.hit && col.impactSpeed > 8.5) {
+          sound.playCrash();
+          spawnParticles(v.x, v.y, "#f6c453", 6, 5);
+          v.hp = Math.max(0, v.hp - Math.round(col.impactSpeed * 0.65));
+        }
+        // Check stunt ramps
+        const kmhNow = v.speed * 3.6;
+        if (kmhNow >= 42) {
+          for (const ramp of rampsWorld) {
+            if (Math.hypot(v.x - ramp.x, v.y - ramp.y) < 10) {
+              v.vz = Math.min(18, v.speed * 0.44);
+              v.z = 0.2;
+              v.jumpStart = { x: v.x, y: v.y };
+              sound.playJump();
+              spawnParticles(v.x, v.y, "#fb923c", 10, 5);
+              break;
+            }
+          }
+        }
+      }
+
+      // Water drag & splashes
+      if (v.z <= 0.1 && isPointInWater(v.x, v.y)) {
+        v.vx *= Math.pow(0.18, dt);
+        v.vy *= Math.pow(0.18, dt);
+        if (v.speed > 3 && Math.random() < 0.6) {
+          spawnParticles(v.x, v.y, "#38bdf8", 2, 4);
+        }
+      }
+
+      // Bounds clamp
       if (v.x < worldMin.x) { v.x = worldMin.x; v.vx = Math.abs(v.vx) * 0.4; }
       if (v.x > worldMax.x) { v.x = worldMax.x; v.vx = -Math.abs(v.vx) * 0.4; }
       if (v.y < worldMin.y) { v.y = worldMin.y; v.vy = Math.abs(v.vy) * 0.4; }
@@ -930,20 +1116,52 @@ function initGrandTheftTerfens() {
       const kmh = v.speed * 3.6;
       if (kmh > save.stats.topSpeedKmh) save.stats.topSpeedKmh = kmh;
 
-      if (v.isDrifting) {
+      // Drift bonus tracking
+      if (v.isDrifting && v.z <= 0.1) {
+        driftDistance += v.speed * dt;
+        wasDrifting = true;
         if (tireMarks.length > 260) tireMarks.shift();
         const backX = v.x - Math.cos(v.angle) * (v.def.lengthM * 0.35);
         const backY = v.y - Math.sin(v.angle) * (v.def.lengthM * 0.35);
         tireMarks.push({ x: backX, y: backY, life: 5 });
         spawnParticles(backX, backY, "#d1d5db", 1, 2);
+      } else if (wasDrifting) {
+        if (driftDistance >= 18) {
+          const bonus = Math.min(350, Math.round(driftDistance * 2.2));
+          save.cash += bonus;
+          persistSave(save);
+          updateIntroStats();
+          sound.playAcorn();
+          showToast(`DRIFT-BONUS! ${Math.round(driftDistance)} m · +${formatEuro(bonus)}`, 2.2);
+        }
+        driftDistance = 0;
+        wasDrifting = false;
       }
+
       if (v.isBoosting && Math.random() < 0.7) {
         const backX = v.x - Math.cos(v.angle) * (v.def.lengthM * 0.5);
         const backY = v.y - Math.sin(v.angle) * (v.def.lengthM * 0.5);
         spawnParticles(backX, backY, "#f6c453", 2, 3);
       }
-      if (v.hp < v.maxHp * 0.4 && Math.random() < 0.25) {
+      if (v.hp < v.maxHp * 0.4 && Math.random() < 0.3) {
         spawnParticles(v.x, v.y, "#6b7280", 1, 2);
+      }
+
+      // Speed traps
+      for (const trap of trapsWorld) {
+        if (trap.cooldown > 0) trap.cooldown -= dt;
+        else if (kmh >= trap.limitKmh && Math.hypot(v.x - trap.x, v.y - trap.y) < 18) {
+          trap.cooldown = 12;
+          cameraFlash = 0.78;
+          if (flashOverlayEl) flashOverlayEl.style.opacity = "0.78";
+          sound.playCamera();
+          if (kmh > save.stats.bestTrapKmh) save.stats.bestTrapKmh = kmh;
+          wantedStars = Math.max(wantedStars, 1);
+          evadeTimer = 0;
+          ensurePoliceCount();
+          persistSave(save);
+          showToast(`BLITZER! ${Math.round(kmh)} km/h · ★`, 2.4);
+        }
       }
 
       sound.updateEngine(true, v.speed / v.def.maxSpeed, v.isBoosting);
@@ -962,22 +1180,82 @@ function initGrandTheftTerfens() {
       if (len > 0.1) {
         const nx = mx / Math.max(1, len);
         const ny = my / Math.max(1, len);
-        const spd = input.boost ? player.onFootSpeed * 1.45 : player.onFootSpeed;
+        const inWater = isPointInWater(player.x, player.y);
+        const spd = (input.boost ? player.onFootSpeed * 1.45 : player.onFootSpeed) * (inWater ? 0.55 : 1);
         player.x += nx * spd * dt;
         player.y += ny * spd * dt;
         player.angle = Math.atan2(ny, nx);
         player.speed = spd;
+        if (inWater && Math.random() < 0.35) spawnParticles(player.x, player.y, "#38bdf8", 1, 2);
       } else {
         player.speed = 0;
       }
+      resolveLandmarkCollisions(player, landmarksWorld, 1.3);
       player.x = Math.max(worldMin.x, Math.min(worldMax.x, player.x));
       player.y = Math.max(worldMin.y, Math.min(worldMax.y, player.y));
       sound.updateEngine(false, 0, false);
     }
 
+    // Burning & explosion countdown for wrecked vehicles
+    for (let i = vehicles.length - 1; i >= 0; i -= 1) {
+      const v = vehicles[i];
+      if (v.hp <= 0 && !v.burning) {
+        v.burning = true;
+        v.burnTimer = 3.2;
+        if (v === player.vehicle) showToast("MOTOR BRENNT! AUSSTEIGEN (E)!", 2.8);
+      }
+      if (v.burning) {
+        v.burnTimer -= dt;
+        if (Math.random() < 0.7) {
+          spawnParticles(v.x + (Math.random() - 0.5) * 2, v.y + (Math.random() - 0.5) * 2, Math.random() < 0.5 ? "#f97316" : "#ef4444", 2, 4);
+        }
+        if (v.burnTimer <= 0) {
+          sound.playExplosion();
+          spawnParticles(v.x, v.y, "#f97316", 26, 12);
+          spawnParticles(v.x, v.y, "#fde047", 14, 9);
+          const wasPlayerCar = v === player.vehicle;
+          vehicles.splice(i, 1);
+          if (wasPlayerCar) {
+            save.cash = Math.max(0, save.cash - 150);
+            persistSave(save);
+            updateIntroStats();
+            failMission("Fahrzeug explodiert!");
+            respawnAtDorfplatz(true);
+            showToast("TOTALSCHADEN! -€ 150", 3);
+          }
+        }
+      }
+    }
+
     const movedM = Math.hypot(player.x - prevX, player.y - prevY);
     if (movedM > 0 && movedM < 50) {
       save.stats.distanceKm += movedM / 1000;
+    }
+
+    // Pedestrians
+    for (const ped of pedestrians) {
+      if (ped.scaredTimer > 0) {
+        ped.scaredTimer -= dt;
+        ped.x += Math.cos(ped.angle) * ped.speed * 2.9 * dt;
+        ped.y += Math.sin(ped.angle) * ped.speed * 2.9 * dt;
+      } else {
+        ped.wanderTimer -= dt;
+        if (ped.wanderTimer <= 0) {
+          ped.wanderTimer = 1.5 + Math.random() * 3.5;
+          const distHome = Math.hypot(ped.x - ped.homeX, ped.y - ped.homeY);
+          if (distHome > 45) {
+            ped.angle = Math.atan2(ped.homeY - ped.y, ped.homeX - ped.x);
+          } else {
+            ped.angle += (Math.random() - 0.5) * 2;
+          }
+        }
+        ped.x += Math.cos(ped.angle) * ped.speed * dt;
+        ped.y += Math.sin(ped.angle) * ped.speed * dt;
+        if (player.vehicle && player.speed > 7 && Math.hypot(ped.x - player.x, ped.y - player.y) < 14) {
+          ped.scaredTimer = 2.0;
+          ped.angle = Math.atan2(ped.y - player.y, ped.x - player.x);
+        }
+      }
     }
 
     // AI traffic & police
@@ -1009,8 +1287,7 @@ function initGrandTheftTerfens() {
         stepVehiclePhysics(v, { throttle: Math.abs(diff) > 1.2 ? 0.2 : 0.48, steer, drift: false, boost: false }, dt);
       }
 
-      // Simple vehicle-to-vehicle collision with player vehicle
-      if (player.vehicle) {
+      if (player.vehicle && player.vehicle.z <= 1.2) {
         const pv = player.vehicle;
         const dx = pv.x - v.x;
         const dy = pv.y - v.y;
@@ -1028,7 +1305,7 @@ function initGrandTheftTerfens() {
           if (relSpeed > 6) {
             sound.playCrash();
             spawnParticles((pv.x + v.x) / 2, (pv.y + v.y) / 2, "#f6c453", 7, 5);
-            pv.hp = Math.max(15, pv.hp - Math.round(relSpeed * 0.7));
+            pv.hp = Math.max(0, pv.hp - Math.round(relSpeed * 0.7));
             if (v.isPolice && wantedStars < 4) {
               wantedStars = Math.min(4, wantedStars + 1);
               evadeTimer = 0;
@@ -1048,14 +1325,31 @@ function initGrandTheftTerfens() {
       }
     }
 
-    // Evade police logic
+    // Police arrest & evade
     if (wantedStars > 0) {
+      if (nearestPoliceDist < 15 && player.speed * 3.6 < 9) {
+        arrestTimer += dt;
+        if (arrestTimer >= 3.0) {
+          const bail = Math.min(save.cash, BAIL_COST);
+          save.cash -= bail;
+          persistSave(save);
+          updateIntroStats();
+          failMission("Verhaftet!");
+          respawnAtDorfplatz(true);
+          sound.playFail();
+          showToast(`VERHAFTET! -${formatEuro(bail)} Kaution`, 3.2);
+        }
+      } else {
+        arrestTimer = Math.max(0, arrestTimer - dt * 1.2);
+      }
+
       if (nearestPoliceDist > 210) {
         evadeTimer += dt;
         if (evadeTimer >= 16) {
           save.stats.starsEvaded += wantedStars;
           wantedStars = 0;
           evadeTimer = 0;
+          arrestTimer = 0;
           ensurePoliceCount();
           persistSave(save);
           showToast("POLIZEI ABGESCHÜTTELT!", 2.5);
@@ -1063,6 +1357,8 @@ function initGrandTheftTerfens() {
       } else {
         evadeTimer = Math.max(0, evadeTimer - dt * 0.5);
       }
+    } else {
+      arrestTimer = 0;
     }
 
     // Golden acorns collection
@@ -1095,16 +1391,18 @@ function initGrandTheftTerfens() {
           } else {
             activeMission.stepIndex += 1;
             sound.playAcorn();
-            showToast(`CHECKPOINT! Weiter zum nächsten Ziel`, 1.8);
+            showToast("CHECKPOINT! Weiter zum nächsten Ziel", 1.8);
           }
         }
       }
     }
 
-    // Detect contextual interaction prompt
+    // Contextual interaction prompt
     interactTarget = null;
     const garage = landmarksWorld.find((l) => l.isGarage);
-    if (garage && player.vehicle && Math.hypot(player.x - garage.x, player.y - garage.y) < 30) {
+    if (arrestTimer > 0.25 && wantedStars > 0) {
+      interactTarget = { type: "arrest", label: `VERHAFTUNG IN ${(3 - arrestTimer).toFixed(1)}s – GIB GAS!` };
+    } else if (garage && player.vehicle && Math.hypot(player.x - garage.x, player.y - garage.y) < 30) {
       interactTarget = { type: "garage", label: `E: Pay 'n' Spray (${formatEuro(PAY_N_SPRAY_COST)}) – Reparatur & Fahndung weg` };
     } else if (!player.vehicle) {
       let nearest = null;
@@ -1117,8 +1415,16 @@ function initGrandTheftTerfens() {
         interactTarget = { type: "vehicle", veh: nearest, label: `E: In ${nearest.def.name} einsteigen` };
       }
     }
+    if (!interactTarget && !activeMission) {
+      for (const b of getMissionBeacons()) {
+        if (Math.hypot(player.x - b.x, player.y - b.y) < b.radiusM) {
+          interactTarget = { type: "mission", mission: b.mission, label: `E: Mission starten – ${b.mission.title}` };
+          break;
+        }
+      }
+    }
 
-    // Update particles & tire marks
+    // Particles & tire marks
     for (let i = particles.length - 1; i >= 0; i -= 1) {
       const p = particles[i];
       p.life -= dt;
@@ -1133,7 +1439,7 @@ function initGrandTheftTerfens() {
       if (tireMarks[i].life <= 0) tireMarks.splice(i, 1);
     }
 
-    // Smooth camera follow + slight zoom-out at high speed
+    // Smooth camera follow
     const targetZoom = player.vehicle ? Math.max(2.35, 3.85 - (player.speed / 38) * 1.35) : 4.2;
     cam.pxPerMeter += (targetZoom - cam.pxPerMeter) * Math.min(1, dt * 4.5);
     const lookAhead = player.vehicle ? Math.min(28, player.speed * 0.9) : 0;
@@ -1144,46 +1450,31 @@ function initGrandTheftTerfens() {
   };
 
   /* ==================== Drawing ==================== */
-  const drawVehicle = (v, isNight) => {
-    const sx = (v.x - cam.x) * cam.pxPerMeter + stageEl.clientWidth / 2;
-    const sy = (v.y - cam.y) * cam.pxPerMeter + stageEl.clientHeight / 2;
-    const w = v.def.lengthM * cam.pxPerMeter;
-    const h = v.def.widthM * cam.pxPerMeter;
-    if (sx < -w - 40 || sx > stageEl.clientWidth + w + 40 || sy < -w - 40 || sy > stageEl.clientHeight + w + 40) return;
+  const drawVehicle = (v) => {
+    const viewW = stageEl.clientWidth || 800;
+    const viewH = stageEl.clientHeight || 600;
+    const sx = (v.x - cam.x) * cam.pxPerMeter + viewW / 2;
+    const sy = (v.y - cam.y) * cam.pxPerMeter + viewH / 2;
+    const jumpScale = 1 + (v.z || 0) * 0.045;
+    const w = v.def.lengthM * cam.pxPerMeter * jumpScale;
+    const h = v.def.widthM * cam.pxPerMeter * jumpScale;
+    if (sx < -w - 40 || sx > viewW + w + 40 || sy < -w - 40 || sy > viewH + w + 40) return;
 
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(v.angle);
 
-    // Night headlight cones
-    if (isNight || TIME_MODES[timeModeIdx] === "dusk") {
-      const coneLen = (isNight ? 48 : 28) * cam.pxPerMeter;
-      const grad = ctx.createLinearGradient(w * 0.45, 0, w * 0.45 + coneLen, 0);
-      grad.addColorStop(0, isNight ? "rgba(255, 244, 196, 0.55)" : "rgba(255, 240, 190, 0.25)");
-      grad.addColorStop(1, "rgba(255, 244, 196, 0)");
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.45, -h * 0.32);
-      ctx.lineTo(w * 0.45 + coneLen, -h * 1.9);
-      ctx.lineTo(w * 0.45 + coneLen, h * 1.9);
-      ctx.lineTo(w * 0.45, h * 0.32);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // 2.5D ground shadow
+    const shadowOff = 3 + (v.z || 0) * 1.8;
     ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
     ctx.beginPath();
-    ctx.roundRect(-w / 2 + 3, -h / 2 + 4, w, h, Math.min(6, h * 0.25));
+    ctx.roundRect(-w / 2 + shadowOff, -h / 2 + shadowOff + 1, w, h, Math.min(6, h * 0.25));
     ctx.fill();
 
-    // Wheels
     ctx.fillStyle = "#18181b";
     ctx.fillRect(w * 0.18, -h / 2 - 1.5, w * 0.22, h + 3);
     ctx.fillRect(-w * 0.38, -h / 2 - 1.5, w * (v.typeId === "traktor" ? 0.3 : 0.22), h + 3);
 
-    // Body
-    ctx.fillStyle = v.color;
+    ctx.fillStyle = v.burning ? "#3f1d1d" : v.color;
     ctx.strokeStyle = "#111827";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -1191,7 +1482,6 @@ function initGrandTheftTerfens() {
     ctx.fill();
     ctx.stroke();
 
-    // Cabin / Windshield details
     ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
     ctx.fillRect(w * 0.08, -h * 0.38, w * 0.22, h * 0.76);
     if (v.typeId === "feuerwehr") {
@@ -1205,7 +1495,6 @@ function initGrandTheftTerfens() {
       ctx.fillRect(-w * 0.45, -h * 0.09, w * 0.9, h * 0.18);
     }
 
-    // Headlights & Taillights
     ctx.fillStyle = "#fef9c3";
     ctx.fillRect(w / 2 - 2.5, -h * 0.38, 2.5, h * 0.22);
     ctx.fillRect(w / 2 - 2.5, h * 0.16, 2.5, h * 0.22);
@@ -1213,7 +1502,6 @@ function initGrandTheftTerfens() {
     ctx.fillRect(-w / 2, -h * 0.38, 2.5, h * 0.22);
     ctx.fillRect(-w / 2, h * 0.16, 2.5, h * 0.22);
 
-    // Police / Feuerwehr flashing lightbar
     if (v.def.hasSiren && (v.sirenOn || v === player.vehicle)) {
       const flash = Math.floor(simTime * 8) % 2 === 0;
       ctx.fillStyle = flash ? "#3b82f6" : "#ef4444";
@@ -1229,26 +1517,105 @@ function initGrandTheftTerfens() {
     ctx.restore();
   };
 
+  const drawNightLights = (isNight, isDusk) => {
+    const viewW = stageEl.clientWidth || 800;
+    const viewH = stageEl.clientHeight || 600;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    for (const v of vehicles) {
+      const sx = (v.x - cam.x) * cam.pxPerMeter + viewW / 2;
+      const sy = (v.y - cam.y) * cam.pxPerMeter + viewH / 2;
+      if (sx < -220 || sx > viewW + 220 || sy < -220 || sy > viewH + 220) continue;
+
+      const w = v.def.lengthM * cam.pxPerMeter;
+      const h = v.def.widthM * cam.pxPerMeter;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(v.angle);
+
+      const coneLen = (isNight ? 62 : 34) * cam.pxPerMeter;
+      const grad = ctx.createLinearGradient(w * 0.45, 0, w * 0.45 + coneLen, 0);
+      grad.addColorStop(0, isNight ? "rgba(255, 244, 190, 0.58)" : "rgba(255, 236, 170, 0.25)");
+      grad.addColorStop(1, "rgba(255, 244, 190, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.45, -h * 0.34);
+      ctx.lineTo(w * 0.45 + coneLen, -h * 2.2);
+      ctx.lineTo(w * 0.45 + coneLen, h * 2.2);
+      ctx.lineTo(w * 0.45, h * 0.34);
+      ctx.closePath();
+      ctx.fill();
+
+      // Taillight glow
+      if (isNight || isDusk) {
+        const tg = ctx.createRadialGradient(-w / 2, 0, 1, -w / 2, 0, h * 1.6);
+        tg.addColorStop(0, "rgba(239, 68, 68, 0.42)");
+        tg.addColorStop(1, "rgba(239, 68, 68, 0)");
+        ctx.fillStyle = tg;
+        ctx.beginPath();
+        ctx.arc(-w / 2, 0, h * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Police/Fire strobe glow
+      if (v.def.hasSiren && (v.sirenOn || v === player.vehicle)) {
+        const flash = Math.floor(simTime * 8) % 2 === 0;
+        const glowR = (isNight ? 36 : 20) * cam.pxPerMeter * 0.45;
+        const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, glowR);
+        sg.addColorStop(0, flash ? "rgba(59, 130, 246, 0.65)" : "rgba(239, 68, 68, 0.65)");
+        sg.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  };
+
   const renderWorld = () => {
     const viewW = stageEl.clientWidth || 800;
     const viewH = stageEl.clientHeight || 600;
     const mode = TIME_MODES[timeModeIdx];
     const isNight = mode === "night";
+    const isDusk = mode === "dusk";
 
     ctx.fillStyle = isNight ? "#0d1411" : "#223027";
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // 1. Live OpenStreetMap real Terfens tiles
-    const osmZoom = cam.pxPerMeter >= 3.2 ? 17 : 16;
-    const tileRects = getTileBoundsForViewport(cam.x, cam.y, viewW, viewH, cam.pxPerMeter, osmZoom);
-    for (const t of tileRects) {
+    // 1. Zero-flash layered OSM tiles (base zoom 16, overlay loaded zoom 17)
+    const baseTiles = getTileBoundsForViewport(cam.x, cam.y, viewW, viewH, cam.pxPerMeter, 16);
+    for (const t of baseTiles) {
       const entry = tiles.get(t.z, t.tx, t.ty);
-      if (entry.loaded) {
-        ctx.drawImage(entry.img, t.dx, t.dy, t.dw, t.dh);
+      if (entry.loaded) ctx.drawImage(entry.img, t.dx, t.dy, t.dw, t.dh);
+    }
+    if (cam.pxPerMeter >= 3.2) {
+      const hiTiles = getTileBoundsForViewport(cam.x, cam.y, viewW, viewH, cam.pxPerMeter, 17);
+      for (const t of hiTiles) {
+        const entry = tiles.get(t.z, t.tx, t.ty);
+        if (entry.loaded) ctx.drawImage(entry.img, t.dx, t.dy, t.dw, t.dh);
       }
     }
 
-    // 2. Fallback Terfens boundary outline
+    // 2. Water zone tint (Badesee Weißlahn)
+    for (const z of waterZonesWorld) {
+      const sx = (z.x - cam.x) * cam.pxPerMeter + viewW / 2;
+      const sy = (z.y - cam.y) * cam.pxPerMeter + viewH / 2;
+      ctx.save();
+      ctx.fillStyle = "rgba(14, 165, 233, 0.22)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, z.radiusX * cam.pxPerMeter, z.radiusY * cam.pxPerMeter, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Terfens boundary outline
     if (boundaryWorld.length > 2) {
       ctx.save();
       ctx.beginPath();
@@ -1266,7 +1633,7 @@ function initGrandTheftTerfens() {
       ctx.restore();
     }
 
-    // 3. Tire skid marks
+    // 4. Tire skid marks
     ctx.fillStyle = "rgba(20, 20, 22, 0.42)";
     for (const tm of tireMarks) {
       const sx = (tm.x - cam.x) * cam.pxPerMeter + viewW / 2;
@@ -1274,7 +1641,67 @@ function initGrandTheftTerfens() {
       ctx.fillRect(sx - 2, sy - 2, 4, 4);
     }
 
-    // 4. Landmarks (2.5D roof offset buildings + Garage zone)
+    // 5. Speed Traps & Stunt Ramps
+    for (const trap of trapsWorld) {
+      const sx = (trap.x - cam.x) * cam.pxPerMeter + viewW / 2;
+      const sy = (trap.y - cam.y) * cam.pxPerMeter + viewH / 2;
+      if (sx < -60 || sx > viewW + 60 || sy < -60 || sy > viewH + 60) continue;
+      ctx.save();
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.75)";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(sx, sy, 14 * cam.pxPerMeter * 0.65, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = "16px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("📸", sx, sy);
+      ctx.restore();
+    }
+
+    for (const ramp of rampsWorld) {
+      const sx = (ramp.x - cam.x) * cam.pxPerMeter + viewW / 2;
+      const sy = (ramp.y - cam.y) * cam.pxPerMeter + viewH / 2;
+      if (sx < -80 || sx > viewW + 80 || sy < -80 || sy > viewH + 80) continue;
+      const rw = ramp.lengthM * cam.pxPerMeter;
+      const rh = ramp.widthM * cam.pxPerMeter;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(ramp.angle);
+      ctx.fillStyle = "#f59e0b";
+      ctx.strokeStyle = "#18181b";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-rw / 2, -rh / 2, rw, rh);
+      ctx.strokeRect(-rw / 2, -rh / 2, rw, rh);
+      ctx.fillStyle = "#18181b";
+      ctx.beginPath();
+      ctx.moveTo(rw * 0.25, 0);
+      ctx.lineTo(-rw * 0.18, -rh * 0.3);
+      ctx.lineTo(-rw * 0.18, rh * 0.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 6. On-map mission start beacons
+    for (const b of getMissionBeacons()) {
+      const sx = (b.x - cam.x) * cam.pxPerMeter + viewW / 2;
+      const sy = (b.y - cam.y) * cam.pxPerMeter + viewH / 2;
+      const pulse = 0.85 + 0.15 * Math.sin(simTime * 5);
+      ctx.save();
+      ctx.fillStyle = "rgba(16, 185, 129, 0.24)";
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 18 * cam.pxPerMeter * 0.45 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. Landmarks (2.5D roof offset buildings)
     for (const lm of landmarksWorld) {
       const sx = (lm.x - cam.x) * cam.pxPerMeter + viewW / 2;
       const sy = (lm.y - cam.y) * cam.pxPerMeter + viewH / 2;
@@ -1291,22 +1718,16 @@ function initGrandTheftTerfens() {
         ctx.stroke();
       }
 
-      // Shadow
       ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
       ctx.fillRect(sx - bw / 2 + 8, sy - bh / 2 + 10, bw, bh);
-
-      // Base wall
       ctx.fillStyle = lm.color;
       ctx.fillRect(sx - bw / 2, sy - bh / 2, bw, bh);
-
-      // 2.5D Roof offset
       ctx.fillStyle = lm.roofColor;
       ctx.strokeStyle = "rgba(255,255,255,0.4)";
       ctx.lineWidth = 1.5;
       ctx.fillRect(sx - bw / 2 - 4, sy - bh / 2 - 6, bw, bh);
       ctx.strokeRect(sx - bw / 2 - 4, sy - bh / 2 - 6, bw, bh);
 
-      // Label pill
       ctx.font = "700 11px Plus Jakarta Sans, sans-serif";
       const label = `${lm.icon} ${lm.shortName}`;
       const tw = ctx.measureText(label).width;
@@ -1318,7 +1739,7 @@ function initGrandTheftTerfens() {
       ctx.fillText(label, sx - tw / 2, sy - bh / 2 - 14.5);
     }
 
-    // 5. Golden acorns (Terfens Wappen collectibles)
+    // 8. Golden acorns
     for (const a of acornsWorld) {
       if (save.collectedAcorns.includes(a.id)) continue;
       const sx = (a.x - cam.x) * cam.pxPerMeter + viewW / 2;
@@ -1337,7 +1758,7 @@ function initGrandTheftTerfens() {
       ctx.textBaseline = "alphabetic";
     }
 
-    // 6. Active Mission Checkpoint ring
+    // 9. Active mission checkpoint
     let missionTargetW = null;
     if (activeMission) {
       const step = activeMission.def.steps[activeMission.stepIndex];
@@ -1355,12 +1776,31 @@ function initGrandTheftTerfens() {
       ctx.stroke();
     }
 
-    // 7. Vehicles
-    for (const v of vehicles) {
-      drawVehicle(v, isNight);
+    // 10. Pedestrians
+    for (const ped of pedestrians) {
+      const sx = (ped.x - cam.x) * cam.pxPerMeter + viewW / 2;
+      const sy = (ped.y - cam.y) * cam.pxPerMeter + viewH / 2;
+      if (sx < -20 || sx > viewW + 20 || sy < -20 || sy > viewH + 20) continue;
+      ctx.fillStyle = ped.color;
+      ctx.strokeStyle = "#111827";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (ped.scaredTimer > 0) {
+        ctx.fillStyle = "#fde047";
+        ctx.font = "700 11px sans-serif";
+        ctx.fillText("!", sx - 2, sy - 7);
+      }
     }
 
-    // 8. Player on foot
+    // 11. Vehicles
+    for (const v of vehicles) {
+      drawVehicle(v);
+    }
+
+    // 12. Player on foot
     if (!player.vehicle) {
       const sx = (player.x - cam.x) * cam.pxPerMeter + viewW / 2;
       const sy = (player.y - cam.y) * cam.pxPerMeter + viewH / 2;
@@ -1373,7 +1813,7 @@ function initGrandTheftTerfens() {
       ctx.stroke();
     }
 
-    // 9. Particles
+    // 13. Particles
     for (const p of particles) {
       const sx = (p.x - cam.x) * cam.pxPerMeter + viewW / 2;
       const sy = (p.y - cam.y) * cam.pxPerMeter + viewH / 2;
@@ -1385,16 +1825,21 @@ function initGrandTheftTerfens() {
     }
     ctx.globalAlpha = 1;
 
-    // 10. Day / Dusk / Night atmospheric tint
-    if (mode === "dusk") {
-      ctx.fillStyle = "rgba(88, 42, 24, 0.24)";
+    // 14. Atmospheric overlay BEFORE additive night lights
+    if (isDusk) {
+      ctx.fillStyle = "rgba(88, 42, 24, 0.28)";
       ctx.fillRect(0, 0, viewW, viewH);
     } else if (isNight) {
-      ctx.fillStyle = "rgba(8, 16, 36, 0.48)";
+      ctx.fillStyle = "rgba(6, 12, 32, 0.6)";
       ctx.fillRect(0, 0, viewW, viewH);
     }
 
-    // 11. Floating golden GPS arrow around player pointing to active mission step
+    // 15. Additive neon night lights & flashing strobes
+    if (isNight || isDusk) {
+      drawNightLights(isNight, isDusk);
+    }
+
+    // 16. Floating golden GPS arrow
     if (missionTargetW) {
       const dx = missionTargetW.x - player.x;
       const dy = missionTargetW.y - player.y;
@@ -1425,7 +1870,7 @@ function initGrandTheftTerfens() {
   const renderRadar = () => {
     const rw = radarCanvas.width;
     const rh = radarCanvas.height;
-    const scale = 0.085; // px per meter on minimap
+    const scale = 0.085;
 
     radarCtx.fillStyle = "#121d17";
     radarCtx.fillRect(0, 0, rw, rh);
@@ -1435,7 +1880,6 @@ function initGrandTheftTerfens() {
       y: rh / 2 + (wy - player.y) * scale
     });
 
-    // Terfens boundary
     if (boundaryWorld.length > 2) {
       radarCtx.strokeStyle = "rgba(108, 217, 173, 0.55)";
       radarCtx.lineWidth = 1.5;
@@ -1449,14 +1893,20 @@ function initGrandTheftTerfens() {
       radarCtx.stroke();
     }
 
-    // Landmarks
     for (const lm of landmarksWorld) {
       const rp = toRadar(lm.x, lm.y);
       radarCtx.fillStyle = lm.isGarage ? "#f6c453" : "#60a5fa";
       radarCtx.fillRect(rp.x - 2.5, rp.y - 2.5, 5, 5);
     }
 
-    // Uncollected acorns
+    radarCtx.fillStyle = "#34d399";
+    for (const b of getMissionBeacons()) {
+      const rp = toRadar(b.x, b.y);
+      radarCtx.beginPath();
+      radarCtx.arc(rp.x, rp.y, 3, 0, Math.PI * 2);
+      radarCtx.fill();
+    }
+
     radarCtx.fillStyle = "#fbbf24";
     for (const a of acornsWorld) {
       if (save.collectedAcorns.includes(a.id)) continue;
@@ -1466,7 +1916,6 @@ function initGrandTheftTerfens() {
       radarCtx.fill();
     }
 
-    // Police cruisers
     for (const v of vehicles) {
       if (!v.isPolice || !v.isAI) continue;
       const rp = toRadar(v.x, v.y);
@@ -1476,7 +1925,6 @@ function initGrandTheftTerfens() {
       radarCtx.fill();
     }
 
-    // Active mission target
     if (activeMission) {
       const step = activeMission.def.steps[activeMission.stepIndex];
       const rp = toRadar(...Object.values(latLngToWorld(step.lat, step.lng)));
@@ -1491,7 +1939,6 @@ function initGrandTheftTerfens() {
       radarCtx.stroke();
     }
 
-    // Player arrow in center
     radarCtx.save();
     radarCtx.translate(rw / 2, rh / 2);
     radarCtx.rotate(player.angle);
@@ -1521,6 +1968,10 @@ function initGrandTheftTerfens() {
       const ratio = player.vehicle ? Math.max(0, Math.min(1, player.vehicle.hp / player.vehicle.maxHp)) : 1;
       hudHpBarEl.style.width = `${Math.round(ratio * 100)}%`;
       hudHpBarEl.style.backgroundColor = ratio > 0.5 ? "#4ade80" : ratio > 0.25 ? "#f59e0b" : "#ef4444";
+    }
+    if (hudNitroBarEl) {
+      const nRatio = player.vehicle ? Math.max(0, Math.min(1, player.vehicle.nitro / 100)) : 1;
+      hudNitroBarEl.style.width = `${Math.round(nRatio * 100)}%`;
     }
     if (activeMission && missionHudEl) {
       missionHudEl.hidden = false;
@@ -1562,6 +2013,8 @@ function initGrandTheftTerfens() {
     introEl.hidden = true;
     stageEl.hidden = false;
     mainEl?.classList.add("is-playing");
+    const isMobile = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse), (max-width: 900px)").matches;
+    if (isMobile) stageEl.classList.add("is-immersive");
     await loadWorldData();
     resizeCanvas();
     if (requestFs && stageEl.requestFullscreen) {
@@ -1580,6 +2033,7 @@ function initGrandTheftTerfens() {
     closePhone();
     persistSave(save);
     updateIntroStats();
+    stageEl.classList.remove("is-immersive");
     stageEl.hidden = true;
     introEl.hidden = false;
     mainEl?.classList.remove("is-playing");
@@ -1631,7 +2085,7 @@ function initGrandTheftTerfens() {
     keys.add(ev.code);
     if (ev.repeat) return;
     if (ev.code === "KeyE") handleInteract();
-    if (ev.code === "KeyH") sound.playHorn(player.vehicle?.def.hornHz || 360, Boolean(player.vehicle?.def.hasSiren));
+    if (ev.code === "KeyH") triggerHorn();
     if (ev.code === "KeyM" || ev.code === "Tab") {
       ev.preventDefault();
       if (phoneModalEl && !phoneModalEl.hidden) closePhone();
@@ -1650,7 +2104,6 @@ function initGrandTheftTerfens() {
     keys.delete(ev.code);
   });
 
-  // Touch joystick
   if (joystickEl && joystickKnobEl) {
     const updateJoy = (clientX, clientY) => {
       const rect = joystickEl.getBoundingClientRect();
@@ -1721,7 +2174,7 @@ function initGrandTheftTerfens() {
   touchHornBtn?.addEventListener("pointerdown", (ev) => {
     ev.preventDefault();
     sound.unlock();
-    sound.playHorn(player.vehicle?.def.hornHz || 360, Boolean(player.vehicle?.def.hasSiren));
+    triggerHorn();
   });
 }
 
