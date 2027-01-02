@@ -1,4 +1,4 @@
-const CACHE_NAME = "terfens-static-v62";
+const CACHE_NAME = "terfens-static-v63";
 const PRECACHE_URLS = [
   "/index.html",
   "/ortsteile.html",
@@ -179,7 +179,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: "no-cache" })
       .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();

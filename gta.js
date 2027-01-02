@@ -22,13 +22,13 @@ import {
   sanitizeSave,
   stepVehiclePhysics,
   worldToLatLng
-} from "./gta/engine.mjs";
+} from "./gta/engine.mjs?v=63";
 import {
   CAMERA_LABELS,
   CAMERA_MODES,
   createWebGLRenderer,
   projectWorldToScreen
-} from "./gta/renderer3d.mjs";
+} from "./gta/renderer3d.mjs?v=63";
 
 const BOUNDARY_URL = "./assets/data/terfens-boundary.json";
 const SPOTS_URL = "./assets/data/terfens-spots.json";
