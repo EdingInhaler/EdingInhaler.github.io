@@ -7,7 +7,7 @@
  *   For heading `angle`: forward = (cos(angle), 0, sin(angle)), right = (-sin(angle), 0, cos(angle)).
  */
 
-import { getTileCoordsForWorldRadius, latLngToMercatorPx, worldToLatLng } from "./engine.mjs";
+import { getTileCoordsForWorldRadius, isConvexPolygon, latLngToMercatorPx, triangulatePolygon2D, worldToLatLng } from "./engine.mjs";
 
 export const CAMERA_MODES = ["chase", "hood", "bird"];
 export const CAMERA_LABELS = {
@@ -448,22 +448,40 @@ const WALL_FS = `
     float y = vWallCoord.y;
     float emissive = 0.0;
 
-    // Darker stone plinth near ground
-    if (y < 0.75) {
-      baseCol *= 0.68;
-    } else if (y > 1.25 && y < 22.0) {
-      // Authentic Tyrolean procedural window grid
-      float cellU = floor(u / 3.2);
-      float cellY = floor((y - 1.1) / 3.0);
-      float fu = fract(u / 3.2);
-      float fy = fract((y - 1.1) / 3.0);
-      if (fu > 0.24 && fu < 0.76 && fy > 0.22 && fy < 0.76) {
-        float h = fract(sin(dot(vec2(cellU + vWorldPos.x * 0.03, cellY + vWorldPos.z * 0.03), vec2(12.9898, 78.233))) * 43758.5453);
-        if (uNightFactor > 0.2 && h > 0.42) {
-          baseCol = vec3(1.0, 0.85, 0.48);
-          emissive = uNightFactor * 0.92;
+    // Subtle stucco plaster variation
+    float grain = fract(sin(dot(floor(vec2(u * 3.0, y * 3.0)), vec2(12.9898, 78.233))) * 43758.5453);
+    baseCol *= (0.96 + grain * 0.07);
+
+    // Stone plinth near ground + mortar line
+    if (y < 0.72) {
+      baseCol *= 0.66;
+    } else if (y < 0.80) {
+      baseCol *= 0.56;
+    } else if (y > 1.20 && y < 22.0) {
+      // Authentic Tyrolean windows with ivory frames, dark sill & center mullions
+      float cellU = floor(u / 2.8);
+      float cellY = floor((y - 1.05) / 3.0);
+      float fu = fract(u / 2.8);
+      float fy = fract((y - 1.05) / 3.0);
+      if (fu > 0.24 && fu < 0.76 && fy > 0.20 && fy < 0.76) {
+        if (fy < 0.25) {
+          // Dark timber/stone windowsill
+          baseCol = vec3(0.32, 0.27, 0.23);
+        } else if (fu < 0.30 || fu > 0.70 || fy < 0.28 || fy > 0.70) {
+          // Crisp ivory window frame
+          baseCol = vec3(0.95, 0.94, 0.91);
+        } else if (abs(fu - 0.50) < 0.024 || abs(fy - 0.49) < 0.024) {
+          // Crossbar mullions
+          baseCol = vec3(0.94, 0.93, 0.90);
         } else {
-          baseCol = mix(vec3(0.18, 0.26, 0.34), vec3(0.08, 0.11, 0.16), uNightFactor);
+          float h = fract(sin(dot(vec2(cellU + vWorldPos.x * 0.03, cellY + vWorldPos.z * 0.03), vec2(12.9898, 78.233))) * 43758.5453);
+          if (uNightFactor > 0.2 && h > 0.42) {
+            baseCol = vec3(1.0, 0.84, 0.46);
+            emissive = uNightFactor * 0.92;
+          } else {
+            vec3 dayGlass = mix(vec3(0.16, 0.25, 0.34), vec3(0.38, 0.54, 0.68), fy);
+            baseCol = mix(dayGlass, vec3(0.08, 0.11, 0.16), uNightFactor);
+          }
         }
       }
     }
@@ -471,13 +489,58 @@ const WALL_FS = `
     vec3 n = normalize(vNorm);
     float ndl = max(0.0, dot(n, normalize(uSunDir)));
     float hemi = 0.5 + 0.5 * n.y;
-    vec3 lit = baseCol * (uAmbient * mix(0.68, 1.12, hemi) + uSunColor * ndl * 0.85);
+    vec3 lit = baseCol * (uAmbient * mix(0.68, 1.12, hemi) + uSunColor * ndl * 0.82);
     vec3 col = mix(lit, baseCol, emissive);
     float d = length(vWorldPos.xz - uCamPos.xz);
     float fog = clamp((d - uFogStart) / max(1.0, uFogEnd - uFogStart), 0.0, 1.0);
     gl_FragColor = vec4(mix(col, uFogColor, fog), 1.0);
   }
 `;
+
+const ROAD_VS = `
+  attribute vec3 aPos;
+  attribute vec2 aRoadCoord;
+  attribute float aHalfWidth;
+  uniform mat4 uViewProj;
+  varying vec2 vRoadCoord;
+  varying float vHalfWidth;
+  varying vec3 vWorldPos;
+  void main() {
+    vWorldPos = aPos;
+    vRoadCoord = aRoadCoord;
+    vHalfWidth = aHalfWidth;
+    gl_Position = uViewProj * vec4(aPos, 1.0);
+  }
+`;
+
+const ROAD_FS = `
+  precision mediump float;
+  uniform vec3 uSunColor;
+  uniform vec3 uAmbient;
+  uniform vec3 uFogColor;
+  uniform float uFogStart;
+  uniform float uFogEnd;
+  uniform vec3 uCamPos;
+  uniform float uNightFactor;
+  varying vec2 vRoadCoord;
+  varying float vHalfWidth;
+  varying vec3 vWorldPos;
+  void main() {
+    float grain = fract(sin(dot(floor(vWorldPos.xz * 2.5), vec2(12.9898, 78.233))) * 43758.5453);
+    vec3 baseCol = vec3(0.20, 0.21, 0.23) + (grain - 0.5) * 0.03;
+    float absCross = abs(vRoadCoord.y);
+    if (absCross > 0.86) {
+      baseCol = vec3(0.48, 0.50, 0.52);
+    } else if (vHalfWidth >= 3.0 && absCross < 0.055 && fract(vRoadCoord.x / 7.0) < 0.45) {
+      baseCol = mix(vec3(0.88, 0.90, 0.92), vec3(0.62, 0.65, 0.68), uNightFactor * 0.4);
+    }
+    vec3 col = baseCol * (uAmbient * 0.95 + uSunColor * 0.35);
+    float d = length(vWorldPos.xz - uCamPos.xz);
+    float fog = clamp((d - uFogStart) / max(1.0, uFogEnd - uFogStart), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFogColor, fog), 1.0);
+  }
+`;
+
 
 function compileShader(gl, type, src) {
   const s = gl.createShader(type);
@@ -525,11 +588,13 @@ export function createWebGLRenderer(canvas) {
   let solidProg;
   let roofProg;
   let wallProg;
+  let roadProg;
   try {
     groundProg = createProgram(gl, GROUND_VS, GROUND_FS);
     solidProg = createProgram(gl, SOLID_VS, SOLID_FS);
     roofProg = createProgram(gl, ROOF_VS, ROOF_FS);
     wallProg = createProgram(gl, WALL_VS, WALL_FS);
+    roadProg = createProgram(gl, ROAD_VS, ROAD_FS);
   } catch {
     return null;
   }
@@ -594,6 +659,20 @@ export function createWebGLRenderer(canvas) {
     uNightFactor: gl.getUniformLocation(wallProg, "uNightFactor")
   };
 
+  const rdLoc = {
+    aPos: gl.getAttribLocation(roadProg, "aPos"),
+    aRoadCoord: gl.getAttribLocation(roadProg, "aRoadCoord"),
+    aHalfWidth: gl.getAttribLocation(roadProg, "aHalfWidth"),
+    uViewProj: gl.getUniformLocation(roadProg, "uViewProj"),
+    uSunColor: gl.getUniformLocation(roadProg, "uSunColor"),
+    uAmbient: gl.getUniformLocation(roadProg, "uAmbient"),
+    uFogColor: gl.getUniformLocation(roadProg, "uFogColor"),
+    uFogStart: gl.getUniformLocation(roadProg, "uFogStart"),
+    uFogEnd: gl.getUniformLocation(roadProg, "uFogEnd"),
+    uCamPos: gl.getUniformLocation(roadProg, "uCamPos"),
+    uNightFactor: gl.getUniformLocation(roadProg, "uNightFactor")
+  };
+
   const STYLE_WALL_RGB = [
     [0.92, 0.89, 0.83], // 0: Tyrolean stucco
     [0.82, 0.74, 0.62], // 1: farmhouse stucco/timber
@@ -628,6 +707,9 @@ export function createWebGLRenderer(canvas) {
       const col = STYLE_WALL_RGB[b.style] || STYLE_WALL_RGB[0];
       const roofPeakY = h + rh;
       const cUv = uvForWorld(b.cx, b.cy);
+
+      const isConvex = isConvexPolygon(pts);
+      const flatRoofY = h + Math.min(0.45, rh * 0.2);
 
       let uAccum = 0;
       for (let i = 0; i < n; i += 1) {
@@ -665,23 +747,67 @@ export function createWebGLRenderer(canvas) {
         );
         uAccum += len;
 
-        // Hipped / pitched roof triangle fan mapped to REAL Basemap.at 30cm satellite photo!
-        const uv0 = uvForWorld(p0[0], p0[1]);
-        const uv1 = uvForWorld(p1[0], p1[1]);
-        let rnx = 0, rny = 1, rnz = 0;
-        if (rh > 0.1) {
-          const e1x = p1[0] - p0[0], e1y = 0, e1z = p1[1] - p0[1];
-          const e2x = b.cx - p0[0], e2y = rh, e2z = b.cy - p0[1];
-          rnx = e1y * e2z - e1z * e2y;
-          rny = e1z * e2x - e1x * e2z;
-          rnz = e1x * e2y - e1y * e2x;
-          if (rny < 0) { rnx = -rnx; rny = -rny; rnz = -rnz; }
-          const rl = Math.hypot(rnx, rny, rnz) || 1;
-          rnx /= rl; rny /= rl; rnz /= rl;
+        if (isConvex) {
+          // Hipped / pitched roof triangle fan mapped to REAL Basemap.at 30cm satellite photo!
+          const uv0 = uvForWorld(p0[0], p0[1]);
+          const uv1 = uvForWorld(p1[0], p1[1]);
+          let rnx = 0, rny = 1, rnz = 0;
+          if (rh > 0.1) {
+            const e1x = p1[0] - p0[0], e1y = 0, e1z = p1[1] - p0[1];
+            const e2x = b.cx - p0[0], e2y = rh, e2z = b.cy - p0[1];
+            rnx = e1y * e2z - e1z * e2y;
+            rny = e1z * e2x - e1x * e2z;
+            rnz = e1x * e2y - e1y * e2x;
+            if (rny < 0) { rnx = -rnx; rny = -rny; rnz = -rnz; }
+            const rl = Math.hypot(rnx, rny, rnz) || 1;
+            rnx /= rl; rny /= rl; rnz /= rl;
+          }
+          rPos.push(p0[0], h, p0[1], p1[0], h, p1[1], b.cx, roofPeakY, b.cy);
+          rNorm.push(rnx, rny, rnz, rnx, rny, rnz, rnx, rny, rnz);
+          rUv.push(uv0[0], uv0[1], uv1[0], uv1[1], cUv[0], cUv[1]);
         }
-        rPos.push(p0[0], h, p0[1], p1[0], h, p1[1], b.cx, roofPeakY, b.cy);
-        rNorm.push(rnx, rny, rnz, rnx, rny, rnz, rnx, rny, rnz);
-        rUv.push(uv0[0], uv0[1], uv1[0], uv1[1], cUv[0], cUv[1]);
+      }
+
+      if (!isConvex) {
+        // Ear-clipped interior roof strictly inside L/U-shaped building polygons
+        const tris = triangulatePolygon2D(pts);
+        for (let t = 0; t < tris.length; t += 1) {
+          const a = pts[tris[t][0]];
+          const bPt = pts[tris[t][1]];
+          const c = pts[tris[t][2]];
+          const uvA = uvForWorld(a[0], a[1]);
+          const uvB = uvForWorld(bPt[0], bPt[1]);
+          const uvC = uvForWorld(c[0], c[1]);
+          rPos.push(a[0], flatRoofY, a[1], bPt[0], flatRoofY, bPt[1], c[0], flatRoofY, c[1]);
+          rNorm.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+          rUv.push(uvA[0], uvA[1], uvB[0], uvB[1], uvC[0], uvC[1]);
+        }
+        // Close subtle lip around perimeter from h to flatRoofY so roof never floats
+        if (flatRoofY > h + 0.02) {
+          for (let i = 0; i < n; i += 1) {
+            const p0 = pts[i];
+            const p1 = pts[(i + 1) % n];
+            const dx = p1[0] - p0[0];
+            const dy = p1[1] - p0[1];
+            const len = Math.hypot(dx, dy);
+            if (len < 0.05) continue;
+            const nx = dy / len;
+            const nz = -dx / len;
+            wPos.push(
+              p0[0], h, p0[1],
+              p1[0], h, p1[1],
+              p1[0], flatRoofY, p1[1],
+              p0[0], h, p0[1],
+              p1[0], flatRoofY, p1[1],
+              p0[0], flatRoofY, p0[1]
+            );
+            for (let k = 0; k < 6; k += 1) {
+              wNorm.push(nx, 0, nz);
+              wCol.push(col[0] * 0.85, col[1] * 0.85, col[2] * 0.85);
+            }
+            wCoord.push(0, h, len, h, len, flatRoofY, 0, h, len, flatRoofY, 0, flatRoofY);
+          }
+        }
       }
     }
 
@@ -704,6 +830,103 @@ export function createWebGLRenderer(canvas) {
       rUv: rUv.length ? mkBuf(rUv) : null
     };
     return batch;
+  };
+
+  // Static GPU VBO cache for all real Terfens vector asphalt roads + seamless junction caps
+  let roadMeshCache = null;
+  let roadMeshSource = null;
+  const ensureRoadMesh = (roadGrid) => {
+    if (!roadGrid || !roadGrid.segments || roadGrid.segments.length === 0) return null;
+    if (roadMeshCache && roadMeshSource === roadGrid) return roadMeshCache;
+    if (roadMeshCache) {
+      if (roadMeshCache.posBuf) gl.deleteBuffer(roadMeshCache.posBuf);
+      if (roadMeshCache.coordBuf) gl.deleteBuffer(roadMeshCache.coordBuf);
+      if (roadMeshCache.hwBuf) gl.deleteBuffer(roadMeshCache.hwBuf);
+    }
+
+    const rPos = [];
+    const rCoord = [];
+    const rHw = [];
+    const segs = roadGrid.segments;
+    const capSeen = new Set();
+
+    const pushCap = (cx, cz, hw) => {
+      const k = `${Math.round(cx * 2)},${Math.round(cz * 2)},${Math.round(hw * 2)}`;
+      if (capSeen.has(k)) return;
+      capSeen.add(k);
+      const y = 0.032;
+      const sides = 6;
+      for (let s = 0; s < sides; s += 1) {
+        const a0 = (s / sides) * Math.PI * 2;
+        const a1 = ((s + 1) / sides) * Math.PI * 2;
+        rPos.push(
+          cx, y, cz,
+          cx + Math.cos(a0) * hw, y, cz + Math.sin(a0) * hw,
+          cx + Math.cos(a1) * hw, y, cz + Math.sin(a1) * hw
+        );
+        rCoord.push(0, 0, 0, 0.9, 0, 0.9);
+        rHw.push(hw, hw, hw);
+      }
+    };
+
+    let alongAcc = 0;
+    for (let i = 0; i < segs.length; i += 1) {
+      const s = segs[i];
+      const dx = s.x2 - s.x1;
+      const dz = s.y2 - s.y1;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.2) continue;
+      const hw = Math.max(2.2, Math.min(8.5, s.hw || 4.2));
+      const nx = -dz / len;
+      const nz = dx / len;
+      const y = 0.036;
+
+      const x1L = s.x1 + nx * hw, z1L = s.y1 + nz * hw;
+      const x1R = s.x1 - nx * hw, z1R = s.y1 - nz * hw;
+      const x2L = s.x2 + nx * hw, z2L = s.y2 + nz * hw;
+      const x2R = s.x2 - nx * hw, z2R = s.y2 - nz * hw;
+
+      const u0 = alongAcc;
+      const u1 = alongAcc + len;
+      alongAcc = (alongAcc + len) % 700;
+
+      rPos.push(
+        x1L, y, z1L,
+        x1R, y, z1R,
+        x2R, y, z2R,
+        x1L, y, z1L,
+        x2R, y, z2R,
+        x2L, y, z2L
+      );
+      rCoord.push(
+        u0, 1,
+        u0, -1,
+        u1, -1,
+        u0, 1,
+        u1, -1,
+        u1, 1
+      );
+      for (let k = 0; k < 6; k += 1) rHw.push(hw);
+
+      pushCap(s.x1, s.y1, hw);
+      pushCap(s.x2, s.y2, hw);
+    }
+
+    const mkBuf = (arr) => {
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+      return buf;
+    };
+
+    roadMeshSource = roadGrid;
+    roadMeshCache = {
+      count: rPos.length / 3,
+      posBuf: rPos.length ? mkBuf(rPos) : null,
+      coordBuf: rCoord.length ? mkBuf(rCoord) : null,
+      hwBuf: rHw.length ? mkBuf(rHw) : null
+    };
+    return roadMeshCache;
   };
 
   const uploadMesh = (geo) => {
@@ -1058,6 +1281,10 @@ export function createWebGLRenderer(canvas) {
       tiles,
       landmarksWorld,
       buildingGrid,
+      roadGrid,
+      gpsRoute,
+      gpsColor,
+      customWaypoint,
       vehicles,
       player,
       pedestrians,
@@ -1159,7 +1386,7 @@ export function createWebGLRenderer(canvas) {
       for (const t of list) {
         const satEntry = tiles.getSat ? tiles.getSat(t.z, t.tx, t.ty) : null;
         let tex = getTileTexture(satEntry);
-        if (!tex && zoom <= 17) {
+        if (!tex && satEntry?.failed && zoom <= 17) {
           tex = getTileTexture(tiles.get(t.z, t.tx, t.ty));
         }
         if (!tex) continue;
@@ -1173,6 +1400,34 @@ export function createWebGLRenderer(canvas) {
     drawGroundTiles(820, 16, -0.06);
     drawGroundTiles(340, 17, 0.0);
     drawGroundTiles(155, 18, 0.01);
+    gl.disableVertexAttribArray(gLoc.aUv);
+
+    // 1a. Crisp 3D Vector Asphalt Roads (with curbs & dashed centerlines)
+    const roadMesh = ensureRoadMesh(roadGrid);
+    if (roadMesh && roadMesh.count > 0) {
+      gl.useProgram(roadProg);
+      gl.uniformMatrix4fv(rdLoc.uViewProj, false, viewProj);
+      gl.uniform3f(rdLoc.uSunColor, sunCol[0], sunCol[1], sunCol[2]);
+      gl.uniform3f(rdLoc.uAmbient, ambient[0], ambient[1], ambient[2]);
+      gl.uniform3f(rdLoc.uFogColor, fog[0], fog[1], fog[2]);
+      gl.uniform1f(rdLoc.uFogStart, fogStart);
+      gl.uniform1f(rdLoc.uFogEnd, fogEnd);
+      gl.uniform3f(rdLoc.uCamPos, eye[0], eye[1], eye[2]);
+      gl.uniform1f(rdLoc.uNightFactor, nightFactor);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, roadMesh.posBuf);
+      gl.vertexAttribPointer(rdLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.enableVertexAttribArray(rdLoc.aPos);
+      gl.bindBuffer(gl.ARRAY_BUFFER, roadMesh.coordBuf);
+      gl.vertexAttribPointer(rdLoc.aRoadCoord, 2, gl.FLOAT, false, 0, 0);
+      gl.enableVertexAttribArray(rdLoc.aRoadCoord);
+      gl.bindBuffer(gl.ARRAY_BUFFER, roadMesh.hwBuf);
+      gl.vertexAttribPointer(rdLoc.aHalfWidth, 1, gl.FLOAT, false, 0, 0);
+      gl.enableVertexAttribArray(rdLoc.aHalfWidth);
+      gl.drawArrays(gl.TRIANGLES, 0, roadMesh.count);
+      gl.disableVertexAttribArray(rdLoc.aRoadCoord);
+      gl.disableVertexAttribArray(rdLoc.aHalfWidth);
+    }
 
     // 1b. Batched ALL Real Terfens 3D Buildings (Procedural Walls + Satellite-Photo Roofs!)
     const hasRealBuildings = Boolean(buildingGrid && buildingGrid.tiles && buildingGrid.tiles.size > 0);
@@ -1245,7 +1500,7 @@ export function createWebGLRenderer(canvas) {
           if (!batch.roofCount) continue;
           const satEntry = tiles.getSat ? tiles.getSat(17, tx, ty) : null;
           let tex = getTileTexture(satEntry);
-          if (!tex) tex = getTileTexture(tiles.get(17, tx, ty));
+          if (!tex && satEntry?.failed) tex = getTileTexture(tiles.get(17, tx, ty));
           if (!tex) continue;
           gl.bindTexture(gl.TEXTURE_2D, tex);
           gl.bindBuffer(gl.ARRAY_BUFFER, batch.rPos);
@@ -1372,12 +1627,34 @@ export function createWebGLRenderer(canvas) {
       drawSolid(meshes.cylinder, modelMat, [0.06, 0.56, 0.80], 0.45, 0.18);
     }
 
-    // Mission start beacons (green cylinders)
+    // Sleek mission start beacons (ground ring + slender light beam)
     for (const b of missionBeacons) {
       if (Math.hypot(b.x - player.x, b.y - player.y) > 460) continue;
       const pulse = 0.88 + 0.12 * Math.sin(simTime * 5);
-      mat4FromHeading(b.x, 0.1, b.y, 0, 12 * pulse, 28, 12 * pulse, modelMat);
-      drawSolid(meshes.cylinder, modelMat, [0.16, 0.86, 0.54], 0.24, 0.85);
+      mat4FromHeading(b.x, 0.10, b.y, 0, 7.5 * pulse, 0.18, 7.5 * pulse, modelMat);
+      drawSolid(meshes.cylinder, modelMat, [0.16, 0.86, 0.54], 0.42, 0.85);
+      mat4FromHeading(b.x, 0.18, b.y, 0, 1.6, 26, 1.6, modelMat);
+      drawSolid(meshes.cylinder, modelMat, [0.16, 0.86, 0.54], 0.22, 0.85);
+    }
+
+    // 3D Street-Following GPS Route Ribbon on Asphalt
+    if (Array.isArray(gpsRoute) && gpsRoute.length >= 2) {
+      const rCol = Array.isArray(gpsColor) ? gpsColor : [0.96, 0.77, 0.32];
+      const pulseAlpha = 0.52 + 0.14 * Math.sin(simTime * 6);
+      for (let i = 0; i < gpsRoute.length - 1; i += 1) {
+        const a = gpsRoute[i];
+        const b = gpsRoute[i + 1];
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        if (Math.hypot(mx - player.x, my - player.y) > 260) continue;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const segLen = Math.hypot(dx, dy);
+        if (segLen < 0.4) continue;
+        const ang = Math.atan2(dy, dx);
+        mat4FromHeading(mx, 0.085, my, ang, segLen + 0.6, 0.05, 1.6, modelMat);
+        drawSolid(meshes.box, modelMat, rCol, pulseAlpha, 0.92);
+      }
     }
 
     // Pulsing golden Pay 'n' Spray ground ring
@@ -1389,11 +1666,22 @@ export function createWebGLRenderer(canvas) {
       drawSolid(meshes.cylinder, modelMat, [0.96, 0.77, 0.32], 0.28, 0.75);
     }
 
-    // Active mission target beacon (tall gold beam visible across Terfens)
+    // Custom Map GPS Waypoint Beacon (sleek cyan ring + tall slender beam)
+    if (customWaypoint && typeof customWaypoint.x === "number") {
+      const pulse = 0.9 + 0.1 * Math.sin(simTime * 5.5);
+      mat4FromHeading(customWaypoint.x, 0.11, customWaypoint.y, 0, 9.0 * pulse, 0.24, 9.0 * pulse, modelMat);
+      drawSolid(meshes.cylinder, modelMat, [0.22, 0.82, 0.96], 0.48, 0.95);
+      mat4FromHeading(customWaypoint.x, 0.20, customWaypoint.y, 0, 2.2, 68, 2.2, modelMat);
+      drawSolid(meshes.cylinder, modelMat, [0.22, 0.82, 0.96], 0.24, 0.95);
+    }
+
+    // Active mission target beacon (ground ring + tall slender gold beam)
     if (activeMissionTarget) {
       const pulse = 0.9 + 0.1 * Math.sin(simTime * 6);
-      mat4FromHeading(activeMissionTarget.x, 0.1, activeMissionTarget.y, 0, 14 * pulse, 95, 14 * pulse, modelMat);
-      drawSolid(meshes.cylinder, modelMat, [0.98, 0.78, 0.25], 0.28, 0.92);
+      mat4FromHeading(activeMissionTarget.x, 0.11, activeMissionTarget.y, 0, 10.5 * pulse, 0.26, 10.5 * pulse, modelMat);
+      drawSolid(meshes.cylinder, modelMat, [0.98, 0.78, 0.25], 0.46, 0.95);
+      mat4FromHeading(activeMissionTarget.x, 0.22, activeMissionTarget.y, 0, 2.8, 92, 2.8, modelMat);
+      drawSolid(meshes.cylinder, modelMat, [0.98, 0.78, 0.25], 0.25, 0.92);
     }
 
     // 3D Particles
@@ -1429,6 +1717,13 @@ export function createWebGLRenderer(canvas) {
         if (batch.rUv) gl.deleteBuffer(batch.rUv);
       }
       tileMeshCache.clear();
+      if (roadMeshCache) {
+        if (roadMeshCache.posBuf) gl.deleteBuffer(roadMeshCache.posBuf);
+        if (roadMeshCache.coordBuf) gl.deleteBuffer(roadMeshCache.coordBuf);
+        if (roadMeshCache.hwBuf) gl.deleteBuffer(roadMeshCache.hwBuf);
+        roadMeshCache = null;
+        roadMeshSource = null;
+      }
     }
   };
 }

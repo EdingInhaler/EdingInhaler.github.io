@@ -9,13 +9,13 @@ import {
   GTA_WATER_ZONES,
   TERFENS_BOUNDS,
   buildBuildingGrid,
+  buildRoadGraph,
   buildRoadGrid,
-  classifyOsmPixel,
   createDefaultSave,
   distanceMeters,
-  extractBuildingsFromOsmPixels,
   findNearestRoadPoint,
   findNearestRoadSegmentPoint,
+  findRoadPath,
   getLandmarkDef,
   getNearestDistrict,
   getTileBoundsForViewport,
@@ -30,13 +30,13 @@ import {
   sanitizeSave,
   stepVehiclePhysics,
   worldToLatLng
-} from "./gta/engine.mjs?v=65";
+} from "./gta/engine.mjs?v=66";
 import {
   CAMERA_LABELS,
   CAMERA_MODES,
   createWebGLRenderer,
   projectWorldToScreen
-} from "./gta/renderer3d.mjs?v=65";
+} from "./gta/renderer3d.mjs?v=66";
 
 const BOUNDARY_URL = "./assets/data/terfens-boundary.json";
 const SPOTS_URL = "./assets/data/terfens-spots.json";
@@ -214,14 +214,6 @@ const SAMPLE_OFFSETS = [
 function createTileCache() {
   const map = new Map();
   const satMap = new Map();
-  let offCanvas = null;
-  let offCtx = null;
-  if (typeof document !== "undefined") {
-    offCanvas = document.createElement("canvas");
-    offCanvas.width = 256;
-    offCanvas.height = 256;
-    offCtx = offCanvas.getContext("2d", { willReadFrequently: true });
-  }
 
   const touchIn = (cache, key, entry) => {
     cache.delete(key);
@@ -242,23 +234,9 @@ function createTileCache() {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.referrerPolicy = "strict-origin-when-cross-origin";
-    const entry = { img, loaded: false, failed: false, pixels: null, buildings: null };
+    const entry = { img, loaded: false, failed: false };
     img.onload = () => {
       entry.loaded = true;
-      if (z === 17 && offCtx) {
-        try {
-          offCtx.clearRect(0, 0, 256, 256);
-          offCtx.drawImage(img, 0, 0);
-          entry.pixels = offCtx.getImageData(0, 0, 256, 256).data;
-          const tlW = latLngToWorld(...Object.values(mercatorPxToLatLng(tx * 256, ty * 256, 17)));
-          const trW = latLngToWorld(...Object.values(mercatorPxToLatLng((tx + 1) * 256, ty * 256, 17)));
-          const sizeWorld = Math.max(100, trW.x - tlW.x);
-          entry.buildings = extractBuildingsFromOsmPixels(entry.pixels, tlW.x, tlW.y, sizeWorld);
-        } catch {
-          entry.pixels = null;
-          entry.buildings = null;
-        }
-      }
     };
     img.onerror = () => {
       entry.failed = true;
@@ -282,18 +260,9 @@ function createTileCache() {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.referrerPolicy = "strict-origin-when-cross-origin";
-    const entry = { img, loaded: false, failed: false, usedFallback: false, pixels: null };
+    const entry = { img, loaded: false, failed: false, usedFallback: false };
     img.onload = () => {
       entry.loaded = true;
-      if (z === 17 && offCtx) {
-        try {
-          offCtx.clearRect(0, 0, 256, 256);
-          offCtx.drawImage(img, 0, 0);
-          entry.pixels = offCtx.getImageData(0, 0, 256, 256).data;
-        } catch {
-          entry.pixels = null;
-        }
-      }
     };
     img.onerror = () => {
       if (!entry.usedFallback) {
@@ -309,69 +278,7 @@ function createTileCache() {
     return entry;
   };
 
-  const sampleSurface = (wx, wy) => {
-    const ll = worldToLatLng(wx, wy);
-    const { px, py } = latLngToMercatorPx(ll.lat, ll.lng, 17);
-    const tx = Math.floor(px / 256);
-    const ty = Math.floor(py / 256);
-    const entry = get(17, tx, ty);
-    if (!entry || !entry.pixels) return "unknown";
-
-    const data = entry.pixels;
-    const baseX = Math.floor(px - tx * 256);
-    const baseY = Math.floor(py - ty * 256);
-    const centerIdx = (Math.max(0, Math.min(255, baseY)) * 256 + Math.max(0, Math.min(255, baseX))) * 4;
-    const centerType = classifyOsmPixel(data[centerIdx], data[centerIdx + 1], data[centerIdx + 2]);
-    if (centerType === "road") return "road";
-    if (centerType === "water" || centerType === "building") return centerType;
-
-    // Probe ring ignores dark street-name labels & dashed lines printed on top of real roads
-    for (let i = 1; i < SAMPLE_OFFSETS.length; i += 1) {
-      const sx = Math.max(0, Math.min(255, baseX + SAMPLE_OFFSETS[i][0]));
-      const sy = Math.max(0, Math.min(255, baseY + SAMPLE_OFFSETS[i][1]));
-      const idx = (sy * 256 + sx) * 4;
-      if (classifyOsmPixel(data[idx], data[idx + 1], data[idx + 2]) === "road") {
-        return "road";
-      }
-    }
-
-    return "offroad";
-  };
-
-  const getBuildingsNear = (wx, wy, radiusM = 280) => {
-    const coords = getTileCoordsForWorldRadius(wx, wy, radiusM, 17);
-    const out = [];
-    for (let i = 0; i < coords.length; i += 1) {
-      const c = coords[i];
-      const osmEntry = get(17, c.tx, c.ty);
-      const satEntry = getSat(17, c.tx, c.ty);
-      if (!osmEntry || !osmEntry.buildings || osmEntry.buildings.length === 0) continue;
-      const satPixels = satEntry && satEntry.pixels ? satEntry.pixels : null;
-      for (let j = 0; j < osmEntry.buildings.length; j += 1) {
-        const b = osmEntry.buildings[j];
-        if (satPixels && !b.satSampled) {
-          const sx = Math.max(0, Math.min(255, Math.floor(b.u * 255)));
-          const sy = Math.max(0, Math.min(255, Math.floor(b.v * 255)));
-          const idx = (sy * 256 + sx) * 4;
-          let r = satPixels[idx] / 255;
-          let g = satPixels[idx + 1] / 255;
-          let bl = satPixels[idx + 2] / 255;
-          // Gentle brightness balance so shadowed roofs aren't pitch black
-          const lum = 0.299 * r + 0.587 * g + 0.114 * bl;
-          const lift = lum < 0.28 ? 0.28 / Math.max(0.08, lum) : lum > 0.85 ? 0.85 / lum : 1.0;
-          r = Math.max(0.14, Math.min(0.92, r * lift));
-          g = Math.max(0.14, Math.min(0.92, g * lift));
-          bl = Math.max(0.14, Math.min(0.92, bl * lift));
-          b.roofRgb = [r, g, bl];
-          b.satSampled = true;
-        }
-        out.push(b);
-      }
-    }
-    return out;
-  };
-
-  return { get, getSat, sampleSurface, getBuildingsNear };
+  return { get, getSat };
 }
 
 /* ==================== Save Storage ==================== */
@@ -431,6 +338,7 @@ function initGrandTheftTerfens() {
   const hudHpBarEl = document.getElementById("gta-hud-hp-bar");
   const hudNitroBarEl = document.getElementById("gta-hud-nitro-bar");
 
+  const mapBtn = document.getElementById("gta-map-btn");
   const phoneBtn = document.getElementById("gta-phone-btn");
   const camBtn = document.getElementById("gta-cam-btn");
   const roadBtn = document.getElementById("gta-road-btn");
@@ -438,6 +346,8 @@ function initGrandTheftTerfens() {
   const soundBtn = document.getElementById("gta-sound-btn");
   const fsBtn = document.getElementById("gta-fs-btn");
   const exitBtn = document.getElementById("gta-exit-btn");
+
+  const radarWrapEl = document.getElementById("gta-radar-wrap");
 
   const missionHudEl = document.getElementById("gta-mission-hud");
   const missionTitleEl = document.getElementById("gta-mission-title");
@@ -453,6 +363,17 @@ function initGrandTheftTerfens() {
   const phoneCloseBtn = document.getElementById("gta-phone-close-btn");
   const phoneBodyEl = document.getElementById("gta-phone-body");
   const phoneTabs = Array.from(document.querySelectorAll("[data-phone-tab]"));
+
+  const mapModalEl = document.getElementById("gta-map-modal");
+  const mapCanvas = document.getElementById("gta-map-canvas");
+  const mapCtx = mapCanvas ? mapCanvas.getContext("2d") : null;
+  const mapLayerBtn = document.getElementById("gta-map-layer-btn");
+  const mapCenterBtn = document.getElementById("gta-map-center-btn");
+  const mapClearWpBtn = document.getElementById("gta-map-clear-wp-btn");
+  const mapCloseBtn = document.getElementById("gta-map-close-btn");
+  const mapZoomInBtn = document.getElementById("gta-map-zoom-in");
+  const mapZoomOutBtn = document.getElementById("gta-map-zoom-out");
+  const mapInfoEl = document.getElementById("gta-map-info");
 
   const steerPadEl = document.getElementById("gta-steer-pad");
   const steerLeftEl = document.getElementById("gta-btn-left");
@@ -485,6 +406,25 @@ function initGrandTheftTerfens() {
   let roadPointsWorld = [];
   let buildingGrid = null;
   let roadGrid = null;
+  let roadGraph = null;
+  let customWaypoint = null;
+  let gpsRoute = [];
+  let lastGpsRecompute = -10;
+  let lastGpsTargetKey = "";
+  const mapState = {
+    x: 0,
+    y: 0,
+    pxPerMeter: 0.42,
+    layer: "sat",
+    selectedLandmark: null,
+    dragging: false,
+    moved: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    originX: 0,
+    originY: 0
+  };
   const treesWorld = [];
   const landmarksWorld = GTA_LANDMARKS.map((lm) => {
     const pos = latLngToWorld(lm.lat, lm.lng);
@@ -662,13 +602,6 @@ function initGrandTheftTerfens() {
     }
   };
 
-  const sampleWorldSurface = (wx, wy) => {
-    const surf = tiles.sampleSurface(wx, wy);
-    if (surf === "road") return "road";
-    if (isPointInWater(wx, wy)) return "water";
-    return surf;
-  };
-
   const snapToNearestRoad = () => {
     const pt = findNearestRoadSegmentPoint(player.x, player.y, roadGrid, roadPointsWorld);
     if (player.vehicle) {
@@ -737,7 +670,7 @@ function initGrandTheftTerfens() {
       });
     }
 
-    const startRoad = findNearestRoadSegmentPoint(startPos.x + 8, startPos.y + 8, roadGrid, roadPointsWorld);
+    const startRoad = findNearestRoadSegmentPoint(startPos.x + 22, startPos.y + 18, roadGrid, roadPointsWorld);
     const starter = makeVehicle("sport", startRoad.x, startRoad.y, startRoad.angle || 0, {
       color: "#1ea87a",
       isParkedSignature: true
@@ -817,6 +750,7 @@ function initGrandTheftTerfens() {
       }
       if (Array.isArray(rdRes)) {
         roadGrid = buildRoadGrid(rdRes, 64);
+        roadGraph = buildRoadGraph(rdRes, 1.5, 64);
       }
     } catch {}
     seedWorldVehicles();
@@ -1222,6 +1156,7 @@ function initGrandTheftTerfens() {
   };
 
   const openPhone = (tab) => {
+    if (mapModalEl && !mapModalEl.hidden) mapModalEl.hidden = true;
     if (tab) activePhoneTab = tab;
     if (!phoneModalEl) return;
     phoneModalEl.hidden = false;
@@ -1288,6 +1223,52 @@ function initGrandTheftTerfens() {
     return beacons;
   };
 
+  const getActiveGpsTarget = () => {
+    if (activeMission) {
+      const step = activeMission.def.steps[activeMission.stepIndex];
+      const w = latLngToWorld(step.lat, step.lng);
+      return { x: w.x, y: w.y, key: `m:${activeMission.def.id}:${activeMission.stepIndex}`, isMission: true };
+    }
+    if (customWaypoint) {
+      return { x: customWaypoint.x, y: customWaypoint.y, key: `w:${Math.round(customWaypoint.x)},${Math.round(customWaypoint.y)}`, isMission: false };
+    }
+    return null;
+  };
+
+  const updateGpsRoute = (force = false) => {
+    const target = getActiveGpsTarget();
+    if (!target) {
+      gpsRoute = [];
+      lastGpsTargetKey = "";
+      return;
+    }
+    const targetChanged = target.key !== lastGpsTargetKey;
+    if (!force && !targetChanged && simTime - lastGpsRecompute < 0.85) return;
+    if (!force && !targetChanged && gpsRoute.length >= 2) {
+      const p0 = gpsRoute[0];
+      if (Math.hypot(player.x - p0.x, player.y - p0.y) < 30) return;
+    }
+    gpsRoute = findRoadPath(player.x, player.y, target.x, target.y, roadGraph);
+    lastGpsTargetKey = target.key;
+    lastGpsRecompute = simTime;
+  };
+
+  const setCustomWaypoint = (wx, wy, label = "GPS-Wegpunkt") => {
+    const snapped = findNearestRoadSegmentPoint(wx, wy, roadGrid, roadPointsWorld);
+    customWaypoint = { x: snapped.x, y: snapped.y, label };
+    if (mapClearWpBtn) mapClearWpBtn.hidden = false;
+    updateGpsRoute(true);
+    sound.playMissionStart();
+    const d = Math.round(Math.hypot(snapped.x - player.x, snapped.y - player.y));
+    showToast(`📍 ${label} · ${d} m`, 2.4);
+  };
+
+  const clearCustomWaypoint = () => {
+    customWaypoint = null;
+    if (mapClearWpBtn) mapClearWpBtn.hidden = true;
+    updateGpsRoute(true);
+  };
+
   const stepSimulation = (dt) => {
     simTime += dt;
     if (toastTimer > 0) {
@@ -1300,7 +1281,17 @@ function initGrandTheftTerfens() {
     }
 
     const phoneOpen = Boolean(phoneModalEl && !phoneModalEl.hidden);
-    const input = phoneOpen ? { throttle: 0, steer: 0, drift: false, boost: false } : getControlsInput();
+    const mapOpen = Boolean(mapModalEl && !mapModalEl.hidden);
+    const input = phoneOpen || mapOpen ? { throttle: 0, steer: 0, drift: false, boost: false } : getControlsInput();
+
+    // Update street-following GPS route & auto-clear custom waypoint upon arrival
+    updateGpsRoute(false);
+    if (customWaypoint && Math.hypot(player.x - customWaypoint.x, player.y - customWaypoint.y) < 20) {
+      const label = customWaypoint.label;
+      clearCustomWaypoint();
+      sound.playAcorn();
+      showToast(`Ziel erreicht: ${label} ✓`, 2.4);
+    }
     const prevX = player.x;
     const prevY = player.y;
 
@@ -2233,16 +2224,24 @@ function initGrandTheftTerfens() {
       overlayCtx.fillText(label, p.x - tw / 2, p.y);
     }
 
-    // 2. Active mission checkpoint badge + top-center compass arrow
-    if (activeMission) {
-      const step = activeMission.def.steps[activeMission.stepIndex];
-      const targetW = latLngToWorld(step.lat, step.lng);
-      const dist = Math.hypot(targetW.x - player.x, targetW.y - player.y);
-      const pt = projectWorldToScreen(targetW.x, 12, targetW.y, proj.viewProj, viewW, viewH);
+    // 2. Active mission checkpoint OR custom map waypoint badge + top-center compass arrow
+    const navTarget = activeMission
+      ? (() => {
+          const step = activeMission.def.steps[activeMission.stepIndex];
+          const w = latLngToWorld(step.lat, step.lng);
+          return { x: w.x, y: w.y, color: "#f6c453", bg: "rgba(246, 196, 83, 0.94)", icon: "🎯" };
+        })()
+      : customWaypoint
+        ? { x: customWaypoint.x, y: customWaypoint.y, color: "#38bdf8", bg: "rgba(56, 189, 248, 0.94)", icon: "📍" }
+        : null;
+
+    if (navTarget) {
+      const dist = Math.hypot(navTarget.x - player.x, navTarget.y - player.y);
+      const pt = projectWorldToScreen(navTarget.x, 12, navTarget.y, proj.viewProj, viewW, viewH);
       if (pt.visible && pt.x > 0 && pt.x < viewW && pt.y > 0 && pt.y < viewH) {
-        const badge = `🎯 ${Math.round(dist)} m`;
+        const badge = `${navTarget.icon} ${Math.round(dist)} m`;
         const bw = overlayCtx.measureText(badge).width;
-        overlayCtx.fillStyle = "rgba(246, 196, 83, 0.94)";
+        overlayCtx.fillStyle = navTarget.bg;
         overlayCtx.beginPath();
         overlayCtx.roundRect(pt.x - bw / 2 - 9, pt.y - 12, bw + 18, 24, 12);
         overlayCtx.fill();
@@ -2251,20 +2250,20 @@ function initGrandTheftTerfens() {
       }
 
       // Top-center 3D compass arrow relative to camera forward direction (clears mobile toolbar/mission banner)
-      const targetAng = Math.atan2(targetW.y - player.y, targetW.x - player.x);
+      const targetAng = Math.atan2(navTarget.y - player.y, navTarget.x - player.x);
       const relAng = targetAng - cam.yaw;
       const compassY = viewW < 640 ? (activeMission ? 232 : 128) : 74;
       overlayCtx.save();
       overlayCtx.translate(viewW / 2, compassY);
-      overlayCtx.fillStyle = "rgba(12, 18, 15, 0.78)";
-      overlayCtx.strokeStyle = "#f6c453";
+      overlayCtx.fillStyle = "rgba(12, 18, 15, 0.80)";
+      overlayCtx.strokeStyle = navTarget.color;
       overlayCtx.lineWidth = 2;
       overlayCtx.beginPath();
       overlayCtx.arc(0, 0, 22, 0, Math.PI * 2);
       overlayCtx.fill();
       overlayCtx.stroke();
       overlayCtx.rotate(relAng - Math.PI / 2);
-      overlayCtx.fillStyle = "#f6c453";
+      overlayCtx.fillStyle = navTarget.color;
       overlayCtx.beginPath();
       overlayCtx.moveTo(0, -14);
       overlayCtx.lineTo(8, 8);
@@ -2279,13 +2278,13 @@ function initGrandTheftTerfens() {
   const renderRadar = () => {
     const rw = radarCanvas.width;
     const rh = radarCanvas.height;
-    const scale = 0.085;
+    const scale = 0.22; // ~650m live view across minimap
     const headingUp = Boolean(renderer3d);
-    // Rotate map so camera forward direction points UP (-Y on radar canvas)
     const rot = headingUp ? -cam.yaw - Math.PI / 2 : 0;
     const rc = Math.cos(rot);
     const rs = Math.sin(rot);
 
+    radarCtx.clearRect(0, 0, rw, rh);
     radarCtx.fillStyle = "#121d17";
     radarCtx.fillRect(0, 0, rw, rh);
 
@@ -2298,9 +2297,106 @@ function initGrandTheftTerfens() {
       };
     };
 
+    // 1. Live rotated Basemap.at satellite tiles (Zoom 16)
+    radarCtx.save();
+    radarCtx.translate(rw / 2, rh / 2);
+    radarCtx.rotate(rot);
+    const radTiles = getTileCoordsForWorldRadius(player.x, player.y, 440, 16);
+    for (let i = 0; i < radTiles.length; i += 1) {
+      const t = radTiles[i];
+      const satEntry = tiles.getSat(16, t.tx, t.ty);
+      let img = satEntry?.loaded ? satEntry.img : null;
+      if (!img && satEntry?.failed) {
+        const osmEntry = tiles.get(16, t.tx, t.ty);
+        if (osmEntry?.loaded) img = osmEntry.img;
+      }
+      if (!img) continue;
+      const dx = (t.minX - player.x) * scale;
+      const dy = (t.minY - player.y) * scale;
+      const sz = t.sizeWorld * scale;
+      radarCtx.drawImage(img, dx, dy, sz + 0.5, sz + 0.5);
+    }
+    radarCtx.restore();
+
+    // Subtle dark wash so vector roads & GPS route pop crisply
+    radarCtx.fillStyle = "rgba(10, 16, 13, 0.28)";
+    radarCtx.fillRect(0, 0, rw, rh);
+
+    // 2. Crisp nearby vector roads from roadGrid
+    if (roadGrid && roadGrid.grid) {
+      const gx = Math.floor(player.x / roadGrid.cellSize);
+      const gy = Math.floor(player.y / roadGrid.cellSize);
+      const drawnSegs = new Set();
+      radarCtx.strokeStyle = "rgba(255, 255, 255, 0.58)";
+      radarCtx.lineWidth = 2.1;
+      radarCtx.lineCap = "round";
+      radarCtx.beginPath();
+      for (let dy = -6; dy <= 6; dy += 1) {
+        for (let dx = -6; dx <= 6; dx += 1) {
+          const cell = roadGrid.grid.get(`${gx + dx},${gy + dy}`);
+          if (!cell) continue;
+          for (let i = 0; i < cell.length; i += 1) {
+            const s = cell[i];
+            if (drawnSegs.has(s)) continue;
+            drawnSegs.add(s);
+            const a = toRadar(s.x1, s.y1);
+            const b = toRadar(s.x2, s.y2);
+            if ((a.x < -12 && b.x < -12) || (a.x > rw + 12 && b.x > rw + 12) || (a.y < -12 && b.y < -12) || (a.y > rh + 12 && b.y > rh + 12)) continue;
+            radarCtx.moveTo(a.x, a.y);
+            radarCtx.lineTo(b.x, b.y);
+          }
+        }
+      }
+      radarCtx.stroke();
+    }
+
+    // 3. Subtle nearby building footprints from buildingGrid
+    if (buildingGrid && buildingGrid.grid) {
+      const gx = Math.floor(player.x / buildingGrid.cellSize);
+      const gy = Math.floor(player.y / buildingGrid.cellSize);
+      const seenB = new Set();
+      radarCtx.fillStyle = "rgba(220, 232, 224, 0.34)";
+      for (let dy = -5; dy <= 5; dy += 1) {
+        for (let dx = -5; dx <= 5; dx += 1) {
+          const cell = buildingGrid.grid.get(`${gx + dx},${gy + dy}`);
+          if (!cell) continue;
+          for (let i = 0; i < cell.length; i += 1) {
+            const b = cell[i];
+            if (seenB.has(b.id)) continue;
+            seenB.add(b.id);
+            const pts = b.pts;
+            if (!pts || pts.length < 3) continue;
+            radarCtx.beginPath();
+            for (let k = 0; k < pts.length; k += 1) {
+              const rp = toRadar(pts[k][0], pts[k][1]);
+              if (k === 0) radarCtx.moveTo(rp.x, rp.y);
+              else radarCtx.lineTo(rp.x, rp.y);
+            }
+            radarCtx.closePath();
+            radarCtx.fill();
+          }
+        }
+      }
+    }
+
+    // 4. Active street-following GPS route polyline
+    if (gpsRoute.length >= 2) {
+      radarCtx.strokeStyle = activeMission ? "#f6c453" : "#38bdf8";
+      radarCtx.lineWidth = 3.2;
+      radarCtx.lineJoin = "round";
+      radarCtx.lineCap = "round";
+      radarCtx.beginPath();
+      gpsRoute.forEach((p, idx) => {
+        const rp = toRadar(p.x, p.y);
+        if (idx === 0) radarCtx.moveTo(rp.x, rp.y);
+        else radarCtx.lineTo(rp.x, rp.y);
+      });
+      radarCtx.stroke();
+    }
+
     if (boundaryWorld.length > 2) {
-      radarCtx.strokeStyle = "rgba(108, 217, 173, 0.55)";
-      radarCtx.lineWidth = 1.5;
+      radarCtx.strokeStyle = "rgba(108, 217, 173, 0.65)";
+      radarCtx.lineWidth = 1.4;
       radarCtx.beginPath();
       boundaryWorld.forEach((p, idx) => {
         const rp = toRadar(p.x, p.y);
@@ -2313,15 +2409,19 @@ function initGrandTheftTerfens() {
 
     for (const lm of landmarksWorld) {
       const rp = toRadar(lm.x, lm.y);
+      if (rp.x < -8 || rp.x > rw + 8 || rp.y < -8 || rp.y > rh + 8) continue;
       radarCtx.fillStyle = lm.isGarage ? "#f6c453" : "#60a5fa";
-      radarCtx.fillRect(rp.x - 2.5, rp.y - 2.5, 5, 5);
+      radarCtx.strokeStyle = "#0b120e";
+      radarCtx.lineWidth = 1;
+      radarCtx.fillRect(rp.x - 2.6, rp.y - 2.6, 5.2, 5.2);
+      radarCtx.strokeRect(rp.x - 2.6, rp.y - 2.6, 5.2, 5.2);
     }
 
     radarCtx.fillStyle = "#34d399";
     for (const b of getMissionBeacons()) {
       const rp = toRadar(b.x, b.y);
       radarCtx.beginPath();
-      radarCtx.arc(rp.x, rp.y, 3, 0, Math.PI * 2);
+      radarCtx.arc(rp.x, rp.y, 3.2, 0, Math.PI * 2);
       radarCtx.fill();
     }
 
@@ -2329,8 +2429,9 @@ function initGrandTheftTerfens() {
     for (const a of acornsWorld) {
       if (save.collectedAcorns.includes(a.id)) continue;
       const rp = toRadar(a.x, a.y);
+      if (rp.x < -6 || rp.x > rw + 6 || rp.y < -6 || rp.y > rh + 6) continue;
       radarCtx.beginPath();
-      radarCtx.arc(rp.x, rp.y, 2, 0, Math.PI * 2);
+      radarCtx.arc(rp.x, rp.y, 2.2, 0, Math.PI * 2);
       radarCtx.fill();
     }
 
@@ -2339,19 +2440,19 @@ function initGrandTheftTerfens() {
       const rp = toRadar(v.x, v.y);
       radarCtx.fillStyle = Math.floor(simTime * 8) % 2 === 0 ? "#ef4444" : "#3b82f6";
       radarCtx.beginPath();
-      radarCtx.arc(rp.x, rp.y, 3.5, 0, Math.PI * 2);
+      radarCtx.arc(rp.x, rp.y, 3.6, 0, Math.PI * 2);
       radarCtx.fill();
     }
 
-    if (activeMission) {
-      const step = activeMission.def.steps[activeMission.stepIndex];
-      const tw = latLngToWorld(step.lat, step.lng);
-      const rp = toRadar(tw.x, tw.y);
-      const clampedX = Math.max(8, Math.min(rw - 8, rp.x));
-      const clampedY = Math.max(8, Math.min(rh - 8, rp.y));
-      radarCtx.fillStyle = "#f6c453";
+    // Active mission target OR custom waypoint clamped to rim
+    const rimTarget = getActiveGpsTarget();
+    if (rimTarget) {
+      const rp = toRadar(rimTarget.x, rimTarget.y);
+      const clampedX = Math.max(9, Math.min(rw - 9, rp.x));
+      const clampedY = Math.max(9, Math.min(rh - 9, rp.y));
+      radarCtx.fillStyle = rimTarget.isMission ? "#f6c453" : "#38bdf8";
       radarCtx.strokeStyle = "#111827";
-      radarCtx.lineWidth = 1.5;
+      radarCtx.lineWidth = 1.6;
       radarCtx.beginPath();
       radarCtx.arc(clampedX, clampedY, 5, 0, Math.PI * 2);
       radarCtx.fill();
@@ -2368,17 +2469,359 @@ function initGrandTheftTerfens() {
     radarCtx.textBaseline = "middle";
     radarCtx.fillText("N", nx, ny);
 
+    // Player green directional arrow
     radarCtx.save();
     radarCtx.translate(rw / 2, rh / 2);
     radarCtx.rotate(headingUp ? player.angle + rot : player.angle);
     radarCtx.fillStyle = "#4ade80";
+    radarCtx.strokeStyle = "#0b120e";
+    radarCtx.lineWidth = 1.2;
     radarCtx.beginPath();
-    radarCtx.moveTo(6, 0);
-    radarCtx.lineTo(-4, -4);
-    radarCtx.lineTo(-4, 4);
+    radarCtx.moveTo(7, 0);
+    radarCtx.lineTo(-4.5, -4.5);
+    radarCtx.lineTo(-4.5, 4.5);
     radarCtx.closePath();
     radarCtx.fill();
+    radarCtx.stroke();
     radarCtx.restore();
+  };
+
+  /* ==================== Full-Screen Interactive Terfens Map & GPS ==================== */
+  const resizeMapCanvas = () => {
+    if (!mapCanvas) return;
+    const parent = mapCanvas.parentElement;
+    if (!parent) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = parent.getBoundingClientRect();
+    const w = Math.max(240, Math.round(rect.width));
+    const h = Math.max(200, Math.round(rect.height));
+    if (mapCanvas.width !== Math.round(w * dpr) || mapCanvas.height !== Math.round(h * dpr)) {
+      mapCanvas.width = Math.round(w * dpr);
+      mapCanvas.height = Math.round(h * dpr);
+    }
+    if (mapCtx) mapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+
+  const renderMapInfo = () => {
+    if (!mapInfoEl) return;
+    mapInfoEl.replaceChildren();
+    if (mapState.selectedLandmark) {
+      const lm = mapState.selectedLandmark;
+      const dist = Math.round(Math.hypot(lm.x - player.x, lm.y - player.y));
+      mapInfoEl.appendChild(
+        el("div", {}, [
+          el("strong", { text: `${lm.icon} ${lm.name}` }),
+          el("span", { className: "gta-map-hint", text: ` · ${lm.district} · ${dist} m entfernt` })
+        ])
+      );
+      mapInfoEl.appendChild(
+        el("div", { className: "gta-map-info-actions" }, [
+          el("button", {
+            type: "button",
+            className: "gta-map-btn is-primary",
+            text: "📍 GPS-Route",
+            onClick: () => {
+              setCustomWaypoint(lm.x, lm.y, lm.shortName);
+              closeMap();
+            }
+          }),
+          el("button", {
+            type: "button",
+            className: "gta-map-btn",
+            text: "⚡ Schnellreise",
+            onClick: () => {
+              fastTravelTo(lm.id);
+              closeMap();
+            }
+          })
+        ])
+      );
+      return;
+    }
+
+    if (customWaypoint) {
+      const dist = Math.round(Math.hypot(customWaypoint.x - player.x, customWaypoint.y - player.y));
+      mapInfoEl.appendChild(
+        el("span", { text: `📍 Aktiver Wegpunkt: ${customWaypoint.label} (${dist} m)` })
+      );
+      mapInfoEl.appendChild(
+        el("button", {
+          type: "button",
+          className: "gta-map-btn is-danger",
+          text: "Wegpunkt löschen",
+          onClick: () => {
+            clearCustomWaypoint();
+            renderMapInfo();
+            renderFullMap();
+          }
+        })
+      );
+      return;
+    }
+
+    mapInfoEl.appendChild(
+      el("span", {
+        className: "gta-map-hint",
+        text: "Tippe auf die Karte für GPS-Wegpunkt · Tippe auf ein Wahrzeichen für Schnellreise"
+      })
+    );
+  };
+
+  const openMap = () => {
+    if (!mapModalEl) return;
+    closePhone();
+    mapState.x = player.x;
+    mapState.y = player.y;
+    mapState.selectedLandmark = null;
+    mapModalEl.hidden = false;
+    if (mapClearWpBtn) mapClearWpBtn.hidden = !customWaypoint;
+    if (mapLayerBtn) mapLayerBtn.textContent = mapState.layer === "sat" ? "Satellit 30cm" : "OSM Karte";
+    resizeMapCanvas();
+    renderMapInfo();
+    renderFullMap();
+  };
+
+  const closeMap = () => {
+    if (!mapModalEl) return;
+    mapModalEl.hidden = true;
+    mapState.dragging = false;
+    mapState.pointerId = null;
+  };
+
+  const renderFullMap = () => {
+    if (!mapCtx || !mapCanvas || !mapModalEl || mapModalEl.hidden) return;
+    resizeMapCanvas();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = mapCanvas.width / dpr;
+    const h = mapCanvas.height / dpr;
+    const ppm = mapState.pxPerMeter;
+
+    mapCtx.fillStyle = "#121b16";
+    mapCtx.fillRect(0, 0, w, h);
+
+    // 1. Live satellite or OSM tiles
+    const z = ppm >= 1.1 ? 17 : ppm >= 0.45 ? 16 : 15;
+    const tileRects = getTileBoundsForViewport(mapState.x, mapState.y, w, h, ppm, z);
+    for (let i = 0; i < tileRects.length; i += 1) {
+      const t = tileRects[i];
+      let entry = mapState.layer === "sat" ? tiles.getSat(t.z, t.tx, t.ty) : tiles.get(t.z, t.tx, t.ty);
+      if (mapState.layer === "sat" && entry?.failed) {
+        entry = tiles.get(t.z, t.tx, t.ty);
+      }
+      if (entry?.loaded) {
+        mapCtx.drawImage(entry.img, t.dx, t.dy, t.dw, t.dh);
+      }
+    }
+
+    const toScreen = (wx, wy) => ({
+      x: (wx - mapState.x) * ppm + w / 2,
+      y: (wy - mapState.y) * ppm + h / 2
+    });
+
+    // 2. Water tint (Badesee Weißlahn)
+    for (const wz of waterZonesWorld) {
+      const sp = toScreen(wz.x, wz.y);
+      mapCtx.fillStyle = "rgba(14, 165, 233, 0.28)";
+      mapCtx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+      mapCtx.lineWidth = 1.8;
+      mapCtx.beginPath();
+      mapCtx.ellipse(sp.x, sp.y, wz.radiusX * ppm, wz.radiusY * ppm, 0, 0, Math.PI * 2);
+      mapCtx.fill();
+      mapCtx.stroke();
+    }
+
+    // 3. Terfens municipal boundary
+    if (boundaryWorld.length > 2) {
+      mapCtx.save();
+      mapCtx.strokeStyle = "rgba(108, 217, 173, 0.82)";
+      mapCtx.lineWidth = 2.4;
+      mapCtx.setLineDash([8, 6]);
+      mapCtx.beginPath();
+      boundaryWorld.forEach((p, idx) => {
+        const sp = toScreen(p.x, p.y);
+        if (idx === 0) mapCtx.moveTo(sp.x, sp.y);
+        else mapCtx.lineTo(sp.x, sp.y);
+      });
+      mapCtx.closePath();
+      mapCtx.stroke();
+      mapCtx.restore();
+    }
+
+    // 4. Real vector roads
+    if (roadGrid && roadGrid.segments) {
+      mapCtx.strokeStyle = mapState.layer === "sat" ? "rgba(255, 255, 255, 0.42)" : "rgba(30, 41, 59, 0.28)";
+      mapCtx.lineWidth = Math.max(1.2, Math.min(3.5, ppm * 2.2));
+      mapCtx.lineCap = "round";
+      mapCtx.beginPath();
+      const segs = roadGrid.segments;
+      for (let i = 0; i < segs.length; i += 1) {
+        const s = segs[i];
+        const a = toScreen(s.x1, s.y1);
+        const b = toScreen(s.x2, s.y2);
+        if ((a.x < -20 && b.x < -20) || (a.x > w + 20 && b.x > w + 20) || (a.y < -20 && b.y < -20) || (a.y > h + 20 && b.y > h + 20)) continue;
+        mapCtx.moveTo(a.x, a.y);
+        mapCtx.lineTo(b.x, b.y);
+      }
+      mapCtx.stroke();
+    }
+
+    // 5. Real building footprints when zoomed in
+    if (buildingGrid && buildingGrid.list && ppm >= 0.35) {
+      mapCtx.fillStyle = mapState.layer === "sat" ? "rgba(248, 250, 252, 0.24)" : "rgba(100, 116, 139, 0.35)";
+      mapCtx.strokeStyle = "rgba(15, 23, 42, 0.35)";
+      mapCtx.lineWidth = 0.8;
+      for (let i = 0; i < buildingGrid.list.length; i += 1) {
+        const b = buildingGrid.list[i];
+        const sc = toScreen(b.cx, b.cy);
+        if (sc.x < -40 || sc.x > w + 40 || sc.y < -40 || sc.y > h + 40) continue;
+        const pts = b.pts;
+        mapCtx.beginPath();
+        for (let k = 0; k < pts.length; k += 1) {
+          const sp = toScreen(pts[k][0], pts[k][1]);
+          if (k === 0) mapCtx.moveTo(sp.x, sp.y);
+          else mapCtx.lineTo(sp.x, sp.y);
+        }
+        mapCtx.closePath();
+        mapCtx.fill();
+        mapCtx.stroke();
+      }
+    }
+
+    // 6. Active A* GPS Route polyline
+    if (gpsRoute.length >= 2) {
+      mapCtx.save();
+      mapCtx.strokeStyle = activeMission ? "#f6c453" : "#38bdf8";
+      mapCtx.lineWidth = 4.5;
+      mapCtx.lineJoin = "round";
+      mapCtx.lineCap = "round";
+      mapCtx.shadowColor = "rgba(0,0,0,0.55)";
+      mapCtx.shadowBlur = 4;
+      mapCtx.beginPath();
+      gpsRoute.forEach((p, idx) => {
+        const sp = toScreen(p.x, p.y);
+        if (idx === 0) mapCtx.moveTo(sp.x, sp.y);
+        else mapCtx.lineTo(sp.x, sp.y);
+      });
+      mapCtx.stroke();
+      mapCtx.restore();
+    }
+
+    // 7. Speed traps & stunt ramps
+    mapCtx.font = "11px sans-serif";
+    mapCtx.textAlign = "center";
+    mapCtx.textBaseline = "middle";
+    for (const trap of trapsWorld) {
+      const sp = toScreen(trap.x, trap.y);
+      if (sp.x < -20 || sp.x > w + 20 || sp.y < -20 || sp.y > h + 20) continue;
+      mapCtx.fillText("📸", sp.x, sp.y);
+    }
+    for (const ramp of rampsWorld) {
+      const sp = toScreen(ramp.x, ramp.y);
+      if (sp.x < -20 || sp.x > w + 20 || sp.y < -20 || sp.y > h + 20) continue;
+      mapCtx.fillStyle = "#f59e0b";
+      mapCtx.fillRect(sp.x - 4, sp.y - 4, 8, 8);
+    }
+
+    // 8. Uncollected Golden Acorns
+    for (const a of acornsWorld) {
+      if (save.collectedAcorns.includes(a.id)) continue;
+      const sp = toScreen(a.x, a.y);
+      if (sp.x < -16 || sp.x > w + 16 || sp.y < -16 || sp.y > h + 16) continue;
+      mapCtx.fillStyle = "#fbbf24";
+      mapCtx.strokeStyle = "#111827";
+      mapCtx.lineWidth = 1.2;
+      mapCtx.beginPath();
+      mapCtx.arc(sp.x, sp.y, 4.2, 0, Math.PI * 2);
+      mapCtx.fill();
+      mapCtx.stroke();
+    }
+
+    // 9. Available mission start circles
+    for (const b of getMissionBeacons()) {
+      const sp = toScreen(b.x, b.y);
+      mapCtx.fillStyle = "rgba(52, 211, 153, 0.9)";
+      mapCtx.strokeStyle = "#0b120e";
+      mapCtx.lineWidth = 1.5;
+      mapCtx.beginPath();
+      mapCtx.arc(sp.x, sp.y, 6.5, 0, Math.PI * 2);
+      mapCtx.fill();
+      mapCtx.stroke();
+    }
+
+    // 10. Flashing police units
+    for (const v of vehicles) {
+      if (!v.isPolice || !v.isAI) continue;
+      const sp = toScreen(v.x, v.y);
+      mapCtx.fillStyle = Math.floor(simTime * 8) % 2 === 0 ? "#ef4444" : "#3b82f6";
+      mapCtx.beginPath();
+      mapCtx.arc(sp.x, sp.y, 5.5, 0, Math.PI * 2);
+      mapCtx.fill();
+    }
+
+    // 11. Active Mission Target or Custom Waypoint Pin
+    if (activeMission) {
+      const step = activeMission.def.steps[activeMission.stepIndex];
+      const tw = latLngToWorld(step.lat, step.lng);
+      const sp = toScreen(tw.x, tw.y);
+      mapCtx.fillStyle = "#f6c453";
+      mapCtx.strokeStyle = "#111827";
+      mapCtx.lineWidth = 2;
+      mapCtx.beginPath();
+      mapCtx.arc(sp.x, sp.y, 9, 0, Math.PI * 2);
+      mapCtx.fill();
+      mapCtx.stroke();
+      mapCtx.fillText("🎯", sp.x, sp.y);
+    }
+    if (customWaypoint) {
+      const sp = toScreen(customWaypoint.x, customWaypoint.y);
+      mapCtx.fillStyle = "#38bdf8";
+      mapCtx.strokeStyle = "#082f49";
+      mapCtx.lineWidth = 2;
+      mapCtx.beginPath();
+      mapCtx.arc(sp.x, sp.y, 8.5, 0, Math.PI * 2);
+      mapCtx.fill();
+      mapCtx.stroke();
+      mapCtx.fillText("📍", sp.x, sp.y - 1);
+    }
+
+    // 12. All 13 Landmarks with crisp clickable pills
+    mapCtx.font = "700 11px Plus Jakarta Sans, sans-serif";
+    mapCtx.textAlign = "center";
+    mapCtx.textBaseline = "middle";
+    for (const lm of landmarksWorld) {
+      const sp = toScreen(lm.x, lm.y);
+      if (sp.x < -80 || sp.x > w + 80 || sp.y < -30 || sp.y > h + 30) continue;
+      const isSel = mapState.selectedLandmark?.id === lm.id;
+      const label = `${lm.icon} ${lm.shortName}`;
+      const tw = mapCtx.measureText(label).width;
+      mapCtx.fillStyle = isSel ? "#1d5a43" : "rgba(12, 18, 15, 0.86)";
+      mapCtx.strokeStyle = isSel ? "#6cd9ad" : lm.isGarage ? "#f6c453" : "rgba(255, 255, 255, 0.35)";
+      mapCtx.lineWidth = isSel ? 2 : 1.1;
+      mapCtx.beginPath();
+      mapCtx.roundRect(sp.x - tw / 2 - 7, sp.y - 10, tw + 14, 20, 10);
+      mapCtx.fill();
+      mapCtx.stroke();
+      mapCtx.fillStyle = "#f4f7f5";
+      mapCtx.fillText(label, sp.x, sp.y);
+    }
+
+    // 13. Player directional arrow
+    const pp = toScreen(player.x, player.y);
+    mapCtx.save();
+    mapCtx.translate(pp.x, pp.y);
+    mapCtx.rotate(player.angle);
+    mapCtx.fillStyle = "#4ade80";
+    mapCtx.strokeStyle = "#0b120e";
+    mapCtx.lineWidth = 2;
+    mapCtx.beginPath();
+    mapCtx.moveTo(11, 0);
+    mapCtx.lineTo(-7, -7);
+    mapCtx.lineTo(-4, 0);
+    mapCtx.lineTo(-7, 7);
+    mapCtx.closePath();
+    mapCtx.fill();
+    mapCtx.stroke();
+    mapCtx.restore();
   };
 
   const updateHud = () => {
@@ -2453,6 +2896,10 @@ function initGrandTheftTerfens() {
         tiles,
         landmarksWorld,
         buildingGrid,
+        roadGrid,
+        gpsRoute,
+        gpsColor: activeMission ? [0.96, 0.77, 0.32] : [0.22, 0.82, 0.96],
+        customWaypoint,
         vehicles,
         player,
         pedestrians,
@@ -2472,6 +2919,7 @@ function initGrandTheftTerfens() {
       renderWorld();
     }
     renderRadar();
+    if (mapModalEl && !mapModalEl.hidden) renderFullMap();
     updateHud();
 
     rafId = requestAnimationFrame(loop);
@@ -2492,7 +2940,7 @@ function initGrandTheftTerfens() {
     }
     running = true;
     lastTs = 0;
-    showToast(renderer3d ? "Terfens 3D bereit! (C = Kamera · M = Handy)" : "Willkommen in Terfens! (M = Handy)", 3.0);
+    showToast(renderer3d ? "Terfens 3D bereit! · Tab = Karte · M = Handy" : "Willkommen in Terfens! · Tab = Karte", 2.8);
     rafId = requestAnimationFrame(loop);
   };
 
@@ -2501,6 +2949,7 @@ function initGrandTheftTerfens() {
     cancelAnimationFrame(rafId);
     sound.updateEngine(false, 0, false);
     closePhone();
+    closeMap();
     persistSave(save);
     updateIntroStats();
     stageEl.classList.remove("is-immersive");
@@ -2516,6 +2965,99 @@ function initGrandTheftTerfens() {
   startBtn?.addEventListener("click", () => startGame(false));
   fsStartBtn?.addEventListener("click", () => startGame(true));
   exitBtn?.addEventListener("click", stopGame);
+  mapBtn?.addEventListener("click", () => (mapModalEl && !mapModalEl.hidden ? closeMap() : openMap()));
+  radarWrapEl?.addEventListener("click", () => openMap());
+  radarWrapEl?.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      openMap();
+    }
+  });
+  mapCloseBtn?.addEventListener("click", closeMap);
+  mapLayerBtn?.addEventListener("click", () => {
+    mapState.layer = mapState.layer === "sat" ? "osm" : "sat";
+    mapLayerBtn.textContent = mapState.layer === "sat" ? "Satellit 30cm" : "OSM Karte";
+    renderFullMap();
+  });
+  mapCenterBtn?.addEventListener("click", () => {
+    mapState.x = player.x;
+    mapState.y = player.y;
+    renderFullMap();
+  });
+  mapClearWpBtn?.addEventListener("click", () => {
+    clearCustomWaypoint();
+    renderMapInfo();
+    renderFullMap();
+  });
+  mapZoomInBtn?.addEventListener("click", () => {
+    mapState.pxPerMeter = Math.min(3.2, mapState.pxPerMeter * 1.45);
+    renderFullMap();
+  });
+  mapZoomOutBtn?.addEventListener("click", () => {
+    mapState.pxPerMeter = Math.max(0.14, mapState.pxPerMeter / 1.45);
+    renderFullMap();
+  });
+  if (mapCanvas) {
+    mapCanvas.addEventListener("wheel", (ev) => {
+      ev.preventDefault();
+      const factor = ev.deltaY < 0 ? 1.2 : 1 / 1.2;
+      mapState.pxPerMeter = Math.max(0.14, Math.min(3.2, mapState.pxPerMeter * factor));
+      renderFullMap();
+    }, { passive: false });
+    mapCanvas.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault();
+      mapState.dragging = true;
+      mapState.moved = false;
+      mapState.pointerId = ev.pointerId;
+      mapState.startX = ev.clientX;
+      mapState.startY = ev.clientY;
+      mapState.originX = mapState.x;
+      mapState.originY = mapState.y;
+      mapCanvas.setPointerCapture?.(ev.pointerId);
+    });
+    mapCanvas.addEventListener("pointermove", (ev) => {
+      if (!mapState.dragging || ev.pointerId !== mapState.pointerId) return;
+      const dx = ev.clientX - mapState.startX;
+      const dy = ev.clientY - mapState.startY;
+      if (Math.hypot(dx, dy) > 7) mapState.moved = true;
+      mapState.x = mapState.originX - dx / mapState.pxPerMeter;
+      mapState.y = mapState.originY - dy / mapState.pxPerMeter;
+      renderFullMap();
+    });
+    const endMapPointer = (ev) => {
+      if (!mapState.dragging || ev.pointerId !== mapState.pointerId) return;
+      mapState.dragging = false;
+      mapState.pointerId = null;
+      if (!mapState.moved) {
+        const rect = mapCanvas.getBoundingClientRect();
+        const sx = ev.clientX - rect.left;
+        const sy = ev.clientY - rect.top;
+        const wx = (sx - rect.width / 2) / mapState.pxPerMeter + mapState.x;
+        const wy = (sy - rect.height / 2) / mapState.pxPerMeter + mapState.y;
+        let hitLm = null;
+        let bestPx = 28;
+        for (const lm of landmarksWorld) {
+          const lx = (lm.x - mapState.x) * mapState.pxPerMeter + rect.width / 2;
+          const ly = (lm.y - mapState.y) * mapState.pxPerMeter + rect.height / 2;
+          const d = Math.hypot(sx - lx, sy - ly);
+          if (d < bestPx) {
+            bestPx = d;
+            hitLm = lm;
+          }
+        }
+        if (hitLm) {
+          mapState.selectedLandmark = hitLm;
+        } else {
+          mapState.selectedLandmark = null;
+          setCustomWaypoint(wx, wy, "Markierter Punkt");
+        }
+        renderMapInfo();
+        renderFullMap();
+      }
+    };
+    mapCanvas.addEventListener("pointerup", endMapPointer);
+    mapCanvas.addEventListener("pointercancel", endMapPointer);
+  }
   phoneBtn?.addEventListener("click", () => openPhone());
   camBtn?.addEventListener("click", cycleCameraMode);
   roadBtn?.addEventListener("click", snapToNearestRoad);
@@ -2547,6 +3089,7 @@ function initGrandTheftTerfens() {
 
   window.addEventListener("resize", () => {
     if (running) resizeCanvas();
+    if (mapModalEl && !mapModalEl.hidden) renderFullMap();
   });
 
   window.addEventListener("keydown", (ev) => {
@@ -2560,7 +3103,12 @@ function initGrandTheftTerfens() {
     if (ev.code === "KeyH") triggerHorn();
     if (ev.code === "KeyC") cycleCameraMode();
     if (ev.code === "KeyR") snapToNearestRoad();
-    if (ev.code === "KeyM" || ev.code === "Tab") {
+    if (ev.code === "Tab" || ev.code === "KeyG") {
+      ev.preventDefault();
+      if (mapModalEl && !mapModalEl.hidden) closeMap();
+      else openMap();
+    }
+    if (ev.code === "KeyM") {
       ev.preventDefault();
       if (phoneModalEl && !phoneModalEl.hidden) closePhone();
       else openPhone();
@@ -2569,8 +3117,9 @@ function initGrandTheftTerfens() {
       timeModeIdx = (timeModeIdx + 1) % TIME_MODES.length;
       if (timeBtn) timeBtn.textContent = TIME_ICONS[TIME_MODES[timeModeIdx]];
     }
-    if (ev.code === "Escape" && phoneModalEl && !phoneModalEl.hidden) {
-      closePhone();
+    if (ev.code === "Escape") {
+      if (mapModalEl && !mapModalEl.hidden) closeMap();
+      else if (phoneModalEl && !phoneModalEl.hidden) closePhone();
     }
   });
 

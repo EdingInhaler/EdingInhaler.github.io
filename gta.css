@@ -369,22 +369,22 @@
 
 .gta-toast {
   position: absolute;
-  top: 26%;
+  top: 4.5rem;
   left: 50%;
   transform: translateX(-50%);
-  background-color: rgba(12, 18, 15, 0.92);
-  border: 2px solid #f6c453;
+  background-color: rgba(12, 18, 15, 0.90);
+  border: 1.5px solid #f6c453;
   color: #f6c453;
   font-family: var(--font-heading);
-  font-size: clamp(1.1rem, 3vw, 1.85rem);
+  font-size: clamp(0.86rem, 2.2vw, 1.05rem);
   font-weight: 700;
   text-align: center;
-  padding: 0.75rem 1.4rem;
-  border-radius: 14px;
+  padding: 0.45rem 0.95rem;
+  border-radius: 12px;
   z-index: 25;
   pointer-events: none;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-  max-width: 90vw;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  max-width: min(88vw, 480px);
 }
 
 .gta-toast[hidden] {
@@ -424,11 +424,20 @@
   height: 148px;
   border-radius: 18px;
   overflow: hidden;
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  border: 2px solid rgba(255, 255, 255, 0.34);
   background-color: #141c17;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
-  z-index: 11;
-  pointer-events: none;
+  z-index: 15;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.gta-radar-wrap:hover,
+.gta-radar-wrap:focus-visible {
+  border-color: #6cd9ad;
+  outline: none;
+  transform: scale(1.03);
 }
 
 .gta-radar {
@@ -807,3 +816,193 @@
   border-color: #dc2626;
   color: #ffffff;
 }
+
+/* ==================== Full-Screen Interactive Map & GPS ==================== */
+
+.gta-map-modal {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(8, 12, 10, 0.80);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  z-index: 42;
+}
+
+.gta-map-modal[hidden] {
+  display: none;
+}
+
+.gta-map-shell {
+  width: min(96vw, 1100px);
+  height: min(90dvh, 760px);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  color: var(--text-primary);
+}
+
+.gta-map-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 0.95rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.gta-map-head h2 {
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  margin: 0;
+}
+
+.gta-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.gta-map-btn {
+  border: 1px solid var(--control-border);
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  border-radius: 10px;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gta-map-btn:hover,
+.gta-map-btn:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.gta-map-btn.is-primary {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.gta-map-btn.is-danger {
+  background-color: #991b1b;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.gta-map-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 240px;
+  background-color: #131c17;
+  overflow: hidden;
+}
+
+.gta-map-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.gta-map-canvas:active {
+  cursor: grabbing;
+}
+
+.gta-map-zoom {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 2.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.gta-map-legend {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.65rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background-color: rgba(12, 18, 15, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f4f7f5;
+  font-size: 0.72rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.gta-map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.gta-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+
+.gta-dot-player { background-color: #4ade80; }
+.gta-dot-mission { background-color: #f6c453; }
+.gta-dot-wp { background-color: #38bdf8; }
+.gta-dot-acorn { background-color: #fbbf24; }
+
+.gta-map-info {
+  padding: 0.65rem 0.95rem;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.84rem;
+  min-height: 52px;
+}
+
+.gta-map-hint {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.gta-map-info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+@media (max-width: 640px) {
+  .gta-map-modal {
+    padding: 0.35rem;
+  }
+  .gta-map-shell {
+    width: 100%;
+    height: 94dvh;
+    border-radius: 14px;
+  }
+  .gta-map-head h2 {
+    font-size: 1rem;
+  }
+  .gta-map-btn {
+    padding: 0.32rem 0.55rem;
+    font-size: 0.74rem;
+  }
+}
+

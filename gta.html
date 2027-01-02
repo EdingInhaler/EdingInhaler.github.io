@@ -57,9 +57,9 @@
   <script src="theme-init.js"></script>
   <link rel="preload" href="assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="gta.css?v=65">
+  <link rel="stylesheet" href="gta.css?v=66">
   <script src="script.js" defer></script>
-  <script type="module" src="gta.js?v=65"></script>
+  <script type="module" src="gta.js?v=66"></script>
 </head>
 <body id="top" class="gta-body" data-no-tracker="true">
   <a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
@@ -174,6 +174,7 @@
             </div>
           </div>
           <div class="gta-toolbar">
+            <button type="button" id="gta-map-btn" class="gta-icon-btn" title="Große Terfens-Karte öffnen (Tab)" aria-label="Große Terfens-Karte öffnen">🗺️</button>
             <button type="button" id="gta-phone-btn" class="gta-icon-btn" title="Terfens-Handy öffnen (M)" aria-label="Terfens-Handy öffnen">📱</button>
             <button type="button" id="gta-cam-btn" class="gta-icon-btn" title="3D-Kamera wechseln (C)" aria-label="3D-Kamera wechseln">🎥</button>
             <button type="button" id="gta-road-btn" class="gta-icon-btn" title="Zurück auf die Straße (R)" aria-label="Zurück auf die Straße">🛣️</button>
@@ -201,9 +202,9 @@
 
       <div id="gta-prompt" class="gta-prompt" hidden></div>
 
-      <div class="gta-radar-wrap" aria-label="Minimap">
+      <div id="gta-radar-wrap" class="gta-radar-wrap" role="button" tabindex="0" title="Große Karte öffnen" aria-label="Große Karte öffnen">
         <canvas id="gta-radar" class="gta-radar" width="144" height="144"></canvas>
-        <span class="gta-radar-label">30cm</span>
+        <span class="gta-radar-label">🗺️ Karte</span>
       </div>
 
       <div class="gta-touch-controls" aria-label="Touch-Steuerung">
@@ -243,6 +244,36 @@
           </div>
 
           <div id="gta-phone-body" class="gta-phone-body"></div>
+        </div>
+      </div>
+
+      <div id="gta-map-modal" class="gta-map-modal" hidden role="dialog" aria-modal="true" aria-labelledby="gta-map-heading">
+        <div class="gta-map-shell">
+          <div class="gta-map-head">
+            <h2 id="gta-map-heading">Terfens Karte &amp; GPS</h2>
+            <div class="gta-map-actions">
+              <button type="button" id="gta-map-layer-btn" class="gta-map-btn">Satellit 30cm</button>
+              <button type="button" id="gta-map-center-btn" class="gta-map-btn">🎯 Zu mir</button>
+              <button type="button" id="gta-map-clear-wp-btn" class="gta-map-btn is-danger" hidden>✕ Wegpunkt</button>
+              <button type="button" id="gta-map-close-btn" class="gta-icon-btn" aria-label="Karte schließen">✕</button>
+            </div>
+          </div>
+          <div class="gta-map-viewport">
+            <canvas id="gta-map-canvas" class="gta-map-canvas"></canvas>
+            <div class="gta-map-zoom" aria-label="Karten-Zoom">
+              <button type="button" id="gta-map-zoom-in" class="gta-icon-btn" aria-label="Hineinzoomen">+</button>
+              <button type="button" id="gta-map-zoom-out" class="gta-icon-btn" aria-label="Herauszoomen">&minus;</button>
+            </div>
+            <div class="gta-map-legend" aria-hidden="true">
+              <span><i class="gta-dot gta-dot-player"></i>Du</span>
+              <span><i class="gta-dot gta-dot-mission"></i>Mission</span>
+              <span><i class="gta-dot gta-dot-wp"></i>Wegpunkt</span>
+              <span><i class="gta-dot gta-dot-acorn"></i>Eichel</span>
+            </div>
+          </div>
+          <div id="gta-map-info" class="gta-map-info">
+            <span class="gta-map-hint">Tippe auf die Karte für GPS-Wegpunkt &middot; Tippe auf ein Wahrzeichen für Schnellreise</span>
+          </div>
         </div>
       </div>
     </section>

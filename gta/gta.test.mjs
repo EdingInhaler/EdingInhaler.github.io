@@ -13,6 +13,7 @@ import {
   GTA_WATER_ZONES,
   TERFENS_BOUNDS,
   buildBuildingGrid,
+  buildRoadGraph,
   buildRoadGrid,
   classifyOsmPixel,
   createDefaultSave,
@@ -20,10 +21,12 @@ import {
   extractBuildingsFromOsmPixels,
   findNearestRoadPoint,
   findNearestRoadSegmentPoint,
+  findRoadPath,
   getNearestDistrict,
   getTileBoundsForViewport,
   getTileCoordsForWorldRadius,
   getVehicleDef,
+  isConvexPolygon,
   isPointInWater,
   isPointOnRealRoad,
   latLngToWorld,
@@ -31,6 +34,7 @@ import {
   resolveRealBuildingsCollision,
   sanitizeSave,
   stepVehiclePhysics,
+  triangulatePolygon2D,
   worldToLatLng
 } from "./engine.mjs";
 import {
@@ -352,4 +356,62 @@ test("real Terfens building and road datasets load with valid geometry and smoot
   assert.ok(Math.abs(snap.x - 42) < 0.01 && Math.abs(snap.y) < 0.01);
   assert.ok(Math.abs(snap.angle) < 0.01, "horizontal eastbound road should have angle ~0");
 });
+
+test("zero buildings overlap road centerlines, ear clipping keeps L-shape interior, and A* routes across real Terfens streets (v66)", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const rawBuildings = JSON.parse(readFileSync(join(here, "..", "assets", "data", "terfens-buildings.json"), "utf8"));
+  const rawRoads = JSON.parse(readFileSync(join(here, "..", "assets", "data", "terfens-roads.json"), "utf8"));
+  const bGrid = buildBuildingGrid(rawBuildings, 64);
+  const rGrid = buildRoadGrid(rawRoads, 64);
+
+  const pointInPoly = (px, py, pts) => {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+      if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  };
+
+  let overlaps = 0;
+  for (const s of rGrid.segments) {
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const px = s.x1 + (s.x2 - s.x1) * t;
+      const py = s.y1 + (s.y2 - s.y1) * t;
+      const cell = bGrid.grid.get(`${Math.floor(px / 64)},${Math.floor(py / 64)}`);
+      if (!cell) continue;
+      for (const b of cell) {
+        if (pointInPoly(px, py, b.pts)) overlaps += 1;
+      }
+    }
+  }
+  assert.equal(overlaps, 0, `expected 0 buildings overlapping road centerlines, found ${overlaps}`);
+
+  // L-shape polygon (positive signed area = 300)
+  const lShape = [[0, 0], [20, 0], [20, 10], [10, 10], [10, 20], [0, 20]];
+  assert.equal(isConvexPolygon(lShape), false);
+  const tris = triangulatePolygon2D(lShape);
+  assert.equal(tris.length, 4);
+  let totalArea = 0;
+  for (const [i0, i1, i2] of tris) {
+    const a = lShape[i0], b = lShape[i1], c = lShape[i2];
+    const cx = (a[0] + b[0] + c[0]) / 3;
+    const cy = (a[1] + b[1] + c[1]) / 3;
+    assert.equal(pointInPoly(cx, cy, lShape), true, `triangle centroid (${cx},${cy}) must lie inside L-shape`);
+    totalArea += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) * 0.5;
+  }
+  assert.ok(Math.abs(totalArea - 300) < 1e-4, `expected L-shape area 300, got ${totalArea}`);
+
+  // Real street-following A* routes across Terfens
+  const graph = buildRoadGraph(rawRoads, 1.5, 64);
+  const dp = GTA_LANDMARKS.find((l) => l.id === "dorfplatz");
+  const start = latLngToWorld(dp.lat, dp.lng);
+  for (const targetId of ["feuerwehr", "weisslahn"]) {
+    const lm = GTA_LANDMARKS.find((l) => l.id === targetId);
+    const end = latLngToWorld(lm.lat, lm.lng);
+    const path = findRoadPath(start.x, start.y, end.x, end.y, graph);
+    assert.ok(path.length > 5, `expected multi-hop street path from Dorfplatz to ${targetId}, got ${path.length}`);
+  }
+});
+
 

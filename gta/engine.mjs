@@ -1293,6 +1293,263 @@ export function findNearestRoadSegmentPoint(x, y, roadGrid, fallbackPoints = [])
   return { x: bestX, y: bestY, angle: bestAng };
 }
 
+/**
+ * Check whether a simple polygon (positive signed area convention in +X East, +Y South) is convex.
+ */
+export function isConvexPolygon(pts) {
+  const n = Array.isArray(pts) ? pts.length : 0;
+  if (n < 3) return false;
+  if (n === 3) return true;
+  for (let i = 0; i < n; i += 1) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    const c = pts[(i + 2) % n];
+    const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (cross < -1e-4) return false;
+  }
+  return true;
+}
+
+function pointInTri2D(px, py, ax, ay, bx, by, cx, cy) {
+  const c1 = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+  const c2 = (cx - bx) * (py - by) - (cy - by) * (px - bx);
+  const c3 = (ax - cx) * (py - cy) - (ay - cy) * (px - cx);
+  return c1 >= -1e-5 && c2 >= -1e-5 && c3 >= -1e-5;
+}
+
+/**
+ * Robust ear-clipping triangulation for simple polygons (positive signed area).
+ * Returns array of [i0, i1, i2] index triples strictly inside the polygon.
+ */
+export function triangulatePolygon2D(pts) {
+  const n = Array.isArray(pts) ? pts.length : 0;
+  if (n < 3) return [];
+  if (n === 3) return [[0, 1, 2]];
+
+  const idx = [];
+  for (let i = 0; i < n; i += 1) idx.push(i);
+  const tris = [];
+  let guard = n * n + 8;
+
+  while (idx.length > 3 && guard > 0) {
+    guard -= 1;
+    let clipped = false;
+    const len = idx.length;
+    for (let i = 0; i < len; i += 1) {
+      const iPrev = idx[(i - 1 + len) % len];
+      const iCurr = idx[i];
+      const iNext = idx[(i + 1) % len];
+      const a = pts[iPrev];
+      const b = pts[iCurr];
+      const c = pts[iNext];
+      const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      if (cross <= 1e-6) continue;
+
+      let containsOther = false;
+      for (let j = 0; j < len; j += 1) {
+        const k = idx[j];
+        if (k === iPrev || k === iCurr || k === iNext) continue;
+        const p = pts[k];
+        if (pointInTri2D(p[0], p[1], a[0], a[1], b[0], b[1], c[0], c[1])) {
+          containsOther = true;
+          break;
+        }
+      }
+      if (!containsOther) {
+        tris.push([iPrev, iCurr, iNext]);
+        idx.splice(i, 1);
+        clipped = true;
+        break;
+      }
+    }
+    if (!clipped) break;
+  }
+
+  if (idx.length === 3) {
+    tris.push([idx[0], idx[1], idx[2]]);
+  } else if (tris.length === 0) {
+    // Degenerate safety fallback fan
+    for (let i = 1; i < n - 1; i += 1) {
+      tris.push([0, i, i + 1]);
+    }
+  }
+  return tris;
+}
+
+/**
+ * Build a connected road navigation graph from compact [halfWidth, pts] road polylines
+ * for real street-following A* GPS navigation.
+ */
+export function buildRoadGraph(rawRoads, snapM = 1.5, cellSize = 64) {
+  const nodes = [];
+  const keyMap = new Map();
+  const grid = new Map();
+  const edgeSeen = new Set();
+
+  if (!Array.isArray(rawRoads)) return { nodes, grid, cellSize };
+
+  const getNode = (x, y) => {
+    const qx = Math.round(x / snapM);
+    const qy = Math.round(y / snapM);
+    const k = `${qx},${qy}`;
+    let id = keyMap.get(k);
+    if (id !== undefined) return id;
+    id = nodes.length;
+    keyMap.set(k, id);
+    nodes.push({ id, x, y, edges: [] });
+    const gx = Math.floor(x / cellSize);
+    const gy = Math.floor(y / cellSize);
+    const gk = `${gx},${gy}`;
+    let cell = grid.get(gk);
+    if (!cell) {
+      cell = [];
+      grid.set(gk, cell);
+    }
+    cell.push(id);
+    return id;
+  };
+
+  for (let i = 0; i < rawRoads.length; i += 1) {
+    const rec = rawRoads[i];
+    if (!Array.isArray(rec) || !Array.isArray(rec[1]) || rec[1].length < 2) continue;
+    const pts = rec[1];
+    let prevId = getNode(pts[0][0], pts[0][1]);
+    for (let j = 1; j < pts.length; j += 1) {
+      const nextId = getNode(pts[j][0], pts[j][1]);
+      if (nextId !== prevId) {
+        const a = Math.min(prevId, nextId);
+        const b = Math.max(prevId, nextId);
+        const ek = `${a}:${b}`;
+        if (!edgeSeen.has(ek)) {
+          edgeSeen.add(ek);
+          const na = nodes[prevId];
+          const nb = nodes[nextId];
+          const cost = Math.hypot(nb.x - na.x, nb.y - na.y);
+          na.edges.push({ to: nextId, cost });
+          nb.edges.push({ to: prevId, cost });
+        }
+      }
+      prevId = nextId;
+    }
+  }
+
+  return { nodes, grid, cellSize };
+}
+
+function findNearestGraphNode(x, y, roadGraph) {
+  const { nodes, grid, cellSize } = roadGraph;
+  if (!nodes || nodes.length === 0) return -1;
+  const gx = Math.floor(x / cellSize);
+  const gy = Math.floor(y / cellSize);
+  let bestId = -1;
+  let bestD2 = Infinity;
+  for (let r = 0; r <= 3; r += 1) {
+    for (let dy = -r; dy <= r; dy += 1) {
+      for (let dx = -r; dx <= r; dx += 1) {
+        if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+        const cell = grid.get(`${gx + dx},${gy + dy}`);
+        if (!cell) continue;
+        for (let i = 0; i < cell.length; i += 1) {
+          const n = nodes[cell[i]];
+          const ddx = n.x - x;
+          const ddy = n.y - y;
+          const d2 = ddx * ddx + ddy * ddy;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            bestId = n.id;
+          }
+        }
+      }
+    }
+    if (bestId !== -1 && r >= 1) return bestId;
+  }
+  for (let i = 0; i < nodes.length; i += 1) {
+    const n = nodes[i];
+    const ddx = n.x - x;
+    const ddy = n.y - y;
+    const d2 = ddx * ddx + ddy * ddy;
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      bestId = n.id;
+    }
+  }
+  return bestId;
+}
+
+/**
+ * Find a street-following GPS path using A* search over roadGraph.
+ * Falls back cleanly to a direct 2-point line if disconnected or < 30m apart.
+ */
+export function findRoadPath(startX, startY, endX, endY, roadGraph) {
+  const direct = [
+    { x: startX, y: startY },
+    { x: endX, y: endY }
+  ];
+  if (!roadGraph || !roadGraph.nodes || roadGraph.nodes.length === 0) return direct;
+  if (Math.hypot(endX - startX, endY - startY) < 30) return direct;
+
+  const startId = findNearestGraphNode(startX, startY, roadGraph);
+  const goalId = findNearestGraphNode(endX, endY, roadGraph);
+  if (startId < 0 || goalId < 0 || startId === goalId) return direct;
+
+  const { nodes } = roadGraph;
+  const goalNode = nodes[goalId];
+  const gScore = new Map([[startId, 0]]);
+  const cameFrom = new Map();
+  const closed = new Set();
+  const open = [{ id: startId, f: Math.hypot(goalNode.x - nodes[startId].x, goalNode.y - nodes[startId].y) }];
+
+  let pops = 0;
+  let found = false;
+  while (open.length > 0 && pops < 3000) {
+    pops += 1;
+    let bestIdx = 0;
+    for (let i = 1; i < open.length; i += 1) {
+      if (open[i].f < open[bestIdx].f) bestIdx = i;
+    }
+    const curr = open.splice(bestIdx, 1)[0];
+    if (closed.has(curr.id)) continue;
+    if (curr.id === goalId) {
+      found = true;
+      break;
+    }
+    closed.add(curr.id);
+    const currG = gScore.get(curr.id);
+    const edges = nodes[curr.id].edges;
+    for (let i = 0; i < edges.length; i += 1) {
+      const e = edges[i];
+      if (closed.has(e.to)) continue;
+      const tentativeG = currG + e.cost;
+      const prevG = gScore.get(e.to);
+      if (prevG === undefined || tentativeG < prevG) {
+        cameFrom.set(e.to, curr.id);
+        gScore.set(e.to, tentativeG);
+        const nb = nodes[e.to];
+        const f = tentativeG + Math.hypot(goalNode.x - nb.x, goalNode.y - nb.y);
+        open.push({ id: e.to, f });
+      }
+    }
+  }
+
+  if (!found) return direct;
+
+  const path = [];
+  let cur = goalId;
+  while (cur !== undefined) {
+    const n = nodes[cur];
+    path.push({ x: n.x, y: n.y });
+    if (cur === startId) break;
+    cur = cameFrom.get(cur);
+  }
+  path.reverse();
+
+  const out = [{ x: startX, y: startY }];
+  for (let i = 0; i < path.length; i += 1) out.push(path[i]);
+  out.push({ x: endX, y: endY });
+  return out;
+}
+
+
 const WATER_ZONES_WORLD = GTA_WATER_ZONES.map((z) => {
   const pos = latLngToWorld(z.lat, z.lng);
   return { ...z, x: pos.x, y: pos.y };
