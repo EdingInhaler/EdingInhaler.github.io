@@ -482,6 +482,12 @@ export function createWebGLRenderer(canvas) {
     gl.STATIC_DRAW
   );
 
+  // Optional anisotropic filtering so 3D OSM roads stay sharp at grazing angles
+  const anisoExt = gl.getExtension("EXT_texture_filter_anisotropic")
+    || gl.getExtension("WEBKIT_EXT_TEXTURE_FILTER_ANISOTROPIC")
+    || gl.getExtension("MOZ_EXT_TEXTURE_FILTER_ANISOTROPIC");
+  const maxAniso = anisoExt ? Math.min(8, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
+
   // GPU texture cache keyed by Image element
   const texCache = new Map();
   const getTileTexture = (entry) => {
@@ -509,6 +515,9 @@ export function createWebGLRenderer(canvas) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.generateMipmap(gl.TEXTURE_2D);
+      if (anisoExt && maxAniso > 1) {
+        gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+      }
     } catch {
       gl.deleteTexture(tex);
       return null;
@@ -522,6 +531,7 @@ export function createWebGLRenderer(canvas) {
   const viewMat = new Float32Array(16);
   const viewProj = new Float32Array(16);
   const modelMat = new Float32Array(16);
+  const parentMat = new Float32Array(16);
   const tmpA = new Float32Array(16);
   const tmpB = new Float32Array(16);
 
@@ -603,10 +613,10 @@ export function createWebGLRenderer(canvas) {
 
     if (lm.id === "hausamkopf") {
       // Literally an upside-down 3D house (inverted red roof touching ground + tilted cream walls above)
-      const parent = mat4FromHeading(x, 0, z, 0.25, 1, 1, 1, tmpA);
+      const parent = mat4FromHeading(x, 0, z, 0.25, 1, 1, 1, parentMat);
       // Inverted roof resting on ground (rotated 180 deg around Z)
       mat4FromHeading(0, 3.2, 0, 0, 9.8, 3.2, 7.6, tmpB);
-      const rot = mat4RotateZ(Math.PI, new Float32Array(16));
+      const rot = mat4RotateZ(Math.PI, tmpA);
       mat4Multiply(tmpB, rot, modelMat);
       mat4Multiply(parent, modelMat, modelMat);
       drawSolid(meshes.roof, modelMat, [0.78, 0.22, 0.18]);
@@ -681,13 +691,7 @@ export function createWebGLRenderer(canvas) {
     const darkCol = [0.09, 0.11, 0.13];
     const glassCol = [0.12, 0.20, 0.28];
     const liftY = v.z || 0;
-
-    // Ground shadow (stays on road while jumping)
-    const shScale = Math.max(0.5, 1 - liftY * 0.04);
-    mat4FromHeading(v.x, 0.07, v.y, v.angle, L * 1.12 * shScale, 0.04, W * 1.16 * shScale, modelMat);
-    drawSolid(meshes.box, modelMat, [0, 0, 0], 0.36, 0);
-
-    const parent = mat4FromHeading(v.x, liftY, v.y, v.angle, 1, 1, 1, tmpA);
+    const parent = mat4FromHeading(v.x, liftY, v.y, v.angle, 1, 1, 1, parentMat);
     const steerYaw = (v.steerAngle || 0) * 0.45;
     const wheelR = v.typeId === "traktor" ? 0.56 : v.typeId === "moped" ? 0.34 : 0.40;
     const wheelW = v.typeId === "moped" ? 0.20 : 0.32;
@@ -767,17 +771,27 @@ export function createWebGLRenderer(canvas) {
       drawLocalPart(parent, meshes.box, barX, barY, -0.32, 0.34, 0.22, 0.48, flash ? [0.22, 0.52, 1.0] : [0.98, 0.2, 0.2], 1, 1.0);
       drawLocalPart(parent, meshes.box, barX, barY, 0.32, 0.34, 0.22, 0.48, flash ? [0.98, 0.2, 0.2] : [0.22, 0.52, 1.0], 1, 1.0);
     }
+  };
 
-    // Night/Dusk headlight beam on ground
+  const drawVehicleShadowAndBeam = (v, isNight, isDusk) => {
+    const def = v.def;
+    const L = def.lengthM;
+    const W = def.widthM;
+    const liftY = v.z || 0;
+    const shScale = Math.max(0.5, 1 - liftY * 0.04);
+    mat4FromHeading(v.x, 0.06, v.y, v.angle, L * 1.12 * shScale, 0.02, W * 1.16 * shScale, modelMat);
+    drawSolid(meshes.box, modelMat, [0, 0, 0], 0.36, 0);
+
     if (isNight || isDusk) {
       const beamLen = isNight ? 20 : 11;
-      drawLocalPart(parent, meshes.box, L * 0.5 + beamLen * 0.5, 0.14 - liftY, 0, beamLen, 0.02, W * 2.2, [1.0, 0.94, 0.68], isNight ? 0.18 : 0.09, 1.0);
+      const parent = mat4FromHeading(v.x, 0, v.y, v.angle, 1, 1, 1, parentMat);
+      drawLocalPart(parent, meshes.box, L * 0.5 + beamLen * 0.5, 0.14, 0, beamLen, 0.02, W * 2.2, [1.0, 0.94, 0.68], isNight ? 0.18 : 0.09, 1.0);
     }
   };
 
   const drawPerson3D = (x, z, yaw, shirtRgb, walkPhase, isPlayer = false) => {
     const bob = Math.abs(Math.sin(walkPhase)) * 0.08;
-    const parent = mat4FromHeading(x, 0, z, yaw, 1, 1, 1, tmpA);
+    const parent = mat4FromHeading(x, 0, z, yaw, 1, 1, 1, parentMat);
     drawLocalPart(parent, meshes.box, 0, 0.45 + bob, 0.14, 0.22, 0.85, 0.22, [0.16, 0.22, 0.30]);
     drawLocalPart(parent, meshes.box, 0, 0.45 + bob, -0.14, 0.22, 0.85, 0.22, [0.16, 0.22, 0.30]);
     drawLocalPart(parent, meshes.box, 0, 1.2 + bob, 0, 0.32, 0.72, 0.54, shirtRgb);
@@ -999,10 +1013,15 @@ export function createWebGLRenderer(canvas) {
       drawVehicle3D(v, isNight, isDusk, simTime);
     }
 
-    // 2j. Transparent pass: Water, Beacons, Mission Beam, Particles
+    // 2j. Transparent pass: Shadows, Headlight Beams, Water, Beacons, Mission Beam, Particles
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
+
+    for (const v of vehicles) {
+      if (Math.hypot(v.x - player.x, v.y - player.y) > 360) continue;
+      drawVehicleShadowAndBeam(v, isNight, isDusk);
+    }
 
     // Badesee Weißlahn shimmering water
     for (const wz of waterZonesWorld) {

@@ -621,10 +621,14 @@
     font-size: 0.92rem;
   }
 
+  .gta-toolbar {
+    gap: 0.22rem;
+  }
+
   .gta-icon-btn {
-    width: 34px;
-    height: 34px;
-    font-size: 0.92rem;
+    width: 32px;
+    height: 32px;
+    font-size: 0.88rem;
   }
 
   .gta-steer-pad,

@@ -265,3 +265,12 @@ test("stepVehiclePhysics smoothly interpolates steerAngle and dampens turning at
   stepVehiclePhysics(fastCar, { throttle: 0.5, steer: 1, drift: false, boost: false }, 0.05);
   assert.ok(slowCar.angle > fastCar.angle, `expected high-speed turn damping (${slowCar.angle} vs ${fastCar.angle})`);
 });
+
+test("separate parentMat is preserved when multiplying local part transforms (v62 black-car regression)", () => {
+  const parentMat = mat4FromHeading(50, 0, -25, 0.7, 1, 1, 1);
+  const snapshot = new Float32Array(parentMat);
+  const localScratch = mat4FromHeading(2, 1.2, 0, 0.3, 4.6, 0.7, 2.05);
+  const out = mat4Multiply(parentMat, localScratch);
+  assert.deepEqual(Array.from(parentMat), Array.from(snapshot));
+  assert.ok(Math.hypot(out[12] - 50, out[14] + 25) > 1.5, "local offset should translate relative to parent");
+});

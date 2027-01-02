@@ -187,14 +187,18 @@ function createSoundEngine() {
 /* ==================== OSM Tile Cache ==================== */
 const SAMPLE_OFFSETS = [
   [0, 0],
-  [-2, 0],
-  [2, 0],
-  [0, -2],
-  [0, 2],
-  [-4, 0],
-  [4, 0],
-  [0, -4],
-  [0, 4]
+  [-3, 0],
+  [3, 0],
+  [0, -3],
+  [0, 3],
+  [-6, 0],
+  [6, 0],
+  [0, -6],
+  [0, 6],
+  [-4, -4],
+  [4, 4],
+  [-4, 4],
+  [4, -4]
 ];
 
 function createTileCache() {
@@ -259,24 +263,21 @@ function createTileCache() {
     const data = entry.pixels;
     const baseX = Math.floor(px - tx * 256);
     const baseY = Math.floor(py - ty * 256);
-    let centerType = "offroad";
-    let outerRoad = false;
+    const centerIdx = (Math.max(0, Math.min(255, baseY)) * 256 + Math.max(0, Math.min(255, baseX))) * 4;
+    const centerType = classifyOsmPixel(data[centerIdx], data[centerIdx + 1], data[centerIdx + 2]);
+    if (centerType === "road") return "road";
+    if (centerType === "water" || centerType === "building") return centerType;
 
-    for (let i = 0; i < SAMPLE_OFFSETS.length; i += 1) {
+    // Probe ring ignores dark street-name labels & dashed lines printed on top of real roads
+    for (let i = 1; i < SAMPLE_OFFSETS.length; i += 1) {
       const sx = Math.max(0, Math.min(255, baseX + SAMPLE_OFFSETS[i][0]));
       const sy = Math.max(0, Math.min(255, baseY + SAMPLE_OFFSETS[i][1]));
       const idx = (sy * 256 + sx) * 4;
-      const cls = classifyOsmPixel(data[idx], data[idx + 1], data[idx + 2]);
-      if (i === 0) centerType = cls;
-      if (i <= 4) {
-        if (cls === "road") return "road";
-      } else if (cls === "road") {
-        outerRoad = true;
+      if (classifyOsmPixel(data[idx], data[idx + 1], data[idx + 2]) === "road") {
+        return "road";
       }
     }
 
-    if (centerType === "water" || centerType === "building") return centerType;
-    if (outerRoad) return "road";
     return "offroad";
   };
 
@@ -1229,11 +1230,30 @@ function initGrandTheftTerfens() {
           }
         }
       } else {
-        // Real-world OSM road-only driving & building/water collision
+        // Real-world OSM collision & road guidance (never hard-locks a starting vehicle at 0 km/h!)
         const surf = sampleWorldSurface(v.x, v.y);
-        if (surf !== "road" && surf !== "unknown") {
+        if (surf === "building") {
+          const impact = v.speed;
+          v.x = oldX;
+          v.y = oldY;
+          v.vx *= -0.3;
+          v.vy *= -0.3;
+          v.speed = Math.hypot(v.vx, v.vy);
+          if (impact > 8) {
+            sound.playCrash();
+            spawnParticles(v.x, v.y, "#f6c453", 6, 5);
+            v.hp = Math.max(0, v.hp - Math.round(impact * 0.55));
+          }
+        } else if (surf === "water") {
+          v.vx *= Math.pow(0.18, dt);
+          v.vy *= Math.pow(0.18, dt);
+          v.speed = Math.hypot(v.vx, v.vy);
+          if (v.speed > 3 && Math.random() < 0.6) {
+            spawnParticles(v.x, v.y, "#38bdf8", 2, 4);
+          }
+        } else if (surf === "offroad") {
           const oldSurf = sampleWorldSurface(oldX, oldY);
-          if (oldSurf === "road") {
+          if (oldSurf === "road" && v.speed > 5.5) {
             const dxMove = v.x - oldX;
             const dyMove = v.y - oldY;
             const moveLen = Math.hypot(dxMove, dyMove);
@@ -1244,7 +1264,6 @@ function initGrandTheftTerfens() {
               v.x = oldX;
               v.vx *= -0.15;
             } else if (moveLen > 0.02) {
-              // Try two smooth angled slides (±0.45 rad) along curved/diagonal roads
               const baseAng = Math.atan2(dyMove, dxMove);
               const alt1X = oldX + Math.cos(baseAng + 0.45) * moveLen * 0.9;
               const alt1Y = oldY + Math.sin(baseAng + 0.45) * moveLen * 0.9;
@@ -1261,49 +1280,19 @@ function initGrandTheftTerfens() {
                 v.vx *= 0.88;
                 v.vy *= 0.88;
               } else {
-                const impact = v.speed;
-                v.x = oldX;
-                v.y = oldY;
-                v.vx *= -0.25;
-                v.vy *= -0.25;
-                if (surf === "building" && impact > 8) {
-                  sound.playCrash();
-                  spawnParticles(v.x, v.y, "#f6c453", 6, 5);
-                  v.hp = Math.max(0, v.hp - Math.round(impact * 0.55));
-                } else if (surf === "water") {
-                  spawnParticles(v.x, v.y, "#38bdf8", 3, 4);
-                }
+                v.vx *= 0.55;
+                v.vy *= 0.55;
               }
             } else {
-              v.x = oldX;
-              v.y = oldY;
-              v.vx *= -0.2;
-              v.vy *= -0.2;
+              v.vx *= 0.55;
+              v.vy *= 0.55;
             }
             v.speed = Math.hypot(v.vx, v.vy);
-          } else if (surf === "building") {
-            const impact = v.speed;
-            v.x = oldX;
-            v.y = oldY;
-            v.vx *= -0.3;
-            v.vy *= -0.3;
-            v.speed = Math.hypot(v.vx, v.vy);
-            if (impact > 8) {
-              sound.playCrash();
-              spawnParticles(v.x, v.y, "#f6c453", 6, 5);
-              v.hp = Math.max(0, v.hp - Math.round(impact * 0.55));
-            }
-          } else if (surf === "water") {
-            v.vx *= Math.pow(0.18, dt);
-            v.vy *= Math.pow(0.18, dt);
-            v.speed = Math.hypot(v.vx, v.vy);
-            if (v.speed > 3 && Math.random() < 0.6) {
-              spawnParticles(v.x, v.y, "#38bdf8", 2, 4);
-            }
-          } else {
-            // Soft offroad drag (e.g. after landing a stunt jump) so player can return to asphalt or press R
-            v.vx *= Math.pow(0.2, dt);
-            v.vy *= Math.pow(0.2, dt);
+          } else if (v.speed > 6) {
+            // Heavy grass drag capping speed near ~22 km/h while always letting player steer back onto road
+            const drag = Math.pow(0.28, dt);
+            v.vx *= drag;
+            v.vy *= drag;
             v.speed = Math.hypot(v.vx, v.vy);
           }
         }
@@ -2194,11 +2183,12 @@ function initGrandTheftTerfens() {
         overlayCtx.fillText(badge, pt.x - bw / 2, pt.y);
       }
 
-      // Top-center 3D compass arrow relative to camera forward direction
+      // Top-center 3D compass arrow relative to camera forward direction (clears mobile toolbar/mission banner)
       const targetAng = Math.atan2(targetW.y - player.y, targetW.x - player.x);
       const relAng = targetAng - cam.yaw;
+      const compassY = viewW < 640 ? (activeMission ? 232 : 128) : 74;
       overlayCtx.save();
-      overlayCtx.translate(viewW / 2, 74);
+      overlayCtx.translate(viewW / 2, compassY);
       overlayCtx.fillStyle = "rgba(12, 18, 15, 0.78)";
       overlayCtx.strokeStyle = "#f6c453";
       overlayCtx.lineWidth = 2;
