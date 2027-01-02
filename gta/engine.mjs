@@ -7,8 +7,8 @@ export const GTA_SAVE_KEY = "terfens-gta-save-v1";
 export const EARTH_RADIUS_M = 6378137;
 
 export const TERFENS_ORIGIN = {
-  lat: 47.3222,
-  lng: 11.6423
+  lat: 47.322376,
+  lng: 11.642967
 };
 
 const ORIGIN_COS = Math.cos((TERFENS_ORIGIN.lat * Math.PI) / 180);
@@ -130,177 +130,191 @@ export function distanceMeters(a, b) {
 }
 
 /**
- * 12 authentic Terfens landmarks with verified GPS coordinates.
+ * 13 authentic Terfens landmarks with exact Nominatim/OpenStreetMap coordinates.
  */
 export const GTA_LANDMARKS = [
   {
     id: "dorfplatz",
-    name: "Dorfplatz & Gemeindeamt",
+    name: "Gemeindeamt & Dorfplatz",
     shortName: "Dorfplatz",
     district: "Terfens Dorf",
-    lat: 47.3222,
-    lng: 11.6423,
+    lat: 47.322376,
+    lng: 11.642967,
     icon: "🏛️",
     color: "#2a7b57",
     roofColor: "#b84f3c",
-    widthM: 22,
-    heightM: 15,
-    desc: "Das Herz von Terfens – Startpunkt für Missionen und den Steyr Traktor."
+    widthM: 18,
+    heightM: 13,
+    desc: "Dorfplatz 1 – Das Herz von Terfens mit Steyr Traktor & Missions-Start."
   },
   {
     id: "kirche",
     name: "Pfarrkirche St. Juliana",
     shortName: "St. Juliana",
     district: "Terfens Dorf",
-    lat: 47.3226,
-    lng: 11.6431,
+    lat: 47.322227,
+    lng: 11.642298,
     icon: "⛪",
     color: "#7a5e42",
     roofColor: "#9a4437",
-    widthM: 18,
-    heightM: 14,
-    desc: "Wahrzeichen im Ortskern mit spitzem Turm – hier parkt das Puch Moped."
+    widthM: 16,
+    heightM: 12,
+    desc: "Dorfplatz 4 – Pfarrkirche von Terfens, direkt daneben das Puch Moped."
   },
   {
     id: "feuerwehr",
-    name: "Feuerwehrhaus Terfens",
-    shortName: "Feuerwehr",
+    name: "FF Terfens (Feuerwehrhaus)",
+    shortName: "FF Terfens",
     district: "Terfens Dorf",
-    lat: 47.3225,
-    lng: 11.6448,
+    lat: 47.323056,
+    lng: 11.641599,
     icon: "🚒",
     color: "#c23b2b",
     roofColor: "#4b5563",
-    widthM: 24,
-    heightM: 16,
-    desc: "Einsatzbasis der Freiwilligen Feuerwehr – hier steht das RLF mit Blaulicht."
+    widthM: 20,
+    heightM: 14,
+    desc: "Schmiedweg 2 – Einsatzbasis der Freiwilligen Feuerwehr Terfens."
+  },
+  {
+    id: "volksschule",
+    name: "Volksschule Terfens",
+    shortName: "Volksschule",
+    district: "Terfens Dorf",
+    lat: 47.321245,
+    lng: 11.640820,
+    icon: "🏫",
+    color: "#b45309",
+    roofColor: "#78350f",
+    widthM: 20,
+    heightM: 14,
+    desc: "Kirchstraße 9 – Volksschule im Terfner Ortskern."
   },
   {
     id: "garage",
-    name: "Tuning-Garage & Pay 'n' Spray",
+    name: "Kfz-Werkstatt & Pay 'n' Spray",
     shortName: "Pay 'n' Spray",
-    district: "Weißlahn & Forchat",
-    lat: 47.3214,
-    lng: 11.6495,
+    district: "Neu-Terfens",
+    lat: 47.313790,
+    lng: 11.633649,
     icon: "🔧",
     color: "#d99b38",
     roofColor: "#334155",
     widthM: 22,
     heightM: 15,
     isGarage: true,
-    desc: "Sofort-Reparatur, neuer Lack & Fahndungssterne löschen für € 200."
-  },
-  {
-    id: "weisslahn",
-    name: "Badesee Weißlahn",
-    shortName: "Weißlahn",
-    district: "Weißlahn & Forchat",
-    lat: 47.3220,
-    lng: 11.6570,
-    icon: "🏖️",
-    color: "#1b8aa8",
-    roofColor: "#146c85",
-    widthM: 26,
-    heightM: 16,
-    desc: "Der 4,4 ha große Naturbadesee im Talboden – ideal für schnelle Drift-Rennen."
-  },
-  {
-    id: "hausamkopf",
-    name: "Haus am Kopf & Dinoland",
-    shortName: "Haus am Kopf",
-    district: "Weißlahn & Forchat",
-    lat: 47.3234,
-    lng: 11.6608,
-    icon: "🙃",
-    color: "#7e4fb5",
-    roofColor: "#633893",
-    widthM: 18,
-    heightM: 14,
-    desc: "Berühmtes Ausflugsziel in Terfens – mit dem Weißlahn Buggy direkt daneben."
-  },
-  {
-    id: "marialarch",
-    name: "Wallfahrtskirche Maria Larch",
-    shortName: "Maria Larch",
-    district: "Eggen & Maria Larch",
-    lat: 47.3271,
-    lng: 11.6308,
-    icon: "🌲",
-    color: "#2d6a4f",
-    roofColor: "#8c4d3e",
-    widthM: 20,
-    heightM: 14,
-    desc: "Ruhiger Wallfahrtsort am Waldrand oberhalb von Terfens."
-  },
-  {
-    id: "umlberg",
-    name: "Umlberg Aussichtspunkt",
-    shortName: "Umlberg",
-    district: "Umlberg",
-    lat: 47.3352,
-    lng: 11.6396,
-    icon: "⛰️",
-    color: "#3f7d4c",
-    roofColor: "#2d5d38",
-    widthM: 22,
-    heightM: 16,
-    desc: "Hoch oben über dem Inntal – perfekt für Serpentinen-Drifts."
-  },
-  {
-    id: "vomperbach",
-    name: "Vomperbach Christuskirche",
-    shortName: "Vomperbach",
-    district: "Vomperbach",
-    lat: 47.3265,
-    lng: 11.6696,
-    icon: "🏘️",
-    color: "#4361ee",
-    roofColor: "#3347a8",
-    widthM: 20,
-    heightM: 15,
-    desc: "Größter Ortsteil von Terfens im Osten mit engen Seitenstraßen."
-  },
-  {
-    id: "bhf_pill",
-    name: "Bahnhof Pill-Vomperbach (S4)",
-    shortName: "Bhf. Vomperbach",
-    district: "Vomperbach",
-    lat: 47.3237,
-    lng: 11.6769,
-    icon: "🚆",
-    color: "#0077b6",
-    roofColor: "#2b3a4a",
-    widthM: 28,
-    heightM: 12,
-    desc: "S-Bahn-Haltestelle im Osten – Ziel vieler Express-Lieferungen."
+    desc: "Auweg 8 – Reparatur, neuer Lack & Fahndungssterne löschen (€ 200)."
   },
   {
     id: "bhf_terfens",
     name: "Bahnhof Terfens-Weer (S4)",
     shortName: "Bhf. Terfens",
     district: "Neu-Terfens",
-    lat: 47.3156,
-    lng: 11.6337,
+    lat: 47.315624,
+    lng: 11.633703,
     icon: "🚌",
     color: "#e07a24",
     roofColor: "#2b3a4a",
-    widthM: 28,
+    widthM: 24,
     heightM: 12,
-    desc: "Verkehrsknoten im Talboden – hier wartet der VVT Regiobus 4125."
+    desc: "S-Bahn-Haltestelle im Talboden – hier wartet der VVT Regiobus 4125."
   },
   {
-    id: "besi",
-    name: "BESI Werk & Gewerbegebiet",
-    shortName: "BESI Werk",
-    district: "Neu-Terfens",
-    lat: 47.3186,
-    lng: 11.6420,
-    icon: "🏭",
-    color: "#475569",
-    roofColor: "#1e293b",
-    widthM: 34,
-    heightM: 20,
-    desc: "High-Tech-Zentrum in Neu-Terfens – Heimat des BESI Chip-LKWs."
+    id: "weisslahn",
+    name: "Badesee Weißlahn",
+    shortName: "Weißlahn",
+    district: "Weißlahn & Forchat",
+    lat: 47.322000,
+    lng: 11.656400,
+    icon: "🏖️",
+    color: "#1b8aa8",
+    roofColor: "#146c85",
+    widthM: 24,
+    heightM: 15,
+    desc: "Der 4,4 ha große Naturbadesee im Talboden von Terfens."
+  },
+  {
+    id: "marialarch",
+    name: "Wallfahrtskirche Maria Larch",
+    shortName: "Maria Larch",
+    district: "Eggen & Maria Larch",
+    lat: 47.327036,
+    lng: 11.630876,
+    icon: "🌲",
+    color: "#2d6a4f",
+    roofColor: "#8c4d3e",
+    widthM: 18,
+    heightM: 13,
+    desc: "Wallfahrtskirche am Waldrand oberhalb von Terfens."
+  },
+  {
+    id: "umlberg",
+    name: "Umlberg",
+    shortName: "Umlberg",
+    district: "Umlberg",
+    lat: 47.335150,
+    lng: 11.639645,
+    icon: "⛰️",
+    color: "#3f7d4c",
+    roofColor: "#2d5d38",
+    widthM: 20,
+    heightM: 14,
+    desc: "Hoch oben über dem Inntal – perfekt für Serpentinen-Drifts."
+  },
+  {
+    id: "ff_vomperbach",
+    name: "FF Vomperbach (Feuerwehr)",
+    shortName: "FF Vomperbach",
+    district: "Vomperbach",
+    lat: 47.325481,
+    lng: 11.669908,
+    icon: "🚒",
+    color: "#c23b2b",
+    roofColor: "#4b5563",
+    widthM: 18,
+    heightM: 13,
+    desc: "Forchat 122 – Zweite Feuerwehrwache im Ortsteil Vomperbach."
+  },
+  {
+    id: "vomperbach",
+    name: "Christuskirche Vomperbach",
+    shortName: "Christuskirche",
+    district: "Vomperbach",
+    lat: 47.326538,
+    lng: 11.669623,
+    icon: "🏘️",
+    color: "#4361ee",
+    roofColor: "#3347a8",
+    widthM: 18,
+    heightM: 13,
+    desc: "Kirchboden 24 – Kirche im größten Ortsteil von Terfens."
+  },
+  {
+    id: "hausamkopf",
+    name: "Haus steht Kopf & Dinoland",
+    shortName: "Haus steht Kopf",
+    district: "Vomperbach",
+    lat: 47.325723,
+    lng: 11.674077,
+    icon: "🙃",
+    color: "#7e4fb5",
+    roofColor: "#633893",
+    widthM: 22,
+    heightM: 14,
+    desc: "Stublerfeld 1 – Tirolland mit Haus steht Kopf & Dinoland."
+  },
+  {
+    id: "bhf_pill",
+    name: "Bahnhof Pill-Vomperbach (S4)",
+    shortName: "Bhf. Vomperbach",
+    district: "Vomperbach",
+    lat: 47.323741,
+    lng: 11.676940,
+    icon: "🚆",
+    color: "#0077b6",
+    roofColor: "#2b3a4a",
+    widthM: 24,
+    heightM: 12,
+    desc: "S-Bahn-Haltestelle im Osten – Ziel vieler Express-Lieferungen."
   }
 ];
 
@@ -426,7 +440,7 @@ export const GTA_VEHICLES = [
     hasSiren: false,
     hornHz: 165,
     unlockCost: 1800,
-    spawnLandmarkId: "besi"
+    spawnLandmarkId: "garage"
   },
   {
     id: "buggy",
@@ -471,7 +485,7 @@ export const GTA_VEHICLES = [
 ];
 
 /**
- * 8 authentic Terfens story missions.
+ * 8 authentic Terfens story missions aligned to exact OSM/Maps coordinates.
  */
 export const GTA_MISSIONS = [
   {
@@ -480,16 +494,16 @@ export const GTA_MISSIONS = [
     title: "Pommes-Express zur Weißlahn",
     giver: "Kiosk-Sepp",
     district: "Terfens Dorf → Weißlahn",
-    summary: "Hol eine heiße Fuhre beim Dorfplatz ab, mach einen kurzen Boxenstopp bei der Garage und liefere sie rechtzeitig zum Badesee Weißlahn!",
+    summary: "Hol eine heiße Fuhre beim Dorfplatz 1 ab, mach einen kurzen Check in der Kfz-Werkstatt Auweg 8 und liefere sie zum Badesee Weißlahn!",
     rewardCash: 600,
     rewardRespect: 10,
-    timeLimitSec: 95,
+    timeLimitSec: 125,
     wantedOnStart: 0,
     suggestedVehicle: "sport",
     steps: [
-      { landmarkId: "dorfplatz", lat: 47.3222, lng: 11.6423, radiusM: 26, prompt: "Bestellung am Dorfplatz abholen" },
-      { landmarkId: "garage", lat: 47.3214, lng: 11.6495, radiusM: 28, prompt: "Kurz bei der Tuning-Garage vorbeischauen" },
-      { landmarkId: "weisslahn", lat: 47.3220, lng: 11.6570, radiusM: 32, prompt: "Heiß zum Badesee Weißlahn liefern" }
+      { landmarkId: "dorfplatz", lat: 47.322376, lng: 11.642967, radiusM: 28, prompt: "Bestellung am Gemeindeamt / Dorfplatz 1 abholen" },
+      { landmarkId: "garage", lat: 47.313790, lng: 11.633649, radiusM: 32, prompt: "Kurz bei der Kfz-Werkstatt Auweg 8 vorbeischauen" },
+      { landmarkId: "weisslahn", lat: 47.322162, lng: 11.655696, radiusM: 34, prompt: "Heiß zum Badesee Weißlahn liefern" }
     ]
   },
   {
@@ -498,16 +512,16 @@ export const GTA_MISSIONS = [
     title: "Maibaum-Eskorte",
     giver: "FF-Kommandant",
     district: "Terfens Dorf",
-    summary: "Sichere den Maibaum-Transport vom Feuerwehrhaus über die Pfarrkirche St. Juliana zurück zum Dorfplatz!",
+    summary: "Sichere den Maibaum-Transport von der FF Terfens (Schmiedweg 2) über die Pfarrkirche St. Juliana zurück zum Dorfplatz!",
     rewardCash: 800,
     rewardRespect: 15,
-    timeLimitSec: 75,
+    timeLimitSec: 80,
     wantedOnStart: 0,
     suggestedVehicle: "feuerwehr",
     steps: [
-      { landmarkId: "feuerwehr", lat: 47.3225, lng: 11.6448, radiusM: 28, prompt: "Beim Feuerwehrhaus starten" },
-      { landmarkId: "kirche", lat: 47.3226, lng: 11.6431, radiusM: 25, prompt: "Vorbei an der Pfarrkirche St. Juliana" },
-      { landmarkId: "dorfplatz", lat: 47.3222, lng: 11.6423, radiusM: 26, prompt: "Maibaum sicher am Dorfplatz abstellen" }
+      { landmarkId: "feuerwehr", lat: 47.323056, lng: 11.641599, radiusM: 28, prompt: "Bei der FF Terfens (Schmiedweg 2) starten" },
+      { landmarkId: "kirche", lat: 47.322227, lng: 11.642298, radiusM: 26, prompt: "Vorbei an der Pfarrkirche St. Juliana" },
+      { landmarkId: "dorfplatz", lat: 47.322376, lng: 11.642967, radiusM: 28, prompt: "Maibaum sicher am Dorfplatz abstellen" }
     ]
   },
   {
@@ -516,16 +530,16 @@ export const GTA_MISSIONS = [
     title: "Umlberg Drift-Challenge",
     giver: "Drift-Lukas",
     district: "Terfens Dorf → Umlberg",
-    summary: "Zeitrennen den Berg rauf! Halte mit der Handbremse (Leertaste) Schwung in den Kurven bis zum Aussichtspunkt am Umlberg.",
+    summary: "Zeitrennen den Berg rauf! Halte mit der Handbremse (Leertaste) Schwung in den Kurven bis zum Umlberg.",
     rewardCash: 1100,
     rewardRespect: 20,
-    timeLimitSec: 110,
+    timeLimitSec: 115,
     wantedOnStart: 0,
     suggestedVehicle: "sport",
     steps: [
-      { landmarkId: "dorfplatz", lat: 47.3222, lng: 11.6423, radiusM: 28, prompt: "Startlinie am Dorfplatz überqueren" },
+      { landmarkId: "dorfplatz", lat: 47.322376, lng: 11.642967, radiusM: 28, prompt: "Startlinie am Dorfplatz überqueren" },
       { landmarkId: null, lat: 47.3292, lng: 11.6406, radiusM: 32, prompt: "Zwischenzeit an der Umlbergstraße holen" },
-      { landmarkId: "umlberg", lat: 47.3352, lng: 11.6396, radiusM: 34, prompt: "Ziel am Umlberg Aussichtspunkt!" }
+      { landmarkId: "umlberg", lat: 47.335150, lng: 11.639645, radiusM: 36, prompt: "Ziel am Umlberg!" }
     ]
   },
   {
@@ -534,52 +548,52 @@ export const GTA_MISSIONS = [
     title: "Geheim-Drop bei Maria Larch",
     giver: "Unbekannter Anrufer",
     district: "Maria Larch → Dorfplatz",
-    summary: "Schnapp dir das geheime Paket beim Waldrand von Maria Larch und bring es zum Dorfplatz – Achtung, die Polizei schaut zu!",
+    summary: "Schnapp dir das geheime Paket bei der Wallfahrtskirche Maria Larch und bring es zum Dorfplatz – Achtung, die Polizei schaut zu!",
     rewardCash: 1300,
     rewardRespect: 25,
     timeLimitSec: 120,
     wantedOnStart: 1,
     suggestedVehicle: "moped",
     steps: [
-      { landmarkId: "marialarch", lat: 47.3271, lng: 11.6308, radiusM: 30, prompt: "Geheim-Paket bei Maria Larch aufnehmen" },
-      { landmarkId: null, lat: 47.3254, lng: 11.6352, radiusM: 32, prompt: "Über den Eggen-Weg abhauen" },
-      { landmarkId: "dorfplatz", lat: 47.3222, lng: 11.6423, radiusM: 28, prompt: "Paket am Dorfplatz übergeben" }
+      { landmarkId: "marialarch", lat: 47.327036, lng: 11.630876, radiusM: 32, prompt: "Geheim-Paket bei Maria Larch aufnehmen" },
+      { landmarkId: null, lat: 47.325159, lng: 11.637712, radiusM: 34, prompt: "Über den Westrand von Terfens abhauen" },
+      { landmarkId: "dorfplatz", lat: 47.322376, lng: 11.642967, radiusM: 28, prompt: "Paket am Dorfplatz übergeben" }
     ]
   },
   {
-    id: "besi-chip-run",
+    id: "gewerbe-express",
     number: 5,
-    title: "BESI Chip-Eillieferung",
+    title: "Gewerbe-Express nach Vomperbach",
     giver: "Werkmeister Hans",
     district: "Neu-Terfens → Vomperbach",
-    summary: "Hochsensible Wafer-Kiste vom BESI Werk abholen, kurz bei der Garage prüfen lassen und direkt zur S-Bahn Pill-Vomperbach!",
+    summary: "Schwere Ersatzteil-Lieferung von der Kfz-Werkstatt Auweg 8 über die Weißlahn-Zufahrt bis zum Bahnhof Pill-Vomperbach (S4)!",
     rewardCash: 1500,
     rewardRespect: 30,
-    timeLimitSec: 145,
+    timeLimitSec: 155,
     wantedOnStart: 0,
     suggestedVehicle: "besilkw",
     steps: [
-      { landmarkId: "besi", lat: 47.3186, lng: 11.6420, radiusM: 34, prompt: "Chip-Kiste beim BESI Werk laden" },
-      { landmarkId: "garage", lat: 47.3214, lng: 11.6495, radiusM: 30, prompt: "Check-Stopp an der Tuning-Garage" },
-      { landmarkId: "bhf_pill", lat: 47.3237, lng: 11.6769, radiusM: 34, prompt: "Vor Abfahrt der S4 in Pill-Vomperbach abgeben" }
+      { landmarkId: "garage", lat: 47.313790, lng: 11.633649, radiusM: 34, prompt: "Ladung bei der Kfz-Werkstatt Auweg 8 abholen" },
+      { landmarkId: "weisslahn", lat: 47.322162, lng: 11.655696, radiusM: 34, prompt: "Durchfahrt beim Badesee Weißlahn" },
+      { landmarkId: "bhf_pill", lat: 47.323741, lng: 11.676940, radiusM: 36, prompt: "Vor Abfahrt der S4 in Pill-Vomperbach abgeben" }
     ]
   },
   {
     id: "touristen-shuttle",
     number: 6,
-    title: "Haus-am-Kopf Touristen-Shuttle",
+    title: "Haus-steht-Kopf Touristen-Shuttle",
     giver: "VVT-Leitstelle",
-    district: "Neu-Terfens → Weißlahn",
-    summary: "Hole Ausflugsgäste am Bahnhof Terfens-Weer ab, zeig ihnen das Haus am Kopf und setze sie am Badesee Weißlahn ab.",
+    district: "Neu-Terfens → Vomperbach",
+    summary: "Hole Ausflugsgäste am Bahnhof Terfens-Weer ab, zeig ihnen das Haus steht Kopf (Stublerfeld 1) und bring sie zum Badesee Weißlahn.",
     rewardCash: 1200,
     rewardRespect: 20,
-    timeLimitSec: 140,
+    timeLimitSec: 165,
     wantedOnStart: 0,
     suggestedVehicle: "vvtbus",
     steps: [
-      { landmarkId: "bhf_terfens", lat: 47.3156, lng: 11.6337, radiusM: 34, prompt: "Gäste am Bahnhof Terfens-Weer abholen" },
-      { landmarkId: "hausamkopf", lat: 47.3234, lng: 11.6608, radiusM: 34, prompt: "Fotostopp beim Haus am Kopf & Dinoland" },
-      { landmarkId: "weisslahn", lat: 47.3220, lng: 11.6570, radiusM: 34, prompt: "Alle sicher am Badesee Weißlahn absetzen" }
+      { landmarkId: "bhf_terfens", lat: 47.315624, lng: 11.633703, radiusM: 36, prompt: "Gäste am Bahnhof Terfens-Weer abholen" },
+      { landmarkId: "hausamkopf", lat: 47.325723, lng: 11.674077, radiusM: 36, prompt: "Fotostopp beim Haus steht Kopf (Stublerfeld 1)" },
+      { landmarkId: "weisslahn", lat: 47.322162, lng: 11.655696, radiusM: 36, prompt: "Alle sicher am Badesee Weißlahn absetzen" }
     ]
   },
   {
@@ -587,17 +601,17 @@ export const GTA_MISSIONS = [
     number: 7,
     title: "Vomperbach-Nachtjagd",
     giver: "Nacht-Crew",
-    district: "Vomperbach → Garage",
-    summary: "Die Polizei Tirol sucht dich mit 2 Sternen! Rase von der Christuskirche zum Bahnhof und tauche im Pay 'n' Spray unter.",
+    district: "Vomperbach → Neu-Terfens",
+    summary: "Die Polizei Tirol sucht dich mit 2 Sternen! Rase von der Christuskirche über die FF Vomperbach zur Kfz-Werkstatt Auweg 8.",
     rewardCash: 1800,
     rewardRespect: 35,
-    timeLimitSec: 130,
+    timeLimitSec: 155,
     wantedOnStart: 2,
     suggestedVehicle: "sport",
     steps: [
-      { landmarkId: "vomperbach", lat: 47.3265, lng: 11.6696, radiusM: 32, prompt: "Treffpunkt Christuskirche Vomperbach" },
-      { landmarkId: "bhf_pill", lat: 47.3237, lng: 11.6769, radiusM: 34, prompt: "Polizei am Bahnhof Pill-Vomperbach abschütteln" },
-      { landmarkId: "garage", lat: 47.3214, lng: 11.6495, radiusM: 32, prompt: "In die Tuning-Garage (Pay 'n' Spray) retten!" }
+      { landmarkId: "vomperbach", lat: 47.326538, lng: 11.669623, radiusM: 32, prompt: "Treffpunkt Christuskirche (Kirchboden 24)" },
+      { landmarkId: "ff_vomperbach", lat: 47.325481, lng: 11.669908, radiusM: 34, prompt: "Vorbei an der FF Vomperbach (Forchat 122)" },
+      { landmarkId: "garage", lat: 47.313790, lng: 11.633649, radiusM: 34, prompt: "In die Kfz-Werkstatt (Pay 'n' Spray) retten!" }
     ]
   },
   {
@@ -606,20 +620,20 @@ export const GTA_MISSIONS = [
     title: "Großer Terfens Grand Prix",
     giver: "Bürgermeister-Cup",
     district: "Ganz Terfens",
-    summary: "Das große Finale durch alle 6 Ortsteile! Start und Ziel ist der Dorfplatz – knacke die Zeit für den ultimativen Respekt.",
+    summary: "Das große Finale durch alle 6 Ortsteile! Start und Ziel ist der Dorfplatz 1 – knacke die Zeit für den ultimativen Respekt.",
     rewardCash: 3000,
     rewardRespect: 60,
-    timeLimitSec: 260,
+    timeLimitSec: 280,
     wantedOnStart: 0,
     suggestedVehicle: "sport",
     steps: [
-      { landmarkId: "dorfplatz", lat: 47.3222, lng: 11.6423, radiusM: 30, prompt: "Start am Dorfplatz" },
-      { landmarkId: "bhf_terfens", lat: 47.3156, lng: 11.6337, radiusM: 36, prompt: "Checkpoint 1: Bahnhof Terfens-Weer" },
-      { landmarkId: "marialarch", lat: 47.3271, lng: 11.6308, radiusM: 36, prompt: "Checkpoint 2: Maria Larch" },
-      { landmarkId: "umlberg", lat: 47.3352, lng: 11.6396, radiusM: 38, prompt: "Checkpoint 3: Umlberg" },
-      { landmarkId: "weisslahn", lat: 47.3220, lng: 11.6570, radiusM: 36, prompt: "Checkpoint 4: Badesee Weißlahn" },
-      { landmarkId: "vomperbach", lat: 47.3265, lng: 11.6696, radiusM: 36, prompt: "Checkpoint 5: Vomperbach" },
-      { landmarkId: "dorfplatz", lat: 47.3222, lng: 11.6423, radiusM: 32, prompt: "Zieleinlauf am Dorfplatz!" }
+      { landmarkId: "dorfplatz", lat: 47.322376, lng: 11.642967, radiusM: 30, prompt: "Start am Dorfplatz 1" },
+      { landmarkId: "bhf_terfens", lat: 47.315624, lng: 11.633703, radiusM: 36, prompt: "Checkpoint 1: Bahnhof Terfens-Weer" },
+      { landmarkId: "marialarch", lat: 47.327036, lng: 11.630876, radiusM: 36, prompt: "Checkpoint 2: Maria Larch" },
+      { landmarkId: "umlberg", lat: 47.335150, lng: 11.639645, radiusM: 38, prompt: "Checkpoint 3: Umlberg" },
+      { landmarkId: "weisslahn", lat: 47.322162, lng: 11.655696, radiusM: 36, prompt: "Checkpoint 4: Badesee Weißlahn" },
+      { landmarkId: "hausamkopf", lat: 47.325723, lng: 11.674077, radiusM: 36, prompt: "Checkpoint 5: Haus steht Kopf" },
+      { landmarkId: "dorfplatz", lat: 47.322376, lng: 11.642967, radiusM: 32, prompt: "Zieleinlauf am Dorfplatz 1!" }
     ]
   }
 ];
@@ -629,20 +643,20 @@ export const GTA_MISSIONS = [
  */
 export const GTA_ACORNS = [
   { id: "acorn-01", label: "Dorfplatz Brunnen", lat: 47.3224, lng: 11.6426 },
-  { id: "acorn-02", label: "Pfarrkirche Westmauer", lat: 47.3230, lng: 11.6418 },
-  { id: "acorn-03", label: "Feuerwehr-Übungshof", lat: 47.3228, lng: 11.6454 },
-  { id: "acorn-04", label: "Forchat Waldrand", lat: 47.3235, lng: 11.6512 },
-  { id: "acorn-05", label: "Weißlahn Steg", lat: 47.3216, lng: 11.6578 },
-  { id: "acorn-06", label: "Dinoland Parkplatz", lat: 47.3238, lng: 11.6615 },
-  { id: "acorn-07", label: "Maria Larch Gnadenbrunnen", lat: 47.3274, lng: 11.6302 },
+  { id: "acorn-02", label: "FF Terfens / Schmiedweg", lat: 47.3230, lng: 11.6418 },
+  { id: "acorn-03", label: "Volksschule Kirchstraße", lat: 47.3213, lng: 11.6409 },
+  { id: "acorn-04", label: "Forchat Waldrand", lat: 47.3249, lng: 11.6538 },
+  { id: "acorn-05", label: "Weißlahn Zufahrt", lat: 47.3221, lng: 11.6557 },
+  { id: "acorn-06", label: "Stublerfeld / Haus steht Kopf", lat: 47.3257, lng: 11.6738 },
+  { id: "acorn-07", label: "Maria Larch Gnadenbrunnen", lat: 47.3270, lng: 11.6311 },
   { id: "acorn-08", label: "Eggen Höhenweg", lat: 47.3258, lng: 11.6225 },
-  { id: "acorn-09", label: "Schlögelsbach Kurve", lat: 47.3225, lng: 11.6175 },
-  { id: "acorn-10", label: "Umlberg Kapelle", lat: 47.3345, lng: 11.6392 },
-  { id: "acorn-11", label: "Umlberg Nordhang", lat: 47.3372, lng: 11.6418 },
-  { id: "acorn-12", label: "Vomperbach Brücke", lat: 47.3269, lng: 11.6682 },
-  { id: "acorn-13", label: "Bahnhof Pill-Vomperbach", lat: 47.3241, lng: 11.6758 },
-  { id: "acorn-14", label: "Neu-Terfens Siedlung", lat: 47.3170, lng: 11.6318 },
-  { id: "acorn-15", label: "BESI Gewerbegebiet Süd", lat: 47.3179, lng: 11.6442 }
+  { id: "acorn-09", label: "Schlögelsbach Kurve", lat: 47.3272, lng: 11.6190 },
+  { id: "acorn-10", label: "Umlberg Straße", lat: 47.3326, lng: 11.6396 },
+  { id: "acorn-11", label: "Umlberg Aussicht", lat: 47.3352, lng: 11.6396 },
+  { id: "acorn-12", label: "FF Vomperbach / Forchat 122", lat: 47.3255, lng: 11.6699 },
+  { id: "acorn-13", label: "Bahnhof Pill-Vomperbach", lat: 47.3237, lng: 11.6768 },
+  { id: "acorn-14", label: "Bahnhof Terfens-Weer", lat: 47.3156, lng: 11.6337 },
+  { id: "acorn-15", label: "Auweg / Neu-Terfens", lat: 47.3138, lng: 11.6337 }
 ];
 
 const DISTRICT_CENTERS = [
@@ -761,18 +775,74 @@ export const GTA_WATER_ZONES = [
 ];
 
 export const GTA_SPEED_TRAPS = [
-  { id: "trap-dorf", name: "Blitzer Dorfstraße", lat: 47.3223, lng: 11.6462, limitKmh: 85 },
-  { id: "trap-weisslahn", name: "Blitzer Weißlahn-Gerade", lat: 47.3219, lng: 11.6535, limitKmh: 85 },
-  { id: "trap-vomperbach", name: "Blitzer Alte Landstraße", lat: 47.3268, lng: 11.6675, limitKmh: 85 }
+  { id: "trap-dorf", name: "Blitzer Dorfstraße", lat: 47.322949, lng: 11.643640, limitKmh: 85 },
+  { id: "trap-weisslahn", name: "Blitzer Zufahrt Weißlahn", lat: 47.321242, lng: 11.652935, limitKmh: 85 },
+  { id: "trap-vomperbach", name: "Blitzer Alte Landstraße", lat: 47.327330, lng: 11.670505, limitKmh: 85 }
 ];
 
 export const GTA_RAMPS = [
-  { id: "ramp-weisslahn", name: "Weißlahn Sprung", lat: 47.3224, lng: 11.6552, angle: 0, lengthM: 12, widthM: 6 },
-  { id: "ramp-umlberg", name: "Umlberg Kicker", lat: 47.3338, lng: 11.6398, angle: -Math.PI / 2, lengthM: 12, widthM: 6 },
-  { id: "ramp-vomperbach", name: "Vomperbach Brücke", lat: 47.3252, lng: 11.6728, angle: 0.4, lengthM: 12, widthM: 6 },
-  { id: "ramp-besi", name: "BESI Rampe", lat: 47.3195, lng: 11.6445, angle: -0.3, lengthM: 12, widthM: 6 },
-  { id: "ramp-larch", name: "Maria-Larch Schanze", lat: 47.3264, lng: 11.6335, angle: 2.6, lengthM: 12, widthM: 6 }
+  { id: "ramp-weisslahn", name: "Weißlahn Sprung", lat: 47.322162, lng: 11.655696, angle: 0, lengthM: 12, widthM: 6 },
+  { id: "ramp-umlberg", name: "Umlberg Kicker", lat: 47.332582, lng: 11.639658, angle: -Math.PI / 2, lengthM: 12, widthM: 6 },
+  { id: "ramp-vomperbach", name: "Forchat Rampe", lat: 47.326889, lng: 11.663016, angle: 0.4, lengthM: 12, widthM: 6 },
+  { id: "ramp-neu", name: "Neu-Terfens Rampe", lat: 47.316800, lng: 11.635200, angle: -0.3, lengthM: 12, widthM: 6 },
+  { id: "ramp-larch", name: "Maria-Larch Schanze", lat: 47.326936, lng: 11.631457, angle: 2.6, lengthM: 12, widthM: 6 }
 ];
+
+/**
+ * Classify an OpenStreetMap Carto (Mapnik) Zoom-17 pixel into road, building, water, or offroad.
+ */
+export function classifyOsmPixel(r, g, b) {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const diff = max - min;
+
+  // Water (#aad3df — Badesee Weißlahn, Inn, Vomperbach)
+  if (b >= 190 && b > g && g > r && b - r >= 22 && r < 195) {
+    return "water";
+  }
+
+  // Real OSM Buildings (#d9d0c9, #c3b6ab, #c8bcb4, #d4cbc4)
+  if (r >= 175 && r <= 232 && g >= 165 && g <= 220 && b >= 158 && b <= 212 && r - b >= 7 && r - g >= 3) {
+    return "building";
+  }
+
+  // White residential/unclassified/service roads (#ffffff) & neutral grey parking/service (#eeeeee, #e0dfdf, #dddcdb)
+  if (r >= 246 && g >= 246 && b >= 244 && diff <= 5) return "road";
+  if (r >= 218 && r <= 242 && diff <= 5) return "road";
+  // Yellow secondary road (L225 / Vomper Landesstraße #f7fabf)
+  if (r >= 232 && g >= 232 && b >= 155 && b <= 215 && g - b >= 28) return "road";
+  // Orange primary road (B171 #fcd6a4 / #f9b29c)
+  if (r >= 235 && g >= 160 && g <= 228 && b >= 130 && b <= 190 && r - b >= 45) return "road";
+  // Motorway A12 (#e892a2)
+  if (r >= 210 && g >= 115 && g <= 170 && b >= 135 && b <= 185 && r - g >= 50) return "road";
+  // Track / gravel road (#ac8331)
+  if (r >= 145 && r <= 195 && g >= 105 && g <= 155 && b >= 35 && b <= 85 && r - b >= 75) return "road";
+
+  // Meadow, forest, farmland, land (#cdebb0, #add19e, #eef0d5, #f2efe9)
+  return "offroad";
+}
+
+/**
+ * Find the closest real road point from an array of { x, y } coordinates.
+ */
+export function findNearestRoadPoint(x, y, roadPointsWorld) {
+  if (!Array.isArray(roadPointsWorld) || roadPointsWorld.length === 0) {
+    return { x, y };
+  }
+  let best = roadPointsWorld[0];
+  let bestD2 = Infinity;
+  for (let i = 0; i < roadPointsWorld.length; i += 1) {
+    const p = roadPointsWorld[i];
+    const dx = p.x - x;
+    const dy = p.y - y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      best = p;
+    }
+  }
+  return best;
+}
 
 const WATER_ZONES_WORLD = GTA_WATER_ZONES.map((z) => {
   const pos = latLngToWorld(z.lat, z.lng);

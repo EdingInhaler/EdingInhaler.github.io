@@ -8,15 +8,17 @@ import {
   GTA_VEHICLES,
   GTA_WATER_ZONES,
   TERFENS_BOUNDS,
+  classifyOsmPixel,
   createDefaultSave,
   distanceMeters,
+  findNearestRoadPoint,
   getLandmarkDef,
   getNearestDistrict,
   getTileBoundsForViewport,
   getVehicleDef,
   isPointInWater,
+  latLngToMercatorPx,
   latLngToWorld,
-  resolveLandmarkCollisions,
   sanitizeSave,
   stepVehiclePhysics,
   worldToLatLng
@@ -177,41 +179,102 @@ function createSoundEngine() {
 }
 
 /* ==================== OSM Tile Cache ==================== */
+const SAMPLE_OFFSETS = [
+  [0, 0],
+  [-2, 0],
+  [2, 0],
+  [0, -2],
+  [0, 2],
+  [-4, 0],
+  [4, 0],
+  [0, -4],
+  [0, 4]
+];
+
 function createTileCache() {
   const map = new Map();
+  let offCanvas = null;
+  let offCtx = null;
+  if (typeof document !== "undefined") {
+    offCanvas = document.createElement("canvas");
+    offCanvas.width = 256;
+    offCanvas.height = 256;
+    offCtx = offCanvas.getContext("2d", { willReadFrequently: true });
+  }
 
   const touch = (key, entry) => {
     map.delete(key);
     map.set(key, entry);
   };
 
-  return {
-    get(z, tx, ty) {
-      const key = `${z}/${tx}/${ty}`;
-      const existing = map.get(key);
-      if (existing) {
-        touch(key, existing);
-        return existing;
-      }
-      if (map.size >= MAX_TILES_CACHE) {
-        const oldestKey = map.keys().next().value;
-        if (oldestKey !== undefined) map.delete(oldestKey);
-      }
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.referrerPolicy = "strict-origin-when-cross-origin";
-      const entry = { img, loaded: false, failed: false };
-      img.onload = () => {
-        entry.loaded = true;
-      };
-      img.onerror = () => {
-        entry.failed = true;
-      };
-      img.src = `https://tile.openstreetmap.org/${z}/${tx}/${ty}.png`;
-      map.set(key, entry);
-      return entry;
+  const get = (z, tx, ty) => {
+    const key = `${z}/${tx}/${ty}`;
+    const existing = map.get(key);
+    if (existing) {
+      touch(key, existing);
+      return existing;
     }
+    if (map.size >= MAX_TILES_CACHE) {
+      const oldestKey = map.keys().next().value;
+      if (oldestKey !== undefined) map.delete(oldestKey);
+    }
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.referrerPolicy = "strict-origin-when-cross-origin";
+    const entry = { img, loaded: false, failed: false, pixels: null };
+    img.onload = () => {
+      entry.loaded = true;
+      if (z === 17 && offCtx) {
+        try {
+          offCtx.clearRect(0, 0, 256, 256);
+          offCtx.drawImage(img, 0, 0);
+          entry.pixels = offCtx.getImageData(0, 0, 256, 256).data;
+        } catch {
+          entry.pixels = null;
+        }
+      }
+    };
+    img.onerror = () => {
+      entry.failed = true;
+    };
+    img.src = `https://tile.openstreetmap.org/${z}/${tx}/${ty}.png`;
+    map.set(key, entry);
+    return entry;
   };
+
+  const sampleSurface = (wx, wy) => {
+    const ll = worldToLatLng(wx, wy);
+    const { px, py } = latLngToMercatorPx(ll.lat, ll.lng, 17);
+    const tx = Math.floor(px / 256);
+    const ty = Math.floor(py / 256);
+    const entry = get(17, tx, ty);
+    if (!entry || !entry.pixels) return "unknown";
+
+    const data = entry.pixels;
+    const baseX = Math.floor(px - tx * 256);
+    const baseY = Math.floor(py - ty * 256);
+    let centerType = "offroad";
+    let outerRoad = false;
+
+    for (let i = 0; i < SAMPLE_OFFSETS.length; i += 1) {
+      const sx = Math.max(0, Math.min(255, baseX + SAMPLE_OFFSETS[i][0]));
+      const sy = Math.max(0, Math.min(255, baseY + SAMPLE_OFFSETS[i][1]));
+      const idx = (sy * 256 + sx) * 4;
+      const cls = classifyOsmPixel(data[idx], data[idx + 1], data[idx + 2]);
+      if (i === 0) centerType = cls;
+      if (i <= 4) {
+        if (cls === "road") return "road";
+      } else if (cls === "road") {
+        outerRoad = true;
+      }
+    }
+
+    if (centerType === "water" || centerType === "building") return centerType;
+    if (outerRoad) return "road";
+    return "offroad";
+  };
+
+  return { get, sampleSurface };
 }
 
 /* ==================== Save Storage ==================== */
@@ -269,6 +332,7 @@ function initGrandTheftTerfens() {
   const hudNitroBarEl = document.getElementById("gta-hud-nitro-bar");
 
   const phoneBtn = document.getElementById("gta-phone-btn");
+  const roadBtn = document.getElementById("gta-road-btn");
   const timeBtn = document.getElementById("gta-time-btn");
   const soundBtn = document.getElementById("gta-sound-btn");
   const fsBtn = document.getElementById("gta-fs-btn");
@@ -490,6 +554,33 @@ function initGrandTheftTerfens() {
     }
   };
 
+  const sampleWorldSurface = (wx, wy) => {
+    const surf = tiles.sampleSurface(wx, wy);
+    if (surf === "road") return "road";
+    if (isPointInWater(wx, wy)) return "water";
+    return surf;
+  };
+
+  const snapToNearestRoad = () => {
+    const pt = findNearestRoadPoint(player.x, player.y, roadPointsWorld);
+    if (player.vehicle) {
+      player.vehicle.x = pt.x;
+      player.vehicle.y = pt.y;
+      player.vehicle.vx = 0;
+      player.vehicle.vy = 0;
+      player.vehicle.speed = 0;
+      player.vehicle.z = 0;
+      player.vehicle.vz = 0;
+      player.vehicle.jumpStart = null;
+    }
+    player.x = pt.x;
+    player.y = pt.y;
+    player.speed = 0;
+    cam.x = pt.x;
+    cam.y = pt.y;
+    showToast("Zurück auf der Straße", 1.8);
+  };
+
   const seedWorldVehicles = () => {
     vehicles.length = 0;
 
@@ -497,14 +588,14 @@ function initGrandTheftTerfens() {
       if (!def.spawnLandmarkId) continue;
       const lm = landmarksWorld.find((l) => l.id === def.spawnLandmarkId);
       if (!lm) continue;
-      const offsetX = lm.widthM / 2 + 12;
-      const offsetY = lm.heightM / 2 + 8;
-      makeVehicle(def.id, lm.x + offsetX, lm.y + offsetY, 0, {
+      const roadPt = findNearestRoadPoint(lm.x, lm.y, roadPointsWorld);
+      makeVehicle(def.id, roadPt.x, roadPt.y, 0, {
         isParkedSignature: true
       });
     }
 
-    const starter = makeVehicle("sport", startPos.x + 22, startPos.y + 18, 0, {
+    const startRoad = findNearestRoadPoint(startPos.x + 8, startPos.y + 8, roadPointsWorld);
+    const starter = makeVehicle("sport", startRoad.x, startRoad.y, 0, {
       color: "#1ea87a",
       isParkedSignature: true
     });
@@ -512,6 +603,8 @@ function initGrandTheftTerfens() {
     player.x = starter.x;
     player.y = starter.y;
     player.angle = starter.angle;
+    cam.x = starter.x;
+    cam.y = starter.y;
 
     const aiTypes = ["traktor", "moped", "sport", "vvtbus", "besilkw", "buggy"];
     for (let i = 0; i < 16; i += 1) {
@@ -578,8 +671,9 @@ function initGrandTheftTerfens() {
   };
 
   const respawnAtDorfplatz = (spawnCar = false) => {
-    const rx = startPos.x + 22;
-    const ry = startPos.y + 18;
+    const roadPt = findNearestRoadPoint(startPos.x + 8, startPos.y + 8, roadPointsWorld);
+    const rx = roadPt.x;
+    const ry = roadPt.y;
     player.vehicle = null;
     player.x = rx;
     player.y = ry;
@@ -613,16 +707,23 @@ function initGrandTheftTerfens() {
     const first = def.steps[0];
     if (first && distanceMeters({ x: player.x, y: player.y }, latLngToWorld(first.lat, first.lng)) > 550) {
       const w = latLngToWorld(first.lat, first.lng);
-      const tx = w.x + 20;
-      const ty = w.y + 16;
+      const roadPt = findNearestRoadPoint(w.x, w.y, roadPointsWorld);
+      const tx = roadPt.x;
+      const ty = roadPt.y;
       if (player.vehicle) {
         player.vehicle.x = tx;
         player.vehicle.y = ty;
         player.vehicle.vx = 0;
         player.vehicle.vy = 0;
+        player.vehicle.speed = 0;
+        player.vehicle.z = 0;
+        player.vehicle.vz = 0;
+        player.vehicle.jumpStart = null;
       }
       player.x = tx;
       player.y = ty;
+      cam.x = tx;
+      cam.y = ty;
     }
     sound.playMissionStart();
     showToast(`MISSION: ${def.title}`, 2.8);
@@ -687,8 +788,9 @@ function initGrandTheftTerfens() {
   const fastTravelTo = (landmarkId) => {
     const lm = landmarksWorld.find((l) => l.id === landmarkId);
     if (!lm) return;
-    const tx = lm.x + lm.widthM / 2 + 12;
-    const ty = lm.y + lm.heightM / 2 + 8;
+    const roadPt = findNearestRoadPoint(lm.x, lm.y, roadPointsWorld);
+    const tx = roadPt.x;
+    const ty = roadPt.y;
     if (player.vehicle) {
       player.vehicle.x = tx;
       player.vehicle.y = ty;
@@ -697,6 +799,7 @@ function initGrandTheftTerfens() {
       player.vehicle.speed = 0;
       player.vehicle.z = 0;
       player.vehicle.vz = 0;
+      player.vehicle.jumpStart = null;
     }
     player.x = tx;
     player.y = ty;
@@ -719,12 +822,13 @@ function initGrandTheftTerfens() {
       persistSave(save);
       updateIntroStats();
     }
-    const sx = player.x + Math.cos(player.angle + 0.8) * 6;
-    const sy = player.y + Math.sin(player.angle + 0.8) * 6;
-    const v = makeVehicle(def.id, sx, sy, player.angle, { isParkedSignature: true });
+    const roadPt = findNearestRoadPoint(player.x, player.y, roadPointsWorld);
+    const v = makeVehicle(def.id, roadPt.x, roadPt.y, player.angle, { isParkedSignature: true });
     player.vehicle = v;
     player.x = v.x;
     player.y = v.y;
+    cam.x = v.x;
+    cam.y = v.y;
     sound.playMissionStart();
     closePhone();
     showToast(`${def.name} bereit!`, 2);
@@ -1012,7 +1116,8 @@ function initGrandTheftTerfens() {
       if (seen.has(key)) continue;
       seen.add(key);
       const pos = latLngToWorld(first.lat, first.lng);
-      beacons.push({ mission: m, x: pos.x + 20, y: pos.y + 18, radiusM: 22 });
+      const roadPt = findNearestRoadPoint(pos.x, pos.y, roadPointsWorld);
+      beacons.push({ mission: m, x: roadPt.x, y: roadPt.y, radiusM: 22 });
     }
     return beacons;
   };
@@ -1036,6 +1141,8 @@ function initGrandTheftTerfens() {
     // Player movement
     if (player.vehicle) {
       const v = player.vehicle;
+      const oldX = v.x;
+      const oldY = v.y;
       const canBoost = input.boost && v.nitro > 2 && input.throttle > 0.05;
       stepVehiclePhysics(v, { ...input, boost: canBoost }, dt);
 
@@ -1070,12 +1177,57 @@ function initGrandTheftTerfens() {
           }
         }
       } else {
-        // Landmark solid collision when on ground
-        const col = resolveLandmarkCollisions(v, landmarksWorld, v.def.widthM * 0.65);
-        if (col.hit && col.impactSpeed > 8.5) {
-          sound.playCrash();
-          spawnParticles(v.x, v.y, "#f6c453", 6, 5);
-          v.hp = Math.max(0, v.hp - Math.round(col.impactSpeed * 0.65));
+        // Real-world OSM road-only driving & building/water collision
+        const surf = sampleWorldSurface(v.x, v.y);
+        if (surf !== "road" && surf !== "unknown") {
+          const oldSurf = sampleWorldSurface(oldX, oldY);
+          if (oldSurf === "road") {
+            if (sampleWorldSurface(v.x, oldY) === "road") {
+              v.y = oldY;
+              v.vy *= -0.15;
+            } else if (sampleWorldSurface(oldX, v.y) === "road") {
+              v.x = oldX;
+              v.vx *= -0.15;
+            } else {
+              const impact = v.speed;
+              v.x = oldX;
+              v.y = oldY;
+              v.vx *= -0.25;
+              v.vy *= -0.25;
+              if (surf === "building" && impact > 8) {
+                sound.playCrash();
+                spawnParticles(v.x, v.y, "#f6c453", 6, 5);
+                v.hp = Math.max(0, v.hp - Math.round(impact * 0.55));
+              } else if (surf === "water") {
+                spawnParticles(v.x, v.y, "#38bdf8", 3, 4);
+              }
+            }
+            v.speed = Math.hypot(v.vx, v.vy);
+          } else if (surf === "building") {
+            const impact = v.speed;
+            v.x = oldX;
+            v.y = oldY;
+            v.vx *= -0.3;
+            v.vy *= -0.3;
+            v.speed = Math.hypot(v.vx, v.vy);
+            if (impact > 8) {
+              sound.playCrash();
+              spawnParticles(v.x, v.y, "#f6c453", 6, 5);
+              v.hp = Math.max(0, v.hp - Math.round(impact * 0.55));
+            }
+          } else if (surf === "water") {
+            v.vx *= Math.pow(0.18, dt);
+            v.vy *= Math.pow(0.18, dt);
+            v.speed = Math.hypot(v.vx, v.vy);
+            if (v.speed > 3 && Math.random() < 0.6) {
+              spawnParticles(v.x, v.y, "#38bdf8", 2, 4);
+            }
+          } else {
+            // Soft offroad drag (e.g. after landing a stunt jump) so player can return to asphalt or press R
+            v.vx *= Math.pow(0.2, dt);
+            v.vy *= Math.pow(0.2, dt);
+            v.speed = Math.hypot(v.vx, v.vy);
+          }
         }
         // Check stunt ramps
         const kmhNow = v.speed * 3.6;
@@ -1090,15 +1242,6 @@ function initGrandTheftTerfens() {
               break;
             }
           }
-        }
-      }
-
-      // Water drag & splashes
-      if (v.z <= 0.1 && isPointInWater(v.x, v.y)) {
-        v.vx *= Math.pow(0.18, dt);
-        v.vy *= Math.pow(0.18, dt);
-        if (v.speed > 3 && Math.random() < 0.6) {
-          spawnParticles(v.x, v.y, "#38bdf8", 2, 4);
         }
       }
 
@@ -1176,21 +1319,33 @@ function initGrandTheftTerfens() {
         mx += touchState.joyX;
         my += touchState.joyY;
       }
+      const footOldX = player.x;
+      const footOldY = player.y;
       const len = Math.hypot(mx, my);
       if (len > 0.1) {
         const nx = mx / Math.max(1, len);
         const ny = my / Math.max(1, len);
-        const inWater = isPointInWater(player.x, player.y);
-        const spd = (input.boost ? player.onFootSpeed * 1.45 : player.onFootSpeed) * (inWater ? 0.55 : 1);
+        const spd = input.boost ? player.onFootSpeed * 1.45 : player.onFootSpeed;
         player.x += nx * spd * dt;
         player.y += ny * spd * dt;
+        const surf = sampleWorldSurface(player.x, player.y);
+        if (surf === "building" || surf === "water") {
+          const sxSurf = sampleWorldSurface(player.x, footOldY);
+          const sySurf = sampleWorldSurface(footOldX, player.y);
+          if (sxSurf !== "building" && sxSurf !== "water") {
+            player.y = footOldY;
+          } else if (sySurf !== "building" && sySurf !== "water") {
+            player.x = footOldX;
+          } else {
+            player.x = footOldX;
+            player.y = footOldY;
+          }
+        }
         player.angle = Math.atan2(ny, nx);
-        player.speed = spd;
-        if (inWater && Math.random() < 0.35) spawnParticles(player.x, player.y, "#38bdf8", 1, 2);
+        player.speed = Math.hypot(player.x - footOldX, player.y - footOldY) / Math.max(0.001, dt);
       } else {
         player.speed = 0;
       }
-      resolveLandmarkCollisions(player, landmarksWorld, 1.3);
       player.x = Math.max(worldMin.x, Math.min(worldMax.x, player.x));
       player.y = Math.max(worldMin.y, Math.min(worldMax.y, player.y));
       sound.updateEngine(false, 0, false);
@@ -1262,6 +1417,8 @@ function initGrandTheftTerfens() {
     let nearestPoliceDist = Infinity;
     for (const v of vehicles) {
       if (v === player.vehicle || !v.isAI) continue;
+      const aiOldX = v.x;
+      const aiOldY = v.y;
 
       if (v.isPolice && wantedStars > 0) {
         const dx = player.x - v.x;
@@ -1274,6 +1431,13 @@ function initGrandTheftTerfens() {
         while (diff < -Math.PI) diff += Math.PI * 2;
         const steer = Math.max(-1, Math.min(1, diff * 2.2));
         stepVehiclePhysics(v, { throttle: d > 8 ? 0.92 : 0.25, steer, drift: Math.abs(diff) > 1.1, boost: d > 70 }, dt);
+        const ps = sampleWorldSurface(v.x, v.y);
+        if (ps === "building" || ps === "water") {
+          v.x = aiOldX;
+          v.y = aiOldY;
+          v.vx *= -0.3;
+          v.vy *= -0.3;
+        }
         v.sirenOn = true;
       } else {
         if (!v.aiTarget || Math.hypot(v.aiTarget.x - v.x, v.aiTarget.y - v.y) < 16) {
@@ -1285,6 +1449,22 @@ function initGrandTheftTerfens() {
         while (diff < -Math.PI) diff += Math.PI * 2;
         const steer = Math.max(-1, Math.min(1, diff * 1.8));
         stepVehiclePhysics(v, { throttle: Math.abs(diff) > 1.2 ? 0.2 : 0.48, steer, drift: false, boost: false }, dt);
+        const aiSurf = sampleWorldSurface(v.x, v.y);
+        if (aiSurf !== "road" && aiSurf !== "unknown") {
+          if (sampleWorldSurface(v.x, aiOldY) === "road") {
+            v.y = aiOldY;
+            v.vy *= -0.2;
+          } else if (sampleWorldSurface(aiOldX, v.y) === "road") {
+            v.x = aiOldX;
+            v.vx *= -0.2;
+          } else {
+            v.x = aiOldX;
+            v.y = aiOldY;
+            v.vx *= -0.25;
+            v.vy *= -0.25;
+            v.aiTarget = pickNearbyRoadPoint(aiOldX, aiOldY, 40, 240);
+          }
+        }
       }
 
       if (player.vehicle && player.vehicle.z <= 1.2) {
@@ -1701,13 +1881,11 @@ function initGrandTheftTerfens() {
       ctx.restore();
     }
 
-    // 7. Landmarks (2.5D roof offset buildings)
+    // 7. Landmarks (floating real-map pins so actual OSM buildings remain visible)
     for (const lm of landmarksWorld) {
       const sx = (lm.x - cam.x) * cam.pxPerMeter + viewW / 2;
       const sy = (lm.y - cam.y) * cam.pxPerMeter + viewH / 2;
-      const bw = lm.widthM * cam.pxPerMeter;
-      const bh = lm.heightM * cam.pxPerMeter;
-      if (sx < -bw - 80 || sx > viewW + bw + 80 || sy < -bh - 80 || sy > viewH + bh + 80) continue;
+      if (sx < -120 || sx > viewW + 120 || sy < -120 || sy > viewH + 120) continue;
 
       if (lm.isGarage) {
         const pulse = 0.45 + 0.25 * Math.sin(simTime * 4);
@@ -1718,25 +1896,30 @@ function initGrandTheftTerfens() {
         ctx.stroke();
       }
 
-      ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
-      ctx.fillRect(sx - bw / 2 + 8, sy - bh / 2 + 10, bw, bh);
+      // Ground pin dot
       ctx.fillStyle = lm.color;
-      ctx.fillRect(sx - bw / 2, sy - bh / 2, bw, bh);
-      ctx.fillStyle = lm.roofColor;
-      ctx.strokeStyle = "rgba(255,255,255,0.4)";
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(sx - bw / 2 - 4, sy - bh / 2 - 6, bw, bh);
-      ctx.strokeRect(sx - bw / 2 - 4, sy - bh / 2 - 6, bw, bh);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
 
+      // Floating map badge
       ctx.font = "700 11px Plus Jakarta Sans, sans-serif";
       const label = `${lm.icon} ${lm.shortName}`;
       const tw = ctx.measureText(label).width;
-      ctx.fillStyle = "rgba(12, 18, 15, 0.85)";
+      const bx = sx - tw / 2 - 8;
+      const by = sy - 30;
+      ctx.fillStyle = "rgba(12, 18, 15, 0.88)";
+      ctx.strokeStyle = lm.isGarage ? "#f6c453" : "rgba(255, 255, 255, 0.28)";
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
-      ctx.roundRect(sx - tw / 2 - 7, sy - bh / 2 - 28, tw + 14, 19, 9);
+      ctx.roundRect(bx, by, tw + 16, 20, 10);
       ctx.fill();
+      ctx.stroke();
       ctx.fillStyle = "#f4f7f5";
-      ctx.fillText(label, sx - tw / 2, sy - bh / 2 - 14.5);
+      ctx.fillText(label, sx - tw / 2, by + 13.8);
     }
 
     // 8. Golden acorns
@@ -2047,6 +2230,7 @@ function initGrandTheftTerfens() {
   fsStartBtn?.addEventListener("click", () => startGame(true));
   exitBtn?.addEventListener("click", stopGame);
   phoneBtn?.addEventListener("click", () => openPhone());
+  roadBtn?.addEventListener("click", snapToNearestRoad);
   phoneCloseBtn?.addEventListener("click", closePhone);
   missionAbortBtn?.addEventListener("click", () => failMission("Abgebrochen"));
 
@@ -2086,6 +2270,7 @@ function initGrandTheftTerfens() {
     if (ev.repeat) return;
     if (ev.code === "KeyE") handleInteract();
     if (ev.code === "KeyH") triggerHorn();
+    if (ev.code === "KeyR") snapToNearestRoad();
     if (ev.code === "KeyM" || ev.code === "Tab") {
       ev.preventDefault();
       if (phoneModalEl && !phoneModalEl.hidden) closePhone();
