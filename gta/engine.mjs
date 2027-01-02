@@ -1004,6 +1004,295 @@ export function extractBuildingsFromOsmPixels(rgbaData, tileMinX, tileMinY, size
   return buildings;
 }
 
+function closestPointOnSegment(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const l2 = dx * dx + dy * dy;
+  if (l2 < 1e-8) return { x: x1, y: y1, t: 0 };
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
+  return { x: x1 + t * dx, y: y1 + t * dy, t };
+}
+
+function pointInPolygon(px, py, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], yi = pts[i][1];
+    const xj = pts[j][0], yj = pts[j][1];
+    const intersect = (yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * Index compact [pts, h, rh, style] building polygons into a fast spatial hash grid.
+ * Precomputes centroid Zoom-17 tile (tx17, ty17) for batched satellite-textured 3D roof rendering.
+ */
+export function buildBuildingGrid(rawBuildings, cellSize = 64) {
+  const list = [];
+  const grid = new Map();
+  const tiles = new Map();
+  if (!Array.isArray(rawBuildings)) return { list, grid, tiles, cellSize };
+
+  for (let i = 0; i < rawBuildings.length; i += 1) {
+    const rec = rawBuildings[i];
+    if (!Array.isArray(rec) || !Array.isArray(rec[0]) || rec[0].length < 3) continue;
+    const pts = rec[0];
+    const h = Number(rec[1]) || 5.8;
+    const rh = Number(rec[2]) || 0;
+    const style = Number(rec[3]) || 0;
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    let sumX = 0, sumY = 0;
+    for (let j = 0; j < pts.length; j += 1) {
+      const px = pts[j][0];
+      const py = pts[j][1];
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+      sumX += px;
+      sumY += py;
+    }
+    const cx = sumX / pts.length;
+    const cy = sumY / pts.length;
+    const ll = worldToLatLng(cx, cy);
+    const mpx = latLngToMercatorPx(ll.lat, ll.lng, 17);
+    const tx17 = Math.floor(mpx.px / 256);
+    const ty17 = Math.floor(mpx.py / 256);
+
+    const b = { id: i, pts, h, rh, style, cx, cy, minX, maxX, minY, maxY, tx17, ty17 };
+    list.push(b);
+
+    const tKey = `${tx17}/${ty17}`;
+    let bucket = tiles.get(tKey);
+    if (!bucket) {
+      bucket = { tx: tx17, ty: ty17, cx, cy, buildings: [] };
+      tiles.set(tKey, bucket);
+    }
+    bucket.buildings.push(b);
+
+    const gx0 = Math.floor(minX / cellSize);
+    const gx1 = Math.floor(maxX / cellSize);
+    const gy0 = Math.floor(minY / cellSize);
+    const gy1 = Math.floor(maxY / cellSize);
+    for (let gy = gy0; gy <= gy1; gy += 1) {
+      for (let gx = gx0; gx <= gx1; gx += 1) {
+        const key = `${gx},${gy}`;
+        let cell = grid.get(key);
+        if (!cell) {
+          cell = [];
+          grid.set(key, cell);
+        }
+        cell.push(b);
+      }
+    }
+  }
+
+  return { list, grid, tiles, cellSize };
+}
+
+/**
+ * Exact geometric circle-vs-polygon building collision with smooth tangential wall sliding.
+ * Assumes CCW winding in (x, y) where outward normal of edge (p0 -> p1) is (dy, -dx)/len.
+ */
+export function resolveRealBuildingsCollision(entity, buildingGrid, radiusM = 2.0) {
+  if (!buildingGrid || !buildingGrid.grid || buildingGrid.grid.size === 0) {
+    return { hit: false, impactSpeed: 0 };
+  }
+  const { grid, cellSize } = buildingGrid;
+  const r = Math.max(0.2, Number(radiusM) || 2.0);
+  const gx0 = Math.floor((entity.x - r) / cellSize);
+  const gx1 = Math.floor((entity.x + r) / cellSize);
+  const gy0 = Math.floor((entity.y - r) / cellSize);
+  const gy1 = Math.floor((entity.y + r) / cellSize);
+
+  const seen = new Set();
+  let hit = false;
+  let impactSpeed = 0;
+
+  for (let gy = gy0; gy <= gy1; gy += 1) {
+    for (let gx = gx0; gx <= gx1; gx += 1) {
+      const cell = grid.get(`${gx},${gy}`);
+      if (!cell) continue;
+      for (let ci = 0; ci < cell.length; ci += 1) {
+        const b = cell[ci];
+        if (seen.has(b.id)) continue;
+        seen.add(b.id);
+
+        if (
+          entity.x + r < b.minX ||
+          entity.x - r > b.maxX ||
+          entity.y + r < b.minY ||
+          entity.y - r > b.maxY
+        ) {
+          continue;
+        }
+
+        const pts = b.pts;
+        const n = pts.length;
+        const inside = pointInPolygon(entity.x, entity.y, pts);
+
+        let bestDistSq = Infinity;
+        let bestCx = entity.x;
+        let bestCy = entity.y;
+        let bestNx = 0;
+        let bestNy = -1;
+
+        for (let i = 0; i < n; i += 1) {
+          const p0 = pts[i];
+          const p1 = pts[(i + 1) % n];
+          const cp = closestPointOnSegment(entity.x, entity.y, p0[0], p0[1], p1[0], p1[1]);
+          const dx = entity.x - cp.x;
+          const dy = entity.y - cp.y;
+          const dSq = dx * dx + dy * dy;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            bestCx = cp.x;
+            bestCy = cp.y;
+            const ex = p1[0] - p0[0];
+            const ey = p1[1] - p0[1];
+            const el = Math.hypot(ex, ey) || 1;
+            bestNx = ey / el;
+            bestNy = -ex / el;
+          }
+        }
+
+        const dist = Math.sqrt(bestDistSq);
+        if (!inside && dist >= r) continue;
+
+        hit = true;
+        let nx = bestNx;
+        let ny = bestNy;
+        if (inside && dist > 1e-4) {
+          nx = (bestCx - entity.x) / dist;
+          ny = (bestCy - entity.y) / dist;
+        } else if (!inside && dist > 1e-4) {
+          nx = (entity.x - bestCx) / dist;
+          ny = (entity.y - bestCy) / dist;
+        }
+        const push = (inside ? dist + r : r - dist) + 0.05;
+        entity.x += nx * push;
+        entity.y += ny * push;
+
+        if (typeof entity.vx === "number" && typeof entity.vy === "number") {
+          const vn = entity.vx * nx + entity.vy * ny;
+          if (vn < 0) {
+            impactSpeed = Math.max(impactSpeed, Math.abs(vn));
+            // Tangential slide: remove inward component (tiny bounce 0.15), keep 92% tangential glide!
+            const tx = -ny;
+            const ty = nx;
+            const vt = entity.vx * tx + entity.vy * ty;
+            const bounce = Math.abs(vn) * 0.15;
+            entity.vx = tx * vt * 0.92 + nx * bounce;
+            entity.vy = ty * vt * 0.92 + ny * bounce;
+          }
+        }
+      }
+    }
+  }
+
+  return { hit, impactSpeed };
+}
+
+/**
+ * Index compact [halfWidth, pts] road polylines into a spatial hash grid for fast lookup & snapping.
+ */
+export function buildRoadGrid(rawRoads, cellSize = 64) {
+  const segments = [];
+  const grid = new Map();
+  if (!Array.isArray(rawRoads)) return { segments, grid, cellSize };
+
+  for (let i = 0; i < rawRoads.length; i += 1) {
+    const rec = rawRoads[i];
+    if (!Array.isArray(rec) || !Array.isArray(rec[1]) || rec[1].length < 2) continue;
+    const hw = Number(rec[0]) || 4.8;
+    const pts = rec[1];
+    for (let j = 0; j < pts.length - 1; j += 1) {
+      const x1 = pts[j][0];
+      const y1 = pts[j][1];
+      const x2 = pts[j + 1][0];
+      const y2 = pts[j + 1][1];
+      const seg = { x1, y1, x2, y2, hw };
+      segments.push(seg);
+
+      const pad = hw + 3;
+      const gx0 = Math.floor((Math.min(x1, x2) - pad) / cellSize);
+      const gx1 = Math.floor((Math.max(x1, x2) + pad) / cellSize);
+      const gy0 = Math.floor((Math.min(y1, y2) - pad) / cellSize);
+      const gy1 = Math.floor((Math.max(y1, y2) + pad) / cellSize);
+      for (let gy = gy0; gy <= gy1; gy += 1) {
+        for (let gx = gx0; gx <= gx1; gx += 1) {
+          const key = `${gx},${gy}`;
+          let cell = grid.get(key);
+          if (!cell) {
+            cell = [];
+            grid.set(key, cell);
+          }
+          cell.push(seg);
+        }
+      }
+    }
+  }
+
+  return { segments, grid, cellSize };
+}
+
+/**
+ * Fast spatial check whether (x, y) lies on any real Terfens vector road (+ margin).
+ */
+export function isPointOnRealRoad(x, y, roadGrid, marginM = 2.5) {
+  if (!roadGrid || !roadGrid.segments || roadGrid.segments.length === 0) return true;
+  const { grid, cellSize } = roadGrid;
+  const gx = Math.floor(x / cellSize);
+  const gy = Math.floor(y / cellSize);
+
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const cell = grid.get(`${gx + dx},${gy + dy}`);
+      if (!cell) continue;
+      for (let i = 0; i < cell.length; i += 1) {
+        const s = cell[i];
+        const cp = closestPointOnSegment(x, y, s.x1, s.y1, s.x2, s.y2);
+        const maxD = s.hw + marginM;
+        const ddx = x - cp.x;
+        const ddy = y - cp.y;
+        if (ddx * ddx + ddy * ddy <= maxD * maxD) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Find the exact closest point and tangent heading on the nearest real vector road segment.
+ */
+export function findNearestRoadSegmentPoint(x, y, roadGrid, fallbackPoints = []) {
+  if (!roadGrid || !roadGrid.segments || roadGrid.segments.length === 0) {
+    const pt = findNearestRoadPoint(x, y, fallbackPoints);
+    return { x: pt.x, y: pt.y, angle: 0 };
+  }
+  const segs = roadGrid.segments;
+  let bestD2 = Infinity;
+  let bestX = x;
+  let bestY = y;
+  let bestAng = 0;
+  for (let i = 0; i < segs.length; i += 1) {
+    const s = segs[i];
+    const cp = closestPointOnSegment(x, y, s.x1, s.y1, s.x2, s.y2);
+    const dx = x - cp.x;
+    const dy = y - cp.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      bestX = cp.x;
+      bestY = cp.y;
+      bestAng = Math.atan2(s.y2 - s.y1, s.x2 - s.x1);
+    }
+  }
+  return { x: bestX, y: bestY, angle: bestAng };
+}
+
 const WATER_ZONES_WORLD = GTA_WATER_ZONES.map((z) => {
   const pos = latLngToWorld(z.lat, z.lng);
   return { ...z, x: pos.x, y: pos.y };

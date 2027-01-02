@@ -7,7 +7,7 @@
  *   For heading `angle`: forward = (cos(angle), 0, sin(angle)), right = (-sin(angle), 0, cos(angle)).
  */
 
-import { getTileCoordsForWorldRadius } from "./engine.mjs";
+import { getTileCoordsForWorldRadius, latLngToMercatorPx, worldToLatLng } from "./engine.mjs";
 
 export const CAMERA_MODES = ["chase", "hood", "bird"];
 export const CAMERA_LABELS = {
@@ -368,6 +368,117 @@ const SOLID_FS = `
   }
 `;
 
+const ROOF_VS = `
+  attribute vec3 aPos;
+  attribute vec3 aNorm;
+  attribute vec2 aUv;
+  uniform mat4 uViewProj;
+  varying vec3 vNorm;
+  varying vec2 vUv;
+  varying vec3 vWorldPos;
+  void main() {
+    vWorldPos = aPos;
+    vNorm = aNorm;
+    vUv = aUv;
+    gl_Position = uViewProj * vec4(aPos, 1.0);
+  }
+`;
+
+const ROOF_FS = `
+  precision mediump float;
+  uniform sampler2D uTex;
+  uniform vec3 uSunDir;
+  uniform vec3 uSunColor;
+  uniform vec3 uAmbient;
+  uniform vec3 uFogColor;
+  uniform float uFogStart;
+  uniform float uFogEnd;
+  uniform vec3 uCamPos;
+  varying vec3 vNorm;
+  varying vec2 vUv;
+  varying vec3 vWorldPos;
+  void main() {
+    vec3 tex = texture2D(uTex, vUv).rgb;
+    vec3 n = normalize(vNorm);
+    float ndl = max(0.0, dot(n, normalize(uSunDir)));
+    float hemi = 0.5 + 0.5 * n.y;
+    vec3 col = tex * (uAmbient * mix(0.75, 1.15, hemi) + uSunColor * ndl * 0.72);
+    float d = length(vWorldPos.xz - uCamPos.xz);
+    float fog = clamp((d - uFogStart) / max(1.0, uFogEnd - uFogStart), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFogColor, fog), 1.0);
+  }
+`;
+
+const WALL_VS = `
+  attribute vec3 aPos;
+  attribute vec3 aNorm;
+  attribute vec3 aColor;
+  attribute vec2 aWallCoord;
+  uniform mat4 uViewProj;
+  varying vec3 vNorm;
+  varying vec3 vColor;
+  varying vec2 vWallCoord;
+  varying vec3 vWorldPos;
+  void main() {
+    vWorldPos = aPos;
+    vNorm = aNorm;
+    vColor = aColor;
+    vWallCoord = aWallCoord;
+    gl_Position = uViewProj * vec4(aPos, 1.0);
+  }
+`;
+
+const WALL_FS = `
+  precision mediump float;
+  uniform vec3 uSunDir;
+  uniform vec3 uSunColor;
+  uniform vec3 uAmbient;
+  uniform vec3 uFogColor;
+  uniform float uFogStart;
+  uniform float uFogEnd;
+  uniform vec3 uCamPos;
+  uniform float uNightFactor;
+  varying vec3 vNorm;
+  varying vec3 vColor;
+  varying vec2 vWallCoord;
+  varying vec3 vWorldPos;
+  void main() {
+    vec3 baseCol = vColor;
+    float u = vWallCoord.x;
+    float y = vWallCoord.y;
+    float emissive = 0.0;
+
+    // Darker stone plinth near ground
+    if (y < 0.75) {
+      baseCol *= 0.68;
+    } else if (y > 1.25 && y < 22.0) {
+      // Authentic Tyrolean procedural window grid
+      float cellU = floor(u / 3.2);
+      float cellY = floor((y - 1.1) / 3.0);
+      float fu = fract(u / 3.2);
+      float fy = fract((y - 1.1) / 3.0);
+      if (fu > 0.24 && fu < 0.76 && fy > 0.22 && fy < 0.76) {
+        float h = fract(sin(dot(vec2(cellU + vWorldPos.x * 0.03, cellY + vWorldPos.z * 0.03), vec2(12.9898, 78.233))) * 43758.5453);
+        if (uNightFactor > 0.2 && h > 0.42) {
+          baseCol = vec3(1.0, 0.85, 0.48);
+          emissive = uNightFactor * 0.92;
+        } else {
+          baseCol = mix(vec3(0.18, 0.26, 0.34), vec3(0.08, 0.11, 0.16), uNightFactor);
+        }
+      }
+    }
+
+    vec3 n = normalize(vNorm);
+    float ndl = max(0.0, dot(n, normalize(uSunDir)));
+    float hemi = 0.5 + 0.5 * n.y;
+    vec3 lit = baseCol * (uAmbient * mix(0.68, 1.12, hemi) + uSunColor * ndl * 0.85);
+    vec3 col = mix(lit, baseCol, emissive);
+    float d = length(vWorldPos.xz - uCamPos.xz);
+    float fog = clamp((d - uFogStart) / max(1.0, uFogEnd - uFogStart), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFogColor, fog), 1.0);
+  }
+`;
+
 function compileShader(gl, type, src) {
   const s = gl.createShader(type);
   gl.shaderSource(s, src);
@@ -412,9 +523,13 @@ export function createWebGLRenderer(canvas) {
 
   let groundProg;
   let solidProg;
+  let roofProg;
+  let wallProg;
   try {
     groundProg = createProgram(gl, GROUND_VS, GROUND_FS);
     solidProg = createProgram(gl, SOLID_VS, SOLID_FS);
+    roofProg = createProgram(gl, ROOF_VS, ROOF_FS);
+    wallProg = createProgram(gl, WALL_VS, WALL_FS);
   } catch {
     return null;
   }
@@ -446,6 +561,149 @@ export function createWebGLRenderer(canvas) {
     uFogStart: gl.getUniformLocation(solidProg, "uFogStart"),
     uFogEnd: gl.getUniformLocation(solidProg, "uFogEnd"),
     uCamPos: gl.getUniformLocation(solidProg, "uCamPos")
+  };
+
+  const rLoc = {
+    aPos: gl.getAttribLocation(roofProg, "aPos"),
+    aNorm: gl.getAttribLocation(roofProg, "aNorm"),
+    aUv: gl.getAttribLocation(roofProg, "aUv"),
+    uViewProj: gl.getUniformLocation(roofProg, "uViewProj"),
+    uTex: gl.getUniformLocation(roofProg, "uTex"),
+    uSunDir: gl.getUniformLocation(roofProg, "uSunDir"),
+    uSunColor: gl.getUniformLocation(roofProg, "uSunColor"),
+    uAmbient: gl.getUniformLocation(roofProg, "uAmbient"),
+    uFogColor: gl.getUniformLocation(roofProg, "uFogColor"),
+    uFogStart: gl.getUniformLocation(roofProg, "uFogStart"),
+    uFogEnd: gl.getUniformLocation(roofProg, "uFogEnd"),
+    uCamPos: gl.getUniformLocation(roofProg, "uCamPos")
+  };
+
+  const wLoc = {
+    aPos: gl.getAttribLocation(wallProg, "aPos"),
+    aNorm: gl.getAttribLocation(wallProg, "aNorm"),
+    aColor: gl.getAttribLocation(wallProg, "aColor"),
+    aWallCoord: gl.getAttribLocation(wallProg, "aWallCoord"),
+    uViewProj: gl.getUniformLocation(wallProg, "uViewProj"),
+    uSunDir: gl.getUniformLocation(wallProg, "uSunDir"),
+    uSunColor: gl.getUniformLocation(wallProg, "uSunColor"),
+    uAmbient: gl.getUniformLocation(wallProg, "uAmbient"),
+    uFogColor: gl.getUniformLocation(wallProg, "uFogColor"),
+    uFogStart: gl.getUniformLocation(wallProg, "uFogStart"),
+    uFogEnd: gl.getUniformLocation(wallProg, "uFogEnd"),
+    uCamPos: gl.getUniformLocation(wallProg, "uCamPos"),
+    uNightFactor: gl.getUniformLocation(wallProg, "uNightFactor")
+  };
+
+  const STYLE_WALL_RGB = [
+    [0.92, 0.89, 0.83], // 0: Tyrolean stucco
+    [0.82, 0.74, 0.62], // 1: farmhouse stucco/timber
+    [0.95, 0.94, 0.92], // 2: firehouse/public
+    [0.80, 0.82, 0.84], // 3: industrial/commercial
+    [0.95, 0.92, 0.86], // 4: church ivory
+    [0.78, 0.75, 0.70]  // 5: garage/shed
+  ];
+
+  // Static per-Zoom-17-tile GPU VBO cache for all real Terfens buildings
+  const tileMeshCache = new Map();
+  const buildTileBuildingBatch = (tx, ty, buildings, skipLm) => {
+    const wPos = [], wNorm = [], wCol = [], wCoord = [];
+    const rPos = [], rNorm = [], rUv = [];
+
+    const uvForWorld = (wx, wz) => {
+      const ll = worldToLatLng(wx, wz);
+      const px = latLngToMercatorPx(ll.lat, ll.lng, 17);
+      const u = Math.max(0.004, Math.min(0.996, (px.px - tx * 256) / 256));
+      const v = Math.max(0.004, Math.min(0.996, (px.py - ty * 256) / 256));
+      return [u, v];
+    };
+
+    for (let bi = 0; bi < buildings.length; bi += 1) {
+      const b = buildings[bi];
+      if (skipLm && Math.hypot(b.cx - skipLm.x, b.cy - skipLm.y) < 14) continue;
+      const pts = b.pts;
+      const n = pts.length;
+      if (n < 3) continue;
+      const h = b.h;
+      const rh = b.rh;
+      const col = STYLE_WALL_RGB[b.style] || STYLE_WALL_RGB[0];
+      const roofPeakY = h + rh;
+      const cUv = uvForWorld(b.cx, b.cy);
+
+      let uAccum = 0;
+      for (let i = 0; i < n; i += 1) {
+        const p0 = pts[i];
+        const p1 = pts[(i + 1) % n];
+        const dx = p1[0] - p0[0];
+        const dy = p1[1] - p0[1];
+        const len = Math.hypot(dx, dy);
+        if (len < 0.05) continue;
+
+        // Outward normal for CCW polygon in (+X East, +Y South)
+        const nx = dy / len;
+        const nz = -dx / len;
+
+        // Wall quad (2 triangles)
+        wPos.push(
+          p0[0], 0, p0[1],
+          p1[0], 0, p1[1],
+          p1[0], h, p1[1],
+          p0[0], 0, p0[1],
+          p1[0], h, p1[1],
+          p0[0], h, p0[1]
+        );
+        for (let k = 0; k < 6; k += 1) {
+          wNorm.push(nx, 0, nz);
+          wCol.push(col[0], col[1], col[2]);
+        }
+        wCoord.push(
+          uAccum, 0,
+          uAccum + len, 0,
+          uAccum + len, h,
+          uAccum, 0,
+          uAccum + len, h,
+          uAccum, h
+        );
+        uAccum += len;
+
+        // Hipped / pitched roof triangle fan mapped to REAL Basemap.at 30cm satellite photo!
+        const uv0 = uvForWorld(p0[0], p0[1]);
+        const uv1 = uvForWorld(p1[0], p1[1]);
+        let rnx = 0, rny = 1, rnz = 0;
+        if (rh > 0.1) {
+          const e1x = p1[0] - p0[0], e1y = 0, e1z = p1[1] - p0[1];
+          const e2x = b.cx - p0[0], e2y = rh, e2z = b.cy - p0[1];
+          rnx = e1y * e2z - e1z * e2y;
+          rny = e1z * e2x - e1x * e2z;
+          rnz = e1x * e2y - e1y * e2x;
+          if (rny < 0) { rnx = -rnx; rny = -rny; rnz = -rnz; }
+          const rl = Math.hypot(rnx, rny, rnz) || 1;
+          rnx /= rl; rny /= rl; rnz /= rl;
+        }
+        rPos.push(p0[0], h, p0[1], p1[0], h, p1[1], b.cx, roofPeakY, b.cy);
+        rNorm.push(rnx, rny, rnz, rnx, rny, rnz, rnx, rny, rnz);
+        rUv.push(uv0[0], uv0[1], uv1[0], uv1[1], cUv[0], cUv[1]);
+      }
+    }
+
+    const mkBuf = (arr) => {
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+      return buf;
+    };
+
+    const batch = {
+      wallCount: wPos.length / 3,
+      roofCount: rPos.length / 3,
+      wPos: wPos.length ? mkBuf(wPos) : null,
+      wNorm: wNorm.length ? mkBuf(wNorm) : null,
+      wCol: wCol.length ? mkBuf(wCol) : null,
+      wCoord: wCoord.length ? mkBuf(wCoord) : null,
+      rPos: rPos.length ? mkBuf(rPos) : null,
+      rNorm: rNorm.length ? mkBuf(rNorm) : null,
+      rUv: rUv.length ? mkBuf(rUv) : null
+    };
+    return batch;
   };
 
   const uploadMesh = (geo) => {
@@ -570,7 +828,7 @@ export function createWebGLRenderer(canvas) {
     drawSolid(mesh, modelMat, rgb, alpha, emissive);
   };
 
-  const drawLandmark3D = (lm, isNight, isDusk, simTime) => {
+  const drawLandmark3D = (lm, isNight, isDusk, simTime, hasRealBuildings = false) => {
     const winEmit = isNight ? 0.85 : isDusk ? 0.45 : 0;
     const winCol = isNight || isDusk ? [1.0, 0.86, 0.52] : [0.22, 0.34, 0.46];
     const baseWall = [0.91, 0.89, 0.84];
@@ -579,34 +837,32 @@ export function createWebGLRenderer(canvas) {
     const z = lm.y;
 
     if (lm.id === "kirche" || lm.id === "marialarch" || lm.id === "vomperbach") {
-      const roofCol = lm.id === "marialarch" ? [0.24, 0.46, 0.39] : redRoof;
-      // Nave
-      drawBox(x, 3.2, z, 0, 12, 6.4, 7.5, baseWall);
-      mat4FromHeading(x, 6.4, z, 0, 12.8, 3.2, 8.3, modelMat);
-      drawSolid(meshes.roof, modelMat, roofCol);
-      // Tall church tower & pointed spire
-      drawBox(x - 5.2, 7.5, z, 0, 3.6, 15, 3.6, baseWall);
-      mat4FromHeading(x - 5.2, 15, z, 0, 4.1, 8.5, 4.1, modelMat);
+      if (!hasRealBuildings) {
+        const roofCol = lm.id === "marialarch" ? [0.24, 0.46, 0.39] : redRoof;
+        drawBox(x, 3.2, z, 0, 12, 6.4, 7.5, baseWall);
+        mat4FromHeading(x, 6.4, z, 0, 12.8, 3.2, 8.3, modelMat);
+        drawSolid(meshes.roof, modelMat, roofCol);
+      }
+      // Iconic tall church tower & pointed spire rising above real footprint
+      drawBox(x - 4.2, 8.0, z, 0, 3.6, 16, 3.6, baseWall);
+      mat4FromHeading(x - 4.2, 16, z, 0, 4.2, 9.0, 4.2, modelMat);
       drawSolid(meshes.pyramid, modelMat, lm.id === "vomperbach" ? [0.22, 0.36, 0.48] : [0.28, 0.52, 0.42]);
-      // Warm arched window glow
-      drawBox(x + 2, 3.4, z + 3.82, 0, 1.8, 2.6, 0.2, winCol, 1, winEmit);
-      drawBox(x - 1.5, 3.4, z + 3.82, 0, 1.8, 2.6, 0.2, winCol, 1, winEmit);
       return;
     }
 
     if (lm.id === "feuerwehr" || lm.id === "ff_vomperbach") {
-      // Red/white firehouse with 3 dark bay doors + hose tower + flashing beacon
-      drawBox(x, 2.8, z, 0, 13.5, 5.6, 8.5, [0.93, 0.93, 0.92]);
-      drawBox(x, 5.3, z, 0, 14, 0.9, 9.0, [0.80, 0.16, 0.14]);
-      drawBox(x, 0.65, z, 0, 13.8, 1.3, 8.8, [0.80, 0.16, 0.14]);
-      // 3 dark garage bays on south side
-      for (let i = -1; i <= 1; i += 1) {
-        drawBox(x + i * 3.8, 1.9, z + 4.32, 0, 2.8, 3.5, 0.22, [0.16, 0.20, 0.24]);
+      if (!hasRealBuildings) {
+        drawBox(x, 2.8, z, 0, 13.5, 5.6, 8.5, [0.93, 0.93, 0.92]);
+        drawBox(x, 5.3, z, 0, 14, 0.9, 9.0, [0.80, 0.16, 0.14]);
+        drawBox(x, 0.65, z, 0, 13.8, 1.3, 8.8, [0.80, 0.16, 0.14]);
+        for (let i = -1; i <= 1; i += 1) {
+          drawBox(x + i * 3.8, 1.9, z + 4.32, 0, 2.8, 3.5, 0.22, [0.16, 0.20, 0.24]);
+        }
       }
-      // Hose tower
-      drawBox(x + 5.6, 6.2, z - 2.4, 0, 2.8, 12.4, 2.8, [0.82, 0.18, 0.16]);
+      // Iconic red hose tower + flashing beacon
+      drawBox(x + 4.5, 6.5, z - 2.0, 0, 2.8, 13.0, 2.8, [0.82, 0.18, 0.16]);
       const flash = Math.floor(simTime * 4) % 2 === 0;
-      mat4FromHeading(x + 5.6, 12.5, z - 2.4, 0, 1.2, 0.9, 1.2, modelMat);
+      mat4FromHeading(x + 4.5, 13.1, z - 2.0, 0, 1.25, 0.9, 1.25, modelMat);
       drawSolid(meshes.cylinder, modelMat, flash ? [1.0, 0.18, 0.15] : [0.18, 0.45, 1.0], 1, 0.95);
       return;
     }
@@ -614,30 +870,24 @@ export function createWebGLRenderer(canvas) {
     if (lm.id === "hausamkopf") {
       // Literally an upside-down 3D house (inverted red roof touching ground + tilted cream walls above)
       const parent = mat4FromHeading(x, 0, z, 0.25, 1, 1, 1, parentMat);
-      // Inverted roof resting on ground (rotated 180 deg around Z)
       mat4FromHeading(0, 3.2, 0, 0, 9.8, 3.2, 7.6, tmpB);
       const rot = mat4RotateZ(Math.PI, tmpA);
       mat4Multiply(tmpB, rot, modelMat);
       mat4Multiply(parent, modelMat, modelMat);
       drawSolid(meshes.roof, modelMat, [0.78, 0.22, 0.18]);
-      // Upside-down tilted walls rising above roof
       drawLocalPart(parent, meshes.box, 0, 5.7, 0, 9.0, 5.0, 6.8, [0.95, 0.91, 0.78], 1, 0, 0, 0.09);
-      // Bright purple/yellow accent stripe & glowing windows
       drawLocalPart(parent, meshes.box, 0, 5.8, 3.45, 1.6, 1.5, 0.22, winCol, 1, Math.max(0.25, winEmit), 0, 0.09);
       drawLocalPart(parent, meshes.box, -2.6, 5.5, 3.45, 1.4, 1.4, 0.22, winCol, 1, Math.max(0.25, winEmit), 0, 0.09);
       return;
     }
 
     if (lm.id === "garage") {
-      // Kfz-Werkstatt & Pay 'n' Spray
-      drawBox(x, 2.7, z, 0, 12.5, 5.4, 8.2, [0.35, 0.40, 0.46]);
-      drawBox(x, 5.55, z, 0, 13.0, 0.55, 8.8, [0.92, 0.68, 0.22]);
-      drawBox(x - 2.6, 1.85, z + 4.18, 0, 3.6, 3.6, 0.2, [0.12, 0.15, 0.18]);
-      drawBox(x + 2.6, 1.85, z + 4.18, 0, 3.6, 3.6, 0.2, [0.12, 0.15, 0.18]);
-      // Pulsing golden ground ring
-      const pulse = 0.88 + 0.12 * Math.sin(simTime * 4);
-      mat4FromHeading(x, 0.12, z, simTime * 0.5, 22 * pulse, 0.28, 22 * pulse, modelMat);
-      drawSolid(meshes.cylinder, modelMat, [0.96, 0.77, 0.32], 0.28, 0.75);
+      if (!hasRealBuildings) {
+        drawBox(x, 2.7, z, 0, 12.5, 5.4, 8.2, [0.35, 0.40, 0.46]);
+        drawBox(x, 5.55, z, 0, 13.0, 0.55, 8.8, [0.92, 0.68, 0.22]);
+        drawBox(x - 2.6, 1.85, z + 4.18, 0, 3.6, 3.6, 0.2, [0.12, 0.15, 0.18]);
+        drawBox(x + 2.6, 1.85, z + 4.18, 0, 3.6, 3.6, 0.2, [0.12, 0.15, 0.18]);
+      }
       return;
     }
 
@@ -652,8 +902,15 @@ export function createWebGLRenderer(canvas) {
       return;
     }
 
+    if (lm.id === "weisslahn") {
+      // Wooden lakeside pier extending into the lake
+      drawBox(x, 0.28, z + 6.5, 0, 4.2, 0.32, 9.0, [0.56, 0.42, 0.26]);
+      return;
+    }
+
+    if (hasRealBuildings) return;
+
     if (lm.id === "umlberg") {
-      // Wooden alpine chalet
       drawBox(x, 2.4, z, 0, 10, 4.8, 7.2, [0.54, 0.36, 0.22]);
       mat4FromHeading(x, 4.8, z, 0, 11.4, 2.6, 8.6, modelMat);
       drawSolid(meshes.roof, modelMat, [0.28, 0.22, 0.18]);
@@ -661,16 +918,6 @@ export function createWebGLRenderer(canvas) {
       return;
     }
 
-    if (lm.id === "weisslahn") {
-      // Wooden lakeside kiosk & pier
-      drawBox(x, 1.8, z, 0, 8.4, 3.6, 5.4, [0.68, 0.52, 0.32]);
-      mat4FromHeading(x, 3.6, z, 0, 9.4, 1.8, 6.4, modelMat);
-      drawSolid(meshes.roof, modelMat, [0.14, 0.52, 0.65]);
-      drawBox(x, 0.28, z + 6.5, 0, 4.2, 0.32, 9.0, [0.56, 0.42, 0.26]);
-      return;
-    }
-
-    // Gemeindeamt & Volksschule (Tyrolean municipal/school hall)
     const wallCol = lm.id === "volksschule" ? [0.93, 0.86, 0.72] : baseWall;
     const roofCol = lm.id === "volksschule" ? [0.48, 0.26, 0.14] : [0.22, 0.48, 0.36];
     drawBox(x, 3.3, z, 0, 13.0, 6.6, 8.4, wallCol);
@@ -810,7 +1057,7 @@ export function createWebGLRenderer(canvas) {
       simTime,
       tiles,
       landmarksWorld,
-      autoBuildings,
+      buildingGrid,
       vehicles,
       player,
       pedestrians,
@@ -837,6 +1084,7 @@ export function createWebGLRenderer(canvas) {
 
     const isNight = timeMode === "night";
     const isDusk = timeMode === "dusk";
+    const nightFactor = isNight ? 1.0 : isDusk ? 0.55 : 0.0;
 
     // Atmosphere & lighting palette
     const sky = isNight ? [0.04, 0.07, 0.14] : isDusk ? [0.76, 0.42, 0.30] : [0.47, 0.71, 0.91];
@@ -888,7 +1136,7 @@ export function createWebGLRenderer(canvas) {
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
 
-    // 1. 3D Textured OSM Ground (Zoom 16 base + Zoom 17 crisp nearby layer)
+    // 1. 3D Textured Satellite Ground (Zoom 16 base + Zoom 17 + Zoom 18 30cm crisp!)
     gl.useProgram(groundProg);
     gl.uniformMatrix4fv(gLoc.uMVP, false, viewProj);
     gl.uniform3f(gLoc.uTint, groundTint[0], groundTint[1], groundTint[2]);
@@ -911,7 +1159,7 @@ export function createWebGLRenderer(canvas) {
       for (const t of list) {
         const satEntry = tiles.getSat ? tiles.getSat(t.z, t.tx, t.ty) : null;
         let tex = getTileTexture(satEntry);
-        if (!tex) {
+        if (!tex && zoom <= 17) {
           tex = getTileTexture(tiles.get(t.z, t.tx, t.ty));
         }
         if (!tex) continue;
@@ -924,6 +1172,96 @@ export function createWebGLRenderer(canvas) {
 
     drawGroundTiles(820, 16, -0.06);
     drawGroundTiles(340, 17, 0.0);
+    drawGroundTiles(155, 18, 0.01);
+
+    // 1b. Batched ALL Real Terfens 3D Buildings (Procedural Walls + Satellite-Photo Roofs!)
+    const hasRealBuildings = Boolean(buildingGrid && buildingGrid.tiles && buildingGrid.tiles.size > 0);
+    if (hasRealBuildings) {
+      const hausLm = landmarksWorld.find((l) => l.id === "hausamkopf");
+      const nearTileCoords = getTileCoordsForWorldRadius(player.x, player.y, 320, 17);
+      const visibleBatches = [];
+
+      for (let i = 0; i < nearTileCoords.length; i += 1) {
+        const tc = nearTileCoords[i];
+        const tKey = `${tc.tx}/${tc.ty}`;
+        const bucket = buildingGrid.tiles.get(tKey);
+        if (!bucket || bucket.buildings.length === 0) continue;
+        let batch = tileMeshCache.get(tKey);
+        if (!batch) {
+          batch = buildTileBuildingBatch(tc.tx, tc.ty, bucket.buildings, hausLm);
+          tileMeshCache.set(tKey, batch);
+        }
+        visibleBatches.push({ tx: tc.tx, ty: tc.ty, batch });
+      }
+
+      if (visibleBatches.length > 0) {
+        // Wall pass
+        gl.useProgram(wallProg);
+        gl.uniformMatrix4fv(wLoc.uViewProj, false, viewProj);
+        gl.uniform3f(wLoc.uSunDir, sunDir[0], sunDir[1], sunDir[2]);
+        gl.uniform3f(wLoc.uSunColor, sunCol[0], sunCol[1], sunCol[2]);
+        gl.uniform3f(wLoc.uAmbient, ambient[0], ambient[1], ambient[2]);
+        gl.uniform3f(wLoc.uFogColor, fog[0], fog[1], fog[2]);
+        gl.uniform1f(wLoc.uFogStart, fogStart);
+        gl.uniform1f(wLoc.uFogEnd, fogEnd);
+        gl.uniform3f(wLoc.uCamPos, eye[0], eye[1], eye[2]);
+        gl.uniform1f(wLoc.uNightFactor, nightFactor);
+
+        for (let i = 0; i < visibleBatches.length; i += 1) {
+          const { batch } = visibleBatches[i];
+          if (!batch.wallCount) continue;
+          gl.bindBuffer(gl.ARRAY_BUFFER, batch.wPos);
+          gl.vertexAttribPointer(wLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+          gl.enableVertexAttribArray(wLoc.aPos);
+          gl.bindBuffer(gl.ARRAY_BUFFER, batch.wNorm);
+          gl.vertexAttribPointer(wLoc.aNorm, 3, gl.FLOAT, false, 0, 0);
+          gl.enableVertexAttribArray(wLoc.aNorm);
+          gl.bindBuffer(gl.ARRAY_BUFFER, batch.wCol);
+          gl.vertexAttribPointer(wLoc.aColor, 3, gl.FLOAT, false, 0, 0);
+          gl.enableVertexAttribArray(wLoc.aColor);
+          gl.bindBuffer(gl.ARRAY_BUFFER, batch.wCoord);
+          gl.vertexAttribPointer(wLoc.aWallCoord, 2, gl.FLOAT, false, 0, 0);
+          gl.enableVertexAttribArray(wLoc.aWallCoord);
+          gl.drawArrays(gl.TRIANGLES, 0, batch.wallCount);
+        }
+        gl.disableVertexAttribArray(wLoc.aColor);
+        gl.disableVertexAttribArray(wLoc.aWallCoord);
+
+        // Satellite-Photo Roof pass
+        gl.useProgram(roofProg);
+        gl.uniformMatrix4fv(rLoc.uViewProj, false, viewProj);
+        gl.uniform3f(rLoc.uSunDir, sunDir[0], sunDir[1], sunDir[2]);
+        gl.uniform3f(rLoc.uSunColor, sunCol[0], sunCol[1], sunCol[2]);
+        gl.uniform3f(rLoc.uAmbient, ambient[0], ambient[1], ambient[2]);
+        gl.uniform3f(rLoc.uFogColor, fog[0], fog[1], fog[2]);
+        gl.uniform1f(rLoc.uFogStart, fogStart);
+        gl.uniform1f(rLoc.uFogEnd, fogEnd);
+        gl.uniform3f(rLoc.uCamPos, eye[0], eye[1], eye[2]);
+        gl.uniform1i(rLoc.uTex, 0);
+        gl.activeTexture(gl.TEXTURE0);
+
+        for (let i = 0; i < visibleBatches.length; i += 1) {
+          const { tx, ty, batch } = visibleBatches[i];
+          if (!batch.roofCount) continue;
+          const satEntry = tiles.getSat ? tiles.getSat(17, tx, ty) : null;
+          let tex = getTileTexture(satEntry);
+          if (!tex) tex = getTileTexture(tiles.get(17, tx, ty));
+          if (!tex) continue;
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.bindBuffer(gl.ARRAY_BUFFER, batch.rPos);
+          gl.vertexAttribPointer(rLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+          gl.enableVertexAttribArray(rLoc.aPos);
+          gl.bindBuffer(gl.ARRAY_BUFFER, batch.rNorm);
+          gl.vertexAttribPointer(rLoc.aNorm, 3, gl.FLOAT, false, 0, 0);
+          gl.enableVertexAttribArray(rLoc.aNorm);
+          gl.bindBuffer(gl.ARRAY_BUFFER, batch.rUv);
+          gl.vertexAttribPointer(rLoc.aUv, 2, gl.FLOAT, false, 0, 0);
+          gl.enableVertexAttribArray(rLoc.aUv);
+          gl.drawArrays(gl.TRIANGLES, 0, batch.roofCount);
+        }
+        gl.disableVertexAttribArray(rLoc.aUv);
+      }
+    }
 
     // 2. Lit 3D Geometry Pass
     activeMesh = null;
@@ -973,42 +1311,10 @@ export function createWebGLRenderer(canvas) {
       drawBox(trap.x, 3.7, trap.y, 0, 0.72, 0.72, 0.72, trap.cooldown > 10 ? [1.0, 0.2, 0.2] : [0.92, 0.24, 0.22], 1, 0.55);
     }
 
-    // 2e. 3D Landmarks
+    // 2e. 3D Landmark hero accents (or full landmarks if vector JSON failed to load)
     for (const lm of landmarksWorld) {
       if (Math.hypot(lm.x - player.x, lm.y - player.y) > 520) continue;
-      drawLandmark3D(lm, isNight, isDusk, simTime);
-    }
-
-    // 2e2. Automatically reconstructed 3D houses across Terfens (with real satellite roof colors)
-    if (Array.isArray(autoBuildings)) {
-      const autoWinEmit = isNight ? 0.85 : isDusk ? 0.45 : 0;
-      const autoWinCol = [1.0, 0.86, 0.52];
-      for (let i = 0; i < autoBuildings.length; i += 1) {
-        const b = autoBuildings[i];
-        if (Math.hypot(b.x - player.x, b.y - player.y) > 260) continue;
-        // Skip buildings overlapping the 13 custom landmarks
-        let nearLm = false;
-        for (let j = 0; j < landmarksWorld.length; j += 1) {
-          if (Math.hypot(b.x - landmarksWorld[j].x, b.y - landmarksWorld[j].y) < 15) {
-            nearLm = true;
-            break;
-          }
-        }
-        if (nearLm) continue;
-
-        const len = Math.max(b.w, b.d);
-        const wid = Math.min(b.w, b.d);
-        const roofH = Math.min(3.2, wid * 0.34);
-        drawBox(b.x, b.h * 0.5, b.y, b.yaw, len, b.h, wid, b.wallRgb);
-        mat4FromHeading(b.x, b.h, b.y, b.yaw, len + 0.7, roofH, wid + 0.7, modelMat);
-        drawSolid(meshes.roof, modelMat, b.roofRgb);
-
-        if (isNight || isDusk) {
-          const parent = mat4FromHeading(b.x, 0, b.y, b.yaw, 1, 1, 1, parentMat);
-          drawLocalPart(parent, meshes.box, 0, b.h * 0.56, wid * 0.51, len * 0.62, 0.9, 0.14, autoWinCol, 1, autoWinEmit);
-          drawLocalPart(parent, meshes.box, 0, b.h * 0.56, -wid * 0.51, len * 0.62, 0.9, 0.14, autoWinCol, 1, autoWinEmit);
-        }
-      }
+      drawLandmark3D(lm, isNight, isDusk, simTime, hasRealBuildings);
     }
 
     // 2f. 3D Alpine Pine Trees (offroad only)
@@ -1074,6 +1380,15 @@ export function createWebGLRenderer(canvas) {
       drawSolid(meshes.cylinder, modelMat, [0.16, 0.86, 0.54], 0.24, 0.85);
     }
 
+    // Pulsing golden Pay 'n' Spray ground ring
+    for (const lm of landmarksWorld) {
+      if (!lm.isGarage) continue;
+      if (Math.hypot(lm.x - player.x, lm.y - player.y) > 460) continue;
+      const pulse = 0.88 + 0.12 * Math.sin(simTime * 4);
+      mat4FromHeading(lm.x, 0.12, lm.y, simTime * 0.5, 22 * pulse, 0.28, 22 * pulse, modelMat);
+      drawSolid(meshes.cylinder, modelMat, [0.96, 0.77, 0.32], 0.28, 0.75);
+    }
+
     // Active mission target beacon (tall gold beam visible across Terfens)
     if (activeMissionTarget) {
       const pulse = 0.9 + 0.1 * Math.sin(simTime * 6);
@@ -1104,6 +1419,16 @@ export function createWebGLRenderer(canvas) {
     dispose() {
       for (const tex of texCache.values()) gl.deleteTexture(tex);
       texCache.clear();
+      for (const batch of tileMeshCache.values()) {
+        if (batch.wPos) gl.deleteBuffer(batch.wPos);
+        if (batch.wNorm) gl.deleteBuffer(batch.wNorm);
+        if (batch.wCol) gl.deleteBuffer(batch.wCol);
+        if (batch.wCoord) gl.deleteBuffer(batch.wCoord);
+        if (batch.rPos) gl.deleteBuffer(batch.rPos);
+        if (batch.rNorm) gl.deleteBuffer(batch.rNorm);
+        if (batch.rUv) gl.deleteBuffer(batch.rUv);
+      }
+      tileMeshCache.clear();
     }
   };
 }

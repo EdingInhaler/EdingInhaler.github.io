@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   GTA_ACORNS,
   GTA_LANDMARKS,
@@ -9,18 +12,23 @@ import {
   GTA_VEHICLES,
   GTA_WATER_ZONES,
   TERFENS_BOUNDS,
+  buildBuildingGrid,
+  buildRoadGrid,
   classifyOsmPixel,
   createDefaultSave,
   distanceMeters,
   extractBuildingsFromOsmPixels,
   findNearestRoadPoint,
+  findNearestRoadSegmentPoint,
   getNearestDistrict,
   getTileBoundsForViewport,
   getTileCoordsForWorldRadius,
   getVehicleDef,
   isPointInWater,
+  isPointOnRealRoad,
   latLngToWorld,
   resolveLandmarkCollisions,
+  resolveRealBuildingsCollision,
   sanitizeSave,
   stepVehiclePhysics,
   worldToLatLng
@@ -306,3 +314,42 @@ test("extractBuildingsFromOsmPixels extracts discrete 3D houses with valid bound
   assert.equal(buildings[0].yaw, 0, "wider building should orient along X");
   assert.equal(buildings[1].yaw, Math.PI / 2, "taller building should rotate 90 deg");
 });
+
+test("real Terfens building and road datasets load with valid geometry and smooth wall-sliding collision (v65)", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const rawBuildings = JSON.parse(readFileSync(join(here, "..", "assets", "data", "terfens-buildings.json"), "utf8"));
+  const rawRoads = JSON.parse(readFileSync(join(here, "..", "assets", "data", "terfens-roads.json"), "utf8"));
+
+  assert.ok(Array.isArray(rawBuildings) && rawBuildings.length >= 1000, `expected >= 1000 buildings, got ${rawBuildings.length}`);
+  assert.ok(Array.isArray(rawRoads) && rawRoads.length >= 500, `expected >= 500 roads, got ${rawRoads.length}`);
+
+  const bGrid = buildBuildingGrid(rawBuildings, 64);
+  const rGrid = buildRoadGrid(rawRoads, 64);
+  assert.equal(bGrid.list.length, rawBuildings.length);
+  assert.ok(bGrid.tiles.size >= 10, `expected multiple zoom-17 tile batches, got ${bGrid.tiles.size}`);
+  assert.ok(rGrid.segments.length >= 1000, `expected >= 1000 road segments, got ${rGrid.segments.length}`);
+
+  // Synthetic square building centered at (0, 0), size 20x20 (-10..10), signedArea > 0 matching JSON
+  const testGrid = buildBuildingGrid([[[[-10, -10], [10, -10], [10, 10], [-10, 10]], 6, 2.5, 1]], 64);
+  const car = { x: 11.2, y: 0, vx: -10, vy: 8, speed: Math.hypot(-10, 8) };
+  const col = resolveRealBuildingsCollision(car, testGrid, 2.0);
+  assert.equal(col.hit, true);
+  assert.ok(car.x >= 11.99, `expected car pushed outside x >= 12, got ${car.x}`);
+  assert.ok(car.vy > 6.5, `expected tangential velocity preserved for wall sliding, got vy=${car.vy}`);
+  assert.ok(Math.hypot(car.vx, car.vy) > 6.5, "car should slide smoothly instead of sticking at 0 km/h");
+
+  // Inside-polygon fallback should also push cleanly out
+  const stuck = { x: 1, y: 0, vx: 0, vy: 0, speed: 0 };
+  const colIn = resolveRealBuildingsCollision(stuck, testGrid, 2.0);
+  assert.equal(colIn.hit, true);
+  assert.ok(Math.abs(stuck.x) >= 11.9 || Math.abs(stuck.y) >= 11.9, "entity inside polygon must be ejected");
+
+  // Vector road membership & segment snapping
+  const testRoads = buildRoadGrid([[4.5, [[0, 0], [100, 0]]]], 64);
+  assert.equal(isPointOnRealRoad(50, 3, testRoads, 2.5), true);
+  assert.equal(isPointOnRealRoad(50, 20, testRoads, 2.5), false);
+  const snap = findNearestRoadSegmentPoint(42, 9, testRoads);
+  assert.ok(Math.abs(snap.x - 42) < 0.01 && Math.abs(snap.y) < 0.01);
+  assert.ok(Math.abs(snap.angle) < 0.01, "horizontal eastbound road should have angle ~0");
+});
+

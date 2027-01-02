@@ -637,7 +637,7 @@
   }
 
   .gta-radar-wrap {
-    top: 6.4rem;
+    top: 6.8rem;
     bottom: auto;
     left: 0.45rem;
     width: 94px;
@@ -645,7 +645,7 @@
   }
 
   .gta-mission-hud {
-    top: 12.6rem;
+    top: 13.0rem;
     width: calc(100vw - 0.9rem);
     padding: 0.4rem 0.65rem;
   }
